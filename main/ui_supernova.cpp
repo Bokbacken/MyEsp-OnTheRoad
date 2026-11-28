@@ -19,6 +19,7 @@
 #include "my_storage.h"
 #include "my_textinput.h"
 #include "my_theme.h"
+#include <strings.h>
 #include "supernova_lyrics.h"
 #include "supernova_library.h"
 #include "supernova_live.h"
@@ -41,6 +42,7 @@ std::string s_songFolder;   // Folder name of the song being played
 std::string s_songTitle;
 bool s_instrumental = false;   // Playing the version without vocals
 SupernovaLyrics::Document s_lyrics;
+uint32_t s_lyricSkipMs = 0;
 lv_obj_t *s_playerScreen = nullptr;
 lv_obj_t *s_playerHeader = nullptr;
 lv_obj_t *s_pauseButton = nullptr;
@@ -360,11 +362,27 @@ void backToSongs()
     }
 }
 
+// Audio that is the video's own (AVI audio, or #MP3 pointing at a video file) is always in sync with it, so a positive
+// #VIDEOGAP then skips that much intro and the lyrics count from that point.
+bool audioIsVideoOwn(const Song &song)
+{
+    if (song.audio.empty()) return true;
+    static const char *const exts[] = {".mp4", ".m4v", ".avi", ".mkv", ".webm"};
+    for (const char *ext : exts) {
+        const size_t n = strlen(ext);
+        if (song.audio.size() >= n && strcasecmp(song.audio.c_str() + song.audio.size() - n, ext) == 0) return true;
+    }
+    return false;
+}
+
 void mediaStartTask(void *)
 {
     const Song &song = s_song;
     const char *audioPath = song.audio.empty() ? nullptr : song.audio.c_str();
-    const bool ok = SupernovaPlayer::start(audioPath, song.video.c_str());
+    const bool shared = audioIsVideoOwn(song);
+    s_lyricSkipMs = shared ? (uint32_t)std::max<int32_t>(0, s_lyrics.videoGapMs) : 0;
+    const bool ok = SupernovaPlayer::start(audioPath, song.video.c_str(), s_lyrics.startMs + s_lyricSkipMs,
+                                           shared ? 0 : s_lyrics.videoGapMs);
     s_mediaState.store(ok ? MediaState::PLAYING : MediaState::FAILED, std::memory_order_release);
     vTaskDelete(nullptr);
 }
@@ -462,7 +480,7 @@ void playerTick(lv_timer_t *)
         shownSeconds = pos / 1000;
         lv_label_set_text_fmt(s_timeLabel, "%02u:%02u", (unsigned)(pos / 60000), (unsigned)(shownSeconds % 60));
     }
-    updateLyrics(SupernovaSync::lyricTime(sync, pos));
+    updateLyrics(SupernovaSync::lyricTime(sync, pos > s_lyricSkipMs ? pos - s_lyricSkipMs : 0));
 }
 
 void beginSong(const std::string &title);

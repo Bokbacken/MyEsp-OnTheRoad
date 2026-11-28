@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.41
+
+- Supernova: when the audio is the video's own (AVI audio, or #MP3:video.mp4), a positive `#VIDEOGAP` now skips that much intro on web and device (audio and video seek to `START + VIDEOGAP`, lyrics count from there) instead of offsetting the video against its own audio. A separate audio file keeps the USDX meaning (video runs ahead of the audio). The web player serves a `.mp4` audio file as `audio/mp4`; `/api/supernova/media` adds `shared`. Not hardware tested.
+
+## v0.26.40
+
+- Supernova device player: `#START` and `#VIDEOGAP` are now applied. With a separate mp3 the audio seeks to `START` and the video to `START + VIDEOGAP` (also after +/-5 s seeks), so long video intros are skipped. Negative `VIDEOGAP` is clamped to 0 on the device; `END` is not used by the device. Not hardware tested.
+- Supernova web player: the AVI frame fallback now honours `VIDEOGAP`, and a negative `VIDEOGAP` holds the MP4 at its first frame until the audio reaches it.
+
 ## v0.26.39
 
 - Supernova lyrics parser (`supernova_lyrics.cpp`): reads more UltraStar tags - `START`, `END`, `VIDEOGAP`, `PREVIEWSTART`, `AUDIO`/`MP3`, `INSTRUMENTAL`, `VOCALS`, `COVER`, `BACKGROUND`, `GENRE`, `LANGUAGE`, `YEAR`, `EDITION`, `TAGS`, `CREATOR`, `P1`/`P2`. Fixes: BPM-change lines (`B beat bpm`) no longer reject the song, duets (`P1`/`P2` lines) are separated per singer instead of merged, and relative-mode phrase lines use the second number as the next offset (as USDX does). `#VIDEO` stays unused.
