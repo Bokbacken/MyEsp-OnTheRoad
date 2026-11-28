@@ -399,7 +399,9 @@ let buffering = 0;   // Time the audio was paused to let the video buffer; 0 = n
 const bufAhead = v => { const t = v.currentTime; for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + 0.1 && v.buffered.end(i) >= t) return v.buffered.end(i) - t; return 0; };
 const BUFFER_S = 8, BUFFER_MAX_MS = 15000;
 // #VIDEOGAP: the original video starts this many seconds before the audio
-const videoTime = a => Math.max(0, a.currentTime + (tags.vgap || 0) / 1000);
+// Positive: the video is ahead (skips its intro); negative: the video starts later and waits at its first frame.
+const videoTimeRaw = a => a.currentTime + (tags.vgap || 0) / 1000;
+const videoTime = a => Math.max(0, videoTimeRaw(a));
 function syncVideo(a) {
   const v = $('vid');
   if (buffering) {
@@ -413,6 +415,7 @@ function syncVideo(a) {
     return;
   }
   const vt = videoTime(a);
+  if (videoTimeRaw(a) < 0) { if (!v.paused) v.pause(); if (v.currentTime > 0.05) v.currentTime = 0; return; }
   if (a.paused || a.ended) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - vt) > 0.1) v.currentTime = vt; return; }
   if (Math.abs(v.currentTime - vt) > 0.3) v.currentTime = vt;
   if (v.paused && v.readyState >= 2) v.play().catch(() => {});
@@ -426,7 +429,7 @@ function loop() {
   drawLyrics(ms);
   checkEnd(a, ms);
   if (useMp4) syncVideo(a);
-  else if (media && media.video) showFrame(Math.floor(a.currentTime * fps));
+  else if (media && media.video) showFrame(Math.max(0, Math.floor(videoTime(a) * fps)));
   raf = requestAnimationFrame(loop);
 }
 function startLoop() { stopLoop(); lastKey = ''; raf = requestAnimationFrame(loop); }

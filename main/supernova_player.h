@@ -13,7 +13,8 @@ bool videoRect(int &x, int &y, int &w, int &h);
 uint8_t *overlayBack(uint32_t &capacity);
 void overlayPublish(int w, int h, int stride, int dx, int dy);
 void overlayClear();
-bool start(const char *audioPath, const char *videoPath);
+// startMs: #START (position in the audio); videoGapMs: #VIDEOGAP, how far the video runs ahead of a separate audio file.
+bool start(const char *audioPath, const char *videoPath, uint32_t startMs = 0, int32_t videoGapMs = 0);
 void stop();
 bool pause();
 bool resume();

@@ -25,7 +25,7 @@ fråga hellre än att lägga till funktioner utanför kravbilden.
 | MP4 skapas även när bara AVI finns | Omkodade SingStar-kataloger saknar original-MP4 men ska ändå få bra webbuppspelning. |
 | Egen videospelare med bildrutesteg | Synk (GAP, VIDEOGAP) måste kunna justeras exakt; bildruta för bildruta är den enda pålitliga metoden. |
 | Ljudvågsbild med mitt-/sido-/differensfilter | Många låtar har sången lika i L och R, och med karaoke- plus originalfil blir differensen sången; det visar var sången verkligen startar. |
-| Skriva GAP, START, VIDEOGAP i `.txt` | Texten ska börja rulla vid sångstart, inte vid filens början (långa intron). Enhetens spelare ignorerar dem ännu; webbspelaren använder dem. |
+| Skriva GAP, START, VIDEOGAP i `.txt` | Texten ska börja rulla vid sångstart, inte vid filens början (långa intron). Webbspelaren använder alla tre; enhetens spelare använder START och VIDEOGAP (inte END). |
 | `#VIDEO`-pekaren ignoreras | Vi skapar egna filer (AVI/MP4) vid sidan av originalet. |
 | Befintliga filer hoppas över, omkörning med tvång | Stora samlingar ska kunna konverteras i omgångar och återupptas. |
 | Format är kontrakt mot firmware | Ändras kodek eller filnamn i endera repot slutar enheten eller webben spela. |
@@ -82,7 +82,8 @@ redan konverterat kort".
 - Tid: `ms = GAP + takt * 60000/(BPM*4)`. `START` är sekunder, `END`, `GAP` millisekunder,
   `VIDEOGAP` sekunder (video startar så mycket före ljudet).
 - Webbspelaren: hoppar till START, stoppar vid END, förskjuter MP4 med VIDEOGAP. Enhetens egen
-  spelare använder ännu inte START/END/VIDEOGAP.
+ spelare (v0.26.40) hoppar till START i ljudet och till START+VIDEOGAP i videon när ljudet är en
+ separat mp3; negativt VIDEOGAP klipps till 0 på enheten (webben väntar), END används inte.
 
 ## Funktioner
 

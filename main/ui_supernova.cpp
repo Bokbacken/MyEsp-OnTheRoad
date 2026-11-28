@@ -364,7 +364,7 @@ void mediaStartTask(void *)
 {
     const Song &song = s_song;
     const char *audioPath = song.audio.empty() ? nullptr : song.audio.c_str();
-    const bool ok = SupernovaPlayer::start(audioPath, song.video.c_str());
+    const bool ok = SupernovaPlayer::start(audioPath, song.video.c_str(), s_lyrics.startMs, s_lyrics.videoGapMs);
     s_mediaState.store(ok ? MediaState::PLAYING : MediaState::FAILED, std::memory_order_release);
     vTaskDelete(nullptr);
 }

@@ -160,6 +160,7 @@ bool s_sdTransfer = false;
 bool s_wifiSuspendedByUs = false;
 bool s_paused = false;
 bool s_started = false;
+int32_t s_videoOffsetMs = 0;   // Video position minus audio position (#VIDEOGAP) when audio is a separate file
 char s_error[96] = "";
 
 // Lyrics overlay: LVGL renders ARGB8888 into a back buffer; the render thread alpha-blends the
@@ -471,6 +472,7 @@ void cleanup()
     }
     overlayFree();
     s_started = s_paused = false;
+    s_videoOffsetMs = 0;
 }
 
 bool makeAudioRender()
@@ -584,7 +586,7 @@ void overlayClear()
     xSemaphoreGive(s_overlayLock);
 }
 
-bool start(const char *audioPath, const char *videoPath)
+bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32_t videoGapMs)
 {
     stop();
     s_error[0] = '\0';
@@ -659,6 +661,13 @@ bool start(const char *audioPath, const char *videoPath)
     }
     s_started = true;
     s_paused = false;
+    s_videoOffsetMs = separateAudio ? videoGapMs : 0;
+    if (startMs > 0 || s_videoOffsetMs != 0) {
+        const int64_t videoStart = std::max<int64_t>(0, (int64_t)startMs + s_videoOffsetMs);
+        const bool audioOk = !s_audioPlayer || startMs == 0 || esp_player_seek(s_audioPlayer, startMs) == ESP_PLAYER_ERR_OK;
+        const bool videoOk = videoStart == 0 || esp_player_seek(s_videoPlayer, (uint64_t)videoStart) == ESP_PLAYER_ERR_OK;
+        if (!audioOk || !videoOk) ESP_LOGW(TAG, "Could not seek to #START/#VIDEOGAP (audio %d, video %d)", audioOk, videoOk);
+    }
     ESP_LOGI(TAG, "Started %s and video playback",
              separateAudio ? "separate MP3" : "embedded audio");
     return true;
@@ -726,7 +735,8 @@ bool seekBy(int32_t deltaMs)
     if (total) target = std::min<int64_t>(target, total > 1000 ? total - 1000 : 0);
     if (target < 0) target = 0;
     const bool audioOk = !s_audioPlayer || esp_player_seek(s_audioPlayer, (uint64_t)target) == ESP_PLAYER_ERR_OK;
-    const bool videoOk = esp_player_seek(s_videoPlayer, (uint64_t)target) == ESP_PLAYER_ERR_OK;
+    const int64_t videoTarget = s_audioPlayer ? std::max<int64_t>(0, target + s_videoOffsetMs) : target;
+    const bool videoOk = esp_player_seek(s_videoPlayer, (uint64_t)videoTarget) == ESP_PLAYER_ERR_OK;
     if (!audioOk || !videoOk) snprintf(s_error, sizeof(s_error), "Could not seek song media");
     return audioOk && videoOk;
 }
@@ -788,7 +798,7 @@ extern "C" esp_video_render_err_t __wrap_esp_video_render_stream_open(
 
 namespace SupernovaPlayer {
 void setVideoArea(int, int, int, int) {}
-bool start(const char *, const char *) { return false; }
+bool start(const char *, const char *, uint32_t, int32_t) { return false; }
 void stop() {}
 bool pause() { return false; }
 bool resume() { return false; }
