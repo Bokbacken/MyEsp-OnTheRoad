@@ -192,6 +192,12 @@ esp_err_t mediaGet(httpd_req_t *r)
     o += audio ? "true" : "false";
     o += ",\"mp4\":";
     o += s_open.mp4Size ? "true" : "false";
+    // Audio is the video's own (AVI audio, or a tag pointing at a video file): always in sync with it
+    const bool shared = s_open.audioPath.empty() || endsWith(s_open.audioPath, ".mp4") ||
+                        endsWith(s_open.audioPath, ".m4v") || endsWith(s_open.audioPath, ".avi") ||
+                        endsWith(s_open.audioPath, ".mkv") || endsWith(s_open.audioPath, ".webm");
+    o += ",\"shared\":";
+    o += shared ? "true" : "false";
     o += ",\"hasPlain\":";
     SupernovaLibrary::Media media;
     bool plain = false;
@@ -309,7 +315,7 @@ esp_err_t audioGet(httpd_req_t *r)
         free(buf);
         return MyWeb::sendError(r, 503, "SD card read failed");
     }
-    httpd_resp_set_type(r, "audio/mpeg");
+    httpd_resp_set_type(r, endsWith(s_open.audioPath, ".mp4") || endsWith(s_open.audioPath, ".m4v") ? "audio/mp4" : "audio/mpeg");
     httpd_resp_set_hdr(r, "Accept-Ranges", "bytes");
     if (ranged) {
         char cr[64];

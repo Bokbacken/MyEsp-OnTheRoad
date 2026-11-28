@@ -175,6 +175,10 @@ async function loadSong(variant, auto) {
     try { const l = await request('/api/supernova/lyrics?f=' + encodeURIComponent(folder) + '&v=' + variant); phrases = l.phrases; tags = l; }
     catch (e) { $('notice').textContent = t('noLyrics'); }
     if (my !== gen) return;
+    // Audio taken from the video itself (e.g. #MP3:video.mp4 or the AVI's audio) is always in sync with it, so a positive
+    // #VIDEOGAP then means: skip that much intro. Lyrics count from that point.
+    tags.skip = media.shared ? Math.max(0, tags.vgap || 0) : 0;
+    tags.vg = media.shared ? 0 : (tags.vgap || 0);
     $('plain-row').hidden = !media.hasPlain;
     a.hidden = !media.audio;
     if (!media.audio) $('notice').textContent = t('noAudio');
@@ -222,7 +226,7 @@ function stopAll() {
 $('audio').addEventListener('ended', () => { if (queue.mode !== 'single') nextSong(); });
 // #START: begin that far into the audio once its length is known
 $('audio').addEventListener('loadedmetadata', () => {
-  const a = $('audio'), s = (tags.start || 0) / 1000;
+  const a = $('audio'), s = ((tags.start || 0) + (tags.skip || 0)) / 1000;
   if (s > 0 && s < a.duration) a.currentTime = s;
 });
 // #END: the song stops there even if the audio file continues
@@ -400,7 +404,7 @@ const bufAhead = v => { const t = v.currentTime; for (let i = 0; i < v.buffered.
 const BUFFER_S = 8, BUFFER_MAX_MS = 15000;
 // #VIDEOGAP: the original video starts this many seconds before the audio
 // Positive: the video is ahead (skips its intro); negative: the video starts later and waits at its first frame.
-const videoTimeRaw = a => a.currentTime + (tags.vgap || 0) / 1000;
+const videoTimeRaw = a => a.currentTime + (tags.vg || 0) / 1000;
 const videoTime = a => Math.max(0, videoTimeRaw(a));
 function syncVideo(a) {
   const v = $('vid');
@@ -426,7 +430,7 @@ $('vid').addEventListener('error', () => {
 });
 function loop() {
   const a = $('audio'), ms = Math.round(a.currentTime * 1000);
-  drawLyrics(ms);
+  drawLyrics(ms - (tags.skip || 0));
   checkEnd(a, ms);
   if (useMp4) syncVideo(a);
   else if (media && media.video) showFrame(Math.max(0, Math.floor(videoTime(a) * fps)));
