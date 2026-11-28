@@ -38,6 +38,19 @@ bool s_logMissing = true;
 uint32_t s_transfers = 0;
 bool s_recoveryPending = false;
 std::atomic<uint32_t> s_traceUntil{0};
+// FatFs trusts the FAT32 FSInfo free-cluster count read at mount; cards filled on a PC can carry a stale one.
+// Marking it unknown makes the next f_getfree (esp_vfs_fat_info) count the free clusters in the FAT.
+void invalidateFreeCount()
+{
+    if (!s_card) return;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
+    if (pdrv == 0xFF) return;
+    char drv[3] = {(char)('0' + pdrv), ':', 0};
+    FATFS *fs = nullptr;
+    DWORD n = 0;
+    if (f_getfree(drv, &n, &fs) == FR_OK && fs) fs->free_clst = 0xFFFFFFFF;
+}
+
 esp_err_t (*s_rawTransaction)(int, sdmmc_command_t *) = nullptr;
 esp_err_t (*s_transaction)(int, sdmmc_command_t *) = nullptr;   // Raw, or traced in diagnostic builds
 
@@ -284,6 +297,7 @@ bool mountLocked(bool formatIfFail = false)
         return false;
     }
     s_logMissing = true;
+    invalidateFreeCount();
     uint64_t total = 0, freeB = 0;
     if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
         s_info.totalBytes = total;

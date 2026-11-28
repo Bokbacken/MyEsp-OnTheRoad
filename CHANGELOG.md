@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.42
+
+- SD card free space: after mounting, the FAT free-cluster count is recounted instead of trusting the FAT32 FSInfo value, which can be stale on cards filled from a PC (showed 118 GB free with ~12 GB used). The recount adds some time to mounting a large card. Not hardware tested.
+
 ## v0.26.41
 
 - Supernova: when the audio is the video's own (AVI audio, or #MP3:video.mp4), a positive `#VIDEOGAP` now skips that much intro on web and device (audio and video seek to `START + VIDEOGAP`, lyrics count from there) instead of offsetting the video against its own audio. A separate audio file keeps the USDX meaning (video runs ahead of the audio). The web player serves a `.mp4` audio file as `audio/mp4`; `/api/supernova/media` adds `shared`. Not hardware tested.
