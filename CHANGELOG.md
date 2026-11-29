@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.43
+
+- SD free-space recount (v0.26.42) moved out of the boot path: it took ~43 s on a 119 GB card and delayed the whole start (boot done in 50 s). It now runs once in a background task 20 s after the mount. FatFs locks the volume while counting, so SD access (e.g. starting a song right after boot) can wait until it finishes; the log shows `free space recounted in N ms`. Until then the previous (possibly stale) value is shown. Not hardware tested.
+
 ## v0.26.42
 
 - SD card free space: after mounting, the FAT free-cluster count is recounted instead of trusting the FAT32 FSInfo value, which can be stale on cards filled from a PC (showed 118 GB free with ~12 GB used). The recount adds some time to mounting a large card. Not hardware tested.

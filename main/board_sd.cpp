@@ -51,6 +51,35 @@ void invalidateFreeCount()
     if (f_getfree(drv, &n, &fs) == FR_OK && fs) fs->free_clst = 0xFFFFFFFF;
 }
 
+// Recounting a large card takes tens of seconds, so it runs once in the background after boot.
+// FatFs holds the volume lock while counting; other SD access waits until it is done.
+std::atomic<bool> s_recountRunning{false};
+
+void recountTask(void *)
+{
+    vTaskDelay(pdMS_TO_TICKS(20000));
+    bool go = false;
+    {
+        Guard g;
+        if (s_info.mounted && s_card) {
+            invalidateFreeCount();
+            go = true;
+        }
+    }
+    uint64_t total = 0, freeB = 0;
+    const int64_t t0 = esp_timer_get_time();
+    if (go && esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
+        Guard g;
+        if (s_info.mounted) {
+            s_info.totalBytes = total;
+            s_info.freeBytes = freeB;
+        }
+        ESP_LOGI(TAG, "free space recounted in %lld ms: %u MB free", (long long)((esp_timer_get_time() - t0) / 1000), (unsigned)(freeB >> 20));
+    }
+    s_recountRunning = false;
+    vTaskDelete(nullptr);
+}
+
 esp_err_t (*s_rawTransaction)(int, sdmmc_command_t *) = nullptr;
 esp_err_t (*s_transaction)(int, sdmmc_command_t *) = nullptr;   // Raw, or traced in diagnostic builds
 
@@ -297,7 +326,8 @@ bool mountLocked(bool formatIfFail = false)
         return false;
     }
     s_logMissing = true;
-    invalidateFreeCount();
+    if (!s_recountRunning.exchange(true) && xTaskCreate(recountTask, "sd_recount", 4096, nullptr, 1, nullptr) != pdPASS)
+        s_recountRunning = false;
     uint64_t total = 0, freeB = 0;
     if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
         s_info.totalBytes = total;
