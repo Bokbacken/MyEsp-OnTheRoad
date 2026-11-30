@@ -98,6 +98,9 @@ inline void (*sampleFn)(void *)=nullptr;
 inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *, int, void *, int) {
     sampleFn=fn; return failTask ? 0 : pdPASS;
 }
+
+inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+inline void vTaskDelete(void *) {}
 
 using gpio_num_t=int;
 constexpr int GPIO_NUM_NC=-1, GPIO_MODE_OUTPUT=1;
@@ -206,6 +209,7 @@ inline int esp_vfs_fat_sdcard_format(const char *, sdmmc_card_t *card) {
 inline int sdmmc_get_status(sdmmc_card_t *) { return statusResult; }
 using BYTE=unsigned char;
 using DWORD=unsigned long;
+using WORD=unsigned short;
 struct FATFS { unsigned csize; unsigned fs_type=0; unsigned ssize=512; unsigned fatbase=0; unsigned n_fatent=0; unsigned free_clst=0; };
 #define FF_MAX_SS 512
 #define FF_MIN_SS 512
