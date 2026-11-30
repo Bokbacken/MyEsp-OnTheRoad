@@ -206,10 +206,14 @@ inline int esp_vfs_fat_sdcard_format(const char *, sdmmc_card_t *card) {
 inline int sdmmc_get_status(sdmmc_card_t *) { return statusResult; }
 using BYTE=unsigned char;
 using DWORD=unsigned long;
-struct FATFS { unsigned csize; };
+struct FATFS { unsigned csize; unsigned fs_type=0; unsigned ssize=512; unsigned fatbase=0; unsigned n_fatent=0; unsigned free_clst=0; };
 #define FF_MAX_SS 512
 #define FF_MIN_SS 512
-constexpr int FR_OK=0;
+constexpr int FR_OK=0, FS_FAT32=3;
+constexpr int MALLOC_CAP_DMA=1, MALLOC_CAP_INTERNAL=2;
+inline void *heap_caps_malloc(size_t n, int) { return malloc(n); }
+inline void heap_caps_free(void *p) { free(p); }
+inline int sdmmc_read_sectors(sdmmc_card_t *, void *, size_t, size_t) { return ESP_FAIL; }
 inline BYTE ff_diskio_get_pdrv_card(sdmmc_card_t *) { return 0; }
 inline int f_getfree(const char *, DWORD *n, FATFS **fs) {
     static FATFS f{16}; *fs=&f; *n=100; return FR_OK;
@@ -570,6 +574,7 @@ def main():
             "esp_adc/adc_cali_scheme.h", "esp_adc/adc_oneshot.h", "driver/gpio.h",
             "driver/sdmmc_host.h", "esp_vfs_fat.h", "ff.h", "diskio_sdmmc.h",
             "sdmmc_cmd.h", "sd_protocol_defs.h", "sd_pwr_ctrl_by_on_chip_ldo.h", "esp_timer.h",
+                        "esp_heap_caps.h",
         ]
         for header in headers:
             path = work / header
