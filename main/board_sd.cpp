@@ -107,6 +107,7 @@ void recountTask(void *)
 {
     vTaskDelay(pdMS_TO_TICKS(20000));
     bool go = false;
+    const int64_t t0 = esp_timer_get_time();
     {
         Guard g;
         if (s_info.mounted && s_card) {
@@ -115,7 +116,6 @@ void recountTask(void *)
         }
     }
     uint64_t total = 0, freeB = 0;
-    const int64_t t0 = esp_timer_get_time();
     if (go && esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
         Guard g;
         if (s_info.mounted) {

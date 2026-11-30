@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.45
+
+- Fix the logged free-space recount time: the timer started after the fast count, so v0.26.44 logged ~0 ms. It now covers the whole recount. Not hardware tested.
+
 ## v0.26.44
 
 - Free-space recount is much faster: the FAT32 table is read in 64 KB chunks and free clusters are counted directly instead of FatFs's sector-by-sector `f_getfree` (77 s measured on the 119 GB card in v0.26.43). Falls back to `f_getfree` if the card isn't FAT32/512-byte sectors or a read fails. The log still shows `free space recounted in N ms`. Not hardware tested.
