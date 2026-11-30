@@ -10,6 +10,7 @@
 #include "board_pins.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -51,6 +52,53 @@ void invalidateFreeCount()
     if (f_getfree(drv, &n, &fs) == FR_OK && fs) fs->free_clst = 0xFFFFFFFF;
 }
 
+// FatFs counts free clusters one 512-byte sector at a time (~77 s on 119 GB). Reading the FAT in large
+// multi-block chunks is far faster. Each chunk is one atomic host transaction, so it is safe next to other SD
+// access; a write during the scan can only make the count off by a few clusters. Returns false if unsupported.
+bool fastCountFree()
+{
+    if (!s_card) return false;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
+    if (pdrv == 0xFF) return false;
+    char drv[3] = {(char)('0' + pdrv), ':', 0};
+    FATFS *fs = nullptr;
+    DWORD n = 0;
+    if (f_getfree(drv, &n, &fs) != FR_OK || !fs) return false;
+#if FF_MAX_SS != FF_MIN_SS
+    const WORD sectorSize = fs->ssize;
+#else
+    const WORD sectorSize = FF_MIN_SS;
+#endif
+    if (fs->fs_type != FS_FAT32 || sectorSize != 512) return false;
+    constexpr size_t CHUNK_SECTORS = 128;
+    uint8_t *buf = (uint8_t *)heap_caps_malloc(CHUNK_SECTORS * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!buf) return false;
+    const uint32_t entries = fs->n_fatent;
+    uint32_t freeCount = 0;
+    uint32_t index = 0;
+    bool ok = true;
+    for (uint32_t sector = 0; index < entries && ok; sector += CHUNK_SECTORS) {
+        const uint32_t perChunk = CHUNK_SECTORS * 128;
+        const uint32_t remainingEntries = entries - index;
+        const uint32_t usedEntries = remainingEntries < perChunk ? remainingEntries : perChunk;
+        const size_t sectors = (usedEntries + 127) / 128;
+        if (sdmmc_read_sectors(s_card, buf, (size_t)(fs->fatbase + sector), sectors) != ESP_OK) {
+            ok = false;
+            break;
+        }
+        const uint32_t *e = (const uint32_t *)buf;
+        for (uint32_t i = 0; i < usedEntries; ++i) {
+            if (index + i >= 2 && (e[i] & 0x0FFFFFFF) == 0) ++freeCount;
+        }
+        index += usedEntries;
+        vTaskDelay(1);   // Let other SD users in between chunks
+    }
+    heap_caps_free(buf);
+    if (!ok) return false;
+    fs->free_clst = freeCount;
+    return true;
+}
+
 // Recounting a large card takes tens of seconds, so it runs once in the background after boot.
 // FatFs holds the volume lock while counting; other SD access waits until it is done.
 std::atomic<bool> s_recountRunning{false};
@@ -62,7 +110,7 @@ void recountTask(void *)
     {
         Guard g;
         if (s_info.mounted && s_card) {
-            invalidateFreeCount();
+            if (!fastCountFree()) invalidateFreeCount();
             go = true;
         }
     }

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.44
+
+- Free-space recount is much faster: the FAT32 table is read in 64 KB chunks and free clusters are counted directly instead of FatFs's sector-by-sector `f_getfree` (77 s measured on the 119 GB card in v0.26.43). Falls back to `f_getfree` if the card isn't FAT32/512-byte sectors or a read fails. The log still shows `free space recounted in N ms`. Not hardware tested.
+
 ## v0.26.43
 
 - SD free-space recount (v0.26.42) moved out of the boot path: it took ~43 s on a 119 GB card and delayed the whole start (boot done in 50 s). It now runs once in a background task 20 s after the mount. FatFs locks the volume while counting, so SD access (e.g. starting a song right after boot) can wait until it finishes; the log shows `free space recounted in N ms`. Until then the previous (possibly stale) value is shown. Not hardware tested.
