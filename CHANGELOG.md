@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.46
+
+- Supernova library scan also finds songs one level down in sub-folders (e.g. a collection folder holding song folders). They are indexed as `Parent>Child` (`>` cannot occur in FAT names) and mapped back to `/` in `folderPath`. Folders without media are skipped. Not hardware tested.
+
 ## v0.26.45
 
 - Fix the logged free-space recount time: the timer started after the fast count, so v0.26.44 logged ~0 ms. It now covers the whole recount. Not hardware tested.

@@ -176,7 +176,20 @@ void scanTask(void *)
                     if (e->d_name[0] == '.') continue;
                     const std::string path = std::string(ROOT) + "/" + e->d_name;
                     struct stat st {};
-                    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) dirs.push_back({e->d_name, (uint32_t)st.st_mtime});
+                    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
+                        dirs.push_back({e->d_name, (uint32_t)st.st_mtime});
+                        // One level of sub-folders, named "Parent>Child"
+                        if (DIR *sd = opendir(path.c_str())) {
+                            while (dirent *se = readdir(sd)) {
+                                if (se->d_name[0] == '.') continue;
+                                const std::string sub = path + "/" + se->d_name;
+                                struct stat sst {};
+                                if (stat(sub.c_str(), &sst) == 0 && S_ISDIR(sst.st_mode))
+                                    dirs.push_back({std::string(e->d_name) + ">" + se->d_name, (uint32_t)sst.st_mtime});
+                            }
+                            closedir(sd);
+                        }
+                    }
                 }
                 closedir(d);
             }
@@ -218,7 +231,8 @@ void scanTask(void *)
                     SupernovaIndex::Tags tags;
                     readTags(media.lyrics, tags);
                     std::string fa, ft;
-                    SupernovaIndex::namesFromFolder(d.name, fa, ft);
+                    const size_t sep = d.name.rfind('>');
+                    SupernovaIndex::namesFromFolder(sep == std::string::npos ? d.name : d.name.substr(sep + 1), fa, ft);
                     fresh.add(d.name.c_str(), tags.artist.empty() ? fa.c_str() : tags.artist.c_str(),
                               tags.title.empty() ? ft.c_str() : tags.title.c_str(), tags.genre.c_str(),
                               tags.language.c_str(), tags.year, d.mtime);
@@ -281,7 +295,15 @@ void applyAudioTags(const std::string &folder, const std::vector<std::string> &f
 
 }  // namespace
 
-std::string folderPath(const char *folderName) { return std::string(ROOT) + "/" + folderName; }
+// Songs in sub-folders are named "Parent>Child"; '>' cannot occur in a FAT name, so it is a safe separator.
+std::string folderPath(const char *folderName)
+{
+    std::string p = std::string(ROOT) + "/" + folderName;
+    for (char &c : p) {
+        if (c == '>') c = '/';
+    }
+    return p;
+}
 
 SupernovaSync::Store &syncStore()
 {
