@@ -15,6 +15,7 @@
 
 #include "board_sd.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -267,6 +268,9 @@ void scanTask(void *)
             if (!done && ++sinceSave >= 100) {
                 // Checkpoint so a reboot during a long first scan keeps the folders done so far
                 sinceSave = 0;
+                ESP_LOGI(TAG, "checkpoint at %u/%u: internal heap %u B free, largest %u B", (unsigned)s_done.load(),
+                         (unsigned)dirs.size(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
                 std::vector<uint8_t> part;
                 fresh.encode(part);
                 saveCache(part);

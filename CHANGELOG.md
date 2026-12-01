@@ -11,6 +11,7 @@ a published GitHub Release.
 ## v0.26.52
 
 - Entering Supernova no longer freezes the UI: the library scan held the SD lock around the whole folder walk (all 814 folders and their sub-folders, with a `stat` on every file), so the UI and web server waited for many seconds. The walk now takes the lock per directory entry and skips `stat` for plain files. Not hardware tested.
+- New `GET /api/diag/coredump` (admin PIN if set) downloads the stored ELF core dump, so a crash can be decoded without USB (`idf.py coredump-info --core otr-coredump.elf` with the build's ELF). The scan checkpoint log now includes free internal heap. Owner log from v0.26.51 showed `sdmmc_cmd: allocate_dma_buf: not enough mem` right before a panic during a scan; the cause is not yet identified.
 
 ## v0.26.51
 

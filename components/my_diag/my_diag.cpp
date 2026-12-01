@@ -103,6 +103,29 @@ bool add(const char *name, Provider fn)
 uint32_t bootCount() { return s_boots; }
 bool coreDumpPresent() { return s_coredump; }
 
+size_t coreDumpSize()
+{
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+    size_t addr = 0, size = 0;
+    if (esp_core_dump_image_get(&addr, &size) == ESP_OK) return size;
+#endif
+    return 0;
+}
+
+size_t coreDumpRead(size_t offset, void *buf, size_t len)
+{
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+    size_t addr = 0, size = 0;
+    if (esp_core_dump_image_get(&addr, &size) != ESP_OK || offset >= size) return 0;
+    if (len > size - offset) len = size - offset;
+    if (esp_flash_read(esp_flash_default_chip, buf, addr + offset, len) != ESP_OK) return 0;
+    return len;
+#else
+    (void)offset; (void)buf; (void)len;
+    return 0;
+#endif
+}
+
 cJSON *tasks()
 {
     cJSON *arr = cJSON_CreateArray();
