@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.48
+
+- Supernova library scan is gentler: lower task priority and a 10 ms pause after every folder, so the web server and UI are not starved during a large first scan (web was unreachable at 844/1173 folders). Not hardware tested; the scan itself may take longer.
+
 ## v0.26.47
 
 - Free-space recount: reads are retried up to 3 times, and the log says whether the fast path succeeded (`fast recount ok after N ms`) or why it fell back to FatFs (72 s was logged in v0.26.45 on a fuller card). Not hardware tested.

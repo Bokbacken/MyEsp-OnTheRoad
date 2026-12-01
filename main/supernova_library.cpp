@@ -239,7 +239,7 @@ void scanTask(void *)
                 }
             }
             s_done++;
-            if ((s_done & 7) == 0) vTaskDelay(1);
+            vTaskDelay(pdMS_TO_TICKS(10));   // Leave the SD lock and CPU to the web server and UI
         }
         xSemaphoreTake(s_mutex, portMAX_DELAY);
         if (!changed && fresh.size() != s_lib.size()) changed = true;   // Folders were removed
@@ -426,7 +426,7 @@ void start(bool force)
     xSemaphoreGive(s_mutex);
     s_done = 0;
     s_total = 0;
-    if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 2, nullptr, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
         s_scanning = false;
         ESP_LOGW(TAG, "scan task failed to start");
     }
