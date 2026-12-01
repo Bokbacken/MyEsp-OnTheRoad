@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.49
+
+- Diagnostics: the library scan logs a warning for any folder that takes over 1 s (`slow folder '...': findMedia N ms, tags N ms`) to find why a first scan of 1173 folders took ~10 s per folder. Not hardware tested.
+
 ## v0.26.48
 
 - Supernova library scan is gentler: lower task priority and a 10 ms pause after every folder, so the web server and UI are not starved during a large first scan (web was unreachable at 844/1173 folders). Not hardware tested; the scan itself may take longer.

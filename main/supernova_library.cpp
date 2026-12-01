@@ -15,6 +15,7 @@
 
 #include "board_sd.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -221,15 +222,20 @@ void scanTask(void *)
             }
             if (!done) {
                 changed = true;
+                const int64_t t0 = esp_timer_get_time();
                 Media media;
                 bool complete;
                 {
                     BoardSd::Guard guard;
                     complete = findMedia(folderPath(d.name.c_str()), media);
                 }
+                const int64_t t1 = esp_timer_get_time();
                 if (complete) {
                     SupernovaIndex::Tags tags;
                     readTags(media.lyrics, tags);
+                    if (esp_timer_get_time() - t0 > 1000000)
+                        ESP_LOGW(TAG, "slow folder '%s': findMedia %lld ms, tags %lld ms", d.name.c_str(),
+                                 (long long)((t1 - t0) / 1000), (long long)((esp_timer_get_time() - t1) / 1000));
                     std::string fa, ft;
                     const size_t sep = d.name.rfind('>');
                     SupernovaIndex::namesFromFolder(sep == std::string::npos ? d.name : d.name.substr(sep + 1), fa, ft);
