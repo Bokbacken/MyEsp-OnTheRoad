@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.53
+
+- Diagnostic build: Supernova playback logs free internal heap (`heap before start/players ready/playing/tick`, every 5 s while playing). Core dumps from v0.26.52 (decoded from `/api/diag/coredump`) show two crashes with internal memory exhausted: one in the GMF sample-rate converter when starting a song, and one as `assert` in `lock_init_generic` under `fopen` in the SD log writer after web playback. Cause of the memory use is not yet identified; no fix in this build. Not hardware tested.
+
 ## v0.26.52
 
 - Entering Supernova no longer freezes the UI: the library scan held the SD lock around the whole folder walk (all 814 folders and their sub-folders, with a `stat` on every file), so the UI and web server waited for many seconds. The walk now takes the lock per directory entry and skips `stat` for plain files. Not hardware tested.
