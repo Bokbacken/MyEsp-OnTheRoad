@@ -107,7 +107,7 @@ void recountTask(void *)
     // fast count instead and keep the FSInfo value if it never works.
     constexpr int ATTEMPTS = 6;
     bool go = false;
-    int64_t t0 = 0;
+    [[maybe_unused]] int64_t t0 = 0;
     for (int attempt = 0; attempt < ATTEMPTS && !go; ++attempt) {
         vTaskDelay(pdMS_TO_TICKS(attempt == 0 ? 20000 : 30000));
         t0 = esp_timer_get_time();
