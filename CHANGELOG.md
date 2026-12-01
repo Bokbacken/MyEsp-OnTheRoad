@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.52
+
+- Entering Supernova no longer freezes the UI: the library scan held the SD lock around the whole folder walk (all 814 folders and their sub-folders, with a `stat` on every file), so the UI and web server waited for many seconds. The walk now takes the lock per directory entry and skips `stat` for plain files. Not hardware tested.
+
 ## v0.26.51
 
 - Fixes the cause of the very slow first library scan and the unreachable web page: when the fast free-space count failed (probably contention with the scan), the fallback was FatFs' own sector-by-sector count, which holds the SD volume lock for minutes (1549 s seen) and stalls the scan, web server and SD log. The fallback is removed; the fast count is retried up to 6 times (30 s apart) and the FSInfo value is kept if it never succeeds (a warning is logged). Not hardware tested.

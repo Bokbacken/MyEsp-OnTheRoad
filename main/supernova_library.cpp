@@ -159,6 +159,31 @@ struct Dir {
     uint32_t mtime;
 };
 
+// Lists the sub-directories of a path, taking the SD lock per entry: one lock around a walk of 1100+ folders
+// blocked the UI and the web server for many seconds. False if the directory cannot be opened.
+template <class F> bool eachDir(const std::string &path, F &&fn)
+{
+    DIR *d;
+    {
+        BoardSd::Guard guard;
+        d = BoardSd::mounted() ? opendir(path.c_str()) : nullptr;
+    }
+    if (!d) return false;
+    for (;;) {
+        BoardSd::Guard guard;
+        if (!BoardSd::mounted()) return true;   // The handle went away with the card
+        dirent *e = readdir(d);
+        if (!e) {
+            closedir(d);
+            return true;
+        }
+        if (e->d_name[0] == '.' || e->d_type == DT_REG) continue;   // Files need no stat
+        const std::string name = e->d_name;
+        struct stat st {};
+        if (stat((path + "/" + name).c_str(), &st) == 0 && S_ISDIR(st.st_mode)) fn(name, (uint32_t)st.st_mtime);
+    }
+}
+
 void scanTask(void *)
 {
     bool force;
@@ -169,30 +194,21 @@ void scanTask(void *)
     std::vector<Dir> dirs;
     bool ok = false;
     {
-        BoardSd::Guard guard;
-        if (BoardSd::mounted() && BoardSd::ensureDir(ROOT)) {
-            if (DIR *d = opendir(ROOT)) {
-                ok = true;
-                while (dirent *e = readdir(d)) {
-                    if (e->d_name[0] == '.') continue;
-                    const std::string path = std::string(ROOT) + "/" + e->d_name;
-                    struct stat st {};
-                    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) {
-                        dirs.push_back({e->d_name, (uint32_t)st.st_mtime});
-                        // One level of sub-folders, named "Parent>Child"
-                        if (DIR *sd = opendir(path.c_str())) {
-                            while (dirent *se = readdir(sd)) {
-                                if (se->d_name[0] == '.') continue;
-                                const std::string sub = path + "/" + se->d_name;
-                                struct stat sst {};
-                                if (stat(sub.c_str(), &sst) == 0 && S_ISDIR(sst.st_mode))
-                                    dirs.push_back({std::string(e->d_name) + ">" + se->d_name, (uint32_t)sst.st_mtime});
-                            }
-                            closedir(sd);
-                        }
-                    }
-                }
-                closedir(d);
+        bool rootOk;
+        {
+            BoardSd::Guard guard;
+            rootOk = BoardSd::mounted() && BoardSd::ensureDir(ROOT);
+        }
+        if (rootOk) {
+            const std::string root = ROOT;
+            ok = eachDir(root, [&](const std::string &name, uint32_t mtime) { dirs.push_back({name, mtime}); });
+            // One level of sub-folders, named "Parent>Child" (walked after the root so the lock is not held across it)
+            const size_t parents = dirs.size();
+            for (size_t i = 0; ok && i < parents; ++i) {
+                const std::string name = dirs[i].name;
+                eachDir(root + "/" + name, [&](const std::string &sub, uint32_t subTime) {
+                    dirs.push_back({name + ">" + sub, subTime});
+                });
             }
         }
     }
