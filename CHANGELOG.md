@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.51
+
+- Fixes the cause of the very slow first library scan and the unreachable web page: when the fast free-space count failed (probably contention with the scan), the fallback was FatFs' own sector-by-sector count, which holds the SD volume lock for minutes (1549 s seen) and stalls the scan, web server and SD log. The fallback is removed; the fast count is retried up to 6 times (30 s apart) and the FSInfo value is kept if it never succeeds (a warning is logged). Not hardware tested.
+
 ## v0.26.50
 
 - Web handlers for Supernova (frames, audio, video, lyrics, playlists) wait at most 3 s for the SD card and then answer `503 SD card busy`, instead of blocking the whole HTTP server behind a long library scan. New `BoardSd::tryLock`/`TryGuard`.

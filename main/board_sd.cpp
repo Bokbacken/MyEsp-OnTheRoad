@@ -39,19 +39,6 @@ bool s_logMissing = true;
 uint32_t s_transfers = 0;
 bool s_recoveryPending = false;
 std::atomic<uint32_t> s_traceUntil{0};
-// FatFs trusts the FAT32 FSInfo free-cluster count read at mount; cards filled on a PC can carry a stale one.
-// Marking it unknown makes the next f_getfree (esp_vfs_fat_info) count the free clusters in the FAT.
-void invalidateFreeCount()
-{
-    if (!s_card) return;
-    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
-    if (pdrv == 0xFF) return;
-    char drv[3] = {(char)('0' + pdrv), ':', 0};
-    FATFS *fs = nullptr;
-    DWORD n = 0;
-    if (f_getfree(drv, &n, &fs) == FR_OK && fs) fs->free_clst = 0xFFFFFFFF;
-}
-
 // FatFs counts free clusters one 512-byte sector at a time (~77 s on 119 GB). Reading the FAT in large
 // multi-block chunks is far faster. Each chunk is one atomic host transaction, so it is safe next to other SD
 // access; a write during the scan can only make the count off by a few clusters. Returns false if unsupported.
@@ -115,21 +102,25 @@ std::atomic<bool> s_recountRunning{false};
 
 void recountTask(void *)
 {
-    vTaskDelay(pdMS_TO_TICKS(20000));
+    // Never fall back to FatFs' own sector-by-sector count here: it holds the volume lock for minutes
+    // (26 min seen during a library scan) and stalls the scan, the web server and the SD log. Retry the
+    // fast count instead and keep the FSInfo value if it never works.
+    constexpr int ATTEMPTS = 6;
     bool go = false;
-    const int64_t t0 = esp_timer_get_time();
-    {
+    int64_t t0 = 0;
+    for (int attempt = 0; attempt < ATTEMPTS && !go; ++attempt) {
+        vTaskDelay(pdMS_TO_TICKS(attempt == 0 ? 20000 : 30000));
+        t0 = esp_timer_get_time();
         Guard g;
-        if (s_info.mounted && s_card) {
-            const bool fast = fastCountFree();
-            ESP_LOGI(TAG, "fast recount %s after %lld ms", fast ? "ok" : "unavailable, using f_getfree",
-                     (long long)((esp_timer_get_time() - t0) / 1000));
-            if (!fast) invalidateFreeCount();
-            go = true;
-        }
+        if (!s_info.mounted || !s_card) break;
+        const bool fast = fastCountFree();
+        ESP_LOGI(TAG, "fast recount %s after %lld ms (attempt %d)", fast ? "ok" : "failed",
+                 (long long)((esp_timer_get_time() - t0) / 1000), attempt + 1);
+        go = fast;
     }
+    if (!go) ESP_LOGW(TAG, "fast recount gave up; free space may be stale until the next boot");
     uint64_t total = 0, freeB = 0;
-    if (go && esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
+    if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
         Guard g;
         if (s_info.mounted) {
             s_info.totalBytes = total;

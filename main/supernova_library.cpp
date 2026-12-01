@@ -243,6 +243,8 @@ void scanTask(void *)
                     fresh.add(d.name.c_str(), tags.artist.empty() ? fa.c_str() : tags.artist.c_str(),
                               tags.title.empty() ? ft.c_str() : tags.title.c_str(), tags.genre.c_str(),
                               tags.language.c_str(), tags.year, d.mtime);
+                } else {
+                    ESP_LOGI(TAG, "skipped '%s': no playable media", d.name.c_str());
                 }
             }
             s_done++;
