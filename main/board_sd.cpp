@@ -63,13 +63,19 @@ bool fastCountFree()
     char drv[3] = {(char)('0' + pdrv), ':', 0};
     FATFS *fs = nullptr;
     DWORD n = 0;
-    if (f_getfree(drv, &n, &fs) != FR_OK || !fs) return false;
+    if (f_getfree(drv, &n, &fs) != FR_OK || !fs) {
+        ESP_LOGW(TAG, "fast recount: f_getfree failed");
+        return false;
+    }
 #if FF_MAX_SS != FF_MIN_SS
     const WORD sectorSize = fs->ssize;
 #else
     const WORD sectorSize = FF_MIN_SS;
 #endif
-    if (fs->fs_type != FS_FAT32 || sectorSize != 512) return false;
+    if (fs->fs_type != FS_FAT32 || sectorSize != 512) {
+        ESP_LOGW(TAG, "fast recount: unsupported fs type %u sector %u", (unsigned)fs->fs_type, (unsigned)sectorSize);
+        return false;
+    }
     constexpr size_t CHUNK_SECTORS = 128;
     uint8_t *buf = (uint8_t *)heap_caps_malloc(CHUNK_SECTORS * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (!buf) return false;
@@ -82,7 +88,11 @@ bool fastCountFree()
         const uint32_t remainingEntries = entries - index;
         const uint32_t usedEntries = remainingEntries < perChunk ? remainingEntries : perChunk;
         const size_t sectors = (usedEntries + 127) / 128;
-        if (sdmmc_read_sectors(s_card, buf, (size_t)(fs->fatbase + sector), sectors) != ESP_OK) {
+        esp_err_t rerr = ESP_FAIL;
+        for (int attempt = 0; attempt < 3 && rerr != ESP_OK; ++attempt)
+            rerr = sdmmc_read_sectors(s_card, buf, (size_t)(fs->fatbase + sector), sectors);
+        if (rerr != ESP_OK) {
+            ESP_LOGW(TAG, "fast recount: read failed at FAT sector %u: %s", (unsigned)sector, esp_err_to_name(rerr));
             ok = false;
             break;
         }
@@ -111,7 +121,10 @@ void recountTask(void *)
     {
         Guard g;
         if (s_info.mounted && s_card) {
-            if (!fastCountFree()) invalidateFreeCount();
+            const bool fast = fastCountFree();
+            ESP_LOGI(TAG, "fast recount %s after %lld ms", fast ? "ok" : "unavailable, using f_getfree",
+                     (long long)((esp_timer_get_time() - t0) / 1000));
+            if (!fast) invalidateFreeCount();
             go = true;
         }
     }

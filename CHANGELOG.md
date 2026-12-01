@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.47
+
+- Free-space recount: reads are retried up to 3 times, and the log says whether the fast path succeeded (`fast recount ok after N ms`) or why it fell back to FatFs (72 s was logged in v0.26.45 on a fuller card). Not hardware tested.
+
 ## v0.26.46
 
 - Supernova library scan also finds songs one level down in sub-folders (e.g. a collection folder holding song folders). They are indexed as `Parent>Child` (`>` cannot occur in FAT names) and mapped back to `/` in `folderPath`. Folders without media are skipped. Not hardware tested.
