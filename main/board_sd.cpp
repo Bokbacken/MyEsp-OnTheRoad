@@ -428,6 +428,12 @@ void lock()
     if (s_mux) xSemaphoreTakeRecursive(s_mux, portMAX_DELAY);
 }
 
+bool tryLock(uint32_t timeoutMs)
+{
+    if (!s_mux) return true;
+    return xSemaphoreTakeRecursive(s_mux, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
+}
+
 void unlock()
 {
     if (s_mux) xSemaphoreGiveRecursive(s_mux);

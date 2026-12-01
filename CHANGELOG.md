@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.50
+
+- Web handlers for Supernova (frames, audio, video, lyrics, playlists) wait at most 3 s for the SD card and then answer `503 SD card busy`, instead of blocking the whole HTTP server behind a long library scan. New `BoardSd::tryLock`/`TryGuard`.
+- The library scan saves a checkpoint of the index every 100 newly scanned folders, so a reboot during a long first scan does not start from zero. The index is built in RAM and written to the SD card only at these checkpoints and at the end. Not hardware tested.
+
 ## v0.26.49
 
 - Diagnostics: the library scan logs a warning for any folder that takes over 1 s (`slow folder '...': findMedia N ms, tags N ms`) to find why a first scan of 1173 folders took ~10 s per folder. Not hardware tested.

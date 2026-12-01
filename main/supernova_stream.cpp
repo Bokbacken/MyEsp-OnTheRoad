@@ -44,7 +44,18 @@ struct Open {
 };
 Open s_open;
 std::mutex s_mutex;
+bool s_busy = false;              // Set by openSong when the SD card stayed locked too long
+constexpr uint32_t SD_WAIT_MS = 3000;   // Longest a handler waits for the SD card before answering "busy"
 
+esp_err_t sdBusy(httpd_req_t *r)
+{
+    return MyWeb::sendError(r, 503, "SD card busy (library scan?), try again");
+}
+
+esp_err_t openFail(httpd_req_t *r, const char *notFound)
+{
+    return s_busy ? sdBusy(r) : MyWeb::sendError(r, 404, notFound);
+}
 // Where time goes while serving the browser: SD read vs. WiFi send, per response, since boot.
 struct Stat {
     uint32_t n = 0, fail = 0;
@@ -113,6 +124,7 @@ bool readAvi(uint32_t off, void *buf, size_t n)
 // Opens (or reuses) the song; true when the folder exists and has media.
 bool openSong(const char *folder, int variant)
 {
+    s_busy = false;
     if (s_open.variant == variant && s_open.folder == folder && s_open.variant >= 0) return true;
     closeOpen();
     int found = -1;
@@ -120,7 +132,11 @@ bool openSong(const char *folder, int variant)
     if (found < 0) return false;
 
     SupernovaLibrary::Media media;
-    BoardSd::Guard guard;
+    BoardSd::TryGuard guard(SD_WAIT_MS);
+    if (!guard.held()) {
+        s_busy = true;
+        return false;
+    }
     if (!BoardSd::mounted() || !SupernovaLibrary::findMedia(SupernovaLibrary::folderPath(folder), media)) return false;
     Open next;
     next.folder = folder;
@@ -183,7 +199,7 @@ esp_err_t mediaGet(httpd_req_t *r)
     int variant;
     if (!songArgs(r, folder, sizeof(folder), variant)) return MyWeb::sendError(r, 400, "bad song");
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (!openSong(folder, variant)) return MyWeb::sendError(r, 404, "song not found");
+    if (!openSong(folder, variant)) return openFail(r, "song not found");
     const bool video = s_open.avi && !s_open.info.video.empty();
     const bool audio = !s_open.audioPath.empty() || s_open.info.audioBytes() > 0;
     std::string o = "{\"ok\":true,\"video\":";
@@ -202,8 +218,9 @@ esp_err_t mediaGet(httpd_req_t *r)
     SupernovaLibrary::Media media;
     bool plain = false;
     {
-        BoardSd::Guard guard;
-        if (BoardSd::mounted() && SupernovaLibrary::findMedia(SupernovaLibrary::folderPath(folder), media))
+        BoardSd::TryGuard guard(SD_WAIT_MS);
+        if (guard.held() && BoardSd::mounted() &&
+            SupernovaLibrary::findMedia(SupernovaLibrary::folderPath(folder), media))
             plain = !media.instrumental.empty() && !media.audio.empty();
     }
     o += plain ? "true" : "false";
@@ -229,7 +246,8 @@ esp_err_t frameGet(httpd_req_t *r)
     q.getInt("n", 0, (long)SupernovaAvi::MAX_CHUNKS, n, bad);
     if (bad) return MyWeb::sendError(r, 400, "bad frame");
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (!openSong(folder, variant) || !s_open.avi) return MyWeb::sendError(r, 404, "no video");
+    if (!openSong(folder, variant)) return openFail(r, "no video");
+    if (!s_open.avi) return MyWeb::sendError(r, 404, "no video");
     if ((size_t)n >= s_open.info.video.size()) return MyWeb::sendError(r, 404, "no such frame");
     const SupernovaAvi::Chunk c = s_open.info.video[(size_t)n];
     if (!c.size || c.size > MAX_FRAME) return MyWeb::sendError(r, 500, "bad frame");
@@ -237,7 +255,11 @@ esp_err_t frameGet(httpd_req_t *r)
     if (!buf) return MyWeb::sendError(r, 500, "out of memory");
     bool ok;
     {
-        BoardSd::Guard guard;
+        BoardSd::TryGuard guard(SD_WAIT_MS);
+        if (!guard.held()) {
+            free(buf);
+            return sdBusy(r);
+        }
         ok = readAvi(c.off, buf, c.size);
     }
     if (!ok) {
@@ -274,7 +296,7 @@ esp_err_t audioGet(httpd_req_t *r)
     int variant;
     if (!songArgs(r, folder, sizeof(folder), variant)) return MyWeb::sendError(r, 400, "bad song");
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (!openSong(folder, variant)) return MyWeb::sendError(r, 404, "song not found");
+    if (!openSong(folder, variant)) return openFail(r, "song not found");
     const bool separate = !s_open.audioPath.empty();
     const uint32_t total = separate ? s_open.audioFileSize : s_open.info.audioBytes();
     if (!total) return MyWeb::sendError(r, 404, "no audio");
@@ -296,7 +318,11 @@ esp_err_t audioGet(httpd_req_t *r)
     size_t got = 0;
     const int64_t t0 = esp_timer_get_time();
     {
-        BoardSd::Guard guard;
+        BoardSd::TryGuard guard(SD_WAIT_MS);
+        if (!guard.held()) {
+            free(buf);
+            return sdBusy(r);
+        }
         if (BoardSd::transferHealthy()) {
             if (separate) {
                 FILE *f = fopen(s_open.audioPath.c_str(), "rb");
@@ -335,7 +361,7 @@ esp_err_t videoGet(httpd_req_t *r)
     int variant;
     if (!songArgs(r, folder, sizeof(folder), variant)) return MyWeb::sendError(r, 400, "bad song");
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (!openSong(folder, variant)) return MyWeb::sendError(r, 404, "song not found");
+    if (!openSong(folder, variant)) return openFail(r, "song not found");
     const uint32_t total = s_open.mp4Size;
     if (!total) return MyWeb::sendError(r, 404, "no mp4");
 
@@ -356,7 +382,11 @@ esp_err_t videoGet(httpd_req_t *r)
     size_t got = 0;
     const int64_t t0 = esp_timer_get_time();
     {
-        BoardSd::Guard guard;
+        BoardSd::TryGuard guard(SD_WAIT_MS);
+        if (!guard.held()) {
+            free(buf);
+            return sdBusy(r);
+        }
         if (BoardSd::transferHealthy()) {
             FILE *f = fopen(s_open.mp4Path.c_str(), "rb");
             if (f) {
@@ -411,12 +441,13 @@ esp_err_t lyricsGet(httpd_req_t *r)
     std::string path;
     {
         std::lock_guard<std::mutex> lock(s_mutex);
-        if (!openSong(folder, variant)) return MyWeb::sendError(r, 404, "song not found");
+        if (!openSong(folder, variant)) return openFail(r, "song not found");
         path = s_open.lyricsPath;
     }
     std::vector<char> data;
     {
-        BoardSd::Guard guard;
+        BoardSd::TryGuard guard(SD_WAIT_MS);
+        if (!guard.held()) return sdBusy(r);
         FILE *f = BoardSd::mounted() ? fopen(path.c_str(), "rb") : nullptr;
         if (!f) return MyWeb::sendError(r, 404, "no lyrics");
         if (fseek(f, 0, SEEK_END) == 0) {

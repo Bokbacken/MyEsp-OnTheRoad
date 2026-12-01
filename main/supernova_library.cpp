@@ -120,8 +120,8 @@ bool s_plLoaded = false;
 void loadPlaylistsLocked()
 {
     if (s_plLoaded) return;
-    BoardSd::Guard guard;
-    if (!BoardSd::mounted()) return;
+    BoardSd::TryGuard guard(3000);   // Stays unloaded (and unsaveable) if a scan holds the card
+    if (!guard.held() || !BoardSd::mounted()) return;
     s_plLoaded = true;
     FILE *f = fopen(PLAYLISTS, "rb");
     if (!f) return;
@@ -140,8 +140,8 @@ void loadPlaylistsLocked()
 bool savePlaylistsLocked()
 {
     const std::string data = s_playlists.encode();
-    BoardSd::Guard guard;
-    if (!BoardSd::mounted() || !BoardSd::ensureDir(ROOT)) return false;
+    BoardSd::TryGuard guard(3000);
+    if (!guard.held() || !BoardSd::mounted() || !BoardSd::ensureDir(ROOT)) return false;
     FILE *f = fopen(PLAYLISTS_TMP, "wb");
     if (!f) return false;
     const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
@@ -206,6 +206,7 @@ void scanTask(void *)
         SupernovaIndex::Library fresh;
         bool changed = false;
         size_t reused = 0;
+        size_t sinceSave = 0;
         for (const Dir &d : dirs) {
             if (fresh.full()) break;
             bool done = false;
@@ -245,6 +246,13 @@ void scanTask(void *)
                 }
             }
             s_done++;
+            if (!done && ++sinceSave >= 100) {
+                // Checkpoint so a reboot during a long first scan keeps the folders done so far
+                sinceSave = 0;
+                std::vector<uint8_t> part;
+                fresh.encode(part);
+                saveCache(part);
+            }
             vTaskDelay(pdMS_TO_TICKS(10));   // Leave the SD lock and CPU to the web server and UI
         }
         xSemaphoreTake(s_mutex, portMAX_DELAY);

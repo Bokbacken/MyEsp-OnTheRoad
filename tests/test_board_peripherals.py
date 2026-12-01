@@ -25,7 +25,7 @@ inline const char *esp_err_to_name(int e) { return e ? "test error" : "ESP_OK"; 
 #define pdMS_TO_TICKS(v) (v)
 using TickType_t = uint32_t;
 constexpr uint32_t configTICK_RATE_HZ = 1000;
-constexpr int pdPASS=1, portMAX_DELAY=-1;
+constexpr int pdPASS=1, pdTRUE=1, portMAX_DELAY=-1;
 inline uint64_t ticks=1000000;
 inline bool stopSample=false;
 inline int delayCalls=0;
@@ -51,7 +51,7 @@ using portMUX_TYPE=int;
 #define portEXIT_CRITICAL(p) ((void)(p))
 using SemaphoreHandle_t=void *;
 inline void *xSemaphoreCreateRecursiveMutex() { return reinterpret_cast<void *>(1); }
-inline void xSemaphoreTakeRecursive(void *, int) {}
+inline int xSemaphoreTakeRecursive(void *, int) { return 1; }
 inline void xSemaphoreGiveRecursive(void *) {}
 using TaskHandle_t=void *;
 inline int64_t esp_timer_get_time() { return ticks; }
