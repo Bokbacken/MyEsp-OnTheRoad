@@ -640,7 +640,7 @@ extern const Entry LANG_EN[] = {
     {Str::SUPERNOVA_FILTER_GENRE, "Genre"},
     {Str::SUPERNOVA_FILTER_LANGUAGE, "Language"},
     {Str::SUPERNOVA_FILTER_DECADE, "Decade"},
-    {Str::SUPERNOVA_FILTER_COLLECTION, "Collection"},
+    {Str::SUPERNOVA_FILTER_COLLECTION, "Folder"},
     {Str::SUPERNOVA_SCANNING, "Reading songs %u/%u"},
     {Str::SUPERNOVA_RESCAN, "Rescan"},
     {Str::SUPERNOVA_CHOOSE_AUDIO, "Choose audio"},

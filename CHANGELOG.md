@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.63
+
+- Supernova: the new filter section is labelled **Folder** (Mapp) instead of Collection, so it can also be used to pick one specific folder. Not hardware verified.
+
 ## v0.26.62
 
 - Supernova: new **Collection** filter (Samling) in the filter sheet. Songs found in sub-folders (e.g. `SingStar '80s>Wham - ...`) are grouped by their parent folder, so one tap lists only that collection. Derived from the folder name, so no re-scan or index change is needed. Not hardware verified.

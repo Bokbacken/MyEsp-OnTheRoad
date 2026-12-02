@@ -90,7 +90,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   (`supernova_convert.ps1 <SD>:\otr\supernova <SD>:\otr\supernova -Mp4Only`). The web player prefers the `.mp4`.
   The song list is built on the device into an index (`supernova.idx`, up to 2000 songs; only new or
   changed folders are re-read) from the `#TITLE`, `#ARTIST`, `#GENRE`, `#LANGUAGE` and `#YEAR` tags, with
-  search, sort (artist/title/year), filter (collection/genre/language/decade), A–Ö jump and a Rescan button.
+  search, sort (artist/title/year), filter (folder/genre/language/decade), A–Ö jump and a Rescan button.
   When a folder has `Name.mp3` plus `Name [Kar].mp3` (instrumental), playback asks for with/without
   vocals; if the names lack `[Kar]`/`[Voc]`, the `.txt` tags `#AUDIO`/`#MP3`, `#INSTRUMENTAL` and
   `#VOCALS` are used. The player has a narrow master-volume rail at the right edge, a thin progress bar at the
