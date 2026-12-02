@@ -57,6 +57,18 @@ int main(int argc, char **argv) {
     std::filesystem::remove(dir + "/song.txt");
     Media incomplete;
     assert(!findMedia(dir, incomplete));
+
+    SupernovaIndex::Library lib;
+    lib.add("SingStar '80s>Wham - Last Christmas", "", "", "", "", 0, 1);
+    lib.add("SingStar '80s>Nena - 99", "", "", "", "", 0, 1);
+    lib.add("SingStar ABBA>ABBA - SOS", "", "", "", "", 0, 1);
+    lib.add("Plain song", "", "", "", "", 0, 1);
+    const auto collections = lib.values(SupernovaIndex::FilterKind::COLLECTION);
+    assert(collections.size() == 2 && collections[0].key == "SingStar '80s" && collections[0].count == 2);
+    SupernovaIndex::Query q;
+    q.kind = SupernovaIndex::FilterKind::COLLECTION;
+    q.value = "SingStar '80s";
+    assert(lib.view(q).size() == 2);
 }
 '''
 

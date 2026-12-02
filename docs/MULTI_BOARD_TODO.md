@@ -225,7 +225,7 @@ Separata framtida arbeten (ingår inte i uppsamlingen):
      rescan-knapp, ändringsdetektering via mapptid. Gräns 2000 låtar.
      Omslag/video-/ljudflagga sparas inte; mediafiler hittas vid start.
   2. [x] Enhets-UI: sidindelad lista (20/sida), sök (artist/titel), A–Ö,
-     sortera (artist/titel/år), filtrera (genre/språk/årtionde), artist–titel
+     sortera (artist/titel/år), filtrera (samling/genre/språk/årtionde), artist–titel
      i stället för mappnamn. Ändring av en fil på plats syns först efter
      Läs om.
   2b. [ ] Ljudvarianter `[Kar]`/`[Voc]` (v0.26.20) och `#AUDIO`/`#MP3`/
