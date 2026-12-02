@@ -222,6 +222,12 @@ inline BYTE ff_diskio_get_pdrv_card(sdmmc_card_t *) { return 0; }
 inline int f_getfree(const char *, DWORD *n, FATFS **fs) {
     static FATFS f{16}; *fs=&f; *n=100; return FR_OK;
 }
+struct FF_DIR { int unused; };
+struct FILINFO { WORD fdate; WORD ftime; unsigned char fattrib; char fname[256]; };
+constexpr unsigned char AM_DIR=0x10;
+inline int f_opendir(FF_DIR *, const char *) { return FR_OK; }
+inline int f_readdir(FF_DIR *, FILINFO *i) { i->fname[0]=0; return FR_OK; }
+inline int f_closedir(FF_DIR *) { return FR_OK; }
 '''
 
 RTC_AUTO = r'''
