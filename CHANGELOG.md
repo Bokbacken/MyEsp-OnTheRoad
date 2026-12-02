@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.55
+
+- Supernova scan: the folder listing no longer calls stat per folder (each call walked the parent directory, quadratic over 1000+ folders). It reads folder times straight from the FAT directory records, shows progress while listing (the counter used to stay at 0/0) and logs `listed N folders in X ms`. Folder times are converted like the VFS does, but if they differ on your card the first scan after this update re-reads all folders once. Not hardware verified.
+
 ## v0.26.54
 
 - Supernova: the library scan now pauses while a song or web stream is playing (it competed for SD bandwidth and internal RAM, making video stutter ~5 fps). v0.26.53 playback showed a stable internal heap (~50 KB free, min 41 KB), and its core dump crashed in closedir inside the scan task when leaving the player. Not hardware verified; the crash cause is not fully confirmed.

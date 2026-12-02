@@ -6,6 +6,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <atomic>
+#include <string>
+#include <time.h>
 
 #include "board_pins.h"
 #include "driver/gpio.h"
@@ -465,6 +467,49 @@ bool transferActive()
 {
     Guard g;
     return s_transfers != 0;
+}
+
+bool listSubdirs(const char *path, bool (*fn)(void *, const char *, uint32_t), void *ctx)
+{
+    // Read through FatFs directly: its directory records carry the time, so no per-entry stat (each stat
+    // walks the parent directory from the start, which is quadratic over 1000+ folders)
+    Transfer hold;   // Keeps the card from being remounted between batches
+    if (!hold.active || !s_card) return false;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
+    const size_t mountLen = strlen(MOUNT);
+    if (pdrv == 0xFF || strncmp(path, MOUNT, mountLen) != 0) return false;
+    std::string fat;
+    fat += (char)('0' + pdrv);
+    fat += ':';
+    fat += path + mountLen;
+    FF_DIR dir;
+    if (f_opendir(&dir, fat.c_str()) != FR_OK) return false;
+    bool more = true;
+    while (more) {
+        Guard g;
+        for (int batch = 0; batch < 64; ++batch) {
+            FILINFO info;
+            if (f_readdir(&dir, &info) != FR_OK || info.fname[0] == 0) {
+                more = false;
+                break;
+            }
+            if (!(info.fattrib & AM_DIR) || info.fname[0] == '.') continue;
+            struct tm t = {};
+            t.tm_year = (info.fdate >> 9) + 80;
+            t.tm_mon = ((info.fdate >> 5) & 15) - 1;
+            t.tm_mday = info.fdate & 31;
+            t.tm_hour = info.ftime >> 11;
+            t.tm_min = (info.ftime >> 5) & 63;
+            t.tm_sec = (info.ftime & 31) * 2;
+            t.tm_isdst = -1;
+            if (!fn(ctx, info.fname, (uint32_t)mktime(&t))) {
+                more = false;
+                break;
+            }
+        }
+    }
+    f_closedir(&dir);
+    return true;
 }
 
 void requestRecovery()

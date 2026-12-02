@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <type_traits>
 #include <vector>
 
 #include "board_sd.h"
@@ -161,38 +162,24 @@ struct Dir {
     uint32_t mtime;
 };
 
-// Lists the sub-directories of a path, taking the SD lock per entry: one lock around a walk of 1100+ folders
-// blocked the UI and the web server for many seconds. False if the directory cannot be opened.
 // Playback needs the whole SD bandwidth and little internal RAM: the scan idles while a transfer is open
 void waitWhilePlaying()
 {
     while (BoardSd::transferActive()) vTaskDelay(pdMS_TO_TICKS(250));
 }
 
+// Lists the sub-directories of a path (name and folder time). False if the directory cannot be opened.
 template <class F> bool eachDir(const std::string &path, F &&fn)
 {
-    DIR *d;
-    {
-        BoardSd::Guard guard;
-        d = BoardSd::mounted() ? opendir(path.c_str()) : nullptr;
-    }
-    if (!d) return false;
-    for (;;) {
-        waitWhilePlaying();
-        BoardSd::Guard guard;
-        if (!BoardSd::mounted()) return true;   // The handle went away with the card
-        dirent *e = readdir(d);
-        if (!e) {
-            closedir(d);
+    waitWhilePlaying();
+    return BoardSd::listSubdirs(
+        path.c_str(),
+        [](void *ctx, const char *name, uint32_t mtime) {
+            (*static_cast<std::remove_reference_t<F> *>(ctx))(std::string(name), mtime);
             return true;
-        }
-        if (e->d_name[0] == '.' || e->d_type == DT_REG) continue;   // Files need no stat
-        const std::string name = e->d_name;
-        struct stat st {};
-        if (stat((path + "/" + name).c_str(), &st) == 0 && S_ISDIR(st.st_mode)) fn(name, (uint32_t)st.st_mtime);
-    }
+        },
+        &fn);
 }
-
 void scanTask(void *)
 {
     bool force;
@@ -202,6 +189,7 @@ void scanTask(void *)
 
     std::vector<Dir> dirs;
     bool ok = false;
+    const int64_t listStart = esp_timer_get_time();
     {
         bool rootOk;
         {
@@ -210,17 +198,22 @@ void scanTask(void *)
         }
         if (rootOk) {
             const std::string root = ROOT;
-            ok = eachDir(root, [&](const std::string &name, uint32_t mtime) { dirs.push_back({name, mtime}); });
+            ok = eachDir(root, [&](const std::string &name, uint32_t mtime) {
+                dirs.push_back({name, mtime});
+                s_done = (uint32_t)dirs.size();   // Shown as progress while listing
+            });
             // One level of sub-folders, named "Parent>Child" (walked after the root so the lock is not held across it)
             const size_t parents = dirs.size();
             for (size_t i = 0; ok && i < parents; ++i) {
                 const std::string name = dirs[i].name;
                 eachDir(root + "/" + name, [&](const std::string &sub, uint32_t subTime) {
                     dirs.push_back({name + ">" + sub, subTime});
+                    s_done = (uint32_t)dirs.size();
                 });
             }
         }
     }
+    ESP_LOGI(TAG, "listed %u folders in %lld ms", (unsigned)dirs.size(), (long long)((esp_timer_get_time() - listStart) / 1000));
     s_catalogError = !ok;
     std::sort(dirs.begin(), dirs.end(), [](const Dir &a, const Dir &b) { return a.name < b.name; });
     s_done = 0;

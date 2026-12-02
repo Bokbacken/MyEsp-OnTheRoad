@@ -29,6 +29,9 @@ void requestRecovery();      // Abort transfers; remount only after the last tra
 bool beginTransfer();
 void endTransfer();
 bool transferActive();       // A playback/stream transfer is open (background scans should wait)
+// Sub-directories of a /sdcard path with their modification time, without per-entry stat; fn returns false to stop.
+// False if the directory cannot be opened.
+bool listSubdirs(const char *path, bool (*fn)(void *, const char *, uint32_t), void *ctx);
 struct Transfer {
     bool active;
     explicit Transfer(bool enabled = true) : active(enabled && beginTransfer()) {}
