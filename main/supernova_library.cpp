@@ -236,6 +236,14 @@ void scanTask(void *)
             for (size_t i = 0; ok && i < dirs.size(); ++i) {
                 const std::string name = dirs.name(i);
                 if (std::count(name.begin(), name.end(), '>') + 1 >= MAX_DEPTH) continue;
+                if (!force) {
+                    // A cached song folder with an unchanged time has no songs below it: skip the slow listing
+                    xSemaphoreTake(s_mutex, portMAX_DELAY);
+                    const int known = s_lib.find(name.c_str());
+                    const bool leaf = known >= 0 && s_lib.mtime((size_t)known) == dirs.at(i).mtime;
+                    xSemaphoreGive(s_mutex);
+                    if (leaf) continue;
+                }
                 std::string path = root + "/" + name;
                 std::replace(path.begin() + root.size(), path.end(), '>', '/');
                 const size_t before = dirs.size();

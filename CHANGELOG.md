@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.60
+
+- Supernova scan: re-scans no longer open cached song folders with an unchanged folder time to look for sub-folders, which took ~190 s for 1173 folders. A forced recount still lists everything. The v0.26.58 log shows the SingStar sub-folders were found all along (359 song folders under 16 parents). Not hardware verified.
+
 ## v0.26.59
 
 - Diagnostics page: fixes a script error from v0.26.58 (the playback-busy branch used undefined `live-dot`/`live-text` instead of `getElementById` lookups), which stopped the page from showing any values. Not hardware verified.
