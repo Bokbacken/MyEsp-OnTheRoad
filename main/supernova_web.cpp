@@ -19,6 +19,7 @@ namespace SupernovaWeb {
 namespace {
 
 constexpr long DEF_LIMIT = 100, MAX_LIMIT = 200;
+constexpr size_t MAX_VALUE = 280;   // Filter value; folder names (Parent>Child) can be long
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 using SupernovaPlaylists::Err;
 
@@ -62,10 +63,49 @@ esp_err_t songsGet(httpd_req_t *r)
     query.text = qBuf;
     query.sort = !strcmp(sortBuf, "title") ? SupernovaIndex::Sort::TITLE :
                  !strcmp(sortBuf, "year") ? SupernovaIndex::Sort::YEAR : SupernovaIndex::Sort::ARTIST;
+    char kindBuf[12] = "", valBuf[MAX_VALUE] = "", facets[4] = "";
+    q.get("kind", kindBuf, sizeof(kindBuf));
+    q.get("value", valBuf, sizeof(valBuf));
+    q.get("facets", facets, sizeof(facets));
+    using FK = SupernovaIndex::FilterKind;
+    query.kind = !strcmp(kindBuf, "genre") ? FK::GENRE : !strcmp(kindBuf, "language") ? FK::LANGUAGE :
+                 !strcmp(kindBuf, "decade") ? FK::DECADE : !strcmp(kindBuf, "folder") ? FK::COLLECTION : FK::NONE;
+    query.value = valBuf;
     ensureLibrary();
 
     std::string o;
     o.reserve(8192);
+    if (facets[0]) {
+        // Filter choices for the "Sing in the browser" dropdown: kind -> [{name,key,count}]
+        o += "{\"ok\":true,\"facets\":{";
+        const struct { const char *name; FK kind; } kinds[] = {{"folder", FK::COLLECTION}, {"genre", FK::GENRE},
+                                                              {"language", FK::LANGUAGE}, {"decade", FK::DECADE}};
+        SupernovaLibrary::withLibrary([&](const SupernovaIndex::Library &lib) {
+            bool firstKind = true;
+            for (const auto &k : kinds) {
+                if (!firstKind) o += ',';
+                firstKind = false;
+                o += '"';
+                o += k.name;
+                o += "\":[";
+                bool first = true;
+                for (const SupernovaIndex::Value &v : lib.values(k.kind)) {
+                    if (!first) o += ',';
+                    first = false;
+                    o += "{\"name\":";
+                    WebUtil::appendStr(o, v.name.c_str());
+                    o += ",\"key\":";
+                    WebUtil::appendStr(o, v.key.c_str());
+                    o += ",\"count\":";
+                    WebUtil::appendNum(o, v.count);
+                    o += '}';
+                }
+                o += ']';
+            }
+        });
+        o += "}}";
+        return WebUtil::sendJsonText(r, o);
+    }
     o += "{\"ok\":true,\"scanning\":";
     o += SupernovaLibrary::scanning() ? "true" : "false";
     SupernovaLibrary::withLibrary([&](const SupernovaIndex::Library &lib) {

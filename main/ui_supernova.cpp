@@ -1024,8 +1024,7 @@ void openSheet()
     const Section sections[] = {{SupernovaIndex::FilterKind::COLLECTION, Str::SUPERNOVA_FILTER_COLLECTION},
                                 {SupernovaIndex::FilterKind::GENRE, Str::SUPERNOVA_FILTER_GENRE},
                                 {SupernovaIndex::FilterKind::LANGUAGE, Str::SUPERNOVA_FILTER_LANGUAGE},
-                                {SupernovaIndex::FilterKind::DECADE, Str::SUPERNOVA_FILTER_DECADE},
-                                {SupernovaIndex::FilterKind::COLLECTION, Str::SUPERNOVA_FILTER_COLLECTION}};
+                                {SupernovaIndex::FilterKind::DECADE, Str::SUPERNOVA_FILTER_DECADE}};
     SupernovaLibrary::withLibrary([&](const SupernovaIndex::Library &lib) {
         for (const Section &s : sections) {
             const auto values = lib.values(s.kind);

@@ -21,6 +21,8 @@
 #screen, #vid { display: block; width: 100%; max-height: 60vh; aspect-ratio: auto; background: #000; margin: 0 auto; }
 #screen, #vid { object-fit: contain; }
 #stage:fullscreen #screen, #stage:fullscreen #vid { max-height: 70vh; height: 70vh; }
+#stage.party #lyrics { display: none; }
+#stage.party:fullscreen #screen, #stage.party:fullscreen #vid { max-height: 100vh; height: 100vh; }
 #lyrics { padding: .6rem .8rem 1rem; text-align: center; min-height: 6.5em; }
 #cur { font-size: clamp(1.3rem, 4vw, 2.2rem); font-weight: bold; line-height: 1.25; }
 #cur .sung { color: #ffc400; }
@@ -71,6 +73,7 @@ ul.list li .tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   <div class="actions">
     <select id="src"><option value="random" data-t="srcRandom"></option></select>
     <label><input id="shuffle" type="checkbox"> <span data-t="shuffle"></span></label>
+    <label><input id="party" type="checkbox"> <span data-t="party"></span></label>
     <button id="start" onclick="startQueue()" data-t="start"></button>
   </div>
   <p class="hint" data-t="autoHint"></p>
@@ -90,8 +93,9 @@ const T = {
     buffering: 'Buffrar video…', noVideo: 'Den här sången har ingen video som webbläsaren kan visa (den måste vara en AVI gjord med konverteringsskriptet). Ljud och text fungerar ändå.',
     hint: 'Tryck på play i spelaren. Videon hämtas bild för bild från enheten, så den kan hacka om flera tittar samtidigt. Ljudet och texten är alltid i takt.',
     noAudio: 'Sången har inget ljud.', noLyrics: 'Texten kunde inte läsas.',
-    auto: 'Spela automatiskt', srcRandom: 'Alla sånger (slumpvis)', shuffle: 'Blanda ordningen', start: 'Starta',
-    autoHint: 'Välj en spellista eller slumpa bland alla sånger. Nästa sång startar av sig själv, och knapparna i bilden fungerar även i helskärm.',
+    grpLists: 'Spellistor', k_folder: 'Mapp', k_genre: 'Genre', k_language: 'Språk', k_decade: 'Årtionde',
+    party: 'Partyläge (helskärm, utan text)', auto: 'Spela automatiskt', srcRandom: 'Alla sånger (slumpvis)', shuffle: 'Blanda ordningen', start: 'Starta',
+    autoHint: 'Välj en spellista, ett filter (mapp, genre, språk, årtionde) eller slumpa bland alla sånger. Nästa sång startar av sig själv, och knapparna i bilden fungerar även i helskärm.',
     pause: 'Paus', resume: 'Fortsätt', stop: 'Stopp', next: 'Nästa sång', listEnd: 'Spellistan är slut.',
     emptyList: 'Spellistan har inga sånger som finns kvar.', playBlocked: 'Tryck på play för att starta.' },
   en: { title: 'Sing in the browser', lists: 'Playlists', pick: 'Pick a song', search: 'Search artist or title', more: 'Show more',
@@ -100,8 +104,9 @@ const T = {
     buffering: 'Buffering video…', noVideo: 'This song has no video the browser can show (it must be an AVI made by the convert script). Audio and lyrics still work.',
     hint: 'Press play in the player. The video is fetched frame by frame from the device, so it may stutter when several people watch. Audio and lyrics always stay in step.',
     noAudio: 'The song has no audio.', noLyrics: 'The lyrics could not be read.',
-    auto: 'Play automatically', srcRandom: 'All songs (random)', shuffle: 'Shuffle the order', start: 'Start',
-    autoHint: 'Pick a playlist or shuffle all songs. The next song starts by itself, and the buttons on the picture also work in full screen.',
+    grpLists: 'Playlists', k_folder: 'Folder', k_genre: 'Genre', k_language: 'Language', k_decade: 'Decade',
+    party: 'Party mode (full screen, no lyrics)', auto: 'Play automatically', srcRandom: 'All songs (random)', shuffle: 'Shuffle the order', start: 'Start',
+    autoHint: 'Pick a playlist, a filter (folder, genre, language, decade) or shuffle all songs. The next song starts by itself, and the buttons on the picture also work in full screen.',
     pause: 'Pause', resume: 'Resume', stop: 'Stop', next: 'Next song', listEnd: 'The playlist has ended.',
     emptyList: 'The playlist has no songs left on the card.', playBlocked: 'Press play to start.' }
 };
@@ -118,6 +123,7 @@ function setLang(l, save) {
   $('b-stop').title = t('stop'); $('b-next').title = t('next'); updatePauseBtn();
   $('l-sv').classList.toggle('on', l === 'sv'); $('l-en').classList.toggle('on', l === 'en');
   if (save) try { localStorage.setItem('otr_lang', l); } catch (e) {}
+  document.querySelectorAll('#src optgroup').forEach(g => { g.label = t(g.dataset.g); });
   renderSongs();
 }
 async function request(url) {
@@ -147,7 +153,7 @@ function renderSongs() {
   const ul = $('songs'); ul.textContent = '';
   songs.forEach(s => {
     const li = el('li'), b = el('button', '', '▶ ' + t('sing'));
-    b.onclick = () => { queue = { mode: 'single', items: [], idx: 0, recent: [] }; openSong(s, false); };
+    b.onclick = () => { $('stage').classList.remove('party'); queue = { mode: 'single', items: [], idx: 0, recent: [] }; openSong(s, false); };
     li.append(el('span', 'tx', nameOf(s)), b); ul.appendChild(li);
   });
   $('more').hidden = songs.length >= count;
@@ -267,12 +273,27 @@ async function nextSong() {
 }
 async function startQueue(src, shuf) {
   $('notice').textContent = '';
+  const party = $('party').checked;
+  $('stage').classList.toggle('party', party);
+  if (party) { $('player').hidden = false; if (!document.fullscreenElement) fullscreen(); }
   const v = src === undefined ? $('src').value : String(src);
   if (shuf === undefined) shuf = $('shuffle').checked;
   try {
     if (v === 'random') {
       queue = { mode: 'random', items: [], idx: 0, recent: [] };
       await openSong(await randomSong(), true);
+    } else if (v.startsWith('f|')) {
+      const [, kind, ...rest] = v.split('|'), value = rest.join('|');
+      const items = [];
+      for (let off = 0; ; off += 200) {
+        const j = await request('/api/supernova/songs?kind=' + kind + '&value=' + encodeURIComponent(value) + '&limit=200&offset=' + off);
+        j.songs.forEach(s => items.push(s));
+        if (off + j.songs.length >= j.count || !j.songs.length) break;
+      }
+      if (!items.length) { $('notice').textContent = t('emptyList'); return; }
+      if (shuf) shuffled(items);
+      queue = { mode: 'list', items, idx: 0, recent: [] };
+      await openSong(items[0], true);
     } else {
       const items = [];
       for (let off = 0; ; off += 200) {
@@ -290,9 +311,25 @@ async function startQueue(src, shuf) {
   } catch (e) { fail(e); }
 }
 async function loadPlaylists() {
+  const src = $('src');
   try {
-    (await request('/api/supernova/playlists')).playlists.forEach(p => {
-      const o = el('option', '', p.name + ' (' + p.count + ')'); o.value = p.id; $('src').appendChild(o);
+    const lists = (await request('/api/supernova/playlists')).playlists;
+    if (lists.length) {
+      const g = document.createElement('optgroup'); g.label = t('grpLists'); g.dataset.g = 'grpLists';
+      lists.forEach(p => { const o = el('option', '', p.name + ' (' + p.count + ')'); o.value = p.id; g.appendChild(o); });
+      src.appendChild(g);
+    }
+  } catch (e) {}
+  try {
+    const f = (await request('/api/supernova/songs?facets=1')).facets;
+    ['folder', 'genre', 'language', 'decade'].forEach(k => {
+      if (!f[k] || !f[k].length) return;
+      const g = document.createElement('optgroup'); g.label = t('k_' + k); g.dataset.g = 'k_' + k;
+      f[k].forEach(v => {
+        const o = el('option', '', (k === 'folder' ? v.name.replace(/>/g, ' / ') : k === 'decade' ? v.name : v.name) + ' (' + v.count + ')');
+        o.value = 'f|' + k + '|' + v.key; g.appendChild(o);
+      });
+      src.appendChild(g);
     });
   } catch (e) {}
 }

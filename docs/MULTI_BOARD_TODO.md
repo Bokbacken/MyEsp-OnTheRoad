@@ -177,6 +177,10 @@ Separata framtida arbeten (ingår inte i uppsamlingen):
   enheten ca varje sekund (`POST /api/supernova/web/state`) och hämtar köade
   kommandon i samma anrop. Webbsidan måste vara öppen och ha klickats en gång
   (webbläsarens regler för automatisk uppspelning). Ej hårdvarutestat.
+  v0.26.65: källistan i /supernova/play har även filter (mapp/genre/språk/
+  årtionde) och ett partyläge (helskärm utan text, med sång); spellisthanteraren
+  /supernova var sönder (syntaxfel) och är lagad. Kvar att testa på enheten:
+  skapa/byta namn/radera/ordna spellistor i webben och att de syns på enheten.
 - [ ] USB-C-hörlurar/-högtalare på P4 (v0.26.30, första test): USB-host + UAC
   1.0-drivrutin (`board_usb_audio`) tar mixerns utdata (mono 22,05 kHz,
   uppsamplad till 44,1/48 kHz stereo) och tystar interna högtalaren medan ett

@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.65
+
+- Supernova web: the playlist manager (/supernova) works again; a damaged line in the playlist rendering was a syntax error that stopped the whole page script (introduced with Sing in the browser).
+- Sing in the browser (/supernova/play): the source dropdown now also lists filters (folder, genre, language, decade) next to the playlists and all songs, like Filter on the device. New **Party mode**: full screen without lyrics text, playing with vocals (not instrumental). The songs API accepts `kind`/`value` and `facets=1`.
+- Supernova device: the filter sheet listed the Folder section twice; fixed. Not hardware verified.
+
 ## v0.26.64
 
 - Supernova: going back to the song list after playing a song no longer starts a new library scan (once per boot; the Rescan button still forces one). Folders without playable media (e.g. the SingStar parent folders) are remembered per boot with their folder time, so they are not re-read, and they no longer make every scan report a change and rewrite the cache. Not hardware verified.
