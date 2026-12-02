@@ -286,16 +286,13 @@ void scanTask(void *)
                 bool complete = false;
                 SupernovaIndex::Tags tags;
                 int64_t t1 = 0;
-                {
-                    // A transfer is refused while the card is unmounted or recovering; wait for it, else give up
+                bool read = false;
+                // A transfer is refused while the card is unmounted or recovering; wait for it, else give up
+                for (int wait = 0; !read && wait <= 60; ++wait) {
                     BoardSd::Transfer hold;
-                    for (int wait = 0; !hold.active && wait < 60; ++wait) {
-                        vTaskDelay(pdMS_TO_TICKS(1000));
-                        hold = BoardSd::Transfer();
-                    }
                     if (!hold.active) {
-                        aborted = true;
-                        break;
+                        vTaskDelay(pdMS_TO_TICKS(1000));
+                        continue;
                     }
                     {
                         BoardSd::Guard guard;
@@ -303,6 +300,11 @@ void scanTask(void *)
                     }
                     t1 = esp_timer_get_time();
                     if (complete) readTags(media.lyrics, tags);
+                    read = true;
+                }
+                if (!read) {
+                    aborted = true;
+                    break;
                 }
                 if (complete) {
                     if (esp_timer_get_time() - t0 > 1000000)
