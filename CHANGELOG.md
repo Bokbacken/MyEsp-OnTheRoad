@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.59
+
+- Diagnostics page: fixes a script error from v0.26.58 (the playback-busy branch used undefined `live-dot`/`live-text` instead of `getElementById` lookups), which stopped the page from showing any values. Not hardware verified.
+
 ## v0.26.58
 
 - Supernova scan: crash fix. The v0.26.56 core dump shows scanTask -> findMedia -> vfs_fat_open crashing after the SD card was unmounted and remounted during recovery. The scan now takes an SD transfer around each folder read (refused while the card is unmounted or recovering), waits up to 60 s for recovery and otherwise aborts without replacing the library. Not hardware verified.

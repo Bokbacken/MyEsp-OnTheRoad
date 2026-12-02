@@ -133,8 +133,8 @@ async function refresh() {
     const i = await (await fetch('/api/info?diag=1', {cache: 'no-store'})).json();
     playbackBusy = !!i.busy;
     if (playbackBusy) {
-      live-dot.className = 'dot ok';
-      live-text.textContent = 'uppspelning pågår · bara loggen uppdateras';
+      $('live-dot').className = 'dot ok';
+      $('live-text').textContent = 'uppspelning pågår · bara loggen uppdateras';
       return;
     }
     rows('power', [
