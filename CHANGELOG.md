@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.67
+
+- Sing in the browser: the source list now starts with **All songs**, and a sort selector (Artist, Title, Year, Random) replaces the Shuffle checkbox, as on the device. Start plays the shown selection in that order; Random shuffles it. Playlists keep their own order unless Random is chosen. Not hardware verified.
+
 ## v0.26.66
 
 - Sing in the browser: the source dropdown now also controls **Pick a song**: choosing a playlist, folder, genre, language or decade lists exactly those songs (search works within them), and Start plays that selection. Not hardware verified.
