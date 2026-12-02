@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <type_traits>
 #include <vector>
@@ -34,6 +35,8 @@ constexpr size_t MAX_IDX_BYTES = 2 * 1024 * 1024;
 SemaphoreHandle_t s_mutex = nullptr;
 SupernovaIndex::Library s_lib;
 std::atomic<uint32_t> s_gen{0};
+std::atomic<bool> s_scannedOnce{false};   // A full scan finished since boot; entering Supernova again does not repeat it
+std::map<std::string, uint32_t> s_noMedia;   // Folders without playable media and their time, so rescans skip them
 std::atomic<bool> s_scanning{false};
 std::atomic<bool> s_rescan{false};
 std::atomic<bool> s_catalogError{false};
@@ -279,7 +282,10 @@ void scanTask(void *)
             if (!force) {
                 xSemaphoreTake(s_mutex, portMAX_DELAY);
                 const int i = s_lib.find(d.name.c_str());
-                if (i >= 0 && s_lib.mtime((size_t)i) == d.mtime) {
+                const auto skip = s_noMedia.find(d.name);
+                if (skip != s_noMedia.end() && skip->second == (uint32_t)d.mtime) {
+                    done = true;
+                } else if (i >= 0 && s_lib.mtime((size_t)i) == d.mtime) {
                     fresh.add(s_lib.folder((size_t)i), s_lib.artist((size_t)i), s_lib.title((size_t)i),
                               s_lib.genre((size_t)i), s_lib.language((size_t)i), s_lib.year((size_t)i), d.mtime);
                     done = true;
@@ -288,7 +294,6 @@ void scanTask(void *)
                 xSemaphoreGive(s_mutex);
             }
             if (!done) {
-                changed = true;
                 const int64_t t0 = esp_timer_get_time();
                 Media media;
                 bool complete = false;
@@ -315,6 +320,7 @@ void scanTask(void *)
                     break;
                 }
                 if (complete) {
+                    changed = true;
                     if (esp_timer_get_time() - t0 > 1000000)
                         ESP_LOGW(TAG, "slow folder '%s': findMedia %lld ms, tags %lld ms", d.name.c_str(),
                                  (long long)((t1 - t0) / 1000), (long long)((esp_timer_get_time() - t1) / 1000));
@@ -326,6 +332,9 @@ void scanTask(void *)
                               tags.language.c_str(), tags.year, d.mtime);
                 } else {
                     ESP_LOGI(TAG, "skipped '%s': no playable media", d.name.c_str());
+                    xSemaphoreTake(s_mutex, portMAX_DELAY);
+                    s_noMedia[d.name] = (uint32_t)d.mtime;
+                    xSemaphoreGive(s_mutex);
                 }
             }
             s_done++;
@@ -345,6 +354,7 @@ void scanTask(void *)
         if (!changed && fresh.size() != s_lib.size()) changed = true;   // Folders were removed
         const bool replace = !aborted && (changed || s_gen.load() == 0);
         if (aborted) ESP_LOGW(TAG, "scan aborted: SD card not available");
+        else s_scannedOnce = true;
         if (replace) {
             s_lib = std::move(fresh);
             s_gen++;
@@ -531,6 +541,7 @@ void start(bool force)
             xSemaphoreGive(s_mutex);
         }
     }
+    if (!force && s_scannedOnce.load()) return;
     bool expected = false;
     if (!s_scanning.compare_exchange_strong(expected, true)) {
         if (force) s_rescan = true;   // Run again with force once the current scan ends
@@ -538,6 +549,7 @@ void start(bool force)
     }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_force = force;
+    if (force) s_noMedia.clear();
     xSemaphoreGive(s_mutex);
     s_done = 0;
     s_total = 0;

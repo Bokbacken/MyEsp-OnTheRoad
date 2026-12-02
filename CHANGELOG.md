@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.64
+
+- Supernova: going back to the song list after playing a song no longer starts a new library scan (once per boot; the Rescan button still forces one). Folders without playable media (e.g. the SingStar parent folders) are remembered per boot with their folder time, so they are not re-read, and they no longer make every scan report a change and rewrite the cache. Not hardware verified.
+
 ## v0.26.63
 
 - Supernova: the new filter section is labelled **Folder** (Mapp) instead of Collection, so it can also be used to pick one specific folder. Not hardware verified.
