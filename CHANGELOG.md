@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.61
+
+- SD fast free-space recount: if the 64 KB internal DMA buffer cannot be allocated (seen on a v0.26.60 boot: 'failed after 0 ms' three times), it now retries with smaller chunks and logs the largest free DMA block. Not hardware verified.
+
 ## v0.26.60
 
 - Supernova scan: re-scans no longer open cached song folders with an unchanged folder time to look for sub-folders, which took ~190 s for 1173 folders. A forced recount still lists everything. The v0.26.58 log shows the SingStar sub-folders were found all along (359 song folders under 16 parents). Not hardware verified.

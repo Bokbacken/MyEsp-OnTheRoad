@@ -65,9 +65,16 @@ bool fastCountFree()
         ESP_LOGW(TAG, "fast recount: unsupported fs type %u sector %u", (unsigned)fs->fs_type, (unsigned)sectorSize);
         return false;
     }
-    constexpr size_t CHUNK_SECTORS = 128;
-    uint8_t *buf = (uint8_t *)heap_caps_malloc(CHUNK_SECTORS * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    if (!buf) return false;
+    // Internal DMA RAM can be fragmented after boot: fall back to smaller chunks instead of giving up.
+    size_t CHUNK_SECTORS = 128;
+    uint8_t *buf = nullptr;
+    for (; CHUNK_SECTORS >= 8 && !buf; CHUNK_SECTORS /= 2)
+        buf = (uint8_t *)heap_caps_malloc(CHUNK_SECTORS * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!buf) {
+        ESP_LOGW(TAG, "fast recount: no DMA buffer (largest %u B)", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        return false;
+    }
+    CHUNK_SECTORS *= 2;
     const uint32_t entries = fs->n_fatent;
     uint32_t freeCount = 0;
     uint32_t index = 0;
