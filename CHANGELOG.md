@@ -10,6 +10,7 @@ a published GitHub Release.
 
 ## v0.26.56
 
+- Supernova (P4): Wi-Fi is no longer stopped during playback. In the v0.26.53 log the radio was restarted when playback ended, but every ESP-Hosted RPC then failed (`tx_bytes failed`, scan hung, settings scan crashed) until reboot. Whether the earlier stutter returns is unconfirmed; `kSuspendWifi` in `supernova_player.cpp` re-enables the old behaviour. Not hardware verified.
 - Supernova scan: sub-folders are now searched three levels deep (`Parent>Child>Song`), so collections such as SingStar with one folder per song are found. Not hardware verified.
 - Supernova scan: the folder list is kept in one PSRAM pool instead of ~1200 small `std::string` entries, which all landed in internal RAM. In the v0.26.53 log the internal heap fell to ~36 KB during a scan, followed by SD DMA allocation failures (`allocate_dma_buf: not enough mem`), Wi-Fi RPC timeouts, `scan task failed to start` and a hung UI. Not hardware verified.
 

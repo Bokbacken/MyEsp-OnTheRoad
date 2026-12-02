@@ -157,6 +157,7 @@ esp_player_handle_t s_videoPlayer = nullptr;
 bool s_defaultsRegistered = false;
 bool s_sdTransfer = false;
 // Test hypothesis: C6 SDIO radio traffic shares the SDMMC host with the card and stalls playback.
+constexpr bool kSuspendWifi = false;
 bool s_wifiSuspendedByUs = false;
 bool s_paused = false;
 bool s_started = false;
@@ -612,7 +613,9 @@ bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32
         return false;
     }
     s_sdTransfer = true;
-    if (!MyWifi::suspended()) {
+    // Stopping and restarting the radio left the ESP-Hosted link to the C6 dead afterwards (RPC tx_bytes failures,
+    // no Wi-Fi until reboot), so it stays up; the scan and the SD transfer rules do the freeing instead.
+    if (kSuspendWifi && !MyWifi::suspended()) {
         MyWifi::setSuspended(true);
         s_wifiSuspendedByUs = true;
     }
