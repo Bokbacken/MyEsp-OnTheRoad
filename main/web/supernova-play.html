@@ -136,9 +136,31 @@ async function request(url) {
 }
 const fail = e => { $('notice').textContent = e.message || t('neterr'); };
 const nameOf = s => (s.artist ? s.artist + ' – ' : '') + s.title;
+let plItems = null, plId = '';
 async function loadSongs(append) {
-  const my = ++seq;
-  const url = '/api/supernova/songs?q=' + encodeURIComponent($('q').value.trim()) + '&offset=' + (append ? songs.length : 0) + '&limit=100';
+  const my = ++seq, src = $('src').value;
+  if (/^\d+$/.test(src)) {
+    try {
+      if (plId !== src || !plItems) {
+        const items = [];
+        for (let off = 0; ; off += 200) {
+          const p = (await request('/api/supernova/playlists?id=' + src + '&limit=200&offset=' + off)).playlists[0];
+          if (!p) break;
+          p.songs.forEach(s => { if (!s.missing) items.push(s); });
+          if (!p.songs.length || off + p.songs.length >= p.count) break;
+        }
+        if (my !== seq) return;
+        plItems = items; plId = src;
+      }
+      const w = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      songs = plItems.filter(s => w.every(x => nameOf(s).toLowerCase().includes(x))); total = count = songs.length;
+      renderSongs(); $('status').textContent = songs.length ? t('shown', songs.length, count) : t('empty');
+    } catch (e) { if (my === seq) fail(e); }
+    return;
+  }
+  const flt = src.startsWith('f|') ? src.split('|') : null;
+  const url = '/api/supernova/songs?q=' + encodeURIComponent($('q').value.trim()) +
+    (flt ? '&kind=' + flt[1] + '&value=' + encodeURIComponent(flt.slice(2).join('|')) : '') + '&offset=' + (append ? songs.length : 0) + '&limit=100';
   try {
     const j = await request(url);
     if (my !== seq) return;
@@ -476,6 +498,7 @@ function loop() {
 function startLoop() { stopLoop(); lastKey = ''; raf = requestAnimationFrame(loop); }
 function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
 function fullscreen() { const s = $('stage'); if (document.fullscreenElement) document.exitFullscreen(); else if (s.requestFullscreen) s.requestFullscreen(); }
+$('src').addEventListener('change', () => { plItems = null; loadSongs(false); });
 $('search-form').onsubmit = e => { e.preventDefault(); loadSongs(false); };
 $('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => loadSongs(false), 350); });
 let saved = null; try { saved = localStorage.getItem('otr_lang'); } catch (e) {}

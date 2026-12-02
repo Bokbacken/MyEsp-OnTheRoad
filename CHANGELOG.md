@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.66
+
+- Sing in the browser: the source dropdown now also controls **Pick a song**: choosing a playlist, folder, genre, language or decade lists exactly those songs (search works within them), and Start plays that selection. Not hardware verified.
+
 ## v0.26.65
 
 - Supernova web: the playlist manager (/supernova) works again; a damaged line in the playlist rendering was a syntax error that stopped the whole page script (introduced with Sing in the browser).
