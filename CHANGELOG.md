@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.57
+
+- Supernova scan diagnostics: logs `cannot open '<path>'` when a sub-folder listing fails and the sub-folder count of every `SingStar*` folder. In the v0.26.56 log the scan found 1173 folders (16 SingStar parents skipped, 1157 songs) and no SingStar song folders, so the cause is still unknown. Not hardware verified.
+
 ## v0.26.56
 
 - Supernova (P4): Wi-Fi is no longer stopped during playback. In the v0.26.53 log the radio was restarted when playback ended, but every ESP-Hosted RPC then failed (`tx_bytes failed`, scan hung, settings scan crashed) until reboot. Whether the earlier stutter returns is unconfirmed; `kSuspendWifi` in `supernova_player.cpp` re-enables the old behaviour. Not hardware verified.

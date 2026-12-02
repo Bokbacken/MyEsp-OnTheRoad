@@ -238,10 +238,14 @@ void scanTask(void *)
                 if (std::count(name.begin(), name.end(), '>') + 1 >= MAX_DEPTH) continue;
                 std::string path = root + "/" + name;
                 std::replace(path.begin() + root.size(), path.end(), '>', '/');
-                eachDir(path, [&](const std::string &sub, uint32_t subTime) {
+                const size_t before = dirs.size();
+                const bool opened = eachDir(path, [&](const std::string &sub, uint32_t subTime) {
                     dirs.add((name + ">" + sub).c_str(), subTime);
                     s_done = (uint32_t)dirs.size();
                 });
+                if (!opened) ESP_LOGW(TAG, "cannot open '%s'", path.c_str());
+                else if (name.compare(0, 8, "SingStar") == 0)
+                    ESP_LOGI(TAG, "'%s': %u sub-folders", name.c_str(), (unsigned)(dirs.size() - before));
             }
         }
     }
