@@ -34,6 +34,7 @@ SemaphoreHandle_t s_mutex = nullptr;
 SupernovaIndex::Library s_lib;
 std::atomic<uint32_t> s_gen{0};
 std::atomic<bool> s_scanning{false};
+std::atomic<bool> s_rescan{false};
 std::atomic<bool> s_catalogError{false};
 std::atomic<uint32_t> s_done{0}, s_total{0};
 bool s_loaded = false;
@@ -306,6 +307,17 @@ void scanTask(void *)
         s_gen++;
         xSemaphoreGive(s_mutex);
     }
+    if (s_rescan.exchange(false)) {
+        xSemaphoreTake(s_mutex, portMAX_DELAY);
+        s_force = true;
+        xSemaphoreGive(s_mutex);
+        s_done = 0;
+        s_total = 0;
+        if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 1, nullptr, 0) == pdPASS) {
+            vTaskDelete(nullptr);
+            return;
+        }
+    }
     s_scanning = false;
     vTaskDelete(nullptr);
 }
@@ -464,7 +476,10 @@ void start(bool force)
         }
     }
     bool expected = false;
-    if (!s_scanning.compare_exchange_strong(expected, true)) return;
+    if (!s_scanning.compare_exchange_strong(expected, true)) {
+        if (force) s_rescan = true;   // Run again with force once the current scan ends
+        return;
+    }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_force = force;
     xSemaphoreGive(s_mutex);

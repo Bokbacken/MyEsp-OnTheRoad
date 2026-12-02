@@ -11,6 +11,7 @@ a published GitHub Release.
 ## v0.26.54
 
 - Supernova: the library scan now pauses while a song or web stream is playing (it competed for SD bandwidth and internal RAM, making video stutter ~5 fps). v0.26.53 playback showed a stable internal heap (~50 KB free, min 41 KB), and its core dump crashed in closedir inside the scan task when leaving the player. Not hardware verified; the crash cause is not fully confirmed.
+- Supernova: pressing Recount while a scan was already running did nothing; it is now queued and runs as a full rescan when the current scan ends.
 
 ## v0.26.53
 
