@@ -162,6 +162,34 @@ struct Dir {
     uint32_t mtime;
 };
 
+// Folder names live in one PSRAM pool: 1100+ std::string entries are small allocations that all land in
+// internal RAM and starved Wi-Fi, SD DMA and task creation during a scan.
+class DirList {
+public:
+    void add(const char *name, uint32_t mtime)
+    {
+        m_items.push_back({(uint32_t)m_pool.size(), mtime});
+        m_pool.insert(m_pool.end(), name, name + strlen(name) + 1);
+    }
+    size_t size() const { return m_items.size(); }
+    const char *name(size_t i) const { return m_pool.data() + m_items[i].off; }
+    Dir at(size_t i) const { return {name(i), m_items[i].mtime}; }
+    void sort()
+    {
+        const char *base = m_pool.data();
+        std::sort(m_items.begin(), m_items.end(),
+                  [base](const Item &a, const Item &b) { return strcmp(base + a.off, base + b.off) < 0; });
+    }
+
+private:
+    struct Item {
+        uint32_t off;
+        uint32_t mtime;
+    };
+    KaraIndex::PsVector<char> m_pool;
+    KaraIndex::PsVector<Item> m_items;
+};
+
 // Playback needs the whole SD bandwidth and little internal RAM: the scan idles while a transfer is open
 void waitWhilePlaying()
 {
@@ -187,7 +215,7 @@ void scanTask(void *)
     force = s_force;
     xSemaphoreGive(s_mutex);
 
-    std::vector<Dir> dirs;
+    DirList dirs;
     bool ok = false;
     const int64_t listStart = esp_timer_get_time();
     {
@@ -199,23 +227,24 @@ void scanTask(void *)
         if (rootOk) {
             const std::string root = ROOT;
             ok = eachDir(root, [&](const std::string &name, uint32_t mtime) {
-                dirs.push_back({name, mtime});
+                dirs.add(name.c_str(), mtime);
                 s_done = (uint32_t)dirs.size();   // Shown as progress while listing
             });
             // One level of sub-folders, named "Parent>Child" (walked after the root so the lock is not held across it)
             const size_t parents = dirs.size();
             for (size_t i = 0; ok && i < parents; ++i) {
-                const std::string name = dirs[i].name;
+                const std::string name = dirs.name(i);
                 eachDir(root + "/" + name, [&](const std::string &sub, uint32_t subTime) {
-                    dirs.push_back({name + ">" + sub, subTime});
+                    dirs.add((name + ">" + sub).c_str(), subTime);
                     s_done = (uint32_t)dirs.size();
                 });
             }
         }
     }
-    ESP_LOGI(TAG, "listed %u folders in %lld ms", (unsigned)dirs.size(), (long long)((esp_timer_get_time() - listStart) / 1000));
+    ESP_LOGI(TAG, "listed %u folders in %lld ms, internal heap %u B free", (unsigned)dirs.size(),
+             (long long)((esp_timer_get_time() - listStart) / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     s_catalogError = !ok;
-    std::sort(dirs.begin(), dirs.end(), [](const Dir &a, const Dir &b) { return a.name < b.name; });
+    dirs.sort();
     s_done = 0;
     s_total = (uint32_t)dirs.size();
 
@@ -225,7 +254,8 @@ void scanTask(void *)
         bool changed = false;
         size_t reused = 0;
         size_t sinceSave = 0;
-        for (const Dir &d : dirs) {
+        for (size_t di = 0; di < dirs.size(); ++di) {
+            const Dir d = dirs.at(di);
             if (fresh.full()) break;
             waitWhilePlaying();
             bool done = false;

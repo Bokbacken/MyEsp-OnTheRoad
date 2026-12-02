@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.56
+
+- Supernova scan: the folder list is kept in one PSRAM pool instead of ~1200 small `std::string` entries, which all landed in internal RAM. In the v0.26.53 log the internal heap fell to ~36 KB during a scan, followed by SD DMA allocation failures (`allocate_dma_buf: not enough mem`), Wi-Fi RPC timeouts, `scan task failed to start` and a hung UI. Not hardware verified.
+
 ## v0.26.55
 
 - Supernova scan: the folder listing no longer calls stat per folder (each call walked the parent directory, quadratic over 1000+ folders). It reads folder times straight from the FAT directory records, shows progress while listing (the counter used to stay at 0/0) and logs `listed N folders in X ms`. Folder times are converted like the VFS does, but if they differ on your card the first scan after this update re-reads all folders once. Not hardware verified.
