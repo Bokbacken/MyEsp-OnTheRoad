@@ -10,6 +10,7 @@ a published GitHub Release.
 
 ## v0.26.56
 
+- Supernova scan: sub-folders are now searched three levels deep (`Parent>Child>Song`), so collections such as SingStar with one folder per song are found. Not hardware verified.
 - Supernova scan: the folder list is kept in one PSRAM pool instead of ~1200 small `std::string` entries, which all landed in internal RAM. In the v0.26.53 log the internal heap fell to ~36 KB during a scan, followed by SD DMA allocation failures (`allocate_dma_buf: not enough mem`), Wi-Fi RPC timeouts, `scan task failed to start` and a hung UI. Not hardware verified.
 
 ## v0.26.55

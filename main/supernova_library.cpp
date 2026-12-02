@@ -157,6 +157,8 @@ bool savePlaylistsLocked()
     return rename(PLAYLISTS_TMP, PLAYLISTS) == 0;
 }
 
+constexpr int MAX_DEPTH = 3;   // Folder levels below the library root that are searched
+
 struct Dir {
     std::string name;
     uint32_t mtime;
@@ -230,11 +232,13 @@ void scanTask(void *)
                 dirs.add(name.c_str(), mtime);
                 s_done = (uint32_t)dirs.size();   // Shown as progress while listing
             });
-            // One level of sub-folders, named "Parent>Child" (walked after the root so the lock is not held across it)
-            const size_t parents = dirs.size();
-            for (size_t i = 0; ok && i < parents; ++i) {
+            // Sub-folders down to MAX_DEPTH levels, named "Parent>Child>..." (the list grows while it is walked)
+            for (size_t i = 0; ok && i < dirs.size(); ++i) {
                 const std::string name = dirs.name(i);
-                eachDir(root + "/" + name, [&](const std::string &sub, uint32_t subTime) {
+                if (std::count(name.begin(), name.end(), '>') + 1 >= MAX_DEPTH) continue;
+                std::string path = root + "/" + name;
+                std::replace(path.begin() + root.size(), path.end(), '>', '/');
+                eachDir(path, [&](const std::string &sub, uint32_t subTime) {
                     dirs.add((name + ">" + sub).c_str(), subTime);
                     s_done = (uint32_t)dirs.size();
                 });
