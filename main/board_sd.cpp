@@ -461,6 +461,12 @@ bool beginTransfer()
     return true;
 }
 
+bool transferActive()
+{
+    Guard g;
+    return s_transfers != 0;
+}
+
 void requestRecovery()
 {
     Guard g;

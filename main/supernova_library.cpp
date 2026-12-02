@@ -162,6 +162,12 @@ struct Dir {
 
 // Lists the sub-directories of a path, taking the SD lock per entry: one lock around a walk of 1100+ folders
 // blocked the UI and the web server for many seconds. False if the directory cannot be opened.
+// Playback needs the whole SD bandwidth and little internal RAM: the scan idles while a transfer is open
+void waitWhilePlaying()
+{
+    while (BoardSd::transferActive()) vTaskDelay(pdMS_TO_TICKS(250));
+}
+
 template <class F> bool eachDir(const std::string &path, F &&fn)
 {
     DIR *d;
@@ -171,6 +177,7 @@ template <class F> bool eachDir(const std::string &path, F &&fn)
     }
     if (!d) return false;
     for (;;) {
+        waitWhilePlaying();
         BoardSd::Guard guard;
         if (!BoardSd::mounted()) return true;   // The handle went away with the card
         dirent *e = readdir(d);
@@ -226,6 +233,7 @@ void scanTask(void *)
         size_t sinceSave = 0;
         for (const Dir &d : dirs) {
             if (fresh.full()) break;
+            waitWhilePlaying();
             bool done = false;
             if (!force) {
                 xSemaphoreTake(s_mutex, portMAX_DELAY);

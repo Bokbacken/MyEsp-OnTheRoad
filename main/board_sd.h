@@ -28,6 +28,7 @@ bool transferHealthy();      // Mounted and no recovery requested
 void requestRecovery();      // Abort transfers; remount only after the last transfer closes
 bool beginTransfer();
 void endTransfer();
+bool transferActive();       // A playback/stream transfer is open (background scans should wait)
 struct Transfer {
     bool active;
     explicit Transfer(bool enabled = true) : active(enabled && beginTransfer()) {}

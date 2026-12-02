@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.54
+
+- Supernova: the library scan now pauses while a song or web stream is playing (it competed for SD bandwidth and internal RAM, making video stutter ~5 fps). v0.26.53 playback showed a stable internal heap (~50 KB free, min 41 KB), and its core dump crashed in closedir inside the scan task when leaving the player. Not hardware verified; the crash cause is not fully confirmed.
+
 ## v0.26.53
 
 - Diagnostic build: Supernova playback logs free internal heap (`heap before start/players ready/playing/tick`, every 5 s while playing). Core dumps from v0.26.52 (decoded from `/api/diag/coredump`) show two crashes with internal memory exhausted: one in the GMF sample-rate converter when starting a song, and one as `assert` in `lock_init_generic` under `fopen` in the SD log writer after web playback. Cause of the memory use is not yet identified; no fix in this build. Not hardware tested.
