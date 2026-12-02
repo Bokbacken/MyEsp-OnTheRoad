@@ -339,6 +339,16 @@ void registerDiag()
 
 static esp_err_t handleInfo(httpd_req_t *r)
 {
+    {
+        // The diagnostics page polls this; while a song streams from the SD the answer is kept tiny
+        // so the page does not compete for internal RAM and the CPU (the log stream continues)
+        MyWeb::Req dq(r);
+        if (dq.has("diag") && BoardSd::transferActive()) {
+            cJSON *busy = cJSON_CreateObject();
+            cJSON_AddBoolToObject(busy, "busy", true);
+            return MyWeb::sendJson(r, 200, busy);
+        }
+    }
     cJSON *o = cJSON_CreateObject();
     MyDiag::fill(o);
     cJSON_AddStringToObject(o, "lang", Config::get().lang);

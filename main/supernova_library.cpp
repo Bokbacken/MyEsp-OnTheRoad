@@ -262,6 +262,7 @@ void scanTask(void *)
         bool changed = false;
         size_t reused = 0;
         size_t sinceSave = 0;
+        bool aborted = false;
         for (size_t di = 0; di < dirs.size(); ++di) {
             const Dir d = dirs.at(di);
             if (fresh.full()) break;
@@ -282,15 +283,28 @@ void scanTask(void *)
                 changed = true;
                 const int64_t t0 = esp_timer_get_time();
                 Media media;
-                bool complete;
+                bool complete = false;
+                SupernovaIndex::Tags tags;
+                int64_t t1 = 0;
                 {
-                    BoardSd::Guard guard;
-                    complete = findMedia(folderPath(d.name.c_str()), media);
+                    // A transfer is refused while the card is unmounted or recovering; wait for it, else give up
+                    BoardSd::Transfer hold;
+                    for (int wait = 0; !hold.active && wait < 60; ++wait) {
+                        vTaskDelay(pdMS_TO_TICKS(1000));
+                        hold = BoardSd::Transfer();
+                    }
+                    if (!hold.active) {
+                        aborted = true;
+                        break;
+                    }
+                    {
+                        BoardSd::Guard guard;
+                        complete = findMedia(folderPath(d.name.c_str()), media);
+                    }
+                    t1 = esp_timer_get_time();
+                    if (complete) readTags(media.lyrics, tags);
                 }
-                const int64_t t1 = esp_timer_get_time();
                 if (complete) {
-                    SupernovaIndex::Tags tags;
-                    readTags(media.lyrics, tags);
                     if (esp_timer_get_time() - t0 > 1000000)
                         ESP_LOGW(TAG, "slow folder '%s': findMedia %lld ms, tags %lld ms", d.name.c_str(),
                                  (long long)((t1 - t0) / 1000), (long long)((esp_timer_get_time() - t1) / 1000));
@@ -319,7 +333,8 @@ void scanTask(void *)
         }
         xSemaphoreTake(s_mutex, portMAX_DELAY);
         if (!changed && fresh.size() != s_lib.size()) changed = true;   // Folders were removed
-        const bool replace = changed || s_gen.load() == 0;
+        const bool replace = !aborted && (changed || s_gen.load() == 0);
+        if (aborted) ESP_LOGW(TAG, "scan aborted: SD card not available");
         if (replace) {
             s_lib = std::move(fresh);
             s_gen++;

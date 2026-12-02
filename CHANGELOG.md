@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.58
+
+- Supernova scan: crash fix. The v0.26.56 core dump shows scanTask -> findMedia -> vfs_fat_open crashing after the SD card was unmounted and remounted during recovery. The scan now takes an SD transfer around each folder read (refused while the card is unmounted or recovering), waits up to 60 s for recovery and otherwise aborts without replacing the library. Not hardware verified.
+- Diagnostics page (/api/info?diag=1): while an SD transfer such as Supernova playback is open, the endpoint answers {"busy":true} and the page stops refreshing everything except the live log text. The v0.26.56 log showed internal heap and DMA memory dropping to ~36 KB and ~2 KB during playback with the page open, followed by SD DMA failures. Not hardware verified.
+
 ## v0.26.57
 
 - Supernova scan diagnostics: logs `cannot open '<path>'` when a sub-folder listing fails and the sub-folder count of every `SingStar*` folder. In the v0.26.56 log the scan found 1173 folders (16 SingStar parents skipped, 1157 songs) and no SingStar song folders, so the cause is still unknown. Not hardware verified.
