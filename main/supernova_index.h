@@ -43,7 +43,7 @@ void parseTags(const char *data, size_t len, Tags &out);
 void namesFromFolder(const std::string &folder, std::string &artist, std::string &title);
 
 enum class Sort : uint8_t { ARTIST, TITLE, YEAR };
-enum class FilterKind : uint8_t { NONE, GENRE, LANGUAGE, DECADE };
+enum class FilterKind : uint8_t { NONE, GENRE, LANGUAGE, DECADE, COLLECTION };
 
 struct Query {
     Sort sort = Sort::ARTIST;

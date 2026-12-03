@@ -25,7 +25,7 @@ inline const char *esp_err_to_name(int e) { return e ? "test error" : "ESP_OK"; 
 #define pdMS_TO_TICKS(v) (v)
 using TickType_t = uint32_t;
 constexpr uint32_t configTICK_RATE_HZ = 1000;
-constexpr int pdPASS=1, portMAX_DELAY=-1;
+constexpr int pdPASS=1, pdTRUE=1, portMAX_DELAY=-1;
 inline uint64_t ticks=1000000;
 inline bool stopSample=false;
 inline int delayCalls=0;
@@ -51,7 +51,7 @@ using portMUX_TYPE=int;
 #define portEXIT_CRITICAL(p) ((void)(p))
 using SemaphoreHandle_t=void *;
 inline void *xSemaphoreCreateRecursiveMutex() { return reinterpret_cast<void *>(1); }
-inline void xSemaphoreTakeRecursive(void *, int) {}
+inline int xSemaphoreTakeRecursive(void *, int) { return 1; }
 inline void xSemaphoreGiveRecursive(void *) {}
 using TaskHandle_t=void *;
 inline int64_t esp_timer_get_time() { return ticks; }
@@ -98,6 +98,9 @@ inline void (*sampleFn)(void *)=nullptr;
 inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *, int, void *, int) {
     sampleFn=fn; return failTask ? 0 : pdPASS;
 }
+
+inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+inline void vTaskDelete(void *) {}
 
 using gpio_num_t=int;
 constexpr int GPIO_NUM_NC=-1, GPIO_MODE_OUTPUT=1;
@@ -206,14 +209,25 @@ inline int esp_vfs_fat_sdcard_format(const char *, sdmmc_card_t *card) {
 inline int sdmmc_get_status(sdmmc_card_t *) { return statusResult; }
 using BYTE=unsigned char;
 using DWORD=unsigned long;
-struct FATFS { unsigned csize; };
+using WORD=unsigned short;
+struct FATFS { unsigned csize; unsigned fs_type=0; unsigned ssize=512; unsigned fatbase=0; unsigned n_fatent=0; unsigned free_clst=0; };
 #define FF_MAX_SS 512
 #define FF_MIN_SS 512
-constexpr int FR_OK=0;
+constexpr int FR_OK=0, FS_FAT32=3;
+constexpr int MALLOC_CAP_DMA=1, MALLOC_CAP_INTERNAL=2;
+inline void *heap_caps_malloc(size_t n, int) { return malloc(n); }
+inline void heap_caps_free(void *p) { free(p); }
+inline int sdmmc_read_sectors(sdmmc_card_t *, void *, size_t, size_t) { return ESP_FAIL; }
 inline BYTE ff_diskio_get_pdrv_card(sdmmc_card_t *) { return 0; }
 inline int f_getfree(const char *, DWORD *n, FATFS **fs) {
     static FATFS f{16}; *fs=&f; *n=100; return FR_OK;
 }
+struct FF_DIR { int unused; };
+struct FILINFO { WORD fdate; WORD ftime; unsigned char fattrib; char fname[256]; };
+constexpr unsigned char AM_DIR=0x10;
+inline int f_opendir(FF_DIR *, const char *) { return FR_OK; }
+inline int f_readdir(FF_DIR *, FILINFO *i) { i->fname[0]=0; return FR_OK; }
+inline int f_closedir(FF_DIR *) { return FR_OK; }
 '''
 
 RTC_AUTO = r'''
@@ -570,6 +584,7 @@ def main():
             "esp_adc/adc_cali_scheme.h", "esp_adc/adc_oneshot.h", "driver/gpio.h",
             "driver/sdmmc_host.h", "esp_vfs_fat.h", "ff.h", "diskio_sdmmc.h",
             "sdmmc_cmd.h", "sd_protocol_defs.h", "sd_pwr_ctrl_by_on_chip_ldo.h", "esp_timer.h",
+                        "esp_heap_caps.h",
         ]
         for header in headers:
             path = work / header

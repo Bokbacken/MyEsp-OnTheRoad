@@ -243,6 +243,13 @@ int Library::find(const char *folderName) const
     return -1;
 }
 
+// Songs found below another folder are named "Parent>Song"; the parent is the collection (empty at the top level)
+static std::string collectionOf(const char *folder)
+{
+    const char *gt = strrchr(folder, '>');
+    return gt ? std::string(folder, gt) : std::string();
+}
+
 std::vector<uint16_t> Library::view(const Query &q) const
 {
     std::vector<uint16_t> out;
@@ -257,6 +264,8 @@ std::vector<uint16_t> Library::view(const Query &q) const
             if (!hit) continue;
         } else if (q.kind == FilterKind::DECADE) {
             if (!year(i) || year(i) / 10 * 10 != decade) continue;
+        } else if (q.kind == FilterKind::COLLECTION) {
+            if (collectionOf(folder(i)) != q.value) continue;
         }
         if (!wanted.empty()) {
             const std::string hay = KaraIndex::fold(artist(i)) + " " + KaraIndex::fold(title(i));
@@ -306,7 +315,10 @@ std::vector<Value> Library::values(FilterKind kind) const
         out.push_back(Value{name, key, 1});
     };
     for (size_t i = 0; i < m_recs.size(); i++) {
-        if (kind == FilterKind::DECADE) {
+        if (kind == FilterKind::COLLECTION) {
+            const std::string c = collectionOf(folder(i));
+            if (!c.empty()) bump(c, c, c);
+        } else if (kind == FilterKind::DECADE) {
             if (!year(i)) continue;
             const std::string d = std::to_string(year(i) / 10 * 10);
             bump(d + "s", d, d);

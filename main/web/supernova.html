@@ -209,7 +209,8 @@ function renderEntries() {
     const li = el('li', s.missing ? 'missing' : ''), tx = el('span', 'tx', label(s));
     if (s.missing) tx.title = t('missing');
     li.appendChild(tx);
-    if (!s.missing) li.appendChild(playBtn(s));, '↑', i === 0], ['down', '↓', i + 1 === entries.length], ['remove', '✕', false]].forEach(([action, text, off]) => {
+    if (!s.missing) li.appendChild(playBtn(s));
+    [['up', '↑', i === 0], ['down', '↓', i + 1 === entries.length], ['remove', '✕', false]].forEach(([action, text, off]) => {
       const b = el('button', 'secondary', text); b.disabled = off || busy;
       b.setAttribute('aria-label', action === 'remove' ? t('remove') : t(action)); b.title = b.getAttribute('aria-label');
       b.onclick = () => mutate({ action, id, folder: s.folder });

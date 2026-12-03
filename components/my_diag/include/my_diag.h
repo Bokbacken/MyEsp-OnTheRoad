@@ -28,5 +28,9 @@ const char *resetReasonText();   // Swedish, for the UI
 const char *resetReasonCode();   // Short English code ("poweron", "panic", ...)
 bool lastBootCrashed();          // Reset reason panic / watchdog / brownout
 bool coreDumpPresent();
+// Size of the stored ELF core dump in bytes, 0 if none.
+size_t coreDumpSize();
+// Reads `len` bytes at `offset` into the stored core dump; returns bytes read (0 on error).
+size_t coreDumpRead(size_t offset, void *buf, size_t len);
 
 }  // namespace MyDiag

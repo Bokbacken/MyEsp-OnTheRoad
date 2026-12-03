@@ -28,6 +28,10 @@ bool transferHealthy();      // Mounted and no recovery requested
 void requestRecovery();      // Abort transfers; remount only after the last transfer closes
 bool beginTransfer();
 void endTransfer();
+bool transferActive();       // A playback/stream transfer is open (background scans should wait)
+// Sub-directories of a /sdcard path with their modification time, without per-entry stat; fn returns false to stop.
+// False if the directory cannot be opened.
+bool listSubdirs(const char *path, bool (*fn)(void *, const char *, uint32_t), void *ctx);
 struct Transfer {
     bool active;
     explicit Transfer(bool enabled = true) : active(enabled && beginTransfer()) {}
@@ -56,6 +60,19 @@ void unlock();
 struct Guard {
     Guard() { lock(); }
     ~Guard() { unlock(); }
+};
+
+// Like Guard but gives up after timeoutMs, so a web handler can answer "busy" instead of
+// blocking the whole HTTP server behind a long SD operation. Check held() before use.
+bool tryLock(uint32_t timeoutMs);
+struct TryGuard {
+    explicit TryGuard(uint32_t timeoutMs) : ok_(tryLock(timeoutMs)) {}
+    ~TryGuard() { if (ok_) unlock(); }
+    bool held() const { return ok_; }
+    TryGuard(const TryGuard &) = delete;
+    TryGuard &operator=(const TryGuard &) = delete;
+private:
+    bool ok_;
 };
 
 }  // namespace BoardSd

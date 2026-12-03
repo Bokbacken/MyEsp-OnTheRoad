@@ -157,6 +157,7 @@ esp_player_handle_t s_videoPlayer = nullptr;
 bool s_defaultsRegistered = false;
 bool s_sdTransfer = false;
 // Test hypothesis: C6 SDIO radio traffic shares the SDMMC host with the card and stalls playback.
+constexpr bool kSuspendWifi = false;
 bool s_wifiSuspendedByUs = false;
 bool s_paused = false;
 bool s_started = false;
@@ -475,6 +476,16 @@ void cleanup()
     s_videoOffsetMs = 0;
 }
 
+// Internal heap is what runs out first during playback; these lines show where it goes
+void logHeap(const char *where)
+{
+    ESP_LOGI(TAG, "heap %s: internal %u B free (largest %u, min %u), DMA %u B free", where,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA));
+}
+
 bool makeAudioRender()
 {
     if (esp_gmf_pool_init(&s_audioPool) != ESP_GMF_ERR_OK) return false;
@@ -590,6 +601,7 @@ bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32
 {
     stop();
     s_error[0] = '\0';
+    logHeap("before start");
     const bool separateAudio = audioPath && audioPath[0] != '\0';
     if (!videoPath || (separateAudio && strlen(audioPath) >= MAX_PATH_BYTES) ||
         strlen(videoPath) >= MAX_PATH_BYTES) {
@@ -601,7 +613,9 @@ bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32
         return false;
     }
     s_sdTransfer = true;
-    if (!MyWifi::suspended()) {
+    // Stopping and restarting the radio left the ESP-Hosted link to the C6 dead afterwards (RPC tx_bytes failures,
+    // no Wi-Fi until reboot), so it stays up; the scan and the SD transfer rules do the freeing instead.
+    if (kSuspendWifi && !MyWifi::suspended()) {
         MyWifi::setSuspended(true);
         s_wifiSuspendedByUs = true;
     }
@@ -653,6 +667,7 @@ bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32
     }
     s_audioRing.clear();
     Audio::setExternal(audioSource, nullptr);
+    logHeap("players ready");
     if ((separateAudio && esp_player_run(s_audioPlayer) != ESP_PLAYER_ERR_OK) ||
         esp_player_run(s_videoPlayer) != ESP_PLAYER_ERR_OK) {
         snprintf(s_error, sizeof(s_error), "Could not start song media");
@@ -670,6 +685,7 @@ bool start(const char *audioPath, const char *videoPath, uint32_t startMs, int32
     }
     ESP_LOGI(TAG, "Started %s and video playback",
              separateAudio ? "separate MP3" : "embedded audio");
+    logHeap("playing");
     return true;
 }
 
@@ -714,6 +730,12 @@ uint32_t positionMs()
 {
     esp_player_handle_t clockPlayer = s_audioPlayer ? s_audioPlayer : s_videoPlayer;
     if (!clockPlayer) return 0;
+    static int64_t s_lastHeapLog;
+    const int64_t now = esp_timer_get_time();
+    if (now - s_lastHeapLog > 5000000) {
+        s_lastHeapLog = now;
+        logHeap("tick");
+    }
     uint64_t position = 0;
     if (esp_player_get_play_time(clockPlayer, &position) != ESP_PLAYER_ERR_OK) return 0;
     // The player clock is the decoder PTS; the ring holds audio that has not been heard yet.

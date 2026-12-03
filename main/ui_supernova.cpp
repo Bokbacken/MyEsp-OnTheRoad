@@ -814,7 +814,10 @@ std::string filterText()
 {
     if (s_playlistId) return s_playlistName;
     if (s_query.kind == SupernovaIndex::FilterKind::NONE) return tr(Str::SUPERNOVA_FILTER);
-    return s_query.kind == SupernovaIndex::FilterKind::DECADE ? s_query.value + "s" : s_query.value;
+    if (s_query.kind == SupernovaIndex::FilterKind::DECADE) return s_query.value + "s";
+    std::string v = s_query.value;
+    std::replace(v.begin(), v.end(), '>', '/');
+    return v;
 }
 
 void rebuildView()
@@ -1018,7 +1021,8 @@ void openSheet()
         SupernovaIndex::FilterKind kind;
         Str title;
     };
-    const Section sections[] = {{SupernovaIndex::FilterKind::GENRE, Str::SUPERNOVA_FILTER_GENRE},
+    const Section sections[] = {{SupernovaIndex::FilterKind::COLLECTION, Str::SUPERNOVA_FILTER_COLLECTION},
+                                {SupernovaIndex::FilterKind::GENRE, Str::SUPERNOVA_FILTER_GENRE},
                                 {SupernovaIndex::FilterKind::LANGUAGE, Str::SUPERNOVA_FILTER_LANGUAGE},
                                 {SupernovaIndex::FilterKind::DECADE, Str::SUPERNOVA_FILTER_DECADE}};
     SupernovaLibrary::withLibrary([&](const SupernovaIndex::Library &lib) {
@@ -1030,7 +1034,9 @@ void openSheet()
             size_t n = 0;
             for (const auto &v : values) {
                 if (++n > MAX_FILTER_VALUES) break;
-                addButton(v.name + " (" + std::to_string(v.count) + ")", Theme::BLUE, s.kind, v.key);
+                std::string shown = v.name;
+                std::replace(shown.begin(), shown.end(), '>', '/');
+                addButton(shown + " (" + std::to_string(v.count) + ")", Theme::BLUE, s.kind, v.key);
             }
         }
     });

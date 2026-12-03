@@ -20,6 +20,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Adventure authoring reference](docs/AUTHORING_ADVENTURES.md) | Supported `.adv` syntax and mechanics |
 | [Motoräventyret campaign](sdcard_bundle/otr/adventure/motoraventyr/README.md) | Install and play the numbered SD chapters |
 | [File management](docs/FILE_MANAGEMENT.md) | SD uploads, folders, formatting and performance |
+| [P4 resource inventory](docs/P4_RESOURCE_INVENTORY.md) | Background tasks, RAM/PSRAM/CPU estimates and candidates for a dedicated Supernova mode |
 | [P4 SD/Wi-Fi investigation](docs/P4_SD_WIFI_INVESTIGATION.md) | Failure timeline, shared-controller clock findings and testing on other P4 boards |
 | [Karaoke and SoundFonts](docs/MUSIC_KARAOKE_PLAN.md) | Audio architecture and memory/quality tradeoffs |
 | [Multiplayer design](docs/MULTIPLAYER_DESIGN.md) | Host-authoritative Yatzy and joining devices |
@@ -90,7 +91,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   (`supernova_convert.ps1 <SD>:\otr\supernova <SD>:\otr\supernova -Mp4Only`). The web player prefers the `.mp4`.
   The song list is built on the device into an index (`supernova.idx`, up to 2000 songs; only new or
   changed folders are re-read) from the `#TITLE`, `#ARTIST`, `#GENRE`, `#LANGUAGE` and `#YEAR` tags, with
-  search, sort (artist/title/year), filter (genre/language/decade), A–Ö jump and a Rescan button.
+  search, sort (artist/title/year), filter (folder/genre/language/decade), A–Ö jump and a Rescan button.
   When a folder has `Name.mp3` plus `Name [Kar].mp3` (instrumental), playback asks for with/without
   vocals; if the names lack `[Kar]`/`[Voc]`, the `.txt` tags `#AUDIO`/`#MP3`, `#INSTRUMENTAL` and
   `#VOCALS` are used. The player has a narrow master-volume rail at the right edge, a thin progress bar at the
@@ -100,7 +101,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   middle button pauses/resumes; the lyrics box may span the whole video area, also over side bars of narrow videos. The web page `/supernova` has a searchable song list and a
   playlist editor (stored in `supernova.pl`); playlists appear under Filter on the device. The same page is a remote control: it shows the
   current song and lyric line and can start songs (while the song list is open on the device), pause/resume, seek ±10 s, stop and set the volume.
-  `/supernova/play` plays a song in the browser (audio, synced lyrics and video frames served by the device) so several people can sing along; songs without an AVI give audio and lyrics only. A playlist or a random mix of all songs can play on by itself, with pause/stop/next buttons that also work in full screen. If the song folder has the original .mp4, the browser plays that (smoother, better quality); otherwise the AVI frames. The device can act as a remote for it (WiFi button in the song browser): it shows what is playing and starts a song, playlist or random mix.
+  `/supernova/play` plays a song in the browser (audio, synced lyrics and video frames served by the device) so several people can sing along; songs without an AVI give audio and lyrics only. The source list offers all songs, playlists, or a filter (folder, genre, language, decade); a sort order (artist, title, year, random) applies, the song list shows the selection, and Start plays it on by itself. Party mode goes full screen without lyrics text. The playlist manager at `/supernova` creates, renames, deletes and orders playlists (also selectable on the device). Playback can continue on its own, with pause/stop/next buttons that also work in full screen. If the song folder has the original .mp4, the browser plays that (smoother, better quality); otherwise the AVI frames. The device can act as a remote for it (WiFi button in the song browser): it shows what is playing and starts a song, playlist or random mix.
 - **Web navigation** – a shared menu and live device status across pages.
   The last known device name is reused within the browser tab while fresh
   status loads, avoiding the default-name flash on subsequent page changes.

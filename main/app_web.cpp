@@ -339,6 +339,16 @@ void registerDiag()
 
 static esp_err_t handleInfo(httpd_req_t *r)
 {
+    {
+        // The diagnostics page polls this; while a song streams from the SD the answer is kept tiny
+        // so the page does not compete for internal RAM and the CPU (the log stream continues)
+        MyWeb::Req dq(r);
+        if (dq.has("diag") && BoardSd::transferActive()) {
+            cJSON *busy = cJSON_CreateObject();
+            cJSON_AddBoolToObject(busy, "busy", true);
+            return MyWeb::sendJson(r, 200, busy);
+        }
+    }
     cJSON *o = cJSON_CreateObject();
     MyDiag::fill(o);
     cJSON_AddStringToObject(o, "lang", Config::get().lang);
@@ -390,6 +400,25 @@ static esp_err_t handleUsbAudio(httpd_req_t *r)
         cJSON_AddItemToArray(devs, d);
     }
     return MyWeb::sendJson(r, 200, o);
+}
+
+// GET /api/diag/coredump: the stored ELF core dump (decode with `idf.py coredump-info` and the matching ELF)
+static esp_err_t handleDiagCoredump(httpd_req_t *r)
+{
+    MyWeb::Req q(r);
+    if (!q.adminAllowed()) return MyWeb::sendError(r, 403, tr(Str::WEB_ERR_PIN));
+    const size_t total = MyDiag::coreDumpSize();
+    if (total == 0) return MyWeb::sendError(r, 404, "no core dump");
+    httpd_resp_set_type(r, "application/octet-stream");
+    httpd_resp_set_hdr(r, "Content-Disposition", "attachment; filename=\"otr-coredump.elf\"");
+    static uint8_t buf[2048];   // Handler runs on the single httpd task
+    for (size_t off = 0; off < total;) {
+        const size_t n = MyDiag::coreDumpRead(off, buf, sizeof(buf));
+        if (n == 0) break;
+        if (httpd_resp_send_chunk(r, (const char *)buf, n) != ESP_OK) return ESP_FAIL;
+        off += n;
+    }
+    return httpd_resp_send_chunk(r, nullptr, 0);
 }
 
 // POST /api/diag/crash?kind=panic|wdt: deliberate crash to verify reset handling and core dumps.
@@ -1569,6 +1598,7 @@ bool begin()
     for (const MyWeb::Asset &a : WEB_ASSETS) MyWeb::addAsset(a);
     bool ok = MyWeb::on("/api/info", HTTP_GET, handleInfo);
     ok &= MyWeb::on("/api/diag/crash", HTTP_POST, handleDiagCrash);
+    ok &= MyWeb::on("/api/diag/coredump", HTTP_GET, handleDiagCoredump);
     ok &= MyWeb::on("/api/usbaudio", HTTP_GET, handleUsbAudio);
     ok &= MyWeb::on("/api/config", HTTP_GET, handleConfigGet);
     ok &= MyWeb::on("/api/config", HTTP_POST, handleConfigPost);

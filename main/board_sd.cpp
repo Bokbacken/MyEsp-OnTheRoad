@@ -6,10 +6,13 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <atomic>
+#include <string>
+#include <time.h>
 
 #include "board_pins.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_vfs_fat.h"
@@ -38,6 +41,106 @@ bool s_logMissing = true;
 uint32_t s_transfers = 0;
 bool s_recoveryPending = false;
 std::atomic<uint32_t> s_traceUntil{0};
+// FatFs counts free clusters one 512-byte sector at a time (~77 s on 119 GB). Reading the FAT in large
+// multi-block chunks is far faster. Each chunk is one atomic host transaction, so it is safe next to other SD
+// access; a write during the scan can only make the count off by a few clusters. Returns false if unsupported.
+bool fastCountFree()
+{
+    if (!s_card) return false;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
+    if (pdrv == 0xFF) return false;
+    char drv[3] = {(char)('0' + pdrv), ':', 0};
+    FATFS *fs = nullptr;
+    DWORD n = 0;
+    if (f_getfree(drv, &n, &fs) != FR_OK || !fs) {
+        ESP_LOGW(TAG, "fast recount: f_getfree failed");
+        return false;
+    }
+#if FF_MAX_SS != FF_MIN_SS
+    const WORD sectorSize = fs->ssize;
+#else
+    const WORD sectorSize = FF_MIN_SS;
+#endif
+    if (fs->fs_type != FS_FAT32 || sectorSize != 512) {
+        ESP_LOGW(TAG, "fast recount: unsupported fs type %u sector %u", (unsigned)fs->fs_type, (unsigned)sectorSize);
+        return false;
+    }
+    // Internal DMA RAM can be fragmented after boot: fall back to smaller chunks instead of giving up.
+    size_t CHUNK_SECTORS = 128;
+    uint8_t *buf = nullptr;
+    for (; CHUNK_SECTORS >= 8 && !buf; CHUNK_SECTORS /= 2)
+        buf = (uint8_t *)heap_caps_malloc(CHUNK_SECTORS * 512, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    if (!buf) {
+        ESP_LOGW(TAG, "fast recount: no DMA buffer (largest %u B)", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+        return false;
+    }
+    CHUNK_SECTORS *= 2;
+    const uint32_t entries = fs->n_fatent;
+    uint32_t freeCount = 0;
+    uint32_t index = 0;
+    bool ok = true;
+    for (uint32_t sector = 0; index < entries && ok; sector += CHUNK_SECTORS) {
+        const uint32_t perChunk = CHUNK_SECTORS * 128;
+        const uint32_t remainingEntries = entries - index;
+        const uint32_t usedEntries = remainingEntries < perChunk ? remainingEntries : perChunk;
+        const size_t sectors = (usedEntries + 127) / 128;
+        esp_err_t rerr = ESP_FAIL;
+        for (int attempt = 0; attempt < 3 && rerr != ESP_OK; ++attempt)
+            rerr = sdmmc_read_sectors(s_card, buf, (size_t)(fs->fatbase + sector), sectors);
+        if (rerr != ESP_OK) {
+            ESP_LOGW(TAG, "fast recount: read failed at FAT sector %u: %s", (unsigned)sector, esp_err_to_name(rerr));
+            ok = false;
+            break;
+        }
+        const uint32_t *e = (const uint32_t *)buf;
+        for (uint32_t i = 0; i < usedEntries; ++i) {
+            if (index + i >= 2 && (e[i] & 0x0FFFFFFF) == 0) ++freeCount;
+        }
+        index += usedEntries;
+        vTaskDelay(1);   // Let other SD users in between chunks
+    }
+    heap_caps_free(buf);
+    if (!ok) return false;
+    fs->free_clst = freeCount;
+    return true;
+}
+
+// Recounting a large card takes tens of seconds, so it runs once in the background after boot.
+// FatFs holds the volume lock while counting; other SD access waits until it is done.
+std::atomic<bool> s_recountRunning{false};
+
+void recountTask(void *)
+{
+    // Never fall back to FatFs' own sector-by-sector count here: it holds the volume lock for minutes
+    // (26 min seen during a library scan) and stalls the scan, the web server and the SD log. Retry the
+    // fast count instead and keep the FSInfo value if it never works.
+    constexpr int ATTEMPTS = 6;
+    bool go = false;
+    [[maybe_unused]] int64_t t0 = 0;
+    for (int attempt = 0; attempt < ATTEMPTS && !go; ++attempt) {
+        vTaskDelay(pdMS_TO_TICKS(attempt == 0 ? 20000 : 30000));
+        t0 = esp_timer_get_time();
+        Guard g;
+        if (!s_info.mounted || !s_card) break;
+        const bool fast = fastCountFree();
+        ESP_LOGI(TAG, "fast recount %s after %lld ms (attempt %d)", fast ? "ok" : "failed",
+                 (long long)((esp_timer_get_time() - t0) / 1000), attempt + 1);
+        go = fast;
+    }
+    if (!go) ESP_LOGW(TAG, "fast recount gave up; free space may be stale until the next boot");
+    uint64_t total = 0, freeB = 0;
+    if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
+        Guard g;
+        if (s_info.mounted) {
+            s_info.totalBytes = total;
+            s_info.freeBytes = freeB;
+        }
+        ESP_LOGI(TAG, "free space recounted in %lld ms: %u MB free", (long long)((esp_timer_get_time() - t0) / 1000), (unsigned)(freeB >> 20));
+    }
+    s_recountRunning = false;
+    vTaskDelete(nullptr);
+}
+
 esp_err_t (*s_rawTransaction)(int, sdmmc_command_t *) = nullptr;
 esp_err_t (*s_transaction)(int, sdmmc_command_t *) = nullptr;   // Raw, or traced in diagnostic builds
 
@@ -284,6 +387,8 @@ bool mountLocked(bool formatIfFail = false)
         return false;
     }
     s_logMissing = true;
+    if (!s_recountRunning.exchange(true) && xTaskCreate(recountTask, "sd_recount", 4096, nullptr, 1, nullptr) != pdPASS)
+        s_recountRunning = false;
     uint64_t total = 0, freeB = 0;
     if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
         s_info.totalBytes = total;
@@ -323,6 +428,12 @@ void lock()
     if (s_mux) xSemaphoreTakeRecursive(s_mux, portMAX_DELAY);
 }
 
+bool tryLock(uint32_t timeoutMs)
+{
+    if (!s_mux) return true;
+    return xSemaphoreTakeRecursive(s_mux, pdMS_TO_TICKS(timeoutMs)) == pdTRUE;
+}
+
 void unlock()
 {
     if (s_mux) xSemaphoreGiveRecursive(s_mux);
@@ -356,6 +467,55 @@ bool beginTransfer()
     Guard g;
     if (!s_info.mounted || s_recoveryPending) return false;
     ++s_transfers;
+    return true;
+}
+
+bool transferActive()
+{
+    Guard g;
+    return s_transfers != 0;
+}
+
+bool listSubdirs(const char *path, bool (*fn)(void *, const char *, uint32_t), void *ctx)
+{
+    // Read through FatFs directly: its directory records carry the time, so no per-entry stat (each stat
+    // walks the parent directory from the start, which is quadratic over 1000+ folders)
+    Transfer hold;   // Keeps the card from being remounted between batches
+    if (!hold.active || !s_card) return false;
+    const BYTE pdrv = ff_diskio_get_pdrv_card(s_card);
+    const size_t mountLen = strlen(MOUNT);
+    if (pdrv == 0xFF || strncmp(path, MOUNT, mountLen) != 0) return false;
+    std::string fat;
+    fat += (char)('0' + pdrv);
+    fat += ':';
+    fat += path + mountLen;
+    FF_DIR dir;
+    if (f_opendir(&dir, fat.c_str()) != FR_OK) return false;
+    bool more = true;
+    while (more) {
+        Guard g;
+        for (int batch = 0; batch < 64; ++batch) {
+            FILINFO info;
+            if (f_readdir(&dir, &info) != FR_OK || info.fname[0] == 0) {
+                more = false;
+                break;
+            }
+            if (!(info.fattrib & AM_DIR) || info.fname[0] == '.') continue;
+            struct tm t = {};
+            t.tm_year = (info.fdate >> 9) + 80;
+            t.tm_mon = ((info.fdate >> 5) & 15) - 1;
+            t.tm_mday = info.fdate & 31;
+            t.tm_hour = info.ftime >> 11;
+            t.tm_min = (info.ftime >> 5) & 63;
+            t.tm_sec = (info.ftime & 31) * 2;
+            t.tm_isdst = -1;
+            if (!fn(ctx, info.fname, (uint32_t)mktime(&t))) {
+                more = false;
+                break;
+            }
+        }
+    }
+    f_closedir(&dir);
     return true;
 }
 

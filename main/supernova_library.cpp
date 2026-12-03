@@ -10,11 +10,15 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
 #include <mutex>
+#include <type_traits>
 #include <vector>
 
 #include "board_sd.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -31,7 +35,10 @@ constexpr size_t MAX_IDX_BYTES = 2 * 1024 * 1024;
 SemaphoreHandle_t s_mutex = nullptr;
 SupernovaIndex::Library s_lib;
 std::atomic<uint32_t> s_gen{0};
+std::atomic<bool> s_scannedOnce{false};   // A full scan finished since boot; entering Supernova again does not repeat it
+std::map<std::string, uint32_t> s_noMedia;   // Folders without playable media and their time, so rescans skip them
 std::atomic<bool> s_scanning{false};
+std::atomic<bool> s_rescan{false};
 std::atomic<bool> s_catalogError{false};
 std::atomic<uint32_t> s_done{0}, s_total{0};
 bool s_loaded = false;
@@ -119,8 +126,8 @@ bool s_plLoaded = false;
 void loadPlaylistsLocked()
 {
     if (s_plLoaded) return;
-    BoardSd::Guard guard;
-    if (!BoardSd::mounted()) return;
+    BoardSd::TryGuard guard(3000);   // Stays unloaded (and unsaveable) if a scan holds the card
+    if (!guard.held() || !BoardSd::mounted()) return;
     s_plLoaded = true;
     FILE *f = fopen(PLAYLISTS, "rb");
     if (!f) return;
@@ -139,8 +146,8 @@ void loadPlaylistsLocked()
 bool savePlaylistsLocked()
 {
     const std::string data = s_playlists.encode();
-    BoardSd::Guard guard;
-    if (!BoardSd::mounted() || !BoardSd::ensureDir(ROOT)) return false;
+    BoardSd::TryGuard guard(3000);
+    if (!guard.held() || !BoardSd::mounted() || !BoardSd::ensureDir(ROOT)) return false;
     FILE *f = fopen(PLAYLISTS_TMP, "wb");
     if (!f) return false;
     const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
@@ -153,11 +160,59 @@ bool savePlaylistsLocked()
     return rename(PLAYLISTS_TMP, PLAYLISTS) == 0;
 }
 
+constexpr int MAX_DEPTH = 3;   // Folder levels below the library root that are searched
+
 struct Dir {
     std::string name;
     uint32_t mtime;
 };
 
+// Folder names live in one PSRAM pool: 1100+ std::string entries are small allocations that all land in
+// internal RAM and starved Wi-Fi, SD DMA and task creation during a scan.
+class DirList {
+public:
+    void add(const char *name, uint32_t mtime)
+    {
+        m_items.push_back({(uint32_t)m_pool.size(), mtime});
+        m_pool.insert(m_pool.end(), name, name + strlen(name) + 1);
+    }
+    size_t size() const { return m_items.size(); }
+    const char *name(size_t i) const { return m_pool.data() + m_items[i].off; }
+    Dir at(size_t i) const { return {name(i), m_items[i].mtime}; }
+    void sort()
+    {
+        const char *base = m_pool.data();
+        std::sort(m_items.begin(), m_items.end(),
+                  [base](const Item &a, const Item &b) { return strcmp(base + a.off, base + b.off) < 0; });
+    }
+
+private:
+    struct Item {
+        uint32_t off;
+        uint32_t mtime;
+    };
+    KaraIndex::PsVector<char> m_pool;
+    KaraIndex::PsVector<Item> m_items;
+};
+
+// Playback needs the whole SD bandwidth and little internal RAM: the scan idles while a transfer is open
+void waitWhilePlaying()
+{
+    while (BoardSd::transferActive()) vTaskDelay(pdMS_TO_TICKS(250));
+}
+
+// Lists the sub-directories of a path (name and folder time). False if the directory cannot be opened.
+template <class F> bool eachDir(const std::string &path, F &&fn)
+{
+    waitWhilePlaying();
+    return BoardSd::listSubdirs(
+        path.c_str(),
+        [](void *ctx, const char *name, uint32_t mtime) {
+            (*static_cast<std::remove_reference_t<F> *>(ctx))(std::string(name), mtime);
+            return true;
+        },
+        &fn);
+}
 void scanTask(void *)
 {
     bool force;
@@ -165,25 +220,50 @@ void scanTask(void *)
     force = s_force;
     xSemaphoreGive(s_mutex);
 
-    std::vector<Dir> dirs;
+    DirList dirs;
     bool ok = false;
+    const int64_t listStart = esp_timer_get_time();
     {
-        BoardSd::Guard guard;
-        if (BoardSd::mounted() && BoardSd::ensureDir(ROOT)) {
-            if (DIR *d = opendir(ROOT)) {
-                ok = true;
-                while (dirent *e = readdir(d)) {
-                    if (e->d_name[0] == '.') continue;
-                    const std::string path = std::string(ROOT) + "/" + e->d_name;
-                    struct stat st {};
-                    if (stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) dirs.push_back({e->d_name, (uint32_t)st.st_mtime});
+        bool rootOk;
+        {
+            BoardSd::Guard guard;
+            rootOk = BoardSd::mounted() && BoardSd::ensureDir(ROOT);
+        }
+        if (rootOk) {
+            const std::string root = ROOT;
+            ok = eachDir(root, [&](const std::string &name, uint32_t mtime) {
+                dirs.add(name.c_str(), mtime);
+                s_done = (uint32_t)dirs.size();   // Shown as progress while listing
+            });
+            // Sub-folders down to MAX_DEPTH levels, named "Parent>Child>..." (the list grows while it is walked)
+            for (size_t i = 0; ok && i < dirs.size(); ++i) {
+                const std::string name = dirs.name(i);
+                if (std::count(name.begin(), name.end(), '>') + 1 >= MAX_DEPTH) continue;
+                if (!force) {
+                    // A cached song folder with an unchanged time has no songs below it: skip the slow listing
+                    xSemaphoreTake(s_mutex, portMAX_DELAY);
+                    const int known = s_lib.find(name.c_str());
+                    const bool leaf = known >= 0 && s_lib.mtime((size_t)known) == dirs.at(i).mtime;
+                    xSemaphoreGive(s_mutex);
+                    if (leaf) continue;
                 }
-                closedir(d);
+                std::string path = root + "/" + name;
+                std::replace(path.begin() + root.size(), path.end(), '>', '/');
+                const size_t before = dirs.size();
+                const bool opened = eachDir(path, [&](const std::string &sub, uint32_t subTime) {
+                    dirs.add((name + ">" + sub).c_str(), subTime);
+                    s_done = (uint32_t)dirs.size();
+                });
+                if (!opened) ESP_LOGW(TAG, "cannot open '%s'", path.c_str());
+                else if (name.compare(0, 8, "SingStar") == 0)
+                    ESP_LOGI(TAG, "'%s': %u sub-folders", name.c_str(), (unsigned)(dirs.size() - before));
             }
         }
     }
+    ESP_LOGI(TAG, "listed %u folders in %lld ms, internal heap %u B free", (unsigned)dirs.size(),
+             (long long)((esp_timer_get_time() - listStart) / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     s_catalogError = !ok;
-    std::sort(dirs.begin(), dirs.end(), [](const Dir &a, const Dir &b) { return a.name < b.name; });
+    dirs.sort();
     s_done = 0;
     s_total = (uint32_t)dirs.size();
 
@@ -192,13 +272,20 @@ void scanTask(void *)
         SupernovaIndex::Library fresh;
         bool changed = false;
         size_t reused = 0;
-        for (const Dir &d : dirs) {
+        size_t sinceSave = 0;
+        bool aborted = false;
+        for (size_t di = 0; di < dirs.size(); ++di) {
+            const Dir d = dirs.at(di);
             if (fresh.full()) break;
+            waitWhilePlaying();
             bool done = false;
             if (!force) {
                 xSemaphoreTake(s_mutex, portMAX_DELAY);
                 const int i = s_lib.find(d.name.c_str());
-                if (i >= 0 && s_lib.mtime((size_t)i) == d.mtime) {
+                const auto skip = s_noMedia.find(d.name);
+                if (skip != s_noMedia.end() && skip->second == (uint32_t)d.mtime) {
+                    done = true;
+                } else if (i >= 0 && s_lib.mtime((size_t)i) == d.mtime) {
                     fresh.add(s_lib.folder((size_t)i), s_lib.artist((size_t)i), s_lib.title((size_t)i),
                               s_lib.genre((size_t)i), s_lib.language((size_t)i), s_lib.year((size_t)i), d.mtime);
                     done = true;
@@ -207,29 +294,67 @@ void scanTask(void *)
                 xSemaphoreGive(s_mutex);
             }
             if (!done) {
-                changed = true;
+                const int64_t t0 = esp_timer_get_time();
                 Media media;
-                bool complete;
-                {
-                    BoardSd::Guard guard;
-                    complete = findMedia(folderPath(d.name.c_str()), media);
+                bool complete = false;
+                SupernovaIndex::Tags tags;
+                int64_t t1 = 0;
+                bool read = false;
+                // A transfer is refused while the card is unmounted or recovering; wait for it, else give up
+                for (int wait = 0; !read && wait <= 60; ++wait) {
+                    BoardSd::Transfer hold;
+                    if (!hold.active) {
+                        vTaskDelay(pdMS_TO_TICKS(1000));
+                        continue;
+                    }
+                    {
+                        BoardSd::Guard guard;
+                        complete = findMedia(folderPath(d.name.c_str()), media);
+                    }
+                    t1 = esp_timer_get_time();
+                    if (complete) readTags(media.lyrics, tags);
+                    read = true;
+                }
+                if (!read) {
+                    aborted = true;
+                    break;
                 }
                 if (complete) {
-                    SupernovaIndex::Tags tags;
-                    readTags(media.lyrics, tags);
+                    changed = true;
+                    if (esp_timer_get_time() - t0 > 1000000)
+                        ESP_LOGW(TAG, "slow folder '%s': findMedia %lld ms, tags %lld ms", d.name.c_str(),
+                                 (long long)((t1 - t0) / 1000), (long long)((esp_timer_get_time() - t1) / 1000));
                     std::string fa, ft;
-                    SupernovaIndex::namesFromFolder(d.name, fa, ft);
+                    const size_t sep = d.name.rfind('>');
+                    SupernovaIndex::namesFromFolder(sep == std::string::npos ? d.name : d.name.substr(sep + 1), fa, ft);
                     fresh.add(d.name.c_str(), tags.artist.empty() ? fa.c_str() : tags.artist.c_str(),
                               tags.title.empty() ? ft.c_str() : tags.title.c_str(), tags.genre.c_str(),
                               tags.language.c_str(), tags.year, d.mtime);
+                } else {
+                    ESP_LOGI(TAG, "skipped '%s': no playable media", d.name.c_str());
+                    xSemaphoreTake(s_mutex, portMAX_DELAY);
+                    s_noMedia[d.name] = (uint32_t)d.mtime;
+                    xSemaphoreGive(s_mutex);
                 }
             }
             s_done++;
-            if ((s_done & 7) == 0) vTaskDelay(1);
+            if (!done && ++sinceSave >= 100) {
+                // Checkpoint so a reboot during a long first scan keeps the folders done so far
+                sinceSave = 0;
+                ESP_LOGI(TAG, "checkpoint at %u/%u: internal heap %u B free, largest %u B", (unsigned)s_done.load(),
+                         (unsigned)dirs.size(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+                std::vector<uint8_t> part;
+                fresh.encode(part);
+                saveCache(part);
+            }
+            vTaskDelay(pdMS_TO_TICKS(10));   // Leave the SD lock and CPU to the web server and UI
         }
         xSemaphoreTake(s_mutex, portMAX_DELAY);
         if (!changed && fresh.size() != s_lib.size()) changed = true;   // Folders were removed
-        const bool replace = changed || s_gen.load() == 0;
+        const bool replace = !aborted && (changed || s_gen.load() == 0);
+        if (aborted) ESP_LOGW(TAG, "scan aborted: SD card not available");
+        else s_scannedOnce = true;
         if (replace) {
             s_lib = std::move(fresh);
             s_gen++;
@@ -247,6 +372,17 @@ void scanTask(void *)
         xSemaphoreTake(s_mutex, portMAX_DELAY);
         s_gen++;
         xSemaphoreGive(s_mutex);
+    }
+    if (s_rescan.exchange(false)) {
+        xSemaphoreTake(s_mutex, portMAX_DELAY);
+        s_force = true;
+        xSemaphoreGive(s_mutex);
+        s_done = 0;
+        s_total = 0;
+        if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 1, nullptr, 0) == pdPASS) {
+            vTaskDelete(nullptr);
+            return;
+        }
     }
     s_scanning = false;
     vTaskDelete(nullptr);
@@ -281,7 +417,15 @@ void applyAudioTags(const std::string &folder, const std::vector<std::string> &f
 
 }  // namespace
 
-std::string folderPath(const char *folderName) { return std::string(ROOT) + "/" + folderName; }
+// Songs in sub-folders are named "Parent>Child"; '>' cannot occur in a FAT name, so it is a safe separator.
+std::string folderPath(const char *folderName)
+{
+    std::string p = std::string(ROOT) + "/" + folderName;
+    for (char &c : p) {
+        if (c == '>') c = '/';
+    }
+    return p;
+}
 
 SupernovaSync::Store &syncStore()
 {
@@ -397,14 +541,19 @@ void start(bool force)
             xSemaphoreGive(s_mutex);
         }
     }
+    if (!force && s_scannedOnce.load()) return;
     bool expected = false;
-    if (!s_scanning.compare_exchange_strong(expected, true)) return;
+    if (!s_scanning.compare_exchange_strong(expected, true)) {
+        if (force) s_rescan = true;   // Run again with force once the current scan ends
+        return;
+    }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
     s_force = force;
+    if (force) s_noMedia.clear();
     xSemaphoreGive(s_mutex);
     s_done = 0;
     s_total = 0;
-    if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 2, nullptr, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(scanTask, "snscan", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
         s_scanning = false;
         ESP_LOGW(TAG, "scan task failed to start");
     }

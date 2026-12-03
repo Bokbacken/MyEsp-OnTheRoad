@@ -127,9 +127,16 @@ function test(id, ok, sub, warn) {
   el.className = 'stat ' + (ok ? 'ok' : warn ? 'warn' : 'bad');
   $(id + '-sub').textContent = sub;
 }
+let playbackBusy = false;
 async function refresh() {
   try {
-    const i = await (await fetch('/api/info', {cache: 'no-store'})).json();
+    const i = await (await fetch('/api/info?diag=1', {cache: 'no-store'})).json();
+    playbackBusy = !!i.busy;
+    if (playbackBusy) {
+      $('live-dot').className = 'dot ok';
+      $('live-text').textContent = 'uppspelning pågår · bara loggen uppdateras';
+      return;
+    }
     rows('power', [
       ['SD-historik', i.power?.enabled ? (i.power.running ? 'Aktiv · var femte minut' : 'Kunde inte starta') : 'Av'],
       ['Poster / tappade', (i.power?.written ?? 0) + ' / ' + (i.power?.dropped ?? 0)],
@@ -362,7 +369,7 @@ function logConfigStatus(data) {
     data.sd_trace ? 'SD-spårning aktiv · ' + data.trace_seconds + ' s kvar' : 'SD-spårning av';
 }
 async function logConfigRefresh() {
-  if (logConfigBusy) return;
+  if (logConfigBusy || playbackBusy) return;
   logConfigBusy = true;
   try {
     const response = await fetch('/api/log/config', {cache: 'no-store'});

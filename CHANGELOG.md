@@ -8,6 +8,118 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.67
+
+- Sing in the browser: the source list now starts with **All songs**, and a sort selector (Artist, Title, Year, Random) replaces the Shuffle checkbox, as on the device. Start plays the shown selection in that order; Random shuffles it. Playlists keep their own order unless Random is chosen. Not hardware verified.
+
+## v0.26.66
+
+- Sing in the browser: the source dropdown now also controls **Pick a song**: choosing a playlist, folder, genre, language or decade lists exactly those songs (search works within them), and Start plays that selection. Not hardware verified.
+
+## v0.26.65
+
+- Supernova web: the playlist manager (/supernova) works again; a damaged line in the playlist rendering was a syntax error that stopped the whole page script (introduced with Sing in the browser).
+- Sing in the browser (/supernova/play): the source dropdown now also lists filters (folder, genre, language, decade) next to the playlists and all songs, like Filter on the device. New **Party mode**: full screen without lyrics text, playing with vocals (not instrumental). The songs API accepts `kind`/`value` and `facets=1`.
+- Supernova device: the filter sheet listed the Folder section twice; fixed. Not hardware verified.
+
+## v0.26.64
+
+- Supernova: going back to the song list after playing a song no longer starts a new library scan (once per boot; the Rescan button still forces one). Folders without playable media (e.g. the SingStar parent folders) are remembered per boot with their folder time, so they are not re-read, and they no longer make every scan report a change and rewrite the cache. Not hardware verified.
+
+## v0.26.63
+
+- Supernova: the new filter section is labelled **Folder** (Mapp) instead of Collection, so it can also be used to pick one specific folder. Not hardware verified.
+
+## v0.26.62
+
+- Supernova: new **Collection** filter (Samling) in the filter sheet. Songs found in sub-folders (e.g. `SingStar '80s>Wham - ...`) are grouped by their parent folder, so one tap lists only that collection. Derived from the folder name, so no re-scan or index change is needed. Not hardware verified.
+
+## v0.26.61
+
+- SD fast free-space recount: if the 64 KB internal DMA buffer cannot be allocated (seen on a v0.26.60 boot: 'failed after 0 ms' three times), it now retries with smaller chunks and logs the largest free DMA block. Not hardware verified.
+
+## v0.26.60
+
+- Supernova scan: re-scans no longer open cached song folders with an unchanged folder time to look for sub-folders, which took ~190 s for 1173 folders. A forced recount still lists everything. The v0.26.58 log shows the SingStar sub-folders were found all along (359 song folders under 16 parents). Not hardware verified.
+
+## v0.26.59
+
+- Diagnostics page: fixes a script error from v0.26.58 (the playback-busy branch used undefined `live-dot`/`live-text` instead of `getElementById` lookups), which stopped the page from showing any values. Not hardware verified.
+
+## v0.26.58
+
+- Supernova scan: crash fix. The v0.26.56 core dump shows scanTask -> findMedia -> vfs_fat_open crashing after the SD card was unmounted and remounted during recovery. The scan now takes an SD transfer around each folder read (refused while the card is unmounted or recovering), waits up to 60 s for recovery and otherwise aborts without replacing the library. Not hardware verified.
+- Diagnostics page (/api/info?diag=1): while an SD transfer such as Supernova playback is open, the endpoint answers {"busy":true} and the page stops refreshing everything except the live log text. The v0.26.56 log showed internal heap and DMA memory dropping to ~36 KB and ~2 KB during playback with the page open, followed by SD DMA failures. Not hardware verified.
+
+## v0.26.57
+
+- Supernova scan diagnostics: logs `cannot open '<path>'` when a sub-folder listing fails and the sub-folder count of every `SingStar*` folder. In the v0.26.56 log the scan found 1173 folders (16 SingStar parents skipped, 1157 songs) and no SingStar song folders, so the cause is still unknown. Not hardware verified.
+
+## v0.26.56
+
+- Supernova (P4): Wi-Fi is no longer stopped during playback. In the v0.26.53 log the radio was restarted when playback ended, but every ESP-Hosted RPC then failed (`tx_bytes failed`, scan hung, settings scan crashed) until reboot. Whether the earlier stutter returns is unconfirmed; `kSuspendWifi` in `supernova_player.cpp` re-enables the old behaviour. Not hardware verified.
+- Supernova scan: sub-folders are now searched three levels deep (`Parent>Child>Song`), so collections such as SingStar with one folder per song are found. Not hardware verified.
+- Supernova scan: the folder list is kept in one PSRAM pool instead of ~1200 small `std::string` entries, which all landed in internal RAM. In the v0.26.53 log the internal heap fell to ~36 KB during a scan, followed by SD DMA allocation failures (`allocate_dma_buf: not enough mem`), Wi-Fi RPC timeouts, `scan task failed to start` and a hung UI. Not hardware verified.
+
+## v0.26.55
+
+- Supernova scan: the folder listing no longer calls stat per folder (each call walked the parent directory, quadratic over 1000+ folders). It reads folder times straight from the FAT directory records, shows progress while listing (the counter used to stay at 0/0) and logs `listed N folders in X ms`. Folder times are converted like the VFS does, but if they differ on your card the first scan after this update re-reads all folders once. Not hardware verified.
+
+## v0.26.54
+
+- Supernova: the library scan now pauses while a song or web stream is playing (it competed for SD bandwidth and internal RAM, making video stutter ~5 fps). v0.26.53 playback showed a stable internal heap (~50 KB free, min 41 KB), and its core dump crashed in closedir inside the scan task when leaving the player. Not hardware verified; the crash cause is not fully confirmed.
+- Supernova: pressing Recount while a scan was already running did nothing; it is now queued and runs as a full rescan when the current scan ends.
+
+## v0.26.53
+
+- Diagnostic build: Supernova playback logs free internal heap (`heap before start/players ready/playing/tick`, every 5 s while playing). Core dumps from v0.26.52 (decoded from `/api/diag/coredump`) show two crashes with internal memory exhausted: one in the GMF sample-rate converter when starting a song, and one as `assert` in `lock_init_generic` under `fopen` in the SD log writer after web playback. Cause of the memory use is not yet identified; no fix in this build. Not hardware tested.
+
+## v0.26.52
+
+- Entering Supernova no longer freezes the UI: the library scan held the SD lock around the whole folder walk (all 814 folders and their sub-folders, with a `stat` on every file), so the UI and web server waited for many seconds. The walk now takes the lock per directory entry and skips `stat` for plain files. Not hardware tested.
+- New `GET /api/diag/coredump` (admin PIN if set) downloads the stored ELF core dump, so a crash can be decoded without USB (`idf.py coredump-info --core otr-coredump.elf` with the build's ELF). The scan checkpoint log now includes free internal heap. Owner log from v0.26.51 showed `sdmmc_cmd: allocate_dma_buf: not enough mem` right before a panic during a scan; the cause is not yet identified.
+
+## v0.26.51
+
+- Fixes the cause of the very slow first library scan and the unreachable web page: when the fast free-space count failed (probably contention with the scan), the fallback was FatFs' own sector-by-sector count, which holds the SD volume lock for minutes (1549 s seen) and stalls the scan, web server and SD log. The fallback is removed; the fast count is retried up to 6 times (30 s apart) and the FSInfo value is kept if it never succeeds (a warning is logged). Not hardware tested.
+
+## v0.26.50
+
+- Web handlers for Supernova (frames, audio, video, lyrics, playlists) wait at most 3 s for the SD card and then answer `503 SD card busy`, instead of blocking the whole HTTP server behind a long library scan. New `BoardSd::tryLock`/`TryGuard`.
+- The library scan saves a checkpoint of the index every 100 newly scanned folders, so a reboot during a long first scan does not start from zero. The index is built in RAM and written to the SD card only at these checkpoints and at the end. Not hardware tested.
+
+## v0.26.49
+
+- Diagnostics: the library scan logs a warning for any folder that takes over 1 s (`slow folder '...': findMedia N ms, tags N ms`) to find why a first scan of 1173 folders took ~10 s per folder. Not hardware tested.
+
+## v0.26.48
+
+- Supernova library scan is gentler: lower task priority and a 10 ms pause after every folder, so the web server and UI are not starved during a large first scan (web was unreachable at 844/1173 folders). Not hardware tested; the scan itself may take longer.
+
+## v0.26.47
+
+- Free-space recount: reads are retried up to 3 times, and the log says whether the fast path succeeded (`fast recount ok after N ms`) or why it fell back to FatFs (72 s was logged in v0.26.45 on a fuller card). Not hardware tested.
+
+## v0.26.46
+
+- Supernova library scan also finds songs one level down in sub-folders (e.g. a collection folder holding song folders). They are indexed as `Parent>Child` (`>` cannot occur in FAT names) and mapped back to `/` in `folderPath`. Folders without media are skipped. Not hardware tested.
+
+## v0.26.45
+
+- Fix the logged free-space recount time: the timer started after the fast count, so v0.26.44 logged ~0 ms. It now covers the whole recount. Not hardware tested.
+
+## v0.26.44
+
+- Free-space recount is much faster: the FAT32 table is read in 64 KB chunks and free clusters are counted directly instead of FatFs's sector-by-sector `f_getfree` (77 s measured on the 119 GB card in v0.26.43). Falls back to `f_getfree` if the card isn't FAT32/512-byte sectors or a read fails. The log still shows `free space recounted in N ms`. Not hardware tested.
+
+## v0.26.43
+
+- SD free-space recount (v0.26.42) moved out of the boot path: it took ~43 s on a 119 GB card and delayed the whole start (boot done in 50 s). It now runs once in a background task 20 s after the mount. FatFs locks the volume while counting, so SD access (e.g. starting a song right after boot) can wait until it finishes; the log shows `free space recounted in N ms`. Until then the previous (possibly stale) value is shown. Not hardware tested.
+
+## v0.26.42
+
+- SD card free space: after mounting, the FAT free-cluster count is recounted instead of trusting the FAT32 FSInfo value, which can be stale on cards filled from a PC (showed 118 GB free with ~12 GB used). The recount adds some time to mounting a large card. Not hardware tested.
+
 ## v0.26.41
 
 - Supernova: when the audio is the video's own (AVI audio, or #MP3:video.mp4), a positive `#VIDEOGAP` now skips that much intro on web and device (audio and video seek to `START + VIDEOGAP`, lyrics count from there) instead of offsetting the video against its own audio. A separate audio file keeps the USDX meaning (video runs ahead of the audio). The web player serves a `.mp4` audio file as `audio/mp4`; `/api/supernova/media` adds `shared`. Not hardware tested.
