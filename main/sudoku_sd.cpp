@@ -97,7 +97,7 @@ FILE *openDifficulty(unsigned slot, char path[96])
 
 void makeIndexPath(char path[400], const char *sourcePath)
 {
-    snprintf(path, 400, "%s.sidx", sourcePath);
+    snprintf(path, 400, "%.380s.sidx", sourcePath);
 }
 
 bool loadIndex(const char *sourcePath, uint64_t fileSize, int64_t modified,
