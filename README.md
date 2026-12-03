@@ -39,7 +39,8 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   pause and saved progress, with a per-game adjustable touch dead zone (2 px by
   default), optional contextual help hints and a compact full-width portrait
   board. The Pastimes menu includes 100 built-in puzzles per difficulty and can
-  load additional bank files from SD.
+  load additional bank files from SD. X, Hyper (extra regions) and Anti-Knight
+  variants have their own generated puzzle banks.
 - **Tile adventures** – SD-loaded `.adv` campaigns, internal maps and portals,
   puzzles, story-driven terrain/object changes, resources, NPC dialogue,
   checkpoints, saved progress, menu artwork, and optional 32×32 PNG

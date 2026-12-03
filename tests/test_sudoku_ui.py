@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1].as_posix()
 WORK = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(tempfile.mkdtemp(prefix="sudoku-ui-"))
 WORK.mkdir(parents=True, exist_ok=True)
 (WORK / "my_sys.h").write_text("""
@@ -20,23 +20,26 @@ namespace MySys { inline uint32_t now=0; inline uint32_t millis() { return now; 
 #include <vector>
 namespace MyNvs {
 inline std::vector<unsigned char> data;
+inline std::vector<unsigned char> progress;
 inline bool fail=false;
+inline std::vector<unsigned char> &blob(const char *key) { return strcmp(key,"prog")==0 ? progress : data; }
 class Handle {
 public:
  Handle(const char *, bool) {}
  explicit operator bool() const { return true; }
- size_t blobSize(const char *) const { return data.size(); }
- bool getBlob(const char *, void *out, size_t n) const {
-  if(n!=data.size()) return false;
-  memcpy(out,data.data(),n); return true;
+ size_t blobSize(const char *key) const { return blob(key).size(); }
+ bool getBlob(const char *key, void *out, size_t n) const {
+  auto &b=blob(key);
+  if(n!=b.size()) return false;
+  memcpy(out,b.data(),n); return true;
  }
- bool erase(const char *) {
+ bool erase(const char *key) {
   if(fail) return false;
-  data.clear(); return true;
+  blob(key).clear(); return true;
  }
- bool setBlob(const char *, const void *value, size_t n) {
+ bool setBlob(const char *key, const void *value, size_t n) {
   if(fail) return false;
-  auto *p=static_cast<const unsigned char *>(value); data.assign(p,p+n); return true;
+  auto *p=static_cast<const unsigned char *>(value); blob(key).assign(p,p+n); return true;
  }
  bool commit() { return !fail; }
 };
@@ -441,6 +444,24 @@ int main() {
             lv_obj_send_event(lv_obj_get_child(resetBox,2),LV_EVENT_CLICKED,nullptr);
             settle();
             assert(MyNvs::data.empty() && !UiSudoku::s_ready && UiSudoku::s_next[0]==0);
+            UiSudoku::s_variant=2;
+            UiSudoku::startNew(2,1);
+            assert(UiSudoku::s_game.variant()==Sudoku::Variant::HYPER && UiSudoku::s_ready);
+            UiSudoku::s_vnext[1][1]=7;
+            UiSudoku::s_dirty=true; UiSudoku::save();
+            assert(!MyNvs::progress.empty());
+            UiSudoku::s_game.start(Sudoku::Difficulty::EASY,0);
+            UiSudoku::s_vnext[1][1]=0;
+            UiSudoku::restore();
+            assert(UiSudoku::s_game.variant()==Sudoku::Variant::HYPER);
+            assert(UiSudoku::s_game.difficulty()==Sudoku::Difficulty::MEDIUM && UiSudoku::s_vnext[1][1]==7);
+            UiSudoku::s_variant=0;
+            lv_obj_delete(lv_screen_active());
+            UiSudoku::show(); settle();
+            UiSudoku::confirmResetProgress();
+            lv_obj_send_event(lv_obj_get_child(lv_obj_get_parent(UiSudoku::s_resetMessage),2),LV_EVENT_CLICKED,nullptr);
+            settle();
+            assert(MyNvs::progress.empty() && UiSudoku::s_vnext[1][1]==0);
             continue;
         }
         assert(UiSudoku::s_game.puzzleIndex()==1 && UiSudoku::s_board && UiSudoku::running());
@@ -750,7 +771,7 @@ int main() {
     lv_deinit();
 }
 ''')
-fonts = " ".join(f'"{p}"' for p in (ROOT / "components/my_ui/fonts").glob("my_font_raw_*.c"))
+fonts = " ".join(f'"{p.as_posix()}"' for p in (pathlib.Path(ROOT) / "components/my_ui/fonts").glob("my_font_raw_*.c"))
 (WORK / "CMakeLists.txt").write_text(f"""
 cmake_minimum_required(VERSION 3.22)
 project(sudoku_ui LANGUAGES C CXX)
@@ -765,9 +786,9 @@ add_executable(sudoku_ui test.cpp "{ROOT}/main/sudoku_game.cpp" "{ROOT}/main/sud
  "{ROOT}/main/ui_metrics.cpp" "{ROOT}/main/hw_profile.cpp"
  "{ROOT}/components/my_ui/my_fonts.cpp" {fonts}
  "{ROOT}/main/lang/lang.cpp" "{ROOT}/main/lang/lang_sv.cpp" "{ROOT}/main/lang/lang_en.cpp")
-target_include_directories(sudoku_ui PRIVATE "{WORK}" "{ROOT}/tests/player_stubs"
+target_include_directories(sudoku_ui PRIVATE "{WORK.as_posix()}" "{ROOT}/tests/player_stubs"
  "{ROOT}/main" "{ROOT}/main/lang" "{ROOT}/components/my_ui/include"
- "{ROOT}/components/my_wifi/include" "{WORK}")
+ "{ROOT}/components/my_wifi/include" "{WORK.as_posix()}")
 target_compile_options(sudoku_ui PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Werror;-Wno-error=deprecated-declarations>)
 target_link_libraries(sudoku_ui PRIVATE lvgl m)
 """)

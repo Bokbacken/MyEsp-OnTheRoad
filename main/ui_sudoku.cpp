@@ -35,7 +35,9 @@ bool s_dirty = false, s_completedSaved = false;
 bool s_saveFailed = false;
 uint8_t s_digit = 1;
 uint32_t s_elapsed = 0, s_tick = 0, s_savedAt = 0;
-uint32_t s_next[4]{}, s_sdCounts[4]{};
+uint32_t s_next[4]{}, s_sdCounts[SudokuSd::SLOT_COUNT]{};
+uint32_t s_vnext[Sudoku::VARIANT_COUNT - 1][4]{};
+uint8_t s_variant = 0;
 uint32_t s_sdGeneration = UINT32_MAX;
 std::atomic<bool> s_sdScanRunning{false}, s_sdScanReady{false};
 char s_sdBlock[Sudoku::BLOCK_SIZE][Sudoku::CELL_COUNT + 1]{};
@@ -69,6 +71,18 @@ struct SaveV1 {
     uint8_t reserved = 0;
 };
 
+uint32_t &nextOf(unsigned variant, unsigned difficulty)
+{
+    return variant ? s_vnext[variant - 1][difficulty] : s_next[difficulty];
+}
+
+Str variantLabel(unsigned variant)
+{
+    const Str names[] = {Str::SUDOKU_VARIANT_CLASSIC, Str::SUDOKU_VARIANT_X,
+                         Str::SUDOKU_VARIANT_HYPER, Str::SUDOKU_VARIANT_ANTIKNIGHT};
+    return names[variant < Sudoku::VARIANT_COUNT ? variant : 0];
+}
+
 Str difficultyLabel(unsigned difficulty)
 {
     const Str names[] = {Str::SUDOKU_EASY, Str::SUDOKU_MEDIUM, Str::SUDOKU_HARD, Str::SUDOKU_EXTREME};
@@ -78,7 +92,7 @@ Str difficultyLabel(unsigned difficulty)
 constexpr const char *SUDOKU_SYMBOL_UNDO = "\xef\x83\xa2";
 constexpr const char *SUDOKU_SYMBOL_REDO = "\xef\x8b\xb9";
 
-void startNew(unsigned difficulty);
+void startNew(unsigned variant, unsigned difficulty);
 void showWinPrompt();
 
 void showSaveError()
@@ -110,35 +124,40 @@ void showSaveError()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
-uint32_t available(unsigned difficulty)
+uint32_t available(unsigned variant, unsigned difficulty)
 {
+    const unsigned slot = variant * 4 + difficulty;
     return Sudoku::BLOCK_SIZE +
-           (s_sdScanReady.load(std::memory_order_acquire) ? s_sdCounts[difficulty] : 0);
+           (s_sdScanReady.load(std::memory_order_acquire) ? s_sdCounts[slot] : 0);
 }
 
-uint32_t blockProgress(unsigned difficulty)
+uint32_t blockProgress(unsigned variant, unsigned difficulty)
 {
-    const uint32_t completed = s_next[difficulty] % Sudoku::BLOCK_SIZE;
-    return completed || !s_next[difficulty] ? completed : Sudoku::BLOCK_SIZE;
+    const uint32_t next = nextOf(variant, difficulty);
+    const uint32_t completed = next % Sudoku::BLOCK_SIZE;
+    return completed || !next ? completed : Sudoku::BLOCK_SIZE;
 }
 
-bool startPuzzle(Sudoku::Game &game, unsigned difficulty, uint32_t index)
+// s_sdBlockDifficulty caches the SD slot (variant * 4 + difficulty).
+bool startPuzzle(Sudoku::Game &game, unsigned variant, unsigned difficulty, uint32_t index)
 {
     const auto level = static_cast<Sudoku::Difficulty>(difficulty);
-    if (index < Sudoku::BLOCK_SIZE) return game.start(level, index);
-    if (!s_sdScanReady.load(std::memory_order_acquire) || index >= available(difficulty)) return false;
+    const auto kind = static_cast<Sudoku::Variant>(variant);
+    if (index < Sudoku::BLOCK_SIZE) return game.startBundled(kind, level, index);
+    if (!s_sdScanReady.load(std::memory_order_acquire) || index >= available(variant, difficulty)) return false;
     const uint32_t externalIndex = index - Sudoku::BLOCK_SIZE;
     const uint32_t block = externalIndex / Sudoku::BLOCK_SIZE;
-    if (s_sdBlockDifficulty != difficulty || s_sdBlockNumber != block) {
+    const uint32_t slot = variant * 4 + difficulty;
+    if (s_sdBlockDifficulty != slot || s_sdBlockNumber != block) {
         uint32_t count = 0;
-        if (!SudokuSd::loadBlock(level, block, s_sdBlock, count)) return false;
-        s_sdBlockDifficulty = difficulty;
+        if (!SudokuSd::loadBlock(kind, level, block, s_sdBlock, count)) return false;
+        s_sdBlockDifficulty = slot;
         s_sdBlockNumber = block;
         s_sdBlockCount = count;
     }
     const uint32_t position = externalIndex % Sudoku::BLOCK_SIZE;
     if (position >= s_sdBlockCount) return false;
-    return game.startFromGivens(level, index, s_sdBlock[position]);
+    return game.startFromGivens(level, index, s_sdBlock[position], kind);
 }
 
 void scanDone(void *)
@@ -146,8 +165,9 @@ void scanDone(void *)
     s_sdScanRunning.store(false, std::memory_order_release);
     if (s_listScreen && lv_screen_active() == s_listScreen) show();
     if (s_winNext && lv_obj_is_valid(s_winNext)) {
+        const unsigned variant = static_cast<unsigned>(s_game.variant());
         const unsigned difficulty = static_cast<unsigned>(s_game.difficulty());
-        if (s_next[difficulty] < available(difficulty))
+        if (nextOf(variant, difficulty) < available(variant, difficulty))
             lv_obj_remove_state(s_winNext, LV_STATE_DISABLED);
         else
             lv_obj_add_state(s_winNext, LV_STATE_DISABLED);
@@ -156,9 +176,9 @@ void scanDone(void *)
 
 void scanTask(void *)
 {
-    uint32_t counts[4]{};
+    uint32_t counts[SudokuSd::SLOT_COUNT]{};
     if (SudokuSd::scan(counts))
-        for (unsigned i = 0; i < 4; ++i) s_sdCounts[i] = counts[i];
+        for (unsigned i = 0; i < SudokuSd::SLOT_COUNT; ++i) s_sdCounts[i] = counts[i];
     s_sdScanReady.store(true, std::memory_order_release);
     lv_async_call(scanDone, nullptr);
     vTaskDelete(nullptr);
@@ -218,12 +238,13 @@ void resetProgress(lv_event_t *event)
 {
     auto *shade = static_cast<lv_obj_t *>(lv_event_get_user_data(event));
     MyNvs::Handle h("sudoku", false);
-    if (!h || !h.erase("game") || !h.commit()) {
+    if (!h || !h.erase("game") || (h.blobSize("prog") && !h.erase("prog")) || !h.commit()) {
         if (s_resetMessage && lv_obj_is_valid(s_resetMessage))
             lv_label_set_text(s_resetMessage, tr(Str::SUDOKU_RESET_FAILED));
         return;
     }
     memset(s_next, 0, sizeof(s_next));
+    memset(s_vnext, 0, sizeof(s_vnext));
     s_ready = s_dirty = s_completedSaved = s_saveFailed = false;
     s_checked = s_notes = s_erase = s_paused = false;
     s_elapsed = 0;
@@ -315,7 +336,8 @@ void nextPuzzle(lv_event_t *event)
 {
     const unsigned difficulty = static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)));
     closeWinPrompt();
-    startNew(difficulty);
+    s_variant = static_cast<uint8_t>(s_game.variant());
+    startNew(s_variant, difficulty);
 }
 
 void backToPuzzleList(lv_event_t *)
@@ -344,10 +366,11 @@ void showWinPrompt()
     lv_obj_align(next, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_obj_add_event_cb(next, nextPuzzle, LV_EVENT_CLICKED,
                         reinterpret_cast<void *>(uintptr_t(s_game.difficulty())));
+    const unsigned variant = static_cast<unsigned>(s_game.variant());
     const unsigned difficulty = static_cast<unsigned>(s_game.difficulty());
     if ((!s_sdScanReady.load(std::memory_order_acquire) &&
-         s_next[difficulty] >= Sudoku::BLOCK_SIZE) ||
-        s_next[difficulty] >= available(difficulty))
+         nextOf(variant, difficulty) >= Sudoku::BLOCK_SIZE) ||
+        nextOf(variant, difficulty) >= available(variant, difficulty))
         lv_obj_add_state(next, LV_STATE_DISABLED);
 }
 
@@ -358,13 +381,15 @@ void save()
     data.elapsed = s_elapsed;
     data.puzzle = s_game.puzzleIndex();
     data.difficulty = static_cast<uint8_t>(s_game.difficulty());
+    data.reserved = static_cast<uint8_t>(s_game.variant());
     for (unsigned i = 0; i < 4; ++i) data.next[i] = s_next[i];
     for (unsigned i = 0; i < 81; ++i) {
         data.values[i] = s_game.value(i);
         data.notes[i] = s_game.notes(i);
     }
     MyNvs::Handle h("sudoku", false);
-    if (!h || !h.setBlob("game", &data, sizeof(data)) || !h.commit()) {
+    if (!h || !h.setBlob("game", &data, sizeof(data)) ||
+        !h.setBlob("prog", s_vnext, sizeof(s_vnext)) || !h.commit()) {
         ESP_LOGE("sudoku", "cannot save game");
         s_saveFailed = true;
         showSaveError();
@@ -378,6 +403,7 @@ void save()
 bool restore()
 {
     MyNvs::Handle h("sudoku", true);
+    if (h && h.blobSize("prog") == sizeof(s_vnext)) h.getBlob("prog", s_vnext, sizeof(s_vnext));
     if (!h || h.blobSize("game") == 0) return true;
     Save data{};
     const size_t size = h.blobSize("game");
@@ -392,18 +418,19 @@ bool restore()
         memcpy(data.notes, old.notes, sizeof(data.notes));
         data.puzzle = old.puzzle;
         data.difficulty = old.difficulty;
+        data.reserved = 0;
         memcpy(data.values, old.values, sizeof(data.values));
     } else if (size != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) ||
                data.version != 2) {
         ESP_LOGE("sudoku", "invalid saved game");
         return true;
     }
-    if (data.difficulty >= 4) {
+    if (data.difficulty >= 4 || data.reserved >= Sudoku::VARIANT_COUNT) {
         ESP_LOGE("sudoku", "invalid saved game");
         return true;
     }
     for (unsigned i = 0; i < 4; ++i) {
-        if (data.next[i] > available(i) &&
+        if (data.next[i] > available(0, i) &&
             !(data.next[i] >= Sudoku::BLOCK_SIZE &&
               !s_sdScanReady.load(std::memory_order_acquire))) {
             if (data.next[i] >= Sudoku::BLOCK_SIZE && !BoardSd::mounted()) return false;
@@ -418,7 +445,7 @@ bool restore()
         }
     }
     Sudoku::Game restored;
-    if (!startPuzzle(restored, data.difficulty, data.puzzle)) {
+    if (!startPuzzle(restored, data.reserved, data.difficulty, data.puzzle)) {
         ESP_LOGE("sudoku", "cannot restore puzzle");
         if (data.puzzle >= Sudoku::BLOCK_SIZE &&
             (!BoardSd::mounted() || !s_sdScanReady.load(std::memory_order_acquire))) {
@@ -484,7 +511,14 @@ void draw(lv_event_t *event)
         const int x = area.x1 + col * cell, y = area.y1 + row * cell;
         const uint8_t value = s_game.value(i);
         const bool highlight = value && value == s_digit;
-        const uint32_t bg = highlight ? 0xFFCE55 : ((row / 3 + col / 3) % 2 ? 0xE2E7EE : 0xFAFAF5);
+        const bool odd = (row / 3 + col / 3) % 2;
+        const auto kind = s_game.variant();
+        const bool diagonal = kind == Sudoku::Variant::X && (row == col || row + col == 8);
+        const bool region = kind == Sudoku::Variant::HYPER && row % 4 && col % 4;
+        uint32_t bg = odd ? 0xE2E7EE : 0xFAFAF5;
+        if (diagonal) bg = odd ? 0xC6DCF3 : 0xDAEAFA;
+        else if (region) bg = odd ? 0xC6E6C8 : 0xDCF2DD;
+        if (highlight) bg = 0xFFCE55;
         fill(layer, x + 1, y + 1, cell - 1, cell - 1, bg);
         if (value) {
             char text[2] = {static_cast<char>('0' + value), 0};
@@ -546,15 +580,18 @@ void refresh()
         s_completedSaved = true;
         showCheer();
         const unsigned difficulty = static_cast<unsigned>(s_game.difficulty());
-        if (s_next[difficulty] <= s_game.puzzleIndex()) s_next[difficulty] = s_game.puzzleIndex() + 1;
+        uint32_t &progress = nextOf(static_cast<unsigned>(s_game.variant()), difficulty);
+        if (progress <= s_game.puzzleIndex()) progress = s_game.puzzleIndex() + 1;
         s_dirty = true;
         save();
     }
-    char text[48];
+    char text[72];
     if ((MySys::millis() / 2500) % 2 == 0) {
         snprintf(text, sizeof(text), "%s", tr(Str::SUDOKU_TITLE));
     } else {
-        snprintf(text, sizeof(text), "%s #%u %lu:%02lu",
+        const unsigned variant = static_cast<unsigned>(s_game.variant());
+        snprintf(text, sizeof(text), "%s%s%s #%u %lu:%02lu",
+                 variant ? tr(variantLabel(variant)) : "", variant ? " " : "",
                  tr(difficultyLabel(static_cast<unsigned>(s_game.difficulty()))),
                  s_game.puzzleIndex() + 1,
                  (unsigned long)(s_elapsed / 60000), (unsigned long)(s_elapsed / 1000 % 60));
@@ -577,13 +614,9 @@ void placeDigit(unsigned index, uint8_t digit)
         s_dirty = true;
         s_checked = false;
         const uint16_t bit = static_cast<uint16_t>(1u << (digit - 1));
-        const unsigned row = index / 9, column = index % 9;
-        const unsigned box = row / 3 * 3 + column / 3;
         for (unsigned peer = 0; peer < Sudoku::CELL_COUNT; ++peer) {
             if (peer == index || !(s_game.notes(peer) & bit)) continue;
-            const unsigned peerRow = peer / 9, peerColumn = peer % 9;
-            if (peerRow == row || peerColumn == column ||
-                peerRow / 3 * 3 + peerColumn / 3 == box) {
+            if (Sudoku::related(s_game.variant(), index, peer)) {
                 s_game.put(peer, digit, true);
                 s_dirty = true;
             }
@@ -804,10 +837,11 @@ void play()
     Theme::loadScreen(screen);
 }
 
-void startNew(unsigned difficulty)
+void startNew(unsigned variant, unsigned difficulty)
 {
-    if (difficulty >= 4 || s_next[difficulty] >= available(difficulty)) return;
-    if (!startPuzzle(s_game, difficulty, s_next[difficulty])) {
+    if (difficulty >= 4 || variant >= Sudoku::VARIANT_COUNT ||
+        nextOf(variant, difficulty) >= available(variant, difficulty)) return;
+    if (!startPuzzle(s_game, variant, difficulty, nextOf(variant, difficulty))) {
         ESP_LOGE("sudoku", "cannot start puzzle");
         return;
     }
@@ -822,9 +856,11 @@ void startNew(unsigned difficulty)
 void start(lv_event_t *event)
 {
     const unsigned difficulty = static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)));
-    if (!s_ready || s_game.complete()) { startNew(difficulty); return; }
-    if (static_cast<unsigned>(s_game.difficulty()) == difficulty &&
-        s_game.puzzleIndex() == s_next[difficulty]) { play(); return; }
+    const unsigned variant = s_variant;
+    if (!s_ready || s_game.complete()) { startNew(variant, difficulty); return; }
+    if (static_cast<unsigned>(s_game.variant()) == variant &&
+        static_cast<unsigned>(s_game.difficulty()) == difficulty &&
+        s_game.puzzleIndex() == nextOf(variant, difficulty)) { play(); return; }
     auto *shade = lv_obj_create(lv_screen_active());
     lv_obj_set_size(shade, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_bg_opa(shade, LV_OPA_80, 0);
@@ -840,7 +876,7 @@ void start(lv_event_t *event)
     auto *ok = Theme::button(box, tr(Str::SUDOKU_NEW), 110, 40, Theme::ACCENT);
     lv_obj_align(ok, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_obj_add_event_cb(ok, [](lv_event_t *e) {
-        startNew(static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e))));
+        startNew(s_variant, static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e))));
     }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(difficulty)));
 }
 }  // namespace
@@ -872,15 +908,29 @@ void show()
         auto *resume = Theme::button(list, tr(Str::SUDOKU_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
         lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
     }
+    char variantText[64];
+    snprintf(variantText, sizeof(variantText), tr(Str::SUDOKU_VARIANT), tr(variantLabel(s_variant)));
+    auto *variantButton = Theme::button(list, variantText, LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(variantButton, [](lv_event_t *) {
+        s_variant = static_cast<uint8_t>((s_variant + 1) % Sudoku::VARIANT_COUNT);
+        show();
+    }, LV_EVENT_CLICKED, nullptr);
+    if (s_variant) {
+        const Str rules[] = {Str::SUDOKU_VARIANT_CLASSIC, Str::SUDOKU_RULE_X, Str::SUDOKU_RULE_HYPER,
+                             Str::SUDOKU_RULE_ANTIKNIGHT};
+        auto *rule = Theme::label(list, tr(rules[s_variant]), &my_font_14);
+        lv_obj_set_width(rule, LV_PCT(100));
+        lv_label_set_long_mode(rule, LV_LABEL_LONG_MODE_WRAP);
+    }
     for (unsigned i = 0; i < 4; ++i) {
         char description[96];
         snprintf(description, sizeof(description), tr(Str::SUDOKU_PROGRESS),
-                 blockProgress(i), Sudoku::BLOCK_SIZE, available(i));
+                 blockProgress(s_variant, i), Sudoku::BLOCK_SIZE, available(s_variant, i));
         auto *b = Theme::menuCard(list, LV_PCT(100), tr(difficultyLabel(i)), description,
                                  nullptr, LV_SYMBOL_LIST, Theme::GOLD);
-        if (s_next[i] >= available(i) ||
+        if (nextOf(s_variant, i) >= available(s_variant, i) ||
             (!s_sdScanReady.load(std::memory_order_acquire) &&
-             s_next[i] >= Sudoku::BLOCK_SIZE))
+             nextOf(s_variant, i) >= Sudoku::BLOCK_SIZE))
             lv_obj_add_state(b, LV_STATE_DISABLED);
         lv_obj_add_event_cb(b, start, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
     }

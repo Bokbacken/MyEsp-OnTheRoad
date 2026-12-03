@@ -27,7 +27,7 @@ Info info() { Info current{}; current.generation = 1; return current; }
 
 int main()
 {
-    uint32_t counts[4] = {};
+    uint32_t counts[SudokuSd::SLOT_COUNT] = {};
     CHECK(SudokuSd::hasSources());
     CHECK(SudokuSd::needsScanNotice());
     CHECK(SudokuSd::scan(counts));
@@ -35,6 +35,22 @@ int main()
     CHECK(counts[1] == 1);
     CHECK(counts[2] == 0);
     CHECK(counts[3] == 1);
+    CHECK(counts[SudokuSd::slot(Sudoku::Variant::X, Sudoku::Difficulty::HARD)] == 2);
+    CHECK(counts[SudokuSd::slot(Sudoku::Variant::CLASSIC, Sudoku::Difficulty::HARD)] == 0);
+    CHECK(counts[SudokuSd::slot(Sudoku::Variant::HYPER, Sudoku::Difficulty::HARD)] == 0);
+    {
+        char variantPuzzles[Sudoku::BLOCK_SIZE][Sudoku::CELL_COUNT + 1]{};
+        uint32_t variantLoaded = 0;
+        CHECK(SudokuSd::loadBlock(Sudoku::Variant::X, Sudoku::Difficulty::HARD, 0, variantPuzzles,
+                                  variantLoaded));
+        CHECK(variantLoaded == 2 && std::strcmp(variantPuzzles[0], X_PUZZLE) == 0);
+        Sudoku::Game variantGame;
+        CHECK(variantGame.startFromGivens(Sudoku::Difficulty::HARD, 0, variantPuzzles[0],
+                                          Sudoku::Variant::X));
+        CHECK(variantGame.variant() == Sudoku::Variant::X);
+        CHECK(!SudokuSd::loadBlock(Sudoku::Variant::HYPER, Sudoku::Difficulty::HARD, 0, variantPuzzles,
+                                   variantLoaded));
+    }
     char cachePath[256];
     std::snprintf(cachePath, sizeof(cachePath), "%s/otr/sudoku/easy.txt.sidx", SUDOKU_SD_ROOT);
     FILE *cache = std::fopen(cachePath, "rb");
@@ -111,7 +127,8 @@ int main()
     CHECK(!SudokuSd::scan(counts));
     CHECK(!SudokuSd::loadBlock(Sudoku::Difficulty::EASY, 0, puzzles, loaded));
     cardMounted = true;
-    const char *files[] = {"easy.txt", "medium.txt", "hard.txt", "extreme.txt", "diabolical.txt"};
+    const char *files[] = {"easy.txt", "medium.txt", "hard.txt", "extreme.txt", "diabolical.txt",
+                          "x/hard.txt"};
     for (const char *name : files) {
         std::snprintf(path, sizeof(path), "%s/otr/sudoku/%s", SUDOKU_SD_ROOT, name);
         std::remove(path);

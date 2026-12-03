@@ -1,134 +1,87 @@
 #include "sudoku_game.h"
 
 #include <cstring>
+#include <new>
 
 #include "sudoku_puzzles.h"
+#include "sudoku_variant_puzzles.h"
 
 namespace Sudoku {
 namespace {
 
 constexpr uint16_t kAllDigits = 0x3FE;
+constexpr unsigned kPeerCapacity = 40;
 
-struct SearchFrame {
-    uint8_t cell;
-    uint8_t chosenDigit;
-    uint16_t remaining;
-};
+// Hyper (Windoku) regions are the 3x3 blocks whose top-left corners are (1,1), (1,5), (5,1) and (5,5).
+int hyperRegion(unsigned cell)
+{
+    const unsigned row = cell / 9, column = cell % 9;
+    const int r = row >= 1 && row <= 3 ? 0 : row >= 5 && row <= 7 ? 1 : -1;
+    const int c = column >= 1 && column <= 3 ? 0 : column >= 5 && column <= 7 ? 1 : -1;
+    return r < 0 || c < 0 ? -1 : r * 2 + c;
+}
 
 struct Solver {
     uint8_t cells[CELL_COUNT];
-    uint16_t rows[9] = {};
-    uint16_t columns[9] = {};
-    uint16_t boxes[9] = {};
-    SearchFrame frames[CELL_COUNT];
+    uint8_t peerCount[CELL_COUNT] = {};
+    uint8_t peers[CELL_COUNT][kPeerCapacity];
+    uint8_t first[CELL_COUNT] = {};
+    unsigned limit = 1;
+    unsigned found = 0;
 
-    bool initialize(const char *puzzle)
+    bool initialize(const char *puzzle, Variant variant)
     {
         for (unsigned cell = 0; cell < CELL_COUNT; ++cell) {
+            for (unsigned other = 0; other < CELL_COUNT; ++other)
+                if (related(variant, cell, other)) peers[cell][peerCount[cell]++] = static_cast<uint8_t>(other);
             const char ch = puzzle[cell];
             if (ch < '0' || ch > '9') return false;
-            const uint8_t digit = static_cast<uint8_t>(ch - '0');
-            cells[cell] = digit;
-            if (!digit) continue;
-            const unsigned row = cell / 9;
-            const unsigned column = cell % 9;
-            const unsigned box = row / 3 * 3 + column / 3;
-            const uint16_t bit = static_cast<uint16_t>(1U << digit);
-            if ((rows[row] | columns[column] | boxes[box]) & bit) return false;
-            rows[row] |= bit;
-            columns[column] |= bit;
-            boxes[box] |= bit;
+            cells[cell] = static_cast<uint8_t>(ch - '0');
+        }
+        for (unsigned cell = 0; cell < CELL_COUNT; ++cell) {
+            if (!cells[cell]) continue;
+            for (unsigned i = 0; i < peerCount[cell]; ++i)
+                if (cells[peers[cell][i]] == cells[cell]) return false;
         }
         return true;
     }
 
-    bool bestCell(uint8_t &cell, uint16_t &options) const
+    uint16_t candidates(unsigned cell) const
     {
-        unsigned bestCount = 10;
-        cell = CELL_COUNT;
-        options = 0;
-        for (unsigned i = 0; i < CELL_COUNT; ++i) {
-            if (cells[i]) continue;
-            const unsigned row = i / 9;
-            const unsigned column = i % 9;
-            const unsigned box = row / 3 * 3 + column / 3;
-            const uint16_t candidates =
-                static_cast<uint16_t>(kAllDigits & ~(rows[row] | columns[column] | boxes[box]));
-            unsigned count = 0;
-            for (uint16_t bits = candidates; bits; bits &= static_cast<uint16_t>(bits - 1)) ++count;
-            if (!count) {
-                cell = static_cast<uint8_t>(i);
-                options = 0;
-                return true;
-            }
-            if (count < bestCount) {
-                bestCount = count;
-                cell = static_cast<uint8_t>(i);
-                options = candidates;
-                if (count == 1) break;
-            }
-        }
-        return cell != CELL_COUNT;
+        uint16_t mask = kAllDigits;
+        for (unsigned i = 0; i < peerCount[cell]; ++i)
+            mask &= static_cast<uint16_t>(~(1U << cells[peers[cell][i]]));
+        return mask;
     }
 
-    bool solve(const char *puzzle, uint8_t *solution)
+    // Returns true once `limit` solutions have been found.
+    bool search()
     {
-        if (!initialize(puzzle)) return false;
-        uint8_t cell;
-        uint16_t options;
-        if (!bestCell(cell, options)) {
-            std::memcpy(solution, cells, CELL_COUNT);
-            return true;
+        unsigned best = CELL_COUNT, bestCount = 10;
+        uint16_t bestOptions = 0;
+        for (unsigned cell = 0; cell < CELL_COUNT; ++cell) {
+            if (cells[cell]) continue;
+            const uint16_t options = candidates(cell);
+            unsigned count = 0;
+            for (uint16_t bits = options; bits; bits &= static_cast<uint16_t>(bits - 1)) ++count;
+            if (count < bestCount) {
+                best = cell;
+                bestCount = count;
+                bestOptions = options;
+                if (count <= 1) break;
+            }
         }
-        if (!options) return false;
-        unsigned depth = 0;
-        frames[depth] = {cell, 0, options};
-        for (;;) {
-            SearchFrame &frame = frames[depth];
-            if (!frame.remaining) {
-                if (!depth) return false;
-                --depth;
-                SearchFrame &parent = frames[depth];
-                const unsigned parentRow = parent.cell / 9;
-                const unsigned parentColumn = parent.cell % 9;
-                const unsigned parentBox = parentRow / 3 * 3 + parentColumn / 3;
-                const uint16_t bit = static_cast<uint16_t>(1U << parent.chosenDigit);
-                cells[parent.cell] = 0;
-                rows[parentRow] ^= bit;
-                columns[parentColumn] ^= bit;
-                boxes[parentBox] ^= bit;
-                parent.chosenDigit = 0;
-                continue;
-            }
-
-            const uint16_t bit = static_cast<uint16_t>(frame.remaining & -frame.remaining);
-            frame.remaining ^= bit;
-            uint8_t digit = 1;
-            while (!(bit & (1U << digit))) ++digit;
-            frame.chosenDigit = digit;
-            const unsigned row = frame.cell / 9;
-            const unsigned column = frame.cell % 9;
-            const unsigned box = row / 3 * 3 + column / 3;
-            cells[frame.cell] = digit;
-            rows[row] |= bit;
-            columns[column] |= bit;
-            boxes[box] |= bit;
-
-            if (!bestCell(cell, options)) {
-                std::memcpy(solution, cells, CELL_COUNT);
-                return true;
-            }
-            if (!options) {
-                cells[frame.cell] = 0;
-                rows[row] ^= bit;
-                columns[column] ^= bit;
-                boxes[box] ^= bit;
-                frame.chosenDigit = 0;
-                continue;
-            }
-            ++depth;
-            frames[depth] = {cell, 0, options};
+        if (best == CELL_COUNT) {
+            if (!found) std::memcpy(first, cells, CELL_COUNT);
+            return ++found >= limit;
         }
+        for (unsigned digit = 1; digit <= 9; ++digit) {
+            if (!(bestOptions & (1U << digit))) continue;
+            cells[best] = static_cast<uint8_t>(digit);
+            if (search()) return true;
+        }
+        cells[best] = 0;
+        return false;
     }
 };
 
@@ -137,7 +90,49 @@ bool validDifficulty(Difficulty difficulty)
     return static_cast<unsigned>(difficulty) < 4;
 }
 
+bool validVariant(Variant variant)
+{
+    return static_cast<unsigned>(variant) < VARIANT_COUNT;
+}
+
 } // namespace
+
+bool related(Variant variant, unsigned a, unsigned b)
+{
+    if (a == b || a >= CELL_COUNT || b >= CELL_COUNT) return false;
+    const int ra = static_cast<int>(a / 9), ca = static_cast<int>(a % 9);
+    const int rb = static_cast<int>(b / 9), cb = static_cast<int>(b % 9);
+    if (ra == rb || ca == cb || (ra / 3 == rb / 3 && ca / 3 == cb / 3)) return true;
+    switch (variant) {
+    case Variant::X:
+        return (ra == ca && rb == cb) || (ra + ca == 8 && rb + cb == 8);
+    case Variant::HYPER: {
+        const int region = hyperRegion(a);
+        return region >= 0 && region == hyperRegion(b);
+    }
+    case Variant::ANTI_KNIGHT: {
+        const int dr = ra > rb ? ra - rb : rb - ra, dc = ca > cb ? ca - cb : cb - ca;
+        return (dr == 1 && dc == 2) || (dr == 2 && dc == 1);
+    }
+    default:
+        return false;
+    }
+}
+
+unsigned countSolutions(const char *puzzle, Variant variant, unsigned limit)
+{
+    if (!puzzle || std::strlen(puzzle) != CELL_COUNT || !validVariant(variant)) return 0;
+    auto *solver = new (std::nothrow) Solver{};
+    if (!solver) return 0;
+    solver->limit = limit ? limit : 1;
+    unsigned found = 0;
+    if (solver->initialize(puzzle, variant)) {
+        solver->search();
+        found = solver->found;
+    }
+    delete solver;
+    return found;
+}
 
 bool Game::start(Difficulty difficulty, unsigned puzzleIndex)
 {
@@ -146,12 +141,29 @@ bool Game::start(Difficulty difficulty, unsigned puzzleIndex)
         difficulty, puzzleIndex, detail::kPuzzleGivens[static_cast<unsigned>(difficulty)][puzzleIndex]);
 }
 
-bool Game::startFromGivens(Difficulty difficulty, unsigned puzzleIndex, const char *source)
+bool Game::startBundled(Variant variant, Difficulty difficulty, unsigned puzzleIndex)
 {
-    if (!validDifficulty(difficulty) || !source || std::strlen(source) != CELL_COUNT) return false;
+    if (variant == Variant::CLASSIC) return start(difficulty, puzzleIndex);
+    if (!validVariant(variant) || !validDifficulty(difficulty) || puzzleIndex >= BLOCK_SIZE) return false;
+    return startFromGivens(
+        difficulty, puzzleIndex,
+        detail::kVariantPuzzleGivens[static_cast<unsigned>(variant) - 1][static_cast<unsigned>(difficulty)][puzzleIndex],
+        variant);
+}
+
+bool Game::startFromGivens(Difficulty difficulty, unsigned puzzleIndex, const char *source,
+                           Variant variant)
+{
+    if (!validDifficulty(difficulty) || !validVariant(variant) || !source ||
+        std::strlen(source) != CELL_COUNT) return false;
+    auto *solver = new (std::nothrow) Solver{};
+    if (!solver) return false;
+    solver->limit = 1;
     uint8_t solution[CELL_COUNT];
-    Solver solver{};
-    if (!solver.solve(source, solution)) return false;
+    const bool solved = solver->initialize(source, variant) && (solver->search(), solver->found > 0);
+    if (solved) std::memcpy(solution, solver->first, CELL_COUNT);
+    delete solver;
+    if (!solved) return false;
 
     std::memcpy(givens_, source, CELL_COUNT);
     givens_[CELL_COUNT] = '\0';
@@ -161,6 +173,7 @@ bool Game::startFromGivens(Difficulty difficulty, unsigned puzzleIndex, const ch
         notes_[cell] = 0;
     }
     difficulty_ = difficulty;
+    variant_ = variant;
     puzzleIndex_ = puzzleIndex;
     started_ = true;
     historyHead_ = historySize_ = historyCursor_ = 0;
@@ -255,16 +268,8 @@ uint16_t Game::notes(unsigned cell) const
 bool Game::incorrect(unsigned cell) const
 {
     if (!started_ || cell >= CELL_COUNT || !values_[cell]) return false;
-    const unsigned row = cell / 9;
-    const unsigned column = cell % 9;
-    const unsigned box = row / 3 * 3 + column / 3;
-    for (unsigned peer = 0; peer < CELL_COUNT; ++peer) {
-        if (peer == cell || values_[peer] != values_[cell]) continue;
-        const unsigned peerRow = peer / 9;
-        const unsigned peerColumn = peer % 9;
-        if (peerRow == row || peerColumn == column ||
-            peerRow / 3 * 3 + peerColumn / 3 == box) return true;
-    }
+    for (unsigned peer = 0; peer < CELL_COUNT; ++peer)
+        if (values_[peer] == values_[cell] && related(variant_, cell, peer)) return true;
     return false;
 }
 
@@ -290,6 +295,11 @@ unsigned Game::puzzleIndex() const
 Difficulty Game::difficulty() const
 {
     return difficulty_;
+}
+
+Variant Game::variant() const
+{
+    return variant_;
 }
 
 const char *Game::givens() const

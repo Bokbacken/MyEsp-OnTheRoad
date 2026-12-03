@@ -577,6 +577,15 @@ för verifierade källor, signaler, PMIC-data och uttryckliga begränsningar.
   ikon i statusraden, där Sudoku och nivå/ban-/tidsinformation växlar. Hjälp
   visas tillfälligt vid funktionsbyte och kan stängas av i spelinställningarna.
 
+### Sudoku-varianter, v0.26.68
+
+- [x] X, Hyper och Anti-Knight med egna svårighetsgrader, 100 inbyggda
+  pussel per nivå och SD-banker i `otr/sudoku/{x,hyper,antiknight}/`.
+  Värdtester verifierar unik lösning för alla inbyggda pussel.
+- [ ] Prova varianterna på P4 och S3: variantknappen, blå diagonal/gröna
+  regioner, röda felkryss, Fortsätt efter omstart och SD-banker från
+  `sudoku_sd/otr/sudoku/`.
+
 ### CI-byggurval
 
 - [x] Byggvillkor i `build.yaml`: dokumentändringar hoppar över firmwarejobb,

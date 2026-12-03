@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.68
+
+- Sudoku variants: **X** (diagonals), **Hyper** (four extra 3×3 regions) and **Anti-Knight** (no repeated digit a knight move apart), selected with a Variant button on the Sudoku list. Each has four difficulties, 100 bundled puzzles per level (+98 KB flash) and SD banks under `otr/sudoku/{x,hyper,antiknight}/`. Variant progress is stored in a new NVS blob `prog`; existing saves and classic progress are unchanged. `tools/generate_sudoku_variants.py` generates the banks (own puzzles, unique solutions). Host tests verify uniqueness of every bundled variant puzzle; the on-device UI is not hardware verified.
+
 ## v0.26.67
 
 - Sing in the browser: the source list now starts with **All songs**, and a sort selector (Artist, Title, Year, Random) replaces the Shuffle checkbox, as on the device. Start plays the shown selection in that order; Random shuffles it. Playlists keep their own order unless Random is chosen. Not hardware verified.

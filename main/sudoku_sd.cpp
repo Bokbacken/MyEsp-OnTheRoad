@@ -16,11 +16,13 @@ namespace {
 
 constexpr const char *kFiles[] = {"easy.txt", "medium.txt", "hard.txt", "extreme.txt"};
 constexpr const char *kLegacyExtremeFile = "diabolical.txt";
+constexpr const char *kVariantFolders[] = {"", "x/", "hyper/", "antiknight/"};
 constexpr unsigned kLineCapacity = 128;
+constexpr unsigned kSlots = SLOT_COUNT;
 constexpr uint32_t kIndexMagic = 0x53445549;
 constexpr uint32_t kIndexVersion = 1;
-std::vector<uint32_t> s_blockOffsets[4];
-char s_paths[4][96]{};
+std::vector<uint32_t> s_blockOffsets[kSlots];
+char s_paths[kSlots][96]{};
 uint32_t s_indexGeneration = UINT32_MAX;
 bool s_indexReady = false;
 struct FileSignature {
@@ -29,7 +31,7 @@ struct FileSignature {
     int64_t modified = 0;
     bool present = false;
 };
-FileSignature s_signatures[4]{};
+FileSignature s_signatures[kSlots]{};
 bool s_signaturesReady = false;
 
 bool hexDigit(char c)
@@ -64,29 +66,30 @@ bool parseRecord(char *line, char puzzle[Sudoku::CELL_COUNT + 1])
     return true;
 }
 
-void makePath(char path[96], unsigned difficulty, bool legacyExtreme = false)
+void makePath(char path[96], unsigned slot, bool legacyExtreme = false)
 {
+    const unsigned difficulty = slot % 4;
     const char *filename = legacyExtreme ? kLegacyExtremeFile : kFiles[difficulty];
-    snprintf(path, 96, "%s/otr/sudoku/%s", SUDOKU_SD_ROOT, filename);
+    snprintf(path, 96, "%s/otr/sudoku/%s%s", SUDOKU_SD_ROOT, kVariantFolders[slot / 4], filename);
 }
 
-bool currentSource(unsigned difficulty, char path[96], struct stat &info)
+bool currentSource(unsigned slot, char path[96], struct stat &info)
 {
-    makePath(path, difficulty);
+    makePath(path, slot);
     if (stat(path, &info) == 0) return true;
-    if (difficulty == static_cast<unsigned>(Sudoku::Difficulty::EXTREME)) {
-        makePath(path, difficulty, true);
+    if (slot == static_cast<unsigned>(Sudoku::Difficulty::EXTREME)) {
+        makePath(path, slot, true);
         if (stat(path, &info) == 0) return true;
     }
     return false;
 }
 
-FILE *openDifficulty(unsigned difficulty, char path[96])
+FILE *openDifficulty(unsigned slot, char path[96])
 {
-    makePath(path, difficulty);
+    makePath(path, slot);
     FILE *file = fopen(path, "rb");
-    if (!file && difficulty == static_cast<unsigned>(Sudoku::Difficulty::EXTREME)) {
-        makePath(path, difficulty, true);
+    if (!file && slot == static_cast<unsigned>(Sudoku::Difficulty::EXTREME)) {
+        makePath(path, slot, true);
         file = fopen(path, "rb");
     }
     return file;
@@ -147,7 +150,7 @@ bool loadIndex(const char *sourcePath, uint64_t fileSize, int64_t modified,
 bool filesChanged()
 {
     if (!s_signaturesReady) return true;
-    for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+    for (unsigned difficulty = 0; difficulty < kSlots; ++difficulty) {
         char path[96];
         struct stat info{};
         const bool present = currentSource(difficulty, path, info);
@@ -240,7 +243,7 @@ bool changed()
 
 bool hasSources()
 {
-    for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+    for (unsigned difficulty = 0; difficulty < kSlots; ++difficulty) {
         char path[96];
         struct stat info{};
         if (currentSource(difficulty, path, info)) return true;
@@ -250,7 +253,7 @@ bool hasSources()
 
 bool needsScanNotice()
 {
-    for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+    for (unsigned difficulty = 0; difficulty < kSlots; ++difficulty) {
         char path[96];
         struct stat info{};
         if (!currentSource(difficulty, path, info)) continue;
@@ -262,10 +265,10 @@ bool needsScanNotice()
     return false;
 }
 
-bool scan(uint32_t counts[4])
+bool scan(uint32_t counts[SLOT_COUNT])
 {
     if (!counts) return false;
-    memset(counts, 0, sizeof(uint32_t) * 4);
+    memset(counts, 0, sizeof(uint32_t) * SLOT_COUNT);
     BoardSd::Transfer transfer;
     if (!transfer.active) return false;
     s_indexReady = false;
@@ -273,7 +276,7 @@ bool scan(uint32_t counts[4])
 
     char line[kLineCapacity];
     char puzzle[Sudoku::CELL_COUNT + 1];
-    for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+    for (unsigned difficulty = 0; difficulty < kSlots; ++difficulty) {
         FILE *file = openDifficulty(difficulty, s_paths[difficulty]);
         if (!file) continue;
         struct stat sourceInfo{};
@@ -305,7 +308,7 @@ bool scan(uint32_t counts[4])
             saveIndex(s_paths[difficulty], fileSize, modified, counts[difficulty],
                       s_blockOffsets[difficulty]);
     }
-    for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+    for (unsigned difficulty = 0; difficulty < kSlots; ++difficulty) {
         FileSignature &signature = s_signatures[difficulty];
         struct stat info{};
         signature.present = currentSource(difficulty, signature.path, info);
@@ -318,12 +321,14 @@ bool scan(uint32_t counts[4])
     return true;
 }
 
-bool loadBlock(Sudoku::Difficulty difficulty, uint32_t block,
+bool loadBlock(Sudoku::Variant variant, Sudoku::Difficulty difficulty, uint32_t block,
                char puzzles[Sudoku::BLOCK_SIZE][Sudoku::CELL_COUNT + 1], uint32_t &count)
 {
-    const unsigned d = static_cast<unsigned>(difficulty);
     count = 0;
-    if (d >= 4 || !puzzles || !s_indexReady ||
+    if (static_cast<unsigned>(variant) >= Sudoku::VARIANT_COUNT ||
+        static_cast<unsigned>(difficulty) >= 4) return false;
+    const unsigned d = slot(variant, difficulty);
+    if ( !puzzles || !s_indexReady ||
         s_indexGeneration != BoardSd::info().generation ||
         block >= s_blockOffsets[d].size()) return false;
     BoardSd::Transfer transfer;
