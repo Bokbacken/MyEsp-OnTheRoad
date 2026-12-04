@@ -389,11 +389,11 @@ and compiles a patched copy in the build directory, without changing the SDK.
 An SDK upgrade must explicitly review/update this backport; an unknown source
 fails configuration. P4 does not use this backport.
 
-CI builds all three profiles and labels artifacts
-`firmware-esp32s3-es3c35p-v<PROJECT_VER>`,
-`firmware-esp32s3-s3-35b-v<PROJECT_VER>-unverified` and
+CI builds the ES3C35P and P4_43 profiles and labels artifacts
+`firmware-esp32s3-es3c35p-v<PROJECT_VER>` and
 `firmware-esp32p4-p4-43-v<PROJECT_VER>-unverified` (P4 hardware verification is incomplete;
-startup and Wi-Fi have been confirmed).
+startup and Wi-Fi have been confirmed). The Waveshare S3_35B profile is on hold: it is not
+built or released (its touch is unsatisfactory), the source and host tests are kept.
 This build label does not create a Git release tag.
 
 ### Firmware releases
@@ -424,10 +424,10 @@ New PR updates cancel obsolete runs to avoid unnecessary waiting. These workflow
    moved since testing, test the new commit first; do not substitute an untested SHA.
    CLI equivalent: `gh workflow run release.yaml --ref main -f expected_sha=FULL_MAIN_SHA`.
 3. The workflow checks event/ref, checkout SHA and version, builds that exact dispatch
-   SHA using ESP-IDF v6.1 for **S3_35B and P4_43** (separate jobs, each with its own
+   SHA using ESP-IDF v6.1 for **ES3C35P and P4_43** (separate jobs, each with its own
    sdkconfig defaults), and runs `idf.py merge-bin` per board. It checks the generated target/profile, actual app header/version, app size against
    **both generated OTA partitions**, required files and merged-image contents.
-   ES3C35P is on hold and not built. Failed builds retain available debug/diagnostic CI artifacts.
+   S3_35B is on hold and not built. Failed builds retain available debug/diagnostic CI artifacts.
 4. Only after the build/package job succeeds, a separate publishing job rechecks the
    dispatch identity, manifest and every checksum. It creates `v<PROJECT_VER>` at that
    same SHA (not whatever main points to later), then a **draft** GitHub Release with the
@@ -450,7 +450,7 @@ is not used. Tag creation does not need to trigger another workflow: build and
 publication are in this same workflow. Release runs are serialized (not cancelled);
 GitHub concurrency may replace an older pending run when multiple runs are queued.
 
-**Assets** (per board prefix `MyEsp-OnTheRoad-esp32s3-S3_35B-v<PROJECT_VER>` or
+**Assets** (per board prefix `MyEsp-OnTheRoad-esp32s3-ES3C35P-v<PROJECT_VER>` or
 `MyEsp-OnTheRoad-esp32p4-P4_43-v<PROJECT_VER>`):
 
 | Suffix / file | Purpose |
@@ -468,7 +468,7 @@ Download assets together and run `sha256sum -c SHA256SUMS`. Example USB command
 
 ```sh
 python -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash \
-  0x0 MyEsp-OnTheRoad-esp32s3-S3_35B-vVERSION-initial-flash-0x0.bin
+  0x0 MyEsp-OnTheRoad-esp32s3-ES3C35P-vVERSION-initial-flash-0x0.bin
 ```
 
 Back up internal storage **and** SD before USB flashing. The merged image is an
@@ -504,17 +504,17 @@ After an actual local IDF build, the same packaging checks can be exercised with
 GitHub credentials or publication (output must not already exist):
 
 ```sh
-idf.py -B build_release_esp32s3 -D SDKCONFIG_DEFAULTS=sdkconfig.defaults set-target esp32s3
+idf.py -B build_release_esp32s3 -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3" set-target esp32s3
 idf.py -B build_release_esp32s3 build
 idf.py -B build_release_esp32s3 merge-bin -o merged.bin
 python "$IDF_PATH/components/partition_table/gen_esp32part.py" \
   build_release_esp32s3/partition_table/partition-table.bin build_release_esp32s3/release-partitions.csv
-python3 tools/firmware_release.py package --board S3_35B --build-dir build_release_esp32s3 \
+python3 tools/firmware_release.py package --board ES3C35P --build-dir build_release_esp32s3 \
   --output build_release_esp32s3/release
 ```
 
-**Boards.** Releases cover S3_35B and P4_43. The packager rejects every other profile;
-ES3C35P is on hold (no builds, no releases, code kept). P4 images stay unverified until the
+**Boards.** Releases cover ES3C35P and P4_43. The packager rejects every other profile;
+S3_35B is on hold (no builds, no releases, code kept). P4 images stay unverified until the
 hardware checks in `docs/MULTI_BOARD_TODO.md` pass.
 
 **Automatic update check.** With *Check for updates at startup* on (Settings, default on), a

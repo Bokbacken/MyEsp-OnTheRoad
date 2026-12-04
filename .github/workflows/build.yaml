@@ -203,11 +203,11 @@ jobs:
             target: esp32p4
             label: "-unverified"
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32p4"
-          - board: s3-35b
-            identity: S3_35B
+          - board: es3c35p
+            identity: ES3C35P
             target: esp32s3
-            label: "-unverified"
-            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.s3-35b"
+            label: ""
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3"
 
     steps:
       - name: Require successful build selection
@@ -221,11 +221,11 @@ jobs:
           persist-credentials: false
 
       - name: Test release tooling (no publication)
-        if: matrix.board == 's3-35b'
+        if: matrix.board == 'es3c35p'
         run: python3 -m unittest discover -s tests -p test_firmware_release.py
 
       - name: Test board peripherals (host)
-        if: matrix.board == 's3-35b'
+        if: matrix.board == 'es3c35p'
         run: |
           python3 tests/test_board_peripherals.py
           python3 tests/test_board_power_math.py
@@ -316,9 +316,8 @@ jobs:
             set -eu
             idf.py --version
             idf.py -D SDKCONFIG_DEFAULTS="${{ matrix.defaults }}" set-target ${{ matrix.target }}
-            if [ "${{ matrix.board }}" = s3-35b ]; then
-              grep -qx 'CONFIG_OTR_HW_PROFILE_S3_35B=y' sdkconfig
-              grep -qx "# CONFIG_OTR_S3_TOUCH_DIAGNOSTICS is not set" sdkconfig
+            if [ "${{ matrix.board }}" = es3c35p ]; then
+              grep -qx 'CONFIG_OTR_HW_PROFILE_ES3C35P=y' sdkconfig
             fi
             if [ "${{ matrix.board }}" = p4-43 ]; then
               grep -qx 'CONFIG_VIDEO_DECODER_HW_MJPEG_SUPPORT=y' sdkconfig
@@ -332,7 +331,7 @@ jobs:
             idf.py merge-bin -o merged.bin
 
       - name: Test display, touch and UI layouts (host LVGL)
-        if: matrix.board == 's3-35b'
+        if: matrix.board == 'es3c35p'
         run: |
           python3 tests/test_pointer_click.py /tmp/pointer-click
           python3 tests/test_s3_35b_display_touch.py

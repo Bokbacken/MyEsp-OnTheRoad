@@ -28,9 +28,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - board: S3_35B
+          - board: ES3C35P
             target: esp32s3
-            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.s3-35b"
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3"
           - board: P4_43
             target: esp32p4
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32p4"
@@ -98,8 +98,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: release-esp32s3-S3_35B-v${{ needs.build.outputs.version }}
-          path: ${{ runner.temp }}/firmware-release/S3_35B
+          name: release-esp32s3-ES3C35P-v${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/firmware-release/ES3C35P
       - uses: actions/download-artifact@v4
         with:
           name: release-esp32p4-P4_43-v${{ needs.build.outputs.version }}
