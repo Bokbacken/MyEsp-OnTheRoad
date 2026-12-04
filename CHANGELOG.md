@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.78
+
+### Added
+
+- Nytt tidsfördriv **Färgsortering**: häll färgerna mellan rören tills varje rör har en färg. Fyra nivåer (4/6/8/10 färger), ångra, ledtråd, sparat spel. Alla givar kontrolleras som lösbara. Se [docs/COLORSORT.md](docs/COLORSORT.md).
+- Verifiering: motorn har värdtest (givar, regler, ångra, ledtrådar leder till vinst). UI:t är byggverifierat men inte provat på enhet.
+
 ## v0.26.77
 
 ### Fixed

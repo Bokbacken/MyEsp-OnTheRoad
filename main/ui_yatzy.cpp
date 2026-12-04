@@ -27,6 +27,7 @@
 #include "ui_karaoke.h"
 #include "ui_supernova.h"
 #include "ui_hitori.h"
+#include "ui_colorsort.h"
 #include "ui_solitaire.h"
 #include "ui_sudoku.h"
 #include "ui_multiplayer.h"
@@ -239,6 +240,11 @@ void showMenu()
         lv_obj_update_layout(hitori);
         lv_obj_set_pos(solitaire, 10, lv_obj_get_y(hitori) + lv_obj_get_height(hitori) + 8);
         lv_obj_add_event_cb(solitaire, [](lv_event_t *) { UiSolitaire::show(); }, LV_EVENT_CLICKED, nullptr);
+        auto *colorsort = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::COLORSORT_TITLE),
+                                          tr(Str::COLORSORT_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
+        lv_obj_update_layout(solitaire);
+        lv_obj_set_pos(colorsort, 10, lv_obj_get_y(solitaire) + lv_obj_get_height(solitaire) + 8);
+        lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
         auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
         lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -8);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);

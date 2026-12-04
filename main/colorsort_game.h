@@ -1,0 +1,72 @@
+#pragma once
+
+#include <cstdint>
+
+namespace ColorSort {
+
+constexpr unsigned CAPACITY = 4;        // layers per tube
+constexpr unsigned MAX_TUBES = 14;
+constexpr unsigned MAX_COLORS = 10;
+constexpr unsigned LEVEL_COUNT = 4;
+constexpr unsigned HISTORY_CAPACITY = 256;
+constexpr unsigned PLAN_CAPACITY = 161;   // longest solution path the solver keeps
+
+struct Level {
+    uint8_t colors, empty;
+};
+
+// Tubes and colours per level: tubes = colours + empty.
+Level levelInfo(unsigned level);
+
+struct Move {
+    uint8_t from = 0, to = 0, count = 0;   // `count` layers were poured (history only)
+};
+
+struct State {
+    uint8_t tubeCount = 0;
+    uint8_t layers[MAX_TUBES][CAPACITY] = {};   // 0 = empty, 1..MAX_COLORS = colour, bottom first
+    uint8_t size[MAX_TUBES] = {};
+    uint16_t moves = 0;
+    uint16_t historyCount = 0;
+    Move history[HISTORY_CAPACITY];
+};
+
+// Deterministic for a given seed and level. Every generated deal has been solved by the solver.
+bool generate(uint32_t seed, unsigned level, State &out);
+// Depth-first search; fills `first` with the opening move of a solution. `nodeLimit` bounds the work.
+bool solve(const State &state, unsigned nodeLimit, Move &first);
+
+class Game {
+public:
+    // Finds a playable deal starting at `seed`; seed() reports the one that was used.
+    bool start(unsigned level, uint32_t seed);
+    bool restore(unsigned level, uint32_t seed, const State &saved);
+    // Pours the top run of `from` onto `to`. Returns false when the move is not allowed.
+    bool pour(unsigned from, unsigned to);
+    bool canPour(unsigned from, unsigned to) const;
+    bool undo();
+    bool canUndo() const { return state_.historyCount > 0; }
+    // The next move of a solution from the current position.
+    bool hint(Move &move) const;
+    // Starts the same deal again.
+    bool restart();
+    bool started() const { return state_.tubeCount != 0; }
+    unsigned level() const { return level_; }
+    uint32_t seed() const { return seed_; }
+    const State &state() const { return state_; }
+    bool won() const;
+    // No tube can receive anything: the player must undo.
+    bool stuck() const;
+    // A tube that is full of one colour.
+    bool tubeDone(unsigned tube) const;
+
+private:
+    State state_;
+    // The solution found for the last hint; kept so repeated hints follow one consistent path.
+    mutable Move plan_[PLAN_CAPACITY];
+    mutable unsigned planLength_ = 0, planPos_ = 0;
+    unsigned level_ = 0;
+    uint32_t seed_ = 0;
+};
+
+}  // namespace ColorSort
