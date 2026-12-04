@@ -54,12 +54,20 @@ static esp_http_client_handle_t openGet(const char *url, int &status, int &lengt
     config.crt_bundle_attach = esp_crt_bundle_attach;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (!client) return nullptr;
-    if (esp_http_client_open(client, 0) != ESP_OK) {
-        esp_http_client_cleanup(client);
-        return nullptr;
+    // open() + fetch_headers() never follow redirects (only perform() does); GitHub answers
+    // releases/latest/download and asset URLs with 302, so follow Location by hand.
+    for (int hop = 0;; hop++) {
+        if (esp_http_client_open(client, 0) != ESP_OK) {
+            esp_http_client_cleanup(client);
+            return nullptr;
+        }
+        length = (int)esp_http_client_fetch_headers(client);
+        status = esp_http_client_get_status_code(client);
+        const bool redirect = status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+        if (!redirect || hop >= 5) break;
+        if (esp_http_client_set_redirection(client) != ESP_OK) break;
+        esp_http_client_close(client);
     }
-    length = (int)esp_http_client_fetch_headers(client);
-    status = esp_http_client_get_status_code(client);
     return client;
 }
 

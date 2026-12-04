@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.71
+
+### Fixed
+
+- Update check: GitHub answers the manifest and asset URLs with HTTP 302 and the client did not follow it ("no manifest (HTTP 302)"). Redirects are now followed manually (max 5). Verified by build only; the install path is untested on hardware until a release newer than the running firmware is published.
+
 ## v0.26.70
 
 - Added **Hitori** to Pastimes: generated 5x5, 7x7 and 9x9 puzzles with a unique solution,
