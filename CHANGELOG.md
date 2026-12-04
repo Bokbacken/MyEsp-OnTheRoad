@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.77
+
+### Fixed
+
+- **Update download on ES3C35P:** the v0.26.76 log showed the download aborting at about 24% with `esp-aes: Failed to allocate memory` (hardware AES needs internal DMA buffers for the PSRAM TLS records). ES3C35P now uses software AES for TLS (`CONFIG_MBEDTLS_HARDWARE_AES=n`). Expect a slower but complete download; build-verified only, to be confirmed on the S3 device. P4 is unchanged.
+
 ## v0.26.76
 
 ### Added

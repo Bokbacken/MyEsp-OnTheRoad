@@ -7,4 +7,6 @@ CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
 # Only ~26 KB of internal RAM is free after boot, too little for a TLS session (update check): keep mbedTLS buffers in PSRAM
 CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC=n
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Hardware AES needs internal DMA bounce buffers for PSRAM TLS records; the v0.26.75 download died at 24% with 'esp-aes: Failed to allocate memory'. Software AES needs none.
+CONFIG_MBEDTLS_HARDWARE_AES=n
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
