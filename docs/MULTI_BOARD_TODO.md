@@ -1469,3 +1469,9 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - **ES3C35P pausad:** ägaren är inte nöjd med touchen; inga CI-byggen eller releaser tills vidare (koden finns kvar).
 - [ ] Release + automatisk uppdatering (S3_35B, P4_43): publicera en release med `update.json` och verifiera på enhet att kontrollen hittar, laddar ned och installerar en nyare version (TLS-kedjan är bara byggverifierad).
 - [ ] Supernova-tangentbordets höjd och Tillbaka/WiFi-knappar i rubriken: kontrollera på P4.
+
+## Status v0.26.70
+
+- [x] Hitori (Pastimes): generator med unik lösning, spel-UI, sparat spel och värdtest; se docs/HITORI.md. CI-byggd, ej provad på enhet.
+- [ ] Provkör Hitori på P4 och S3_35B: tryck/cykla rutor, Check, Ångra, Paus, spara/återuppta och nytt pussel.
+- [ ] Verifiera uppdateringskontrollen: enhet på v0.26.69 ska erbjuda v0.26.70 när den är publicerad.

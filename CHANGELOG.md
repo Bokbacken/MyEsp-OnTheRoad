@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.70
+
+- Added **Hitori** to Pastimes: generated 5x5, 7x7 and 9x9 puzzles with a unique solution,
+  shade/circle/open marks, undo, checking, pause and a saved game (docs/HITORI.md).
+- Host test 	ests/test_hitori.cpp runs in CI. Not yet verified on hardware.
+- Also the first version a device on v0.26.69 can offer through the startup update check,
+  once this release is published.
+
 ## v0.26.69
 
 - **Releases:** the release workflow now builds **S3_35B and P4_43** and creates one draft release with both boards' assets plus `update.json` (version, SHA and per-board OTA URL/size/SHA256). `tools/firmware_release.py` is multi-board (chip-id and profile checks, merged manifests/checksums); host tests cover both boards.

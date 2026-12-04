@@ -284,6 +284,8 @@ jobs:
           rm -f tests/.test_kara_lyrics
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Icomponents/otr_midi/include -Itests tests/test_karastream.cpp main/kara_stream.cpp components/otr_midi/otr_midi.cpp -o /tmp/test_karastream
           /tmp/test_karastream
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain tests/test_hitori.cpp main/hitori_game.cpp -o /tmp/test_hitori
+          /tmp/test_hitori
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath
           /tmp/test_fspath
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fw_update_logic.cpp -o /tmp/test_fw_update_logic
