@@ -26,6 +26,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Multiplayer design](docs/MULTIPLAYER_DESIGN.md) | Host-authoritative Yatzy and joining devices |
 | [Hardware profile model](docs/HARDWARE_PROFILE_MODEL.md) | Profile structure, physical display metrics, evidence and future extensions |
 | [Waveshare S3 3.5B reference](docs/Waveshare_ESP32-S3-Touch-LCD-3.5B_Hardware_Reference.md) | New board wiring, safe power initialization, RTC and available telemetry |
+| [Hitori](docs/HITORI.md) | Rules, generator, controls and saved game |
 | [Sudoku](docs/SUDOKU.md) | Controls, saved progress, puzzle source and block import |
 | [Adventure work plan](docs/ADVENTURE_TODO.md) | Adventure/editor delivery status and remaining tests |
 | [Multi-board work plan](docs/MULTI_BOARD_TODO.md) | Board support, unresolved issues and hardware checks |
@@ -36,6 +37,9 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 - **Dice games** – Yatzy, Maxi-Yatzy, Midi-Yatzy, Pig, Farkle and
   Ship-Captain-Crew. Static illustrations distinguish each game and dice
   variant; Yatzy, Maxi and Midi can be set to play in order.
+- **Hitori** (Pastimes) - generated 5x5, 7x7 and 9x9 puzzles with a unique solution,
+  shade/circle/open marks, undo, checking, pause and a saved game; see
+  [docs/HITORI.md](docs/HITORI.md).
 - **Sudoku** – digit-first touch controls, pencil notes, undo/redo, checking,
   pause and saved progress, with a per-game adjustable touch dead zone (2 px by
   default), optional contextual help hints and a compact full-width portrait
