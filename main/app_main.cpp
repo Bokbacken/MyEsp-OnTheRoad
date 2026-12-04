@@ -42,6 +42,7 @@
 #include "host_ota.h"
 #endif
 #include "ui_boot.h"
+#include "fw_update.h"
 #include "ui_ota.h"
 #include "ui_screen_power.h"
 #include "power_history.h"
@@ -399,6 +400,7 @@ extern "C" void app_main(void)
         else if (wifiOk) UiWifi::showNetworks();
         else UiYatzy::showMenu();
         UiOta::begin();
+        FwUpdate::begin();
         UiScreenPower::setPowerMessageHandler(showPowerMessage);
         UiScreenPower::begin();
     }

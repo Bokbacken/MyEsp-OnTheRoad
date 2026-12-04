@@ -198,11 +198,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - board: es3c35p
-            identity: ES3C35P
-            target: esp32s3
-            label: ""
-            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3"
           - board: p4-43
             identity: P4_43
             target: esp32p4
@@ -226,11 +221,11 @@ jobs:
           persist-credentials: false
 
       - name: Test release tooling (no publication)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 's3-35b'
         run: python3 -m unittest discover -s tests -p test_firmware_release.py
 
       - name: Test board peripherals (host)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 's3-35b'
         run: |
           python3 tests/test_board_peripherals.py
           python3 tests/test_board_power_math.py
@@ -291,6 +286,8 @@ jobs:
           /tmp/test_karastream
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath
           /tmp/test_fspath
+          g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fw_update_logic.cpp -o /tmp/test_fw_update_logic
+          /tmp/test_fw_update_logic
           g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/my_time/include tests/test_time_crumb.cpp -o /tmp/test_time_crumb
           /tmp/test_time_crumb
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fs_upload.cpp main/fs_upload.cpp -o /tmp/test_fs_upload
@@ -333,7 +330,7 @@ jobs:
             idf.py merge-bin -o merged.bin
 
       - name: Test display, touch and UI layouts (host LVGL)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 's3-35b'
         run: |
           python3 tests/test_pointer_click.py /tmp/pointer-click
           python3 tests/test_s3_35b_display_touch.py

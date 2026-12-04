@@ -20,9 +20,20 @@ env:
 
 jobs:
   build:
+    name: build-${{ matrix.board }}
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - board: S3_35B
+            target: esp32s3
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.s3-35b"
+          - board: P4_43
+            target: esp32p4
+            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32p4"
     outputs:
       version: ${{ steps.firmware.outputs.version }}
     steps:
@@ -37,38 +48,40 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p test_firmware_release.py
           python3 -m unittest discover -s tests -p test_idf_spi_fix.py
-      - name: Build and verify ES3C35P release package
+      - name: Build and verify ${{ matrix.board }} release package
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v6.1
-          target: esp32s3
+          target: ${{ matrix.target }}
           command: |
             set -eu
+            B=build_release_${{ matrix.board }}
             idf.py --version
-            idf.py -B build_release_esp32s3 -D SDKCONFIG_DEFAULTS=sdkconfig.defaults set-target esp32s3
-            idf.py -B build_release_esp32s3 build
-            idf.py -B build_release_esp32s3 merge-bin -o merged.bin
-            python "$IDF_PATH/components/partition_table/gen_esp32part.py" build_release_esp32s3/partition_table/partition-table.bin build_release_esp32s3/release-partitions.csv
-            python tools/firmware_release.py package --build-dir build_release_esp32s3 --output build_release_esp32s3/release
+            idf.py -B "$B" -D SDKCONFIG_DEFAULTS="${{ matrix.defaults }}" set-target ${{ matrix.target }}
+            idf.py -B "$B" build
+            python3 tools/check_firmware_board.py "$B/MyEsp_OnTheRoad.bin" ${{ matrix.board }}
+            idf.py -B "$B" merge-bin -o merged.bin
+            python "$IDF_PATH/components/partition_table/gen_esp32part.py" "$B/partition_table/partition-table.bin" "$B/release-partitions.csv"
+            python3 tools/firmware_release.py package --board ${{ matrix.board }} --build-dir "$B" --output "$B/release"
       - name: Upload verified release assets
         uses: actions/upload-artifact@v4
         with:
-          name: release-esp32s3-ES3C35P-v${{ steps.firmware.outputs.version }}
-          path: build_release_esp32s3/release/*
+          name: release-${{ matrix.target }}-${{ matrix.board }}-v${{ steps.firmware.outputs.version }}
+          path: build_release_${{ matrix.board }}/release/*
           if-no-files-found: error
       - name: Upload debug and diagnostic artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: debug-esp32s3-ES3C35P-${{ github.sha }}
+          name: debug-${{ matrix.target }}-${{ matrix.board }}-${{ github.sha }}
           path: |
-            build_release_esp32s3/*.bin
-            build_release_esp32s3/*.elf
-            build_release_esp32s3/*.map
-            build_release_esp32s3/*.json
-            build_release_esp32s3/log/
-            build_release_esp32s3/bootloader/bootloader.bin
-            build_release_esp32s3/partition_table/partition-table.bin
+            build_release_${{ matrix.board }}/*.bin
+            build_release_${{ matrix.board }}/*.elf
+            build_release_${{ matrix.board }}/*.map
+            build_release_${{ matrix.board }}/*.json
+            build_release_${{ matrix.board }}/log/
+            build_release_${{ matrix.board }}/bootloader/bootloader.bin
+            build_release_${{ matrix.board }}/partition_table/partition-table.bin
           if-no-files-found: warn
 
   publish:
@@ -85,8 +98,12 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: release-esp32s3-ES3C35P-v${{ needs.build.outputs.version }}
-          path: ${{ runner.temp }}/firmware-release
+          name: release-esp32s3-S3_35B-v${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/firmware-release/S3_35B
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-esp32p4-P4_43-v${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/firmware-release/P4_43
       - name: Verify assets, create immutable tag and draft release
         env:
           GH_TOKEN: ${{ github.token }}

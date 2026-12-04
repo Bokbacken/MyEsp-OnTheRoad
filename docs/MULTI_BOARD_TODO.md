@@ -1463,3 +1463,9 @@ fil `build/MyEsp_OnTheRoad.bin`:
    säkerhetskopierats. Kontrollera monterad FFat direkt och efter omstart.
    Låt Översikt/Diagnostik stå öppna och kontrollera att MAC-felet inte
    längre fyller loggen.
+
+## Status v0.26.69 (2026-12-04)
+
+- **ES3C35P pausad:** ägaren är inte nöjd med touchen; inga CI-byggen eller releaser tills vidare (koden finns kvar).
+- [ ] Release + automatisk uppdatering (S3_35B, P4_43): publicera en release med `update.json` och verifiera på enhet att kontrollen hittar, laddar ned och installerar en nyare version (TLS-kedjan är bara byggverifierad).
+- [ ] Supernova-tangentbordets höjd och Tillbaka/WiFi-knappar i rubriken: kontrollera på P4.

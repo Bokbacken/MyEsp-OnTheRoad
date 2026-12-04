@@ -1,6 +1,7 @@
 // my_textinput.cpp - QWERTY overlay + dispatcher between CharWheel and Qwerty.
 #include "my_textinput.h"
 
+#include <algorithm>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,6 +12,7 @@ namespace TextInput {
 namespace {
 
 constexpr uint32_t MAGIC_QWERTY = 0x51575231;   // "QWR1"
+constexpr int32_t KEY_ROW_MAX = 64;
 Mode g_default = Mode::AUTO;
 
 struct Qwerty {
@@ -133,9 +135,11 @@ lv_obj_t *openQwerty(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t 
     lv_keyboard_set_map(q->kb, LV_KEYBOARD_MODE_TEXT_UPPER, MAP_UPPER, CTRL);
     lv_keyboard_set_textarea(q->kb, q->ta);
     lv_keyboard_set_popovers(q->kb, true);
+    // Four rows of at most KEY_ROW_MAX px; a tall overlay must not stretch the keys over the whole height.
     const int32_t kbY = pad + 20 + 56;
-    lv_obj_align(q->kb, LV_ALIGN_TOP_LEFT, 0, kbY);
-    lv_obj_set_size(q->kb, w, h - kbY);
+    const int32_t kbH = std::min<int32_t>(h - kbY, 4 * KEY_ROW_MAX + 5 * 4);
+    lv_obj_align(q->kb, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_set_size(q->kb, w, kbH);
     lv_obj_set_style_bg_color(q->kb, Theme::c(Theme::BG), 0);
     lv_obj_set_style_border_width(q->kb, 0, 0);
     lv_obj_set_style_pad_all(q->kb, 4, 0);

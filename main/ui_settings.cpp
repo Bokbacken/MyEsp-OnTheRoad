@@ -449,6 +449,7 @@ static void leave(bool save)
         Config::get().screenOffSeconds = s_edit.screenOffSeconds;
         Config::get().ecoSleep = s_edit.ecoSleep;
         Config::get().powerLog = s_edit.powerLog;
+        Config::get().autoUpdateCheck = s_edit.autoUpdateCheck;
         Config::get().menuAnimations = s_edit.menuAnimations;
         snprintf(Config::get().tz, sizeof(Config::get().tz), "%s", s_edit.tz);
         Config::get().textSize = s_edit.textSize;
@@ -711,6 +712,9 @@ static void showPage(Page page)
     });
     switchRow(powerAdmin, tr(Str::POWER_HISTORY), s_edit.powerLog, [](lv_event_t *e) {
         s_edit.powerLog = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+    });
+    switchRow(powerAdmin, tr(Str::FW_UPDATE_AUTO), s_edit.autoUpdateCheck, [](lv_event_t *e) {
+        s_edit.autoUpdateCheck = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     });
     lv_obj_t *screenOff = Theme::button(powerAdmin, tr(Str::SCREEN_SLEEP_NOW), LV_PCT(100), 44, Theme::LINE);
     lv_obj_add_event_cb(screenOff, [](lv_event_t *) { UiScreenPower::sleepNow(); }, LV_EVENT_CLICKED, nullptr);

@@ -419,13 +419,14 @@ New PR updates cancel obsolete runs to avoid unnecessary waiting. These workflow
    moved since testing, test the new commit first; do not substitute an untested SHA.
    CLI equivalent: `gh workflow run release.yaml --ref main -f expected_sha=FULL_MAIN_SHA`.
 3. The workflow checks event/ref, checkout SHA and version, builds that exact dispatch
-   SHA using ESP-IDF v6.1 and `sdkconfig.defaults`, and runs `idf.py merge-bin`.
-   It checks the generated target/profile, actual app header/version, app size against
+   SHA using ESP-IDF v6.1 for **S3_35B and P4_43** (separate jobs, each with its own
+   sdkconfig defaults), and runs `idf.py merge-bin` per board. It checks the generated target/profile, actual app header/version, app size against
    **both generated OTA partitions**, required files and merged-image contents.
-   There is no P4 build. Failed builds retain available debug/diagnostic CI artifacts.
+   ES3C35P is on hold and not built. Failed builds retain available debug/diagnostic CI artifacts.
 4. Only after the build/package job succeeds, a separate publishing job rechecks the
    dispatch identity, manifest and every checksum. It creates `v<PROJECT_VER>` at that
-   same SHA (not whatever main points to later), then a **draft** GitHub Release.
+   same SHA (not whatever main points to later), then a **draft** GitHub Release with the
+   assets of both boards plus `update.json` (see *Automatic update check* below).
    Notes use GitHub's generated changes for the selected tag/SHA, plus flashing and
    hardware-verification warnings. Review the real change list and add actual device
    test results; compilation alone does **not** prove display/touch/audio/SD/OTA work.
@@ -444,7 +445,8 @@ is not used. Tag creation does not need to trigger another workflow: build and
 publication are in this same workflow. Release runs are serialized (not cancelled);
 GitHub concurrency may replace an older pending run when multiple runs are queued.
 
-**Assets** (prefix `MyEsp-OnTheRoad-esp32s3-ES3C35P-v<PROJECT_VER>`):
+**Assets** (per board prefix `MyEsp-OnTheRoad-esp32s3-S3_35B-v<PROJECT_VER>` or
+`MyEsp-OnTheRoad-esp32p4-P4_43-v<PROJECT_VER>`):
 
 | Suffix / file | Purpose |
 |---|---|
@@ -452,15 +454,16 @@ GitHub concurrency may replace an older pending run when multiple runs are queue
 | `-initial-flash-0x0.bin` | Bootloader, partition table, initial OTA data and app merged by IDF. USB initial install at **0x0**, never web OTA. |
 | `-flash-metadata.zip` | Individual flash files with build-relative paths, generated `flasher_args.json`, generated and source partition CSVs, and these instructions. Not an OTA upload. |
 | `-sdcard.zip` | Contents of `sdcard_bundle/`, with `otr/...` directly at ZIP root. Extract at SD root; back up existing content/saves first. Not a complete music/SF2 collection. |
-| `manifest.json` | Exact source SHA, target, board, version, app/OTA sizes, flash offsets/settings. |
-| `SHA256SUMS` | SHA256 for every other release asset, including ZIPs and manifest. |
+| `manifest-<BOARD>.json` | Exact source SHA, target, board, version, app/OTA sizes, flash offsets/settings. |
+| `update.json` | Release-wide index read by devices: version, source SHA and, per board, the OTA asset's URL, size and SHA256. |
+| `SHA256SUMS` | SHA256 for every other release asset, including ZIPs and manifests. |
 
 Download assets together and run `sha256sum -c SHA256SUMS`. Example USB command
 (replace filenames, version and port; ESP-IDF v6.1's esptool installed):
 
 ```sh
 python -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash \
-  0x0 MyEsp-OnTheRoad-esp32s3-ES3C35P-vVERSION-initial-flash-0x0.bin
+  0x0 MyEsp-OnTheRoad-esp32s3-S3_35B-vVERSION-initial-flash-0x0.bin
 ```
 
 Back up internal storage **and** SD before USB flashing. The merged image is an
@@ -501,16 +504,22 @@ idf.py -B build_release_esp32s3 build
 idf.py -B build_release_esp32s3 merge-bin -o merged.bin
 python "$IDF_PATH/components/partition_table/gen_esp32part.py" \
   build_release_esp32s3/partition_table/partition-table.bin build_release_esp32s3/release-partitions.csv
-python3 tools/firmware_release.py package --build-dir build_release_esp32s3 \
+python3 tools/firmware_release.py package --board S3_35B --build-dir build_release_esp32s3 \
   --output build_release_esp32s3/release
 ```
 
-**P4 support is in progress** (see `docs/MULTI_BOARD_TODO.md`). CI builds the real `esp32p4`
-target (`P4_43 / esp32p4 / sdkconfig.defaults.esp32p4`) as an artifact labelled
-**unverified** until the hardware checks in the plan pass. Releases stay S3-only: the release
-tooling only accepts the explicit S3 tuple
-`ES3C35P / esp32s3 / sdkconfig.defaults / build_release_esp32s3`, and any later P4 publication
-must be explicit, opt-in and separated from verified S3 releases. This workflow publishes no P4 firmware.
+**Boards.** Releases cover S3_35B and P4_43. The packager rejects every other profile;
+ES3C35P is on hold (no builds, no releases, code kept). P4 images stay unverified until the
+hardware checks in `docs/MULTI_BOARD_TODO.md` pass.
+
+**Automatic update check.** With *Check for updates at startup* on (Settings, default on), a
+device with Wi-Fi fetches `releases/latest/download/update.json` about 20 s after connecting,
+once per boot. If it lists a newer version for the device's own board it asks *Install / Later*;
+nothing is installed without confirmation. The download is limited to this repository's release
+assets over HTTPS (Mozilla certificate bundle), is streamed through the normal OTA path (board
+identity, image checksum and rollback checks apply) and the device restarts when done. Only
+**published** releases count: `latest` ignores drafts, so publishing the draft is what releases
+an update to devices. Releases created before this feature have no `update.json`.
 
 Official references: [workflow triggering and GITHUB_TOKEN](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow),
 [release API](https://docs.github.com/en/rest/releases/releases),
