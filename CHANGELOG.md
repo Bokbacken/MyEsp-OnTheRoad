@@ -13,6 +13,8 @@ a published GitHub Release.
 ### Fixed
 
 - **Update download on ES3C35P:** the v0.26.76 log showed the download aborting at about 24% with `esp-aes: Failed to allocate memory` (hardware AES needs internal DMA buffers for the PSRAM TLS records). ES3C35P now uses software AES for TLS (`CONFIG_MBEDTLS_HARDWARE_AES=n`). Expect a slower but complete download; build-verified only, to be confirmed on the S3 device. P4 is unchanged.
+- **Solitaire classic cards:** pips and court figures are now laid out below the corner index, so they no longer overlap it (the index suit was hiding the top pip). Pips are sized to the free area.
+- **Solitaire foundations:** fixed order hearts, spades, diamonds, clubs (was spades, hearts, diamonds, clubs). A free choice of order is not implemented.
 
 ## v0.26.76
 
