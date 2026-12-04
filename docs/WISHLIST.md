@@ -35,6 +35,6 @@ Se även [Supernova Studio](SUPERNOVA_STUDIO_PLAN.md) och [Karaoke](MUSIC_KARAOK
 
 ## Tidsfördriv
 
-Hitori finns sedan v0.26.70. Planerade i ordning: Patience/Solitaire. Därefter att välja bland färgsortering
+Hitori finns sedan v0.26.70. Patiens finns sedan v0.26.76. Planerade i ordning:  att välja bland färgsortering
 (Magic Sort-stil, med Hanoi-inspirerade varianter), Nonogram, Lights Out, Flow Free, Sokoban,
 Minesweeper, Kakuro, Futoshiki, Binairo och Mastermind.

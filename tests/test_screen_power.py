@@ -49,6 +49,7 @@ namespace Karaoke { inline bool songPlaying=false; inline bool playing() { retur
 namespace GameLive { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
 namespace UiSudoku { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
 namespace UiHitori { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
+namespace UiSolitaire { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
 namespace AdvLive { inline bool adventure=false; inline bool active() { return adventure; } }
 namespace AppWebFiles { inline bool transferring=false; inline bool busy() { return transferring; } }
 namespace Audio { inline bool idle=false, musicPaused=false; inline void setSleeping(bool enabled) { idle=enabled; }
