@@ -288,8 +288,9 @@ void drawFace(lv_layer_t *layer, int x, int y, unsigned card)
     if (s_style == 1) {
         const lv_font_t *big = cw >= 54 ? &my_font_36 : &my_font_24;
         text(layer, RANK[rank], x, y + 3, cw, big, color, LV_TEXT_ALIGN_CENTER);
-        const int s = std::max(8, std::min(cw * 50 / 100, ch - big->line_height - 10));
-        suitShape(layer, suit, x + (cw - s) / 2, y + 3 + big->line_height + 2, s, color);
+        const int lineH = static_cast<int>(big->line_height);
+        const int s = std::max(8, std::min(cw * 50 / 100, ch - lineH - 10));
+        suitShape(layer, suit, x + (cw - s) / 2, y + 3 + lineH + 2, s, color);
         return;
     }
     drawIndex(layer, x, y, card);
