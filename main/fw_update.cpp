@@ -41,7 +41,11 @@ static uint32_t s_size = 0;
 static lv_obj_t *s_box = nullptr;
 
 static constexpr size_t MANIFEST_MAX = 3072;
+#ifdef CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC
+static constexpr uint32_t MIN_INTERNAL_FREE = 20 * 1024;   // mbedTLS buffers live in PSRAM; sockets, task stack and HTTP client stay internal
+#else
 static constexpr uint32_t MIN_INTERNAL_FREE = 52 * 1024;   // TLS needs about 40 KB of internal RAM
+#endif
 
 static esp_http_client_handle_t openGet(const char *url, int &status, int &length)
 {
