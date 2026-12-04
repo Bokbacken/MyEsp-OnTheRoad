@@ -1,0 +1,23 @@
+# Patiens (Klondike)
+
+Pastime under Fritid. Engine: `main/solitaire_game.*` (host test `tests/test_solitaire.cpp`), UI: `main/ui_solitaire.cpp`.
+
+## Play
+
+- Tap the stock to draw (1 or 3 cards, chosen on the menu screen for the next deal).
+- Tap a face-up card to select it, then tap a column or foundation to move. Tapping the selected card again sends it to the foundation.
+- Drag a card or a run of cards with a finger; drop on a column or in the top row for a foundation.
+- Buttons: undo, hint (press again within 5 s to execute), auto-fill to the foundations.
+- The game is saved in NVS (`solitaire`/`game`) every 30 s, on leaving and on a win; settings in `solitaire`/`prefs`.
+- The screen stays awake while a game is in progress.
+
+## Card styles
+
+- Classic (default): corner index with suit, real pip layouts, J/Q/K figures drawn from primitives. Colours are standard red/black.
+- Simple: large rank and one large suit symbol for small screens.
+
+Only the top card of each pile shows its full face; overlapped cards show rank and suit in the corner.
+
+## Status
+
+Engine host-tested. UI is build-verified only; layout on 320x480 and P4 screens and drag behaviour are not yet verified on hardware.

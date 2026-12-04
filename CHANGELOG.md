@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.76
+
+### Added
+
+- **Patiens (Klondike):** new pastime under Fritid with draw 1 or 3, tap-select and finger drag, undo, hint (second press executes), auto-fill to the foundations and a saved game. Classic card faces (pips, J/Q/K figures) are the default; a simple big-rank style can be chosen. See [docs/SOLITAIRE.md](docs/SOLITAIRE.md). Engine host-tested (`tests/test_solitaire.cpp`); the UI is build-verified only and not yet checked on hardware.
+
 ## v0.26.75
 
 ### Fixed
