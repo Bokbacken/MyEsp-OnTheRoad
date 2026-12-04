@@ -30,6 +30,12 @@ const char *const RANK[13] = {"A", "2", "3", "4", "5", "6", "7", "8", "9", "10",
 Solitaire::Game s_game;
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_dirty = false, s_wonSaved = false, s_loaded = false;
+constexpr unsigned FOUND_SUIT[4] = {1, 0, 2, 3};   // foundation slot -> suit: hearts, spades, diamonds, clubs
+unsigned foundSlot(unsigned suit)
+{
+    for (unsigned i = 0; i < 4; ++i) if (FOUND_SUIT[i] == suit) return i;
+    return 0;
+}
 uint8_t s_style = 0;   // 0 classic (pips, court figures), 1 simple (big rank and suit)
 uint8_t s_draw = 1;    // Cards turned per draw in the next deal
 uint32_t s_savedAt = 0, s_hintAt = 0;
@@ -243,7 +249,7 @@ constexpr PipSet PIPS[10] = {{P1, 1}, {P2, 2}, {P3, 3}, {P4, 4}, {P5, 5}, {P6, 6
 void drawCourt(lv_layer_t *layer, int x, int y, unsigned rank, unsigned suit, uint32_t color)
 {
     const int cw = s_g.cw, ch = s_g.ch;
-    const int rx = x + cw * 18 / 100, ry = y + ch * 14 / 100, rw = cw * 64 / 100, rh = ch * 72 / 100;
+    const int rx = x + cw * 14 / 100, ry = y + s_g.ih + 1, rw = cw * 72 / 100, rh = ch - s_g.ih - 4;
     rect(layer, rx, ry, rw, rh, 0xFFF3D1, 2, 1, color);
     const int cx = rx + rw / 2, hr = std::max(3, rw * 20 / 100), hy = ry + rh * 36 / 100, top = hy - hr;
     const int by = ry + rh * 60 / 100;
@@ -299,10 +305,13 @@ void drawFace(lv_layer_t *layer, int x, int y, unsigned card)
         return;
     }
     const PipSet &set = PIPS[rank];
-    const int s = std::max(6, rank == 0 ? cw * 50 / 100 : cw * 26 / 100);
+    // Pips live below the index row so they never collide with it.
+    const int top = y + s_g.ih + 2, h = ch - s_g.ih - 5;
+    const int s = rank == 0 ? std::max(8, std::min(cw * 50 / 100, h * 8 / 10))
+                            : std::max(6, std::min(cw * 28 / 100, h * 24 / 100));
     for (unsigned i = 0; i < set.count; ++i) {
-        const int cx = x + cw * (set.pips[i].col == 0 ? 30 : set.pips[i].col == 1 ? 50 : 70) / 100;
-        const int cy = y + ch * (14 + set.pips[i].y * 56 / 100) / 84;
+        const int cx = x + cw * (set.pips[i].col == 0 ? 32 : set.pips[i].col == 1 ? 50 : 68) / 100;
+        const int cy = top + s / 2 + (h - s) * set.pips[i].y / 100;
         suitShape(layer, suit, cx - s / 2, cy - s / 2, s, color, rank != 0 && set.pips[i].y > 55);
     }
 }
@@ -380,7 +389,7 @@ Pick pickAt(int px, int py)
         if (slotIndex == 0) { p.kind = Pick::STOCK; return p; }
         const int fanExtra = wasteShown() > 1 ? (wasteShown() - 1) * s_g.fan : 0;
         if (px >= slotX(1) && px < slotX(1) + s_g.cw + fanExtra) { p.kind = Pick::WASTE; return p; }
-        if (slotIndex >= 3 && slotIndex <= 6) { p.kind = Pick::FOUND; p.a = slotIndex - 3; }
+        if (slotIndex >= 3 && slotIndex <= 6) { p.kind = Pick::FOUND; p.a = int(FOUND_SUIT[slotIndex - 3]); }
         return p;
     }
     const int c = columnAtX(px);
@@ -400,7 +409,7 @@ void pickOrigin(const Pick &p, int &x, int &y)
 {
     x = y = 0;
     if (p.kind == Pick::WASTE) { x = wasteTopX(); }
-    else if (p.kind == Pick::FOUND) { x = slotX(3 + p.a); }
+    else if (p.kind == Pick::FOUND) { x = slotX(3 + int(foundSlot(unsigned(p.a)))); }
     else if (p.kind == Pick::COLUMN) {
         int ys[Solitaire::COLUMN_CAPACITY];
         columnYs(static_cast<unsigned>(p.a), ys);
@@ -413,7 +422,7 @@ void outlinePick(lv_layer_t *layer, int ox, int oy, const Pick &p, uint32_t colo
 {
     if (p.kind == Pick::STOCK) { outline(layer, ox + slotX(0), oy, s_g.cw, s_g.ch, color); return; }
     if (p.kind == Pick::WASTE) { outline(layer, ox + wasteTopX(), oy, s_g.cw, s_g.ch, color); return; }
-    if (p.kind == Pick::FOUND) { outline(layer, ox + slotX(3 + p.a), oy, s_g.cw, s_g.ch, color); return; }
+    if (p.kind == Pick::FOUND) { outline(layer, ox + slotX(3 + int(foundSlot(unsigned(p.a)))), oy, s_g.cw, s_g.ch, color); return; }
     if (p.kind != Pick::COLUMN) return;
     const int n = s_game.state().columnCount[p.a];
     int ys[Solitaire::COLUMN_CAPACITY];
@@ -451,9 +460,10 @@ void drawBoard(lv_event_t *event)
     for (int k = 0; k < shown; ++k)
         drawCard(layer, ox + slotX(1) + k * s_g.fan, oy, st.waste[wasteCount - shown + k], k == shown - 1);
 
-    for (unsigned suit = 0; suit < 4; ++suit) {
+    for (unsigned slotNo = 0; slotNo < 4; ++slotNo) {
+        const unsigned suit = FOUND_SUIT[slotNo];
         const int count = st.foundation[suit] - (dragging && dp.kind == Pick::FOUND && dp.a == int(suit) ? 1 : 0);
-        const int x = ox + slotX(3 + int(suit));
+        const int x = ox + slotX(3 + int(slotNo));
         if (count > 0) { drawCard(layer, x, oy, suit * 13 + unsigned(count) - 1, true); continue; }
         slot(layer, x, oy);
         const int s = s_g.cw * 40 / 100;
