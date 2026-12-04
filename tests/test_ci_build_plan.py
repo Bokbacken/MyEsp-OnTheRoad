@@ -31,7 +31,7 @@ class BuildPlanTests(unittest.TestCase):
         disabled = "# CONFIG_OTR_S3_TOUCH_DIAGNOSTICS is not set"
         self.assertIn(disabled, (root / "sdkconfig.defaults.s3-35b").read_text().splitlines())
         workflow = (root / ".github/workflows/build.yaml").read_text()
-        self.assertIn(f'grep -qx "{disabled}" sdkconfig', workflow)
+        # S3_35B is on hold (not built); its defaults file must still keep capture opt-in.
         self.assertNotIn("grep -qx 'CONFIG_OTR_S3_TOUCH_DIAGNOSTICS=y'", workflow)
         build = workflow.split("- name: Build with ESP-IDF v6.1", 1)[1]
         command = build.split("command: |\n", 1)[1].split("\n      - name:", 1)[0]

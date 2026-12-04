@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed S3_35B/P4_43 release packaging and explicitly dispatched publication."""
+"""Fail-closed ES3C35P/P4_43 release packaging and explicitly dispatched publication."""
 import argparse
 import csv
 import hashlib
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UPDATE_MANIFEST = "update.json"
 # board identity -> (IDF target, sdkconfig profile key, app image chip id, source partition table)
 BOARDS = {
-    "S3_35B": ("esp32s3", "OTR_HW_PROFILE_S3_35B", 9, "partitions.csv"),
+    "ES3C35P": ("esp32s3", "OTR_HW_PROFILE_ES3C35P", 9, "partitions.csv"),
     "P4_43": ("esp32p4", "OTR_HW_PROFILE_P4_43", 18, "partitions.esp32p4.csv"),
 }
 
@@ -95,7 +95,7 @@ def package(build, output, board, root=ROOT):
     config = json.loads(nonempty(build / "config/sdkconfig.json"))
     other = [key for _, key, _, _ in BOARDS.values() if key != profile]
     require(config.get("IDF_TARGET") == target and config.get(profile) is True
-            and not any(config.get(key) for key in other + ["OTR_HW_PROFILE_ES3C35P"]),
+            and not any(config.get(key) for key in other + ["OTR_HW_PROFILE_S3_35B"]),
             f"Only the real {board} profile may be released as {board}")
     require(not config.get("SECURE_BOOT") and not config.get("SECURE_FLASH_ENC_ENABLED"),
             "Secure boot/encrypted flash needs a separate release procedure")
