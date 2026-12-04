@@ -41,7 +41,7 @@ static uint32_t s_size = 0;
 static lv_obj_t *s_box = nullptr;
 
 static constexpr size_t MANIFEST_MAX = 3072;
-static constexpr uint32_t MIN_INTERNAL_FREE = 70 * 1024;   // TLS needs about 40 KB of internal RAM
+static constexpr uint32_t MIN_INTERNAL_FREE = 52 * 1024;   // TLS needs about 40 KB of internal RAM
 
 static esp_http_client_handle_t openGet(const char *url, int &status, int &length)
 {
@@ -133,8 +133,11 @@ static void checkTask(void *)
     while (!MyWifi::connected()) MySys::delayMs(2000);
     MySys::delayMs(20000);   // Let the boot settle (clock, web server) before opening a TLS connection
     for (int attempt = 0; attempt < 3 && s_phase == Phase::IDLE; attempt++) {
-        if (MyOta::busy() || heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < MIN_INTERNAL_FREE ||
-            !MyWifi::connected()) {
+        const size_t freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+        if (MyOta::busy() || freeInternal < MIN_INTERNAL_FREE || !MyWifi::connected()) {
+            ESP_LOGI(TAG, "check postponed (attempt %d): ota busy %d, internal free %u B (need %u), largest %u B",
+                     attempt + 1, MyOta::busy() ? 1 : 0, (unsigned)freeInternal, (unsigned)MIN_INTERNAL_FREE,
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
             MySys::delayMs(60000);
             continue;
         }
