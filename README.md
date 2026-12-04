@@ -29,6 +29,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Sudoku](docs/SUDOKU.md) | Controls, saved progress, puzzle source and block import |
 | [Adventure work plan](docs/ADVENTURE_TODO.md) | Adventure/editor delivery status and remaining tests |
 | [Multi-board work plan](docs/MULTI_BOARD_TODO.md) | Board support, unresolved issues and hardware checks |
+| [Wishlist](docs/WISHLIST.md) | Unplanned ideas (handheld scoring microphones, more pastimes) |
 
 ## Features
 
