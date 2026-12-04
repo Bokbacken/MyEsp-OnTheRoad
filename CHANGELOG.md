@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.74
+
+### Fixed
+
+- **Update check on ES3C35P:** the check was silently skipped when less than 70 KB of internal RAM was free, and the S3 log showed no `fwupd` line at all. The threshold is now 52 KB and a skipped attempt logs the free/largest internal RAM. Build-verified only; whether the S3 now finds the update must be confirmed on the device (the log line shows the actual free RAM if it still skips).
+
 ## v0.26.73
 
 ### Changed
