@@ -113,6 +113,18 @@ int main()
     for (unsigned i = 0; i < 25; ++i)
         if (solution.black[i]) game.cycle(i);
     CHECK(game.complete() && !game.anyWrong());
+    unsigned hinted = 99;
+    CHECK(!game.hint(hinted));
+    // A wrongly shaded cell is hinted before a missing one; applying is one undoable step.
+    game.reset();
+    CHECK(game.hint(hinted) && solution.black[hinted] && game.applyHint(hinted));
+    CHECK(game.mark(hinted) == Hitori::BLACK && game.undo() && game.mark(hinted) == Hitori::OPEN);
+    game.cycle(open);
+    CHECK(game.hint(hinted) && hinted == open && game.applyHint(open) && game.mark(open) == Hitori::OPEN);
+    CHECK(!game.applyHint(open) && !game.applyHint(25));
+    game.reset();
+    for (unsigned i = 0; i < 25; ++i)
+        if (solution.black[i]) game.cycle(i);
     // Circled and open cells both count as unshaded.
     game.cycle(open);
     game.cycle(open);

@@ -303,6 +303,27 @@ bool Game::cycle(unsigned cell)
     return true;
 }
 
+bool Game::hint(unsigned &cell) const
+{
+    for (unsigned i = 0; i < cells(); ++i)
+        if (!puzzle_.black[i] && marks_[i] == BLACK) { cell = i; return true; }
+    for (unsigned i = 0; i < cells(); ++i)
+        if (puzzle_.black[i] && marks_[i] != BLACK) { cell = i; return true; }
+    return false;
+}
+
+bool Game::applyHint(unsigned cell)
+{
+    if (cell >= cells()) return false;
+    const uint8_t target = puzzle_.black[cell] ? BLACK : OPEN;
+    if (marks_[cell] == target) return false;
+    history_[head_] = {static_cast<uint8_t>(cell), marks_[cell]};
+    head_ = static_cast<uint8_t>((head_ + 1) % HISTORY_CAPACITY);
+    if (count_ < HISTORY_CAPACITY) ++count_;
+    marks_[cell] = target;
+    return true;
+}
+
 bool Game::undo()
 {
     if (!count_) return false;
