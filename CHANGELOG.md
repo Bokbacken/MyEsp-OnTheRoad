@@ -12,7 +12,7 @@ a published GitHub Release.
 
 ### Fixed
 
-- **Update check on ES3C35P:** the v0.26.74 log showed 26 KB free internal RAM (largest block 13 KB) after boot, too little for TLS. On ES3C35P mbedTLS now allocates in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`) and the check needs only 20 KB internal RAM. P4 is unchanged. Build-verified only; the TLS handshake with PSRAM buffers must be confirmed on the S3 device.
+- **Update check on ES3C35P:** the v0.26.74 log showed 26 KB free internal RAM (largest block 13 KB) after boot, too little for TLS. On ES3C35P mbedTLS now allocates in PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`) and the check needs only 12 KB internal RAM (the diagnostics page leaves about 20 KB free, largest block 9 KB). P4 is unchanged. Build-verified only; the TLS handshake with PSRAM buffers must be confirmed on the S3 device.
 
 ## v0.26.74
 
