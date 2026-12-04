@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.72
+
+### Changed
+
+- **Board hold swapped:** the owner mixed up the two ESP32-S3 boards. **S3_35B is now on hold** (removed from the CI build matrix and from releases; source and host tests kept) and **ES3C35P is built and released again**. Release boards are now ES3C35P and P4_43; the startup update check offers images for those two. Boards on hold: S3_35B.
+- Compatibility: an installed S3_35B firmware (v0.26.69-0.26.71 releases/CI builds) will not find an update asset for its board (`S3_35B` entry absent in `update.json`) and stays on its current version.
+
 ## v0.26.71
 
 ### Fixed

@@ -1475,3 +1475,6 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - [x] Hitori (Pastimes): generator med unik lösning, spel-UI, sparat spel och värdtest; se docs/HITORI.md. CI-byggd, ej provad på enhet.
 - [ ] Provkör Hitori på P4 och S3_35B: tryck/cykla rutor, Check, Ångra, Paus, spara/återuppta och nytt pussel.
 - [ ] Verifiera uppdateringskontrollen: enhet på v0.26.69 ska erbjuda v0.26.70 när den är publicerad.
+
+- **Kortbyte (v0.26.72):** ägaren hade blandat ihop S3-korten. **S3_35B pausas nu** (inga CI-byggen eller releaser, koden finns kvar) och **ES3C35P byggs och släpps igen**. Tidigare rad om ES3C35P-paus gäller inte längre.
+- [ ] Verifiera på enhet att ES3C35P-bygget/releasen startar och att uppdateringskontrollen hittar ES3C35P-bilden.

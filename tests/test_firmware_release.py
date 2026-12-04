@@ -28,7 +28,7 @@ class ReleaseTests(unittest.TestCase):
         self.write("partitions.csv", "# Source layout\n")
         self.write("partitions.esp32p4.csv", "# P4 source layout\n")
         self.write("sdcard_bundle/otr/adventure/demo.adv", "Demo\n")
-        self.board = "S3_35B"
+        self.board = "ES3C35P"
         self.make_build(self.board, "build")
         self.build = self.root / "build"
         self.output = self.root / "release"
@@ -174,7 +174,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_wrong_target_profile_version_and_security_config(self):
         for key, value in (("IDF_TARGET", "esp32p4"), ("OTR_HW_PROFILE_P4_43", True),
-                           ("OTR_HW_PROFILE_ES3C35P", True), ("OTR_HW_PROFILE_S3_35B", False),
+                           ("OTR_HW_PROFILE_S3_35B", True), ("OTR_HW_PROFILE_ES3C35P", False),
                            ("SECURE_BOOT", True),
                            ("SECURE_FLASH_ENC_ENABLED", True)):
             with self.subTest(key=key):
@@ -215,7 +215,7 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(out / f"{release.prefix('1.2.3', 'P4_43')}-flash-metadata.zip") as archive:
             self.assertEqual(archive.read("source-partitions.csv"), b"# P4 source layout\n")
         with self.assertRaisesRegex(ValueError, "target/version"):
-            self.package("S3_35B", self.root / "build_p4", self.root / "wrong")
+            self.package("ES3C35P", self.root / "build_p4", self.root / "wrong")
 
     def test_corrupt_missing_and_wrong_sha_assets(self):
         self.package()
@@ -260,7 +260,7 @@ class ReleaseTests(unittest.TestCase):
             release.stage_assets(self.output, "1.2.3", SHA, "owner/repo", staging)
             data = json.loads((staging / "update.json").read_text())
             self.assertEqual(data["version"], "1.2.3")
-            for board in ("S3_35B", "P4_43"):
+            for board in ("ES3C35P", "P4_43"):
                 entry = data["boards"][board]
                 ota = staging / f"{release.prefix('1.2.3', board)}-ota.bin"
                 self.assertEqual(entry["size"], ota.stat().st_size)
