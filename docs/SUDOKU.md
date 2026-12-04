@@ -52,12 +52,53 @@ The owner reports that Sudoku works well (2026-11-03). The report does not
 identify individual boards or test scenarios; separate S3/P4 touch, restart
 and SD-file checks remain open in the multi-board checklist.
 
+## Variants
+
+The list screen has a **Variant** button that cycles Classic → X → Hyper →
+Anti-Knight. Each variant has its own four difficulties, solved counts
+(saved in a separate NVS blob `prog`, so older saves stay valid) and
+puzzle banks. A saved game records its variant, so **Continue** reopens the
+right rules. Variant puzzles are marked in the status line (for example
+"X Hard #3").
+
+| Variant | Extra rule | Board marking |
+| --- | --- | --- |
+| X | Both long diagonals contain 1–9 once | Blue-tinted diagonal cells |
+| Hyper (Windoku) | The four 3×3 regions starting at row/column 2 and 6 (counting from 1) contain 1–9 once | Green-tinted regions |
+| Anti-Knight | No digit repeats a chess-knight move away | None; conflicts get red crosses |
+
+Conflict crosses, note clean-up when placing a digit and the engine's
+uniqueness checks all use the variant's rules (`Sudoku::related`,
+`Sudoku::countSolutions`). Each variant bundles 100 puzzles per difficulty in
+flash (`main/sudoku_variant_puzzles.h`, about 98 KB); further banks load from
+SD like the classic ones, from `otr/sudoku/x/`, `otr/sudoku/hyper/` and
+`otr/sudoku/antiknight/` with `easy.txt`, `medium.txt`, `hard.txt` and
+`extreme.txt`. The line format is the same as the classic banks.
+
+### Generating banks
+
+`tools/generate_sudoku_variants.py` creates unique-solution puzzles with its
+own solver; no third-party puzzle data is used, so the generated banks carry
+this repository's licence. Grading: Easy needs only naked singles, Medium
+also hidden singles, Hard cannot be solved by singles alone, Extreme needs
+guessing. Minimum clue counts are 36, 28, 24 and 20.
+
+```sh
+python tools/generate_sudoku_variants.py --count 400 --seed 1 --header
+```
+
+This writes `sudoku_sd/otr/sudoku/<variant>/<level>.txt` (copy the `otr`
+folder to the SD root) and, with `--header`, regenerates the flash bundle.
+Use another `--seed` for more banks. Every bundled puzzle is checked for a
+unique solution by `tests/test_sudoku.cpp`.
+
 ## Model
 
 The Sudoku model is a UI-independent C++ engine in `main/sudoku_game.h` and
 `main/sudoku_game.cpp`. It uses a classic 9×9 board with cell indices 0–80 and
 digits 1–9. The four difficulties are `EASY`, `MEDIUM`, `HARD`, and `EXTREME`;
-Extreme uses the source bank's `diabolical.txt` category.
+Extreme uses the source bank's `diabolical.txt` category. `Variant`
+(`CLASSIC`, `X`, `HYPER`, `ANTI_KNIGHT`) selects the extra peer rules.
 
 The model supports fixed givens, digit placement, per-cell candidate notes,
 erase, undo/redo, detecting duplicate placed digits in rows, columns and boxes,

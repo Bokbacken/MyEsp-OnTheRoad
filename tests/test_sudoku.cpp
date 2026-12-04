@@ -3,6 +3,8 @@
 
 #include "sudoku_game.h"
 #include "sudoku_puzzles.h"
+#include "sudoku_variant_puzzles.h"
+#include "sudoku_variant_puzzles.h"
 
 static int failures = 0;
 static int checks = 0;
@@ -356,8 +358,54 @@ static void testHistoryCapacityAndImmutability()
         if (givens[cell] != '0') CHECK(game.value(cell) == static_cast<uint8_t>(givens[cell] - '0'));
 }
 
+static void testVariants()
+{
+    using Sudoku::Variant;
+    CHECK(Sudoku::related(Variant::X, 10, 40) && !Sudoku::related(Variant::CLASSIC, 10, 40));
+    CHECK(Sudoku::related(Variant::X, 8, 32) && !Sudoku::related(Variant::HYPER, 8, 32));
+    CHECK(Sudoku::related(Variant::HYPER, 10, 30) && !Sudoku::related(Variant::CLASSIC, 10, 30));
+    CHECK(!Sudoku::related(Variant::HYPER, 0, 30));
+    CHECK(Sudoku::related(Variant::ANTI_KNIGHT, 2, 21) && !Sudoku::related(Variant::CLASSIC, 2, 21));
+    CHECK(!Sudoku::related(Variant::ANTI_KNIGHT, 0, 13));
+
+    for (unsigned variant = 1; variant < Sudoku::VARIANT_COUNT; ++variant) {
+        for (unsigned difficulty = 0; difficulty < 4; ++difficulty) {
+            for (unsigned index = 0; index < Sudoku::BLOCK_SIZE; ++index) {
+                Sudoku::Game game;
+                const char *puzzle = Sudoku::detail::kVariantPuzzleGivens[variant - 1][difficulty][index];
+                CHECK(std::strlen(puzzle) == 81);
+                CHECK(Sudoku::countSolutions(puzzle, static_cast<Variant>(variant), 2) == 1);
+                CHECK(game.startBundled(static_cast<Variant>(variant),
+                                        static_cast<Sudoku::Difficulty>(difficulty), index));
+                CHECK(game.variant() == static_cast<Variant>(variant));
+                for (unsigned cell = 0; cell < 81; ++cell) CHECK(!game.incorrect(cell));
+            }
+        }
+    }
+
+    for (unsigned variant = 1; variant < Sudoku::VARIANT_COUNT; ++variant) {
+        const auto v = static_cast<Variant>(variant);
+        Sudoku::Game game;
+        CHECK(game.startBundled(v, Sudoku::Difficulty::EASY, 0));
+        bool tested = false;
+        for (unsigned given = 0; given < 81 && !tested; ++given) {
+            if (!game.fixed(given)) continue;
+            for (unsigned empty = 0; empty < 81 && !tested; ++empty) {
+                if (game.fixed(empty) || Sudoku::related(Variant::CLASSIC, given, empty) ||
+                    !Sudoku::related(v, given, empty)) continue;
+                CHECK(game.put(empty, game.value(given), false));
+                CHECK(game.incorrect(empty) && game.incorrect(given));
+                tested = true;
+            }
+        }
+        CHECK(tested);
+    }
+    CHECK(Sudoku::countSolutions(Sudoku::detail::kPuzzleGivens[0][0], Variant::CLASSIC, 2) == 1);
+}
+
 int main()
 {
+    testVariants();
     CHECK(sizeof(Sudoku::Game) <= 2048);
     testBundledPuzzleUniquenessAndLoading();
     testInputAndFixedCells();

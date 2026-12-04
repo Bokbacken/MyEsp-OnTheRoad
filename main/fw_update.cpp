@@ -1,0 +1,215 @@
+#include "fw_update.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "app_config.h"
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "fw_update_logic.h"
+#include "lang.h"
+#include "my_ota.h"
+#include "my_sys.h"
+#include "my_theme.h"
+#include "my_wifi.h"
+
+namespace FwUpdate {
+
+static const char *TAG = "fwupd";
+
+#if defined(CONFIG_OTR_HW_PROFILE_P4_43)
+static const char *const BOARD = "P4_43";
+#elif defined(CONFIG_OTR_HW_PROFILE_S3_35B)
+static const char *const BOARD = "S3_35B";
+#else
+static const char *const BOARD = nullptr;   // Boards without a published release asset
+#endif
+
+enum class Phase : uint8_t { IDLE, CHECKING, AVAILABLE, INSTALLING, DONE };
+
+static volatile Phase s_phase = Phase::IDLE;
+static bool s_prompted = false;
+static char s_version[16];
+static char s_url[320];
+static uint32_t s_size = 0;
+static lv_obj_t *s_box = nullptr;
+
+static constexpr size_t MANIFEST_MAX = 3072;
+static constexpr uint32_t MIN_INTERNAL_FREE = 70 * 1024;   // TLS needs about 40 KB of internal RAM
+
+static esp_http_client_handle_t openGet(const char *url, int &status, int &length)
+{
+    esp_http_client_config_t config = {};
+    config.url = url;
+    config.timeout_ms = 15000;
+    config.buffer_size = 4096;   // Release redirects carry long signed URLs
+    config.buffer_size_tx = 1024;
+    config.max_redirection_count = 5;
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+    esp_http_client_handle_t client = esp_http_client_init(&config);
+    if (!client) return nullptr;
+    if (esp_http_client_open(client, 0) != ESP_OK) {
+        esp_http_client_cleanup(client);
+        return nullptr;
+    }
+    length = (int)esp_http_client_fetch_headers(client);
+    status = esp_http_client_get_status_code(client);
+    return client;
+}
+
+static void closeGet(esp_http_client_handle_t client)
+{
+    esp_http_client_close(client);
+    esp_http_client_cleanup(client);
+}
+
+// Returns true when the latest release holds a newer image for this board.
+static bool checkManifest()
+{
+    int status = 0, length = 0;
+    esp_http_client_handle_t client = openGet(FwUpdateLogic::MANIFEST_URL, status, length);
+    if (!client) {
+        ESP_LOGW(TAG, "manifest request failed");
+        return false;
+    }
+    char *buf = (char *)malloc(MANIFEST_MAX);
+    int total = 0;
+    if (buf && status == 200) {
+        for (;;) {
+            const int got = esp_http_client_read(client, buf + total, (int)MANIFEST_MAX - 1 - total);
+            if (got <= 0) break;
+            total += got;
+            if (total >= (int)MANIFEST_MAX - 1) break;
+        }
+    } else {
+        ESP_LOGI(TAG, "no manifest (HTTP %d)", status);
+    }
+    closeGet(client);
+    bool newer = false;
+    if (buf && total > 0) {
+        buf[total] = 0;
+        cJSON *root = cJSON_Parse(buf);
+        const cJSON *schema = root ? cJSON_GetObjectItem(root, "schema") : nullptr;
+        const cJSON *version = root ? cJSON_GetObjectItem(root, "version") : nullptr;
+        const cJSON *boards = root ? cJSON_GetObjectItem(root, "boards") : nullptr;
+        const cJSON *entry = boards ? cJSON_GetObjectItem(boards, BOARD) : nullptr;
+        const cJSON *url = entry ? cJSON_GetObjectItem(entry, "url") : nullptr;
+        const cJSON *size = entry ? cJSON_GetObjectItem(entry, "size") : nullptr;
+        if (cJSON_IsNumber(schema) && schema->valueint == 1 && cJSON_IsString(version) && cJSON_IsString(url) &&
+            cJSON_IsNumber(size) && size->valuedouble > 0 && size->valuedouble <= (double)MyOta::slotSize() &&
+            FwUpdateLogic::trustedAssetUrl(url->valuestring) && strlen(version->valuestring) < sizeof(s_version)) {
+            ESP_LOGI(TAG, "latest release %s, running %s", version->valuestring, FW_VERSION);
+            if (FwUpdateLogic::isNewer(version->valuestring, FW_VERSION)) {
+                snprintf(s_version, sizeof(s_version), "%s", version->valuestring);
+                snprintf(s_url, sizeof(s_url), "%s", url->valuestring);
+                s_size = (uint32_t)size->valuedouble;
+                newer = true;
+            }
+        } else {
+            ESP_LOGW(TAG, "manifest rejected");
+        }
+        cJSON_Delete(root);
+    }
+    free(buf);
+    return newer;
+}
+
+static void checkTask(void *)
+{
+    while (!MyWifi::connected()) MySys::delayMs(2000);
+    MySys::delayMs(20000);   // Let the boot settle (clock, web server) before opening a TLS connection
+    for (int attempt = 0; attempt < 3 && s_phase == Phase::IDLE; attempt++) {
+        if (MyOta::busy() || heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < MIN_INTERNAL_FREE ||
+            !MyWifi::connected()) {
+            MySys::delayMs(60000);
+            continue;
+        }
+        s_phase = Phase::CHECKING;
+        s_phase = checkManifest() ? Phase::AVAILABLE : Phase::IDLE;
+        break;   // An answer (even "up to date") is final for this boot; only busy/low-RAM retries
+    }
+    vTaskDelete(nullptr);
+}
+
+static void installTask(void *)
+{
+    bool ok = false;
+    int status = 0, length = 0;
+    esp_http_client_handle_t client = openGet(s_url, status, length);
+    if (client && status == 200 && MyOta::begin(s_size)) {
+        uint8_t *buf = (uint8_t *)malloc(4096);
+        uint32_t written = 0;
+        while (buf) {
+            const int got = esp_http_client_read(client, (char *)buf, 4096);
+            if (got < 0) break;
+            if (got == 0) {
+                if (esp_http_client_is_complete_data_received(client)) { ok = written == s_size; break; }
+                break;
+            }
+            if (!MyOta::write(buf, (size_t)got)) break;
+            written += (uint32_t)got;
+        }
+        free(buf);
+        if (ok) ok = MyOta::end();
+        else if (MyOta::busy()) MyOta::abort("Nedladdningen avbröts");
+    } else {
+        ESP_LOGW(TAG, "download failed (HTTP %d)", status);
+    }
+    if (client) closeGet(client);
+    if (ok) {
+        MySys::delayMs(2500);
+        esp_restart();
+    }
+    s_phase = Phase::IDLE;   // The overlay shows MyOta's error; the running firmware is untouched
+    vTaskDelete(nullptr);
+}
+
+static void closeBox()
+{
+    if (s_box) lv_msgbox_close(s_box);
+    s_box = nullptr;
+}
+
+static void showPrompt()
+{
+    s_box = lv_msgbox_create(nullptr);
+    lv_msgbox_add_title(s_box, tr(Str::FW_UPDATE_TITLE));
+    char text[200];
+    snprintf(text, sizeof(text), tr(Str::FW_UPDATE_PROMPT), s_version, FW_VERSION);
+    lv_msgbox_add_text(s_box, text);
+    lv_obj_t *install = lv_msgbox_add_footer_button(s_box, tr(Str::FW_UPDATE_INSTALL));
+    lv_obj_t *later = lv_msgbox_add_footer_button(s_box, tr(Str::FW_UPDATE_LATER));
+    Theme::msgboxFonts(s_box);
+    lv_obj_add_event_cb(install, [](lv_event_t *) {
+        closeBox();
+        s_phase = Phase::INSTALLING;
+        if (xTaskCreate(installTask, "fwinstall", 8192, nullptr, 3, nullptr) != pdPASS) s_phase = Phase::IDLE;
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(later, [](lv_event_t *) {
+        closeBox();
+        s_phase = Phase::DONE;
+    }, LV_EVENT_CLICKED, nullptr);
+}
+
+static void promptTick(lv_timer_t *)
+{
+    if (s_phase == Phase::AVAILABLE && !s_prompted && !s_box && !MyOta::busy()) {
+        s_prompted = true;
+        showPrompt();
+    }
+}
+
+void begin()
+{
+    if (!BOARD || !Config::get().autoUpdateCheck) return;
+    if (xTaskCreate(checkTask, "fwcheck", 8192, nullptr, 1, nullptr) != pdPASS) return;
+    lv_timer_create(promptTick, 3000, nullptr);
+}
+
+}  // namespace FwUpdate

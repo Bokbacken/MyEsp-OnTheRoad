@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.69
+
+- **Releases:** the release workflow now builds **S3_35B and P4_43** and creates one draft release with both boards' assets plus `update.json` (version, SHA and per-board OTA URL/size/SHA256). `tools/firmware_release.py` is multi-board (chip-id and profile checks, merged manifests/checksums); host tests cover both boards.
+- **Automatic update check:** after Wi-Fi connects the device reads `update.json` from the latest published release and, if a newer version exists for its board, asks before installing (streamed through `MyOta`, restart afterwards). New Settings switch *Check for updates at startup* (NVS `fw_chk`, default on). Adds the TLS certificate bundle (`CONFIG_MBEDTLS_CERTIFICATE_BUNDLE`). Needs a published release containing `update.json`; not hardware verified, and the HTTPS/bundle configuration is only validated by CI and a real device.
+- **Keyboard:** the on-screen QWERTY keyboard is capped to a sensible key height and bottom-aligned instead of stretching over the full screen (Supernova search on P4). Not hardware verified.
+- **Supernova:** Back is the first control in the header (top left) and the web-remote button follows it; the title moves right.
+- **ES3C35P on hold:** removed from the CI build matrix (touch not satisfactory); source retained. Host tests now run in the S3_35B job.
+## v0.26.68
+
+- Sudoku variants: **X** (diagonals), **Hyper** (four extra 3×3 regions) and **Anti-Knight** (no repeated digit a knight move apart), selected with a Variant button on the Sudoku list. Each has four difficulties, 100 bundled puzzles per level (+98 KB flash) and SD banks under `otr/sudoku/{x,hyper,antiknight}/`. Variant progress is stored in a new NVS blob `prog`; existing saves and classic progress are unchanged. `tools/generate_sudoku_variants.py` generates the banks (own puzzles, unique solutions). Host tests verify uniqueness of every bundled variant puzzle; the on-device UI is not hardware verified.
+
 ## v0.26.67
 
 - Sing in the browser: the source list now starts with **All songs**, and a sort selector (Artist, Title, Year, Random) replaces the Shuffle checkbox, as on the device. Start plays the shown selection in that order; Random shuffles it. Playlists keep their own order unless Random is chosen. Not hardware verified.
