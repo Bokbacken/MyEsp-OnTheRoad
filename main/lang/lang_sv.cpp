@@ -103,7 +103,7 @@ extern const Entry LANG_SV[] = {
     {Str::FW_UPDATE_LATER, "Senare"},
     {Str::HITORI_TITLE, "Hitori"},
     {Str::HITORI_SUBTITLE, "Svärta dubbletter - håll de vita rutorna ihop"},
-    {Str::HITORI_RULES, "Tryck på en ruta: svart, sedan ringad (behålls), sedan öppen. Ingen siffra får upprepas bland de ovända rutorna i en rad eller kolumn, svarta rutor får aldrig sitta ihop sida mot sida, och alla ovända rutor måste hänga ihop. Svärta bara en siffra som upprepas."},
+    {Str::HITORI_RULES, "Tryck på en ruta: svart, sedan ringad (behålls), sedan öppen. Ingen siffra får upprepas bland de ovända rutorna i en rad eller kolumn, svarta rutor får aldrig sitta ihop sida mot sida, och alla ovända rutor måste hänga ihop. Svärta bara en siffra som upprepas. Knappar: ångra, kontrollera, visa dubbletter (11), ledtråd (?) - tryck på ledtråd igen inom 5 s för att utföra den."},
     {Str::HITORI_LEVEL_1, "Lätt 5x5"},
     {Str::HITORI_LEVEL_2, "Medel 7x7"},
     {Str::HITORI_LEVEL_3, "Svår 9x9"},

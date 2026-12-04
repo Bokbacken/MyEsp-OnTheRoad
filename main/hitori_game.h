@@ -32,6 +32,11 @@ public:
     // OPEN -> BLACK -> CIRCLE -> OPEN
     bool cycle(unsigned cell);
     bool undo();
+    // A cell whose mark differs from the solution: a wrongly shaded one first, else an unshaded
+    // one that must be shaded. Returns false when nothing is left to fix.
+    bool hint(unsigned &cell) const;
+    // Sets the cell to its solution state (shaded or open) as one undoable step.
+    bool applyHint(unsigned cell);
     void reset();
     bool started() const { return puzzle_.size != 0; }
     unsigned size() const { return puzzle_.size; }

@@ -103,7 +103,7 @@ extern const Entry LANG_EN[] = {
     {Str::FW_UPDATE_LATER, "Later"},
     {Str::HITORI_TITLE, "Hitori"},
     {Str::HITORI_SUBTITLE, "Shade the repeats - keep the white cells connected"},
-    {Str::HITORI_RULES, "Tap a cell: shaded, then circled (kept), then open. No number may repeat among unshaded cells in a row or column, shaded cells never touch by side, and all unshaded cells stay connected. Only shade a number that is repeated."},
+    {Str::HITORI_RULES, "Tap a cell: shaded, then circled (kept), then open. No number may repeat among unshaded cells in a row or column, shaded cells never touch by side, and all unshaded cells stay connected. Only shade a number that is repeated. Buttons: undo, check, show duplicates (11), hint (?) - tap hint again within 5 s to apply it."},
     {Str::HITORI_LEVEL_1, "Easy 5x5"},
     {Str::HITORI_LEVEL_2, "Medium 7x7"},
     {Str::HITORI_LEVEL_3, "Hard 9x9"},

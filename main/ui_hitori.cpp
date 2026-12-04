@@ -23,9 +23,12 @@ namespace {
 Hitori::Game s_game;
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_paused = false, s_checked = false, s_dirty = false, s_wonSaved = false;
+bool s_showDuplicates = false;
+int s_hintCell = -1;
+uint32_t s_hintAt = 0;
 uint32_t s_elapsed = 0, s_tick = 0, s_savedAt = 0;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_gameScreen = nullptr, *s_winPrompt = nullptr;
-lv_obj_t *s_pauseButton = nullptr;
+lv_obj_t *s_pauseButton = nullptr, *s_dupButton = nullptr;
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 
 struct Save {
@@ -115,7 +118,14 @@ void draw(lv_event_t *event)
             fill(layer, x + pad, y + pad, t, cell - 2 * pad, 0x2E7D32);
             fill(layer, x + cell - pad - t, y + pad, t, cell - 2 * pad, 0x2E7D32);
         }
-        if (s_game.conflict(i)) fg = 0xC62828;
+        if (s_showDuplicates && s_game.conflict(i)) fg = 0xC62828;
+        if (int(i) == s_hintCell) {
+            const int t = LV_MAX(2, cell / 12);
+            fill(layer, x + 1, y + 1, cell - 1, t, 0xF59E0B);
+            fill(layer, x + 1, y + cell - t, cell - 1, t, 0xF59E0B);
+            fill(layer, x + 1, y + 1, t, cell - 1, 0xF59E0B);
+            fill(layer, x + cell - t, y + 1, t, cell - 1, 0xF59E0B);
+        }
         char text[2] = {static_cast<char>('0' + s_game.number(i)), 0};
         lv_draw_label_dsc_t d;
         lv_draw_label_dsc_init(&d);
@@ -206,6 +216,7 @@ void boardClick(lv_event_t *event)
     const int x = p.x - a.x1, y = p.y - a.y1;
     if (x < 0 || y < 0 || x >= cell * int(n) || y >= cell * int(n)) return;
     s_game.cycle(static_cast<unsigned>(y / cell) * n + static_cast<unsigned>(x / cell));
+    s_hintCell = -1;
     s_checked = false;
     s_dirty = true;
     refresh();
@@ -222,8 +233,23 @@ void tool(lv_event_t *event)
         s_dirty = true;
         save();
     } else if (!s_paused && !s_game.complete()) {
-        if (action == 0) { if (s_game.undo()) s_dirty = true; s_checked = false; }
+        if (action == 0) { if (s_game.undo()) s_dirty = true; s_checked = false; s_hintCell = -1; }
         if (action == 1) s_checked = true;
+        if (action == 3) {
+            s_showDuplicates = !s_showDuplicates;
+            lv_obj_set_style_bg_color(s_dupButton, Theme::c(s_showDuplicates ? Theme::ACCENT : Theme::LINE), 0);
+        }
+        if (action == 4) {
+            const uint32_t now = MySys::millis();
+            if (s_hintCell >= 0 && now - s_hintAt <= 5000) {
+                if (s_game.applyHint(static_cast<unsigned>(s_hintCell))) { s_dirty = true; s_checked = false; }
+                s_hintCell = -1;
+            } else {
+                unsigned cell = 0;
+                s_hintCell = s_game.hint(cell) ? int(cell) : -1;
+                s_hintAt = now;
+            }
+        }
     }
     refresh();
 }
@@ -238,6 +264,7 @@ void tick(lv_timer_t *timer)
         s_dirty = true;
     }
     s_tick = now;
+    if (s_hintCell >= 0 && now - s_hintAt > 5000) s_hintCell = -1;
     if (now - s_savedAt >= 30000) { s_savedAt = now; save(); }
     refresh();
 }
@@ -262,7 +289,7 @@ void play()
     const int controlsX = landscape ? margin + side + 10 : margin;
     const int controlsY = landscape ? top : top + side + gap;
     const int controlsW = landscape ? w - controlsX - margin : w - 2 * margin;
-    const int buttonW = landscape ? controlsW : (controlsW - 2 * gap) / 3;
+    const int buttonW = landscape ? controlsW : (controlsW - 4 * gap) / 5;
 
     auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
     lv_obj_set_pos(back, 6, 6);
@@ -279,14 +306,20 @@ void play()
     lv_obj_remove_flag(s_board, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_board, draw, LV_EVENT_DRAW_MAIN, nullptr);
     lv_obj_add_event_cb(s_board, boardClick, LV_EVENT_CLICKED, nullptr);
-    const char *tools[] = {UNDO_SYMBOL, LV_SYMBOL_OK, LV_SYMBOL_PAUSE};
-    for (unsigned id = 0; id < 3; ++id) {
+    s_hintCell = -1;
+    s_showDuplicates = false;
+    // Ids select the action in tool(); order gives the on-screen sequence.
+    const char *tools[] = {UNDO_SYMBOL, LV_SYMBOL_OK, LV_SYMBOL_PAUSE, "11", "?"};
+    static constexpr unsigned order[] = {0, 1, 3, 4, 2};
+    for (unsigned slot = 0; slot < 5; ++slot) {
+        const unsigned id = order[slot];
         auto *b = Theme::button(screen, tools[id], buttonW, buttonH, Theme::LINE);
         lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &my_font_24, 0);
-        lv_obj_set_pos(b, landscape ? controlsX : controlsX + int(id) * (buttonW + gap),
-                       landscape ? controlsY + int(id) * (buttonH + gap) : controlsY);
+        lv_obj_set_pos(b, landscape ? controlsX : controlsX + int(slot) * (buttonW + gap),
+                       landscape ? controlsY + int(slot) * (buttonH + gap) : controlsY);
         lv_obj_add_event_cb(b, tool, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(id)));
         if (id == 2) s_pauseButton = b;
+        if (id == 3) s_dupButton = b;
     }
     s_tick = s_savedAt = MySys::millis();
     s_paused = false;
@@ -298,7 +331,7 @@ void play()
             if (lv_event_get_current_target_obj(event) == s_gameScreen) {
                 s_running = false;
                 save();
-                s_board = s_gameScreen = s_winPrompt = s_info = s_pauseButton = nullptr;
+                s_board = s_gameScreen = s_winPrompt = s_info = s_pauseButton = s_dupButton = nullptr;
             }
             lv_timer_pause(timer);
         } else if (lv_event_get_code(event) == LV_EVENT_DELETE) {

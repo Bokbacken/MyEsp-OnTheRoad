@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.73
+
+### Changed
+
+- **Hitori:** duplicate highlighting is no longer automatic; a toggle button shows/hides repeated numbers (off by default). New Hint button: first tap outlines a cell that differs from the solution, a second tap within 5 s (board untouched) fixes it. Host-tested logic only; not verified on hardware.
+
 ## v0.26.72
 
 ### Changed

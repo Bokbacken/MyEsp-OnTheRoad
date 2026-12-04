@@ -26,8 +26,13 @@ Difficulty is the grid size and shading density, not a measured solving-techniqu
 
 ## Controls
 
-- Board: tap to cycle a cell. A red number is repeated by another unshaded cell.
+- Board: tap to cycle a cell.
 - Undo (128 steps), Check (marks wrong shaded/circled cells until the next move), Pause.
+- Show duplicates (`11`, toggle, off whenever the game screen opens): red numbers are repeated by
+  another unshaded cell. It is not automatic so the puzzle is not made trivial.
+- Hint (`?`): outlines a cell that differs from the solution (a wrongly shaded cell first, else one that
+  must be shaded). Tapping Hint again within 5 s, without touching the board, fixes that cell (one undo
+  step). Tapping the board, undo or waiting 5 s drops the outline.
 - The header alternates between the title and level/elapsed time.
 - The game is saved when leaving, pausing and every 30 s. A saved game is stored as level,
   seed and marks in NVS namespace `hitori`; the puzzle is regenerated from the seed.
