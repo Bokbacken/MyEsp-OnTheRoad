@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.83
+
+### Changed
+- Colour Sort: colour palette with better contrast; light green is replaced by light grey and the green is brighter, so yellow, green and the former light green are no longer easy to confuse in strong ambient light.
+
+### Verification
+- CI build only; not checked on a device.
+
 ## v0.26.82
 
 ### Added
