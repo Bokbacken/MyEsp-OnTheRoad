@@ -1476,6 +1476,7 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - [x] Patiens (Klondike): motor med värdtest, spel-UI (dra/tryck, ångra, tips, auto-fyll, sparat spel, två kortstilar); se docs/SOLITAIRE.md. Byggverifierad, ej provad på enhet.
 - [ ] Provkör Patiens på P4 och S3: kortlayout, dra, tryck-välj, dra 1/3, tips, auto-fyll, spara/återuppta.
 - [x] Färgsortering: motor med värdtest, spel-UI, sparat spel; se docs/COLORSORT.md. Byggverifierad, ej provad på enhet.
+- [ ] Provkör Färgsortering v0.26.82 på P4 och S3: spelarval (gäst/ny/registrerad), poäng och nivåupplåsning, hällning från färdigt rör till mottagare, synliga prickar ovanför rören, låst läge med "Ny bana".
 - [ ] Provkör Färgsortering på P4 och S3 (inkl. nivå 5-6 med lås: hänglås, dolt innehåll, prickar, färdiga rör ej valbara): rörlayout (upp till 14 rör), tryck-häll, ångra, ledtråd, spara/återuppta, tidsfördröjd skärmsläckare.
 - [ ] Provkör Hitori på P4 och S3_35B: tryck/cykla rutor, Check, Ångra, Paus, spara/återuppta och nytt pussel.
 - [ ] Verifiera uppdateringskontrollen: enhet på v0.26.69 ska erbjuda v0.26.70 när den är publicerad.
