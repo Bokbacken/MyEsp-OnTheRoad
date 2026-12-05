@@ -11,6 +11,7 @@
 #include "esp_random.h"
 #include "app_players.h"
 #include "lang.h"
+#include "lang_game.h"
 #include "esp_heap_caps.h"
 #include "my_charwheel.h"
 #include "my_storage.h"
