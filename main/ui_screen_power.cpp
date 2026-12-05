@@ -15,6 +15,7 @@
 #include "board_audio.h"
 #include "adv_live.h"
 #include "ui_hitori.h"
+#include "ui_colorsort.h"
 #include "ui_solitaire.h"
 #include "ui_sudoku.h"
 #include "app_web_files.h"
@@ -35,7 +36,7 @@ UiScreenPower::PowerMessageHandler s_powerMessageHandler = nullptr;
 bool ecoBlocked()
 {
     return MyOta::busy() || AppWebFiles::busy() || GameLive::running() ||
-           AdvLive::active() || UiSudoku::running() || UiHitori::running() || UiSolitaire::running() || Karaoke::playing();
+           AdvLive::active() || UiSudoku::running() || UiHitori::running() || UiSolitaire::running() || UiColorSort::running() || Karaoke::playing();
 }
 
 void wake(uint32_t now)
@@ -140,7 +141,7 @@ void tick(lv_timer_t *)
         return;
     }
     if (!Backlight::sleeping() &&
-        ScreenPowerPolicy::shouldSleep(seconds, now - s_lastActivity, false, GameLive::running() || UiSudoku::running() || UiHitori::running() || UiSolitaire::running()))
+        ScreenPowerPolicy::shouldSleep(seconds, now - s_lastActivity, false, GameLive::running() || UiSudoku::running() || UiHitori::running() || UiSolitaire::running() || UiColorSort::running()))
         UiScreenPower::sleepNow();
 }
 }  // namespace
