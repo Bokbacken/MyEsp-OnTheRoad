@@ -31,7 +31,7 @@ static State s_state = {Phase::IDLE, 0, 0, ""};
 static volatile uint32_t s_lastWriteMs = 0;
 static esp_ota_handle_t s_handle = 0;
 static const esp_partition_t *s_target = nullptr;
-static constexpr uint32_t STALE_MS = 20000;
+static constexpr uint32_t STALE_MS = 45000;
 static volatile bool s_external = false;   // Progress owned by another updater (e.g. Host radio)
 
 static void setPhase(Phase p, const char *err = nullptr)
@@ -168,6 +168,8 @@ void finishExternal(bool ok, const char *err)
     setPhase(ok ? Phase::DONE : Phase::FAILED, ok ? nullptr : (err ? err : "Avbruten"));
     s_external = false;
 }
+
+void touch() { s_lastWriteMs = MySys::millis(); }
 
 void checkStale()
 {

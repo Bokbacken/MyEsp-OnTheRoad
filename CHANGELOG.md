@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.79
+
+### Fixed
+
+- Uppdatering över Wi-Fi: om nedladdningen avbryts (svag länk, t.ex. -72 dBm på S3) kopplar enheten upp igen och fortsätter med en Range-förfrågan, upp till 6 gånger, i stället för att avbryta. Tidsgränsen för "ingen data" är 45 s (tidigare 20 s). Framsteg loggas var 512 KB. Byggverifierad; ej provad på enhet.
+
 ## v0.26.78
 
 ### Added
