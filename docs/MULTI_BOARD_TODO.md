@@ -1477,6 +1477,8 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - [ ] Provkör Patiens på P4 och S3: kortlayout, dra, tryck-välj, dra 1/3, tips, auto-fyll, spara/återuppta.
 - [x] Färgsortering: motor med värdtest, spel-UI, sparat spel; se docs/COLORSORT.md. Byggverifierad, ej provad på enhet.
 - [x] Färgsortering v0.26.82: spelarval, poäng och gästläge (alla nivåer öppna) bekräftade av ägaren på enhet (vilken/vilka enheter ej angivet).
+- [x] Spelarprofil och statistik för Sudoku, Hitori och Patiens (v0.26.84): delad kod, se docs/PLAYER_STATS.md. Byggverifierad och värdtestad, ej provad på enhet.
+- [ ] Provkör statistik v0.26.84 på enhet: spelarval i alla tre spel, statistikvyn, att vinster med ledtråd inte blir rekord, att Gäst inte sparar, att spel återupptaget efter omstart inte krediteras.
 - [ ] Provkör Färgsortering v0.26.82+ på enhet: nivåupplåsning vid poängtrösklar, hällning från färdigt rör till mottagare, synliga prickar ovanför rören, låst läge med "Ny bana", palett (v0.26.83).
 - [ ] Provkör Färgsortering på P4 och S3 (inkl. nivå 5-6 med lås: hänglås, dolt innehåll, prickar, färdiga rör ej valbara): rörlayout (upp till 14 rör), tryck-häll, ångra, ledtråd, spara/återuppta, tidsfördröjd skärmsläckare.
 - [ ] Provkör Hitori på P4 och S3_35B: tryck/cykla rutor, Check, Ångra, Paus, spara/återuppta och nytt pussel.

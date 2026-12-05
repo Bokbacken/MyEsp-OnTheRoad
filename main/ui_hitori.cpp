@@ -6,6 +6,7 @@
 #include "board_backlight.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "game_players.h"
 #include "hitori_game.h"
 #include "lang.h"
 #include "my_storage.h"
@@ -27,6 +28,10 @@ bool s_showDuplicates = false;
 int s_hintCell = -1;
 uint32_t s_hintAt = 0;
 uint32_t s_elapsed = 0, s_tick = 0, s_savedAt = 0;
+GamePlayers::Session s_players{"/hitori_stats.bin", "hitori"};
+uint16_t s_gamePlayer = 0;   // Player credited for the running game; 0 = guest or a game restored after a reboot
+uint32_t s_clicks = 0;
+bool s_helped = false;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_gameScreen = nullptr, *s_winPrompt = nullptr;
 lv_obj_t *s_pauseButton = nullptr, *s_dupButton = nullptr;
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
@@ -181,6 +186,12 @@ void refresh()
         s_wonSaved = true;
         s_dirty = true;
         save();
+        GameStats::Result r;
+        r.level = s_game.level();
+        r.hinted = s_helped;
+        r.seconds = s_elapsed / 1000;
+        r.moves = s_clicks;
+        GamePlayers::win(s_players, s_gamePlayer, r);
         showWinPrompt();
     }
     char text[72];
@@ -219,6 +230,7 @@ void boardClick(lv_event_t *event)
     s_hintCell = -1;
     s_checked = false;
     s_dirty = true;
+    ++s_clicks;
     refresh();
 }
 
@@ -247,6 +259,7 @@ void tool(lv_event_t *event)
             } else {
                 unsigned cell = 0;
                 s_hintCell = s_game.hint(cell) ? int(cell) : -1;
+                if (s_hintCell >= 0) s_helped = true;
                 s_hintAt = now;
             }
         }
@@ -351,6 +364,10 @@ void startNew(unsigned level)
     s_ready = s_dirty = true;
     s_wonSaved = s_checked = false;
     s_elapsed = 0;
+    s_clicks = 0;
+    s_helped = false;
+    s_gamePlayer = s_players.id;
+    GamePlayers::begin(s_players, s_gamePlayer, level);
     save();
     play();
 }
@@ -385,6 +402,7 @@ void show()
 {
     static bool restoreChecked = false;
     if (!restoreChecked) restoreChecked = restore();
+    if (!s_players.chosen) { GamePlayers::pick(s_players, show); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     Theme::header(screen, tr(Str::HITORI_TITLE));
@@ -394,7 +412,14 @@ void show()
     lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-    if (s_ready && !s_game.complete()) {
+    auto *who = Theme::button(list, s_players.name, LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(who, [](lv_event_t *) { s_players.chosen = false; show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *stats = Theme::button(list, tr(Str::STATS_BUTTON), LV_PCT(100), UiMetrics::buttonH(), Theme::LINE);
+    lv_obj_add_event_cb(stats, [](lv_event_t *) {
+        GamePlayers::showStats(s_players, Hitori::LEVEL_COUNT,
+                               [](unsigned i) { return tr(levelLabel(i)); }, show);
+    }, LV_EVENT_CLICKED, nullptr);
+    if (s_ready && !s_game.complete() && (!s_gamePlayer || s_gamePlayer == s_players.id)) {
         auto *resume = Theme::button(list, tr(Str::SUDOKU_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
         lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
     }

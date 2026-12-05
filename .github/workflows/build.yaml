@@ -290,6 +290,8 @@ jobs:
           /tmp/test_solitaire
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain tests/test_colorsort.cpp main/colorsort_game.cpp -o /tmp/test_colorsort
           /tmp/test_colorsort
+          g++ -std=c++17 -Wall -Wextra -Werror -Imain tests/test_game_stats.cpp -o /tmp/test_game_stats
+          /tmp/test_game_stats
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath
           /tmp/test_fspath
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fw_update_logic.cpp -o /tmp/test_fw_update_logic

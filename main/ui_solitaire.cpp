@@ -6,8 +6,10 @@
 #include <cstdlib>
 #include <stdio.h>
 #include <string.h>
+#include "board_backlight.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "game_players.h"
 #include "lang.h"
 #include "my_storage.h"
 #include "my_sys.h"
@@ -39,6 +41,10 @@ unsigned foundSlot(unsigned suit)
 uint8_t s_style = 0;   // 0 classic (pips, court figures), 1 simple (big rank and suit)
 uint8_t s_draw = 1;    // Cards turned per draw in the next deal
 uint32_t s_savedAt = 0, s_hintAt = 0;
+GamePlayers::Session s_players{"/solitaire_stats.bin", "solitaire"};
+uint16_t s_gamePlayer = 0;   // Player credited for the running game; 0 = guest or a game restored after a reboot
+uint32_t s_elapsed = 0, s_tick = 0;   // Play time in ms, only while the game screen is open
+bool s_helped = false;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_gameScreen = nullptr, *s_winPrompt = nullptr;
 lv_obj_t *s_undoButton = nullptr;
 
@@ -556,6 +562,12 @@ void refresh()
         s_wonSaved = true;
         s_dirty = true;
         save();
+        GameStats::Result r;
+        r.level = s_game.state().drawCount == 3 ? 1 : 0;
+        r.hinted = s_helped;
+        r.seconds = s_elapsed / 1000;
+        r.moves = s_game.state().moves;
+        GamePlayers::win(s_players, s_gamePlayer, r);
         showWinPrompt();
     }
     if (s_undoButton) {
@@ -709,6 +721,7 @@ void tool(lv_event_t *event)
             s_hintOn = false;
         } else {
             s_hintOn = s_game.hint(s_hint);
+            if (s_hintOn) s_helped = true;
             s_hintAt = now;
             s_sel = Pick();
         }
@@ -725,6 +738,8 @@ void tick(lv_timer_t *timer)
     auto *screen = static_cast<lv_obj_t *>(lv_timer_get_user_data(timer));
     if (lv_screen_active() != screen) return;
     const uint32_t now = MySys::millis();
+    if (!s_game.won() && !Backlight::sleeping()) s_elapsed += now - s_tick;
+    s_tick = now;
     if (s_hintOn && now - s_hintAt > 5000) {
         s_hintOn = false;
         if (s_board) lv_obj_invalidate(s_board);
@@ -800,7 +815,7 @@ void play()
         lv_obj_add_event_cb(b, tool, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(id)));
         if (id == 0) s_undoButton = b;
     }
-    s_savedAt = MySys::millis();
+    s_savedAt = s_tick = MySys::millis();
     auto *timer = lv_timer_create(tick, 1000, screen);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_target(event) != lv_event_get_current_target(event)) return;
@@ -825,6 +840,10 @@ void startNew()
     s_game.start(esp_random(), s_draw);
     s_ready = s_dirty = true;
     s_wonSaved = false;
+    s_elapsed = 0;
+    s_helped = false;
+    s_gamePlayer = s_players.id;
+    GamePlayers::begin(s_players, s_gamePlayer, s_draw == 3 ? 1 : 0);
     save();
     play();
 }
@@ -861,6 +880,7 @@ void show()
         s_loaded = true;
         load();
     }
+    if (!s_players.chosen) { GamePlayers::pick(s_players, show); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     Theme::header(screen, tr(Str::SOLITAIRE_TITLE));
@@ -870,7 +890,13 @@ void show()
     lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-    if (s_ready && !s_game.won()) {
+    auto *who = Theme::button(list, s_players.name, LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(who, [](lv_event_t *) { s_players.chosen = false; show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *stats = Theme::button(list, tr(Str::STATS_BUTTON), LV_PCT(100), UiMetrics::buttonH(), Theme::LINE);
+    lv_obj_add_event_cb(stats, [](lv_event_t *) {
+        GamePlayers::showStats(s_players, 2, [](unsigned i) { return tr(i ? Str::SOLITAIRE_DRAW_3 : Str::SOLITAIRE_DRAW_1); }, show);
+    }, LV_EVENT_CLICKED, nullptr);
+    if (s_ready && !s_game.won() && (!s_gamePlayer || s_gamePlayer == s_players.id)) {
         auto *resume = Theme::button(list, tr(Str::SOLITAIRE_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
         lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
     }
