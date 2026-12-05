@@ -30,7 +30,8 @@ bool end();
 void abort(const char *why);
 State state();
 bool busy();                  // RUNNING
-void checkStale();            // Aborts a RUNNING update that received no data for 20 s
+void checkStale();            // Aborts a RUNNING update that received no data for 45 s
+void touch();                 // Marks activity so a download that is reconnecting is not treated as stale
 
 // Lets another updater (Host radio OTA) drive the same progress state/overlay.
 // beginExternal() fails if an app update is already RUNNING; it also blocks begin() meanwhile.

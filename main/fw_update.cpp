@@ -47,7 +47,7 @@ static constexpr uint32_t MIN_INTERNAL_FREE = 12 * 1024;   // mbedTLS buffers li
 static constexpr uint32_t MIN_INTERNAL_FREE = 52 * 1024;   // TLS needs about 40 KB of internal RAM
 #endif
 
-static esp_http_client_handle_t openGet(const char *url, int &status, int &length)
+static esp_http_client_handle_t openGet(const char *url, int &status, int &length, uint32_t offset = 0)
 {
     esp_http_client_config_t config = {};
     config.url = url;
@@ -58,6 +58,11 @@ static esp_http_client_handle_t openGet(const char *url, int &status, int &lengt
     config.crt_bundle_attach = esp_crt_bundle_attach;
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (!client) return nullptr;
+    if (offset) {
+        char range[32];
+        snprintf(range, sizeof(range), "bytes=%lu-", (unsigned long)offset);
+        esp_http_client_set_header(client, "Range", range);
+    }
     // open() + fetch_headers() never follow redirects (only perform() does); GitHub answers
     // releases/latest/download and asset URLs with 302, so follow Location by hand.
     for (int hop = 0;; hop++) {
@@ -154,29 +159,56 @@ static void checkTask(void *)
 
 static void installTask(void *)
 {
-    bool ok = false;
-    int status = 0, length = 0;
-    esp_http_client_handle_t client = openGet(s_url, status, length);
-    if (client && status == 200 && MyOta::begin(s_size)) {
-        uint8_t *buf = (uint8_t *)malloc(4096);
-        uint32_t written = 0;
-        while (buf) {
-            const int got = esp_http_client_read(client, (char *)buf, 4096);
-            if (got < 0) break;
-            if (got == 0) {
-                if (esp_http_client_is_complete_data_received(client)) { ok = written == s_size; break; }
+    // A weak link can drop the connection mid-download; reconnect and resume with a Range request.
+    constexpr int MAX_RETRIES = 6;
+    uint8_t *buf = (uint8_t *)malloc(4096);
+    uint32_t written = 0;
+    bool ok = false, begun = false, fatal = false;
+    for (int retries = 0; buf && !fatal && !ok; retries++) {
+        if (retries > MAX_RETRIES) break;
+        if (retries) {
+            ESP_LOGW(TAG, "download interrupted at %lu of %lu B, retry %d", (unsigned long)written,
+                     (unsigned long)s_size, retries);
+            MySys::delayMs(2000);
+        }
+        MyOta::touch();
+        int status = 0, length = 0;
+        esp_http_client_handle_t client = openGet(s_url, status, length, written);
+        if (!client || status != (written ? 206 : 200)) {
+            ESP_LOGW(TAG, "download failed (HTTP %d)", status);
+            if (client) closeGet(client);
+            continue;
+        }
+        if (!begun) {
+            begun = MyOta::begin(s_size);
+            if (!begun) {
+                closeGet(client);
                 break;
             }
-            if (!MyOta::write(buf, (size_t)got)) break;
-            written += (uint32_t)got;
         }
-        free(buf);
-        if (ok) ok = MyOta::end();
-        else if (MyOta::busy()) MyOta::abort("Nedladdningen avbröts");
-    } else {
-        ESP_LOGW(TAG, "download failed (HTTP %d)", status);
+        bool complete = false;
+        uint32_t nextLog = (written / 524288 + 1) * 524288;
+        for (;;) {
+            const int got = esp_http_client_read(client, (char *)buf, 4096);
+            if (got > 0) {
+                if (!MyOta::write(buf, (size_t)got)) { fatal = true; break; }
+                written += (uint32_t)got;
+                if (written >= nextLog) {
+                    ESP_LOGI(TAG, "downloaded %lu of %lu B", (unsigned long)written, (unsigned long)s_size);
+                    nextLog += 524288;
+                }
+                continue;
+            }
+            complete = got == 0 && esp_http_client_is_complete_data_received(client);
+            break;
+        }
+        closeGet(client);
+        if (complete) ok = written == s_size;
+        if (complete && !ok) break;   // Wrong length: retrying cannot fix it
     }
-    if (client) closeGet(client);
+    free(buf);
+    if (ok) ok = MyOta::end();
+    else if (MyOta::busy()) MyOta::abort("Nedladdningen avbröts");
     if (ok) {
         MySys::delayMs(2500);
         esp_restart();
@@ -184,7 +216,6 @@ static void installTask(void *)
     s_phase = Phase::IDLE;   // The overlay shows MyOta's error; the running firmware is untouched
     vTaskDelete(nullptr);
 }
-
 static void closeBox()
 {
     if (s_box) lv_msgbox_close(s_box);

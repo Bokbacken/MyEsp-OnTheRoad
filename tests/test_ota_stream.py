@@ -101,7 +101,7 @@ int main() {
     }
     wrongBoard=legacy=false;
     assert(MyOta::begin(0));
-    MySys::now+=20001;
+    MySys::now+=45001;
     MyOta::checkStale();
     assert(!MyOta::busy() && aborts==3 && selections==2);
 }
