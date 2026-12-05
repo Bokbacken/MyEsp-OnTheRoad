@@ -9,6 +9,7 @@
 #include "app_config.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "game_players.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lang.h"
@@ -35,6 +36,10 @@ bool s_dirty = false, s_completedSaved = false;
 bool s_saveFailed = false;
 uint8_t s_digit = 1;
 uint32_t s_elapsed = 0, s_tick = 0, s_savedAt = 0;
+GamePlayers::Session s_players{"/sudoku_stats.bin", "sudoku"};
+uint16_t s_gamePlayer = 0;   // Player credited for the running game; 0 = guest or a game restored after a reboot
+uint32_t s_moves = 0;        // Digits placed (notes and erasing do not count)
+bool s_helped = false;       // The solution check was used
 uint32_t s_next[4]{}, s_sdCounts[SudokuSd::SLOT_COUNT]{};
 uint32_t s_vnext[Sudoku::VARIANT_COUNT - 1][4]{};
 uint8_t s_variant = 0;
@@ -94,6 +99,8 @@ constexpr const char *SUDOKU_SYMBOL_REDO = "\xef\x8b\xb9";
 
 void startNew(unsigned variant, unsigned difficulty);
 void showWinPrompt();
+
+unsigned statsLevel(unsigned variant, unsigned difficulty) { return variant * 4 + difficulty; }
 
 void showSaveError()
 {
@@ -584,6 +591,12 @@ void refresh()
         if (progress <= s_game.puzzleIndex()) progress = s_game.puzzleIndex() + 1;
         s_dirty = true;
         save();
+        GameStats::Result r;
+        r.level = statsLevel(static_cast<unsigned>(s_game.variant()), difficulty);
+        r.hinted = s_helped;
+        r.seconds = s_elapsed / 1000;
+        r.moves = s_moves;
+        GamePlayers::win(s_players, s_gamePlayer, r);
     }
     char text[72];
     if ((MySys::millis() / 2500) % 2 == 0) {
@@ -611,6 +624,7 @@ void leave()
 void placeDigit(unsigned index, uint8_t digit)
 {
     if (s_game.put(index, digit, false)) {
+        ++s_moves;
         s_dirty = true;
         s_checked = false;
         const uint16_t bit = static_cast<uint16_t>(1u << (digit - 1));
@@ -726,7 +740,7 @@ void tool(lv_event_t *event)
     } else if (!s_paused && !s_game.complete()) {
         if (action == 0) { if (s_game.undo()) s_dirty = true; s_checked = false; }
         if (action == 1) { if (s_game.redo()) s_dirty = true; s_checked = false; }
-        if (action == 2) { s_checked = true; }
+        if (action == 2) { s_checked = true; s_helped = true; }
         if (action == 3) {
             s_notes = !s_notes; s_erase = false;
         }
@@ -849,6 +863,10 @@ void startNew(unsigned variant, unsigned difficulty)
     s_completedSaved = s_checked = s_notes = s_erase = false;
     s_digit = 1;
     s_elapsed = 0;
+    s_moves = 0;
+    s_helped = false;
+    s_gamePlayer = s_players.id;
+    GamePlayers::begin(s_players, s_gamePlayer, statsLevel(variant, difficulty));
     save();
     play();
 }
@@ -889,6 +907,7 @@ void show()
 {
     static bool restoreChecked = false;
     if (!restoreChecked) restoreChecked = restore();
+    if (!s_players.chosen) { GamePlayers::pick(s_players, show); return; }
     scanSdIfNeeded();
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
@@ -904,7 +923,18 @@ void show()
     lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-    if (s_ready && !s_game.complete()) {
+    auto *who = Theme::button(list, s_players.name, LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(who, [](lv_event_t *) { s_players.chosen = false; show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *stats = Theme::button(list, tr(Str::STATS_BUTTON), LV_PCT(100), UiMetrics::buttonH(), Theme::LINE);
+    lv_obj_add_event_cb(stats, [](lv_event_t *) {
+        GamePlayers::showStats(s_players, Sudoku::VARIANT_COUNT * 4, [](unsigned i) {
+            static char name[48];
+            snprintf(name, sizeof(name), "%s%s%s", i / 4 ? tr(variantLabel(i / 4)) : "", i / 4 ? " " : "",
+                     tr(difficultyLabel(i % 4)));
+            return static_cast<const char *>(name);
+        }, show);
+    }, LV_EVENT_CLICKED, nullptr);
+    if (s_ready && !s_game.complete() && (!s_gamePlayer || s_gamePlayer == s_players.id)) {
         auto *resume = Theme::button(list, tr(Str::SUDOKU_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
         lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
     }

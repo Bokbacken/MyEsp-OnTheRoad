@@ -8,6 +8,16 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.84
+
+### Added
+- Player profiles and statistics for Sudoku, Hitori and Solitaire. Each game asks for a player (guest, new, or one from the shared registry) and has a "Statistics" screen per level: won/played, wins without help, best and average time, best and average moves. Runs where a hint (Sudoku: the solution check) was used count as wins but never as records or in the averages. All levels stay open; guest saves nothing. Shared code: `main/game_stats.h` (host-tested) and `main/game_players.*`; see [docs/PLAYER_STATS.md](docs/PLAYER_STATS.md).
+- Solitaire now keeps play time (only while the game screen is open).
+
+### Migration notes
+- Saved games are unchanged, but a game restored after a reboot is not credited to any player (the saved game has no player). Stats files: `/sudoku_stats.bin`, `/hitori_stats.bin`, `/solitaire_stats.bin` on FFat.
+- Verified by host tests and build only; not tried on a device.
+
 ## v0.26.83
 
 ### Changed
