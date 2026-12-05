@@ -35,7 +35,7 @@ uint32_t s_savedAt = 0, s_hintAt = 0;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_gameScreen = nullptr, *s_winPrompt = nullptr, *s_undoButton = nullptr;
 
 struct Save {
-    uint32_t version = 1;
+    uint32_t version = 2;
     uint32_t seed = 0;
     uint32_t level = 0;
     ColorSort::State state;
@@ -65,7 +65,7 @@ void load()
     MyNvs::Handle h("colorsort", true);
     if (!h) return;
     Save data;
-    if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 1) return;
+    if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 2) return;
     ColorSort::Game restored;
     if (!restored.restore(data.level, data.seed, data.state)) {
         ESP_LOGE("colorsort", "cannot restore game");
@@ -139,7 +139,32 @@ void drawBoard(lv_event_t *event)
         if (int(t) == s_sel) { line = AMBER; y -= s_g.seg / 2; }
         if (s_hintOn && int(t) == s_hintFrom) line = AMBER;
         if (s_hintOn && int(t) == s_hintTo) line = OK_GREEN;
-        rect(layer, x, y, s_g.tubeW, s_g.tubeH, TUBE_FILL, s_g.tubeW / 3, 2, line);
+        const bool closed = s_game.locked(t);
+        // Tube locks are paired by number: dots on the locked tube and on its key tube.
+        unsigned dots = 0;
+        for (unsigned u = 0, n = 0; u < st.tubeCount; ++u) {
+            if (st.lockKind[u] != ColorSort::LOCK_TUBE) continue;
+            ++n;
+            if (u == t || st.lockArg[u] == t) dots = n;
+        }
+        if (closed) line = st.lockKind[t] == ColorSort::LOCK_COLOR ? COLORS[st.lockArg[t]] : 0xFFFFFF;
+        rect(layer, x, y, s_g.tubeW, s_g.tubeH, closed ? 0x0B141C : TUBE_FILL, s_g.tubeW / 3, closed ? 4 : 2, line);
+        if (st.lockKind[t] == ColorSort::ONLY_COLOR) {   // Receiver: colour cap marks the only colour it accepts
+            const int capH = std::max(6, s_g.seg / 3);
+            rect(layer, x - 2, y - capH - 2, s_g.tubeW + 4, capH, COLORS[st.lockArg[t]], capH / 2, 2, 0xFFFFFF);
+        }
+        if (dots) {
+            const int d = std::max(4, s_g.tubeW / 8);
+            for (unsigned i = 0; i < dots; ++i)
+                rect(layer, x + s_g.tubeW / 2 - int(dots) * d + int(i) * 2 * d + d / 2, y + s_g.tubeH - 2 * d, d, d, 0xFFFFFF, d / 2);
+        }
+        if (closed) {
+            const int bw = s_g.tubeW / 2, bh = bw * 3 / 4;
+            const int bx = x + (s_g.tubeW - bw) / 2, by = y + s_g.tubeH / 2;
+            rect(layer, bx + bw / 6, by - bh, bw * 2 / 3, bh + 2, 0, bw / 3, std::max(2, bw / 8), line, LV_OPA_TRANSP);
+            rect(layer, bx, by, bw, bh, line, 3);
+            continue;
+        }
         for (unsigned i = 0; i < st.size[t]; ++i) {
             const int ly = y + s_g.tubeH - 4 - int(i + 1) * s_g.seg;
             rect(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, COLORS[st.layers[t][i]], std::max(3, s_g.seg / 5));
@@ -213,14 +238,14 @@ void boardRelease(lv_event_t *event)
     if (t < 0) {
         s_sel = -1;
     } else if (s_sel < 0) {
-        s_sel = s_game.state().size[t] ? t : -1;
+        s_sel = s_game.selectable(unsigned(t)) ? t : -1;
     } else if (s_sel == t) {
         s_sel = -1;
     } else if (s_game.pour(unsigned(s_sel), unsigned(t))) {
         s_sel = -1;
         s_dirty = true;
     } else {
-        s_sel = s_game.state().size[t] ? t : -1;
+        s_sel = s_game.selectable(unsigned(t)) ? t : -1;
     }
     refresh();
 }
@@ -353,7 +378,9 @@ void levelPicked(lv_event_t *event)
 }
 
 const Str LEVEL_TEXT[ColorSort::LEVEL_COUNT] = {Str::COLORSORT_LEVEL_1, Str::COLORSORT_LEVEL_2, Str::COLORSORT_LEVEL_3,
-                                                Str::COLORSORT_LEVEL_4};
+                                                Str::COLORSORT_LEVEL_4,
+                                                Str::COLORSORT_LEVEL_5, Str::COLORSORT_LEVEL_6, Str::COLORSORT_LEVEL_7,
+                                                Str::COLORSORT_LEVEL_8};
 }  // namespace
 
 bool running() { return s_running.load(); }

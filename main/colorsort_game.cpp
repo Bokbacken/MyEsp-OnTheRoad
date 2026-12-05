@@ -29,6 +29,9 @@ struct Board {
     uint8_t n = 0;
     uint8_t layers[MAX_TUBES][CAPACITY];
     uint8_t size[MAX_TUBES];
+    uint8_t lockKind[MAX_TUBES];
+    uint8_t lockArg[MAX_TUBES];
+    bool hasLocks;
 };
 
 Board boardOf(const State &s)
@@ -37,6 +40,10 @@ Board boardOf(const State &s)
     b.n = s.tubeCount;
     memcpy(b.layers, s.layers, sizeof(b.layers));
     memcpy(b.size, s.size, sizeof(b.size));
+    memcpy(b.lockKind, s.lockKind, sizeof(b.lockKind));
+    memcpy(b.lockArg, s.lockArg, sizeof(b.lockArg));
+    b.hasLocks = false;
+    for (unsigned t = 0; t < s.tubeCount; ++t) if (s.lockKind[t]) b.hasLocks = true;
     return b;
 }
 
@@ -52,10 +59,23 @@ unsigned topRun(const Board &b, unsigned t)
 bool allSame(const Board &b, unsigned t) { return b.size[t] > 0 && topRun(b, t) == b.size[t]; }
 bool done(const Board &b, unsigned t) { return b.size[t] == CAPACITY && allSame(b, t); }
 
+bool open(const Board &b, unsigned t)
+{
+    if (b.lockKind[t] == LOCK_NONE || b.lockKind[t] == ONLY_COLOR) return true;
+    if (b.lockKind[t] == LOCK_TUBE) return done(b, b.lockArg[t]);
+    for (unsigned u = 0; u < b.n; ++u) if (done(b, u) && b.layers[u][0] == b.lockArg[t]) return true;
+    return false;
+}
+
 bool legal(const Board &b, unsigned from, unsigned to)
 {
     if (from == to || !b.size[from] || b.size[to] >= CAPACITY) return false;
-    return b.size[to] == 0 || b.layers[to][b.size[to] - 1] == b.layers[from][b.size[from] - 1];
+    if (done(b, from) || !open(b, from) || !open(b, to)) return false;
+    const uint8_t color = b.layers[from][b.size[from] - 1];
+    if (b.lockKind[to] == ONLY_COLOR && (color != b.lockArg[to] || (b.size[to] && !allSame(b, to)) ||
+                                         (b.size[to] && b.layers[to][0] != color)))
+        return false;
+    return b.size[to] == 0 || b.layers[to][b.size[to] - 1] == color;
 }
 
 unsigned pourCount(const Board &b, unsigned from, unsigned to)
@@ -95,7 +115,7 @@ uint64_t canonicalHash(const Board &b)
         for (unsigned i = 0; i < CAPACITY; ++i) c = c * 11 + b.layers[t][i];
         codes[t] = c;
     }
-    std::sort(codes, codes + b.n);
+    if (!b.hasLocks) std::sort(codes, codes + b.n);   // Locks tie to tube positions, so keep the order then
     uint64_t h = 1469598103934665603ull;
     for (unsigned t = 0; t < b.n; ++t) {
         h ^= codes[t];
@@ -176,7 +196,8 @@ bool search(const Board &start, unsigned nodeLimit, Move *path, unsigned &length
 
 Level levelInfo(unsigned level)
 {
-    static const Level levels[LEVEL_COUNT] = {{4, 2}, {6, 2}, {8, 2}, {10, 3}};
+    static const Level levels[LEVEL_COUNT] = {{4, 2, 0, 0, 0}, {6, 2, 0, 0, 0}, {8, 2, 0, 0, 0}, {10, 3, 0, 0, 0},
+                                                {8, 2, 2, 0, 0}, {10, 3, 2, 2, 0}, {8, 2, 0, 0, 3}, {10, 3, 1, 1, 2}};
     return levels[level < LEVEL_COUNT ? level : 0];
 }
 
@@ -204,10 +225,43 @@ bool generate(uint32_t seed, unsigned level, State &out)
             for (unsigned i = 0; i < CAPACITY; ++i) s.layers[t][i] = pool[t * CAPACITY + i];
             s.size[t] = CAPACITY;
         }
-        const Board b = boardOf(s);
         bool ok = true;
-        for (unsigned t = 0; t < info.colors; ++t) if (done(b, t)) ok = false;
+        for (unsigned t = 0; t < info.colors; ++t) {
+            unsigned run = 1;
+            while (run < CAPACITY && s.layers[t][run] == s.layers[t][0]) ++run;
+            if (run == CAPACITY) ok = false;
+        }
+        // Locks go on random full tubes; a colour lock never asks for a colour the tube itself traps.
+        unsigned order[MAX_TUBES];
+        for (unsigned t = 0; t < info.colors; ++t) order[t] = t;
+        for (unsigned i = info.colors - 1; i > 0; --i) std::swap(order[i], order[rng.below(i + 1)]);
+        const unsigned lockCount = info.colorLocks + info.tubeLocks;
+        for (unsigned k = 0; ok && k < lockCount; ++k) {
+            const unsigned t = order[k];
+            if (k < info.colorLocks) {
+                unsigned color = 0;
+                for (unsigned tries = 0; tries < 40 && !color; ++tries) {
+                    const unsigned c = rng.below(info.colors) + 1;
+                    bool inside = false;
+                    for (unsigned i = 0; i < CAPACITY; ++i) if (s.layers[t][i] == c) inside = true;
+                    if (!inside) color = c;
+                }
+                if (!color) { ok = false; break; }
+                s.lockKind[t] = LOCK_COLOR;
+                s.lockArg[t] = uint8_t(color);
+            } else {
+                s.lockKind[t] = LOCK_TUBE;
+                s.lockArg[t] = uint8_t(order[lockCount + info.receivers + rng.below(info.colors - lockCount - info.receivers)]);
+            }
+        }
+        // Receivers sit on filled tubes after the locks; a tube-lock key is never a lock or a receiver.
+        for (unsigned k = 0; ok && k < info.receivers; ++k) {
+            const unsigned t = order[lockCount + k];
+            s.lockKind[t] = ONLY_COLOR;
+            s.lockArg[t] = uint8_t(rng.below(info.colors) + 1);
+        }
         if (!ok) continue;
+        const Board b = boardOf(s);
         Move path[PLAN_CAPACITY];
         unsigned length;
         if (!search(b, 6000, path, length)) continue;
@@ -247,6 +301,16 @@ bool Game::restore(unsigned level, uint32_t seed, const State &saved)
         }
     }
     for (unsigned c = 1; c <= info.colors; ++c) if (seen[c] != CAPACITY) return false;
+    unsigned colorLocks = 0, tubeLocks = 0, receivers = 0;
+    for (unsigned t = 0; t < saved.tubeCount; ++t) {
+        const unsigned kind = saved.lockKind[t], arg = saved.lockArg[t];
+        if (kind == LOCK_NONE) { if (arg) return false; continue; }
+        if (kind == LOCK_COLOR && arg >= 1 && arg <= info.colors) ++colorLocks;
+        else if (kind == ONLY_COLOR && arg >= 1 && arg <= info.colors) ++receivers;
+        else if (kind == LOCK_TUBE && arg < saved.tubeCount && arg != t && saved.lockKind[arg] == LOCK_NONE) ++tubeLocks;
+        else return false;
+    }
+    if (colorLocks != info.colorLocks || tubeLocks != info.tubeLocks || receivers != info.receivers) return false;
     for (unsigned i = 0; i < saved.historyCount; ++i) {
         const Move &m = saved.history[i];
         if (m.from >= saved.tubeCount || m.to >= saved.tubeCount || m.from == m.to || m.count < 1 || m.count > CAPACITY) return false;
@@ -328,5 +392,14 @@ bool Game::stuck() const
 }
 
 bool Game::tubeDone(unsigned tube) const { return tube < state_.tubeCount && done(boardOf(state_), tube); }
+
+bool Game::locked(unsigned tube) const { return tube < state_.tubeCount && !open(boardOf(state_), tube); }
+
+bool Game::selectable(unsigned tube) const
+{
+    if (tube >= state_.tubeCount) return false;
+    const Board b = boardOf(state_);
+    return b.size[tube] > 0 && !done(b, tube) && open(b, tube);
+}
 
 }  // namespace ColorSort
