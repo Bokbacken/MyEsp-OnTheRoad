@@ -21,6 +21,13 @@ static bool validDeal(const State &s, unsigned level)
 {
     const Level info = levelInfo(level);
     if (s.tubeCount != info.colors + info.empty) return false;
+    unsigned colorLocks = 0, tubeLocks = 0;
+    for (unsigned t = 0; t < s.tubeCount; ++t) {
+        colorLocks += s.lockKind[t] == LOCK_COLOR;
+        tubeLocks += s.lockKind[t] == LOCK_TUBE;
+        if (s.lockKind[t] && t >= info.colors) return false;
+    }
+    if (colorLocks != info.colorLocks || tubeLocks != info.tubeLocks) return false;
     unsigned seen[MAX_COLORS + 1] = {};
     for (unsigned t = 0; t < s.tubeCount; ++t)
         for (unsigned i = 0; i < s.size[t]; ++i) ++seen[s.layers[t][i]];
@@ -123,6 +130,38 @@ int main()
         full.size[4] = 0;
         CHECK(g.restore(0, 3, full));
         CHECK(!g.stuck());   // two empty tubes still accept layers
+    }
+
+    // Locks: a locked tube is closed until its colour or key tube is finished; finished tubes are inert.
+    {
+        State s;
+        s.tubeCount = 6;
+        const uint8_t t0[] = {1, 1, 1, 2}, t1[] = {2, 2, 2, 1}, t2[] = {3, 3, 3, 3}, t3[] = {4, 4, 4, 4};
+        memcpy(s.layers[0], t0, 4); s.size[0] = 4;
+        memcpy(s.layers[1], t1, 4); s.size[1] = 4;
+        memcpy(s.layers[2], t2, 4); s.size[2] = 4;
+        memcpy(s.layers[3], t3, 4); s.size[3] = 4;
+        s.lockKind[0] = LOCK_COLOR; s.lockArg[0] = 3;   // opens when colour 3 is finished (it already is)
+        s.lockKind[1] = LOCK_TUBE;  s.lockArg[1] = 2;   // opens when tube 2 is finished
+        Game g;
+        CHECK(g.restore(0, 3, s) == false);   // level 0 has no locks
+        s.lockKind[0] = s.lockKind[1] = 0; s.lockArg[0] = s.lockArg[1] = 0;
+        CHECK(g.restore(0, 3, s));
+        CHECK(!g.locked(0) && !g.selectable(2) && !g.canPour(2, 4));   // finished tube cannot be used
+        State l;
+        l.tubeCount = 10;
+        const uint8_t a[] = {1, 2, 3, 4}, b[] = {2, 3, 4, 1}, c[] = {3, 4, 1, 2}, d[] = {4, 1, 2, 3}, e[] = {5, 6, 7, 8},
+                      f[] = {6, 7, 8, 5}, h[] = {7, 8, 5, 6}, i[] = {8, 5, 6, 7};
+        const uint8_t *tubes[] = {a, b, c, d, e, f, h, i};
+        for (unsigned t = 0; t < 8; ++t) { memcpy(l.layers[t], tubes[t], 4); l.size[t] = 4; }
+        l.lockKind[0] = LOCK_COLOR; l.lockArg[0] = 5;
+        l.lockKind[1] = LOCK_COLOR; l.lockArg[1] = 6;
+        Game g2;
+        CHECK(g2.restore(4, 9, l));
+        CHECK(g2.locked(0) && g2.locked(1) && !g2.selectable(0) && !g2.locked(2));
+        CHECK(!g2.canPour(0, 8) && !g2.canPour(2, 0) && g2.canPour(2, 8));
+        l.lockKind[0] = LOCK_COLOR; l.lockArg[0] = 9;
+        CHECK(!g2.restore(4, 9, l));   // colour out of range
     }
 
     std::printf("%d checks, %d failures\n", checks, failures);

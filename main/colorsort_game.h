@@ -7,12 +7,13 @@ namespace ColorSort {
 constexpr unsigned CAPACITY = 4;        // layers per tube
 constexpr unsigned MAX_TUBES = 14;
 constexpr unsigned MAX_COLORS = 10;
-constexpr unsigned LEVEL_COUNT = 4;
+constexpr unsigned LEVEL_COUNT = 6;
 constexpr unsigned HISTORY_CAPACITY = 256;
 constexpr unsigned PLAN_CAPACITY = 161;   // longest solution path the solver keeps
 
 struct Level {
     uint8_t colors, empty;
+    uint8_t colorLocks, tubeLocks;   // locked tubes that open when a colour / another tube is finished
 };
 
 // Tubes and colours per level: tubes = colours + empty.
@@ -22,8 +23,14 @@ struct Move {
     uint8_t from = 0, to = 0, count = 0;   // `count` layers were poured (history only)
 };
 
+enum LockKind : uint8_t { LOCK_NONE = 0, LOCK_COLOR = 1, LOCK_TUBE = 2 };
+
 struct State {
     uint8_t tubeCount = 0;
+    // A locked tube can neither be poured from nor into until its lock opens: LOCK_COLOR opens when some
+    // tube is finished in colour lockArg, LOCK_TUBE when tube lockArg is finished.
+    uint8_t lockKind[MAX_TUBES] = {};
+    uint8_t lockArg[MAX_TUBES] = {};
     uint8_t layers[MAX_TUBES][CAPACITY] = {};   // 0 = empty, 1..MAX_COLORS = colour, bottom first
     uint8_t size[MAX_TUBES] = {};
     uint16_t moves = 0;
@@ -59,6 +66,10 @@ public:
     bool stuck() const;
     // A tube that is full of one colour.
     bool tubeDone(unsigned tube) const;
+    // A locked tube whose lock has not opened yet.
+    bool locked(unsigned tube) const;
+    // A tube the player may pick up: it holds something, is not finished and is not locked.
+    bool selectable(unsigned tube) const;
 
 private:
     State state_;

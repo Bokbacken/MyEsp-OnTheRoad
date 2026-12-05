@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.80
+
+### Added
+
+- Färgsortering: två nya nivåer med låsta rör. Färglås (ramfärg, hänglås, dolt innehåll) öppnas när ett rör i den färgen blivit färdigt; rörlås (vita prickar) öppnas när röret med lika många prickar blivit färdigt. Ett färdigt rör kan inte längre väljas. Sparat spel från tidigare version avvisas (nytt format). Byggverifierad och värdtestad; ej provad på enhet.
+
 ## v0.26.79
 
 ### Fixed
