@@ -66,6 +66,9 @@ public:
     bool won() const;
     // No tube can receive anything: the player must undo.
     bool stuck() const;
+    // True when the position is provably unwinnable (exhaustive search ended without a solution); false when
+    // a solution exists or the search limit was hit first.
+    bool dead() const;
     // A tube that is full of one colour.
     bool tubeDone(unsigned tube) const;
     // A locked tube whose lock has not opened yet.
@@ -80,6 +83,32 @@ private:
     mutable unsigned planLength_ = 0, planPos_ = 0;
     unsigned level_ = 0;
     uint32_t seed_ = 0;
+};
+
+// Scoring: a win scores 100 x (level + 1) minus 15 per hint and 3 per undo, never below a fifth of that.
+// A level opens once the player has collected unlockPoints(level) points; guests have every level open.
+uint32_t pointsFor(unsigned level, unsigned hints, unsigned undos);
+uint32_t unlockPoints(unsigned level);
+
+constexpr unsigned SCORE_PLAYERS = 200;
+
+struct Progress {
+    uint16_t id;
+    uint16_t wins[LEVEL_COUNT];
+    uint32_t points;
+};
+
+// Per-player points and wins, keyed by the player registry id; persisted as one small file by the UI.
+struct ScoreBook {
+    uint32_t magic = 0x43534231;
+    uint16_t count = 0;
+    uint16_t reserved = 0;
+    Progress items[SCORE_PLAYERS] = {};
+
+    const Progress *find(uint16_t id) const;
+    bool valid() const;
+    // Adds points and one win for the player, creating the entry when needed; false when the book is full.
+    bool award(uint16_t id, unsigned level, uint32_t points);
 };
 
 }  // namespace ColorSort

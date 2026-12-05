@@ -70,11 +70,12 @@ bool open(const Board &b, unsigned t)
 bool legal(const Board &b, unsigned from, unsigned to)
 {
     if (from == to || !b.size[from] || b.size[to] >= CAPACITY) return false;
-    if (done(b, from) || !open(b, from) || !open(b, to)) return false;
+    if (!open(b, from) || !open(b, to)) return false;
     const uint8_t color = b.layers[from][b.size[from] - 1];
-    if (b.lockKind[to] == ONLY_COLOR && (color != b.lockArg[to] || (b.size[to] && !allSame(b, to)) ||
-                                         (b.size[to] && b.layers[to][0] != color)))
-        return false;
+    const bool receiver = b.lockKind[to] == ONLY_COLOR;
+    // A finished tube is inert, except that its colour may move into a receiver waiting for it.
+    if (done(b, from) && (b.lockKind[from] == ONLY_COLOR || !receiver || b.lockArg[to] != color)) return false;
+    if (receiver && (color != b.lockArg[to] || (b.size[to] && !allSame(b, to)))) return false;
     return b.size[to] == 0 || b.layers[to][b.size[to] - 1] == color;
 }
 
@@ -103,8 +104,8 @@ bool solved(const Board &b)
 // Moves that cannot make progress: leaving a finished tube, or moving a uniform tube to an empty one.
 bool pointless(const Board &b, unsigned from, unsigned to)
 {
-    if (done(b, from)) return true;
-    return b.size[to] == 0 && allSame(b, from);
+    if (done(b, from)) return b.lockKind[to] != ONLY_COLOR;
+    return b.size[to] == 0 && b.lockKind[to] != ONLY_COLOR && allSame(b, from);
 }
 
 uint64_t canonicalHash(const Board &b)
@@ -155,9 +156,10 @@ struct Frame {
 
 constexpr unsigned MAX_DEPTH = PLAN_CAPACITY - 1;
 
-bool search(const Board &start, unsigned nodeLimit, Move *path, unsigned &length)
+bool search(const Board &start, unsigned nodeLimit, Move *path, unsigned &length, bool *incomplete = nullptr)
 {
     length = 0;
+    if (incomplete) *incomplete = false;
     if (solved(start)) return false;
     Visited visited(nodeLimit + 1);
     visited.insert(canonicalHash(start));
@@ -181,8 +183,15 @@ bool search(const Board &start, unsigned nodeLimit, Move *path, unsigned &length
                 path[length++] = Move{uint8_t(from), uint8_t(to), 0};
                 return true;
             }
-            if (stack.size() >= MAX_DEPTH || !visited.insert(canonicalHash(next))) continue;
-            if (++nodes > nodeLimit) return false;
+            if (stack.size() >= MAX_DEPTH) {
+                if (incomplete) *incomplete = true;
+                continue;
+            }
+            if (!visited.insert(canonicalHash(next))) continue;
+            if (++nodes > nodeLimit) {
+                if (incomplete) *incomplete = true;
+                return false;
+            }
             stack.push_back(Frame{next, 0, uint8_t(from), uint8_t(to)});
             advanced = true;
             break;
@@ -391,6 +400,16 @@ bool Game::stuck() const
     return !solved(b);
 }
 
+bool Game::dead() const
+{
+    if (!started() || won()) return false;
+    Move path[PLAN_CAPACITY];
+    unsigned length;
+    bool incomplete = false;
+    if (search(boardOf(state_), 3000, path, length, &incomplete)) return false;
+    return !incomplete;
+}
+
 bool Game::tubeDone(unsigned tube) const { return tube < state_.tubeCount && done(boardOf(state_), tube); }
 
 bool Game::locked(unsigned tube) const { return tube < state_.tubeCount && !open(boardOf(state_), tube); }
@@ -399,7 +418,51 @@ bool Game::selectable(unsigned tube) const
 {
     if (tube >= state_.tubeCount) return false;
     const Board b = boardOf(state_);
-    return b.size[tube] > 0 && !done(b, tube) && open(b, tube);
+    if (b.size[tube] == 0 || !open(b, tube)) return false;
+    if (!done(b, tube)) return true;
+    for (unsigned to = 0; to < b.n; ++to) if (legal(b, tube, to)) return true;
+    return false;
+}
+
+uint32_t pointsFor(unsigned level, unsigned hints, unsigned undos)
+{
+    const uint32_t base = 100u * (level + 1), floor = base / 5, penalty = 15u * hints + 3u * undos;
+    return penalty + floor >= base ? floor : base - penalty;
+}
+
+uint32_t unlockPoints(unsigned level)
+{
+    static const uint32_t table[LEVEL_COUNT] = {0, 300, 800, 1500, 2500, 4000, 6000, 8500};
+    return table[level < LEVEL_COUNT ? level : 0];
+}
+
+const Progress *ScoreBook::find(uint16_t id) const
+{
+    for (unsigned i = 0; i < count && i < SCORE_PLAYERS; ++i) if (items[i].id == id) return &items[i];
+    return nullptr;
+}
+
+bool ScoreBook::valid() const
+{
+    if (magic != 0x43534231 || count > SCORE_PLAYERS) return false;
+    for (unsigned i = 0; i < count; ++i) if (!items[i].id) return false;
+    return true;
+}
+
+bool ScoreBook::award(uint16_t id, unsigned level, uint32_t points)
+{
+    if (!id || level >= LEVEL_COUNT) return false;
+    Progress *p = nullptr;
+    for (unsigned i = 0; i < count; ++i) if (items[i].id == id) p = &items[i];
+    if (!p) {
+        if (count >= SCORE_PLAYERS) return false;
+        p = &items[count++];
+        *p = Progress{};
+        p->id = id;
+    }
+    if (p->wins[level] < 65535) ++p->wins[level];
+    p->points = p->points > 0xFFFFFFFFu - points ? 0xFFFFFFFFu : p->points + points;
+    return true;
 }
 
 }  // namespace ColorSort

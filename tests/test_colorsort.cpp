@@ -184,6 +184,51 @@ int main()
         CHECK(!g2.restore(4, 9, l));   // colour out of range
     }
 
+    // Receivers: a finished tube may pour its colour into a receiver waiting for it, nowhere else; dead() agrees with hint().
+    for (uint32_t seed = 1; seed <= 30; ++seed) {
+        Game g;
+        CHECK(g.start(6, seed));
+        const State &st = g.state();
+        uint32_t rng = seed * 2654435761u + 1;
+        for (unsigned step = 0; step < 120 && !g.won(); ++step) {
+            for (unsigned f = 0; f < st.tubeCount; ++f)
+                for (unsigned t = 0; t < st.tubeCount; ++t)
+                    if (g.canPour(f, t) && g.tubeDone(f)) {
+                        CHECK(st.lockKind[t] == ONLY_COLOR && st.lockArg[t] == st.layers[f][0]);
+                        CHECK(st.lockKind[f] != ONLY_COLOR);
+                        CHECK(g.selectable(f));
+                    }
+            Move hm;
+            const bool dead = g.dead();
+            const bool hinted = g.hint(hm);
+            CHECK(!(dead && hinted));
+            if (dead || g.stuck()) break;
+            unsigned from = 0, to = 0, found = 0;
+            for (unsigned f = 0; f < st.tubeCount; ++f)
+                for (unsigned t = 0; t < st.tubeCount; ++t)
+                    if (g.canPour(f, t) && (rng = rng * 1664525u + 1013904223u, (rng >> 16) % ++found == 0)) { from = f; to = t; }
+            if (!found) break;
+            g.pour(from, to);
+        }
+    }
+
+    // Scoring and the score book
+    CHECK(pointsFor(0, 0, 0) == 100 && pointsFor(3, 0, 0) == 400);
+    CHECK(pointsFor(0, 2, 5) == 55 && pointsFor(0, 100, 100) == 20 && pointsFor(7, 1000, 1000) == 160);
+    CHECK(unlockPoints(0) == 0);
+    for (unsigned l = 1; l < LEVEL_COUNT; ++l) CHECK(unlockPoints(l) > unlockPoints(l - 1));
+    {
+        ScoreBook book;
+        CHECK(book.valid() && !book.find(7));
+        CHECK(book.award(7, 2, 150) && book.award(7, 2, 50) && book.award(9, 0, 10));
+        CHECK(book.find(7) && book.find(7)->points == 200 && book.find(7)->wins[2] == 2 && book.find(9)->wins[0] == 1);
+        CHECK(!book.award(0, 0, 1) && !book.award(7, LEVEL_COUNT, 1));
+        for (unsigned id = 100; id < 100 + SCORE_PLAYERS; ++id) book.award(uint16_t(id), 0, 1);
+        CHECK(book.count == SCORE_PLAYERS && !book.award(5000, 0, 1) && book.award(7, 1, 1));
+        book.count = SCORE_PLAYERS + 1;
+        CHECK(!book.valid());
+    }
+
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

@@ -8,6 +8,19 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.82
+
+### Added
+- Colour Sort: points per win, level unlocking by points, and players (guest, new, or from the shared player registry). Per-player points are stored in `/ffat/colorsort_scores.bin`; the saved game (NVS) is now version 3 and an older saved game is discarded.
+- Colour Sort: a "locked up" prompt (New level / Undo) when an exhaustive search proves the position unwinnable.
+
+### Changed
+- Colour Sort: a finished tube may be poured into a receiver of the same colour, so an accidental fill no longer locks the receiver.
+- Colour Sort: tube-lock dots are drawn above the tubes and are visible from the start.
+
+### Verification
+- Host engine test (`tests/test_colorsort.cpp`) and CI build only; not tested on a device.
+
 ## v0.26.81
 
 ### Added
