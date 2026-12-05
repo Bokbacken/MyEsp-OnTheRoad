@@ -21,13 +21,14 @@ static bool validDeal(const State &s, unsigned level)
 {
     const Level info = levelInfo(level);
     if (s.tubeCount != info.colors + info.empty) return false;
-    unsigned colorLocks = 0, tubeLocks = 0;
+    unsigned colorLocks = 0, tubeLocks = 0, receivers = 0;
     for (unsigned t = 0; t < s.tubeCount; ++t) {
         colorLocks += s.lockKind[t] == LOCK_COLOR;
         tubeLocks += s.lockKind[t] == LOCK_TUBE;
+        receivers += s.lockKind[t] == ONLY_COLOR;
         if (s.lockKind[t] && t >= info.colors) return false;
     }
-    if (colorLocks != info.colorLocks || tubeLocks != info.tubeLocks) return false;
+    if (colorLocks != info.colorLocks || tubeLocks != info.tubeLocks || receivers != info.receivers) return false;
     unsigned seen[MAX_COLORS + 1] = {};
     for (unsigned t = 0; t < s.tubeCount; ++t)
         for (unsigned i = 0; i < s.size[t]; ++i) ++seen[s.layers[t][i]];
@@ -160,6 +161,25 @@ int main()
         CHECK(g2.restore(4, 9, l));
         CHECK(g2.locked(0) && g2.locked(1) && !g2.selectable(0) && !g2.locked(2));
         CHECK(!g2.canPour(0, 8) && !g2.canPour(2, 0) && g2.canPour(2, 8));
+        for (uint32_t seed = 1; seed <= 20; ++seed) {
+            // Receiver tubes only ever accept their colour, and only while holding nothing else.
+            Game gr;
+            CHECK(gr.start(6, seed));
+            const State &st = gr.state();
+            Move hm;
+            for (unsigned step = 0; step < 200 && !gr.won(); ++step) {
+                for (unsigned r = 0; r < st.tubeCount; ++r) {
+                    if (st.lockKind[r] != ONLY_COLOR) continue;
+                    for (unsigned f = 0; f < st.tubeCount; ++f) {
+                        if (f == r || !st.size[f] || !gr.canPour(f, r)) continue;
+                        CHECK(st.layers[f][st.size[f] - 1] == st.lockArg[r]);
+                        CHECK(st.size[r] == 0 || st.layers[r][0] == st.lockArg[r]);
+                    }
+                }
+                if (!gr.hint(hm)) break;
+                gr.pour(hm.from, hm.to);
+            }
+        }
         l.lockKind[0] = LOCK_COLOR; l.lockArg[0] = 9;
         CHECK(!g2.restore(4, 9, l));   // colour out of range
     }

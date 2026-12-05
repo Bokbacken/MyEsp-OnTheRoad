@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.81
+
+### Added
+
+- Färgsortering: två nivåer med mottagarrör. Ett rör med färgad topp kan bara tömmas; det tar bara emot toppens färg och först när inget annat ligger kvar i det. Nivå 8 kombinerar mottagare med färg- och rörlås. Byggverifierad och värdtestad; ej provad på enhet.
+
 ## v0.26.80
 
 ### Added

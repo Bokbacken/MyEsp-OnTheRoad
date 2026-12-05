@@ -149,6 +149,10 @@ void drawBoard(lv_event_t *event)
         }
         if (closed) line = st.lockKind[t] == ColorSort::LOCK_COLOR ? COLORS[st.lockArg[t]] : 0xFFFFFF;
         rect(layer, x, y, s_g.tubeW, s_g.tubeH, closed ? 0x0B141C : TUBE_FILL, s_g.tubeW / 3, closed ? 4 : 2, line);
+        if (st.lockKind[t] == ColorSort::ONLY_COLOR) {   // Receiver: colour cap marks the only colour it accepts
+            const int capH = std::max(6, s_g.seg / 3);
+            rect(layer, x - 2, y - capH - 2, s_g.tubeW + 4, capH, COLORS[st.lockArg[t]], capH / 2, 2, 0xFFFFFF);
+        }
         if (dots) {
             const int d = std::max(4, s_g.tubeW / 8);
             for (unsigned i = 0; i < dots; ++i)
@@ -375,7 +379,8 @@ void levelPicked(lv_event_t *event)
 
 const Str LEVEL_TEXT[ColorSort::LEVEL_COUNT] = {Str::COLORSORT_LEVEL_1, Str::COLORSORT_LEVEL_2, Str::COLORSORT_LEVEL_3,
                                                 Str::COLORSORT_LEVEL_4,
-                                                Str::COLORSORT_LEVEL_5, Str::COLORSORT_LEVEL_6};
+                                                Str::COLORSORT_LEVEL_5, Str::COLORSORT_LEVEL_6, Str::COLORSORT_LEVEL_7,
+                                                Str::COLORSORT_LEVEL_8};
 }  // namespace
 
 bool running() { return s_running.load(); }

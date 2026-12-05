@@ -7,13 +7,14 @@ namespace ColorSort {
 constexpr unsigned CAPACITY = 4;        // layers per tube
 constexpr unsigned MAX_TUBES = 14;
 constexpr unsigned MAX_COLORS = 10;
-constexpr unsigned LEVEL_COUNT = 6;
+constexpr unsigned LEVEL_COUNT = 8;
 constexpr unsigned HISTORY_CAPACITY = 256;
 constexpr unsigned PLAN_CAPACITY = 161;   // longest solution path the solver keeps
 
 struct Level {
     uint8_t colors, empty;
-    uint8_t colorLocks, tubeLocks;   // locked tubes that open when a colour / another tube is finished
+    uint8_t colorLocks, tubeLocks;
+    uint8_t receivers;               // tubes that can only be emptied, then refilled with one colour   // locked tubes that open when a colour / another tube is finished
 };
 
 // Tubes and colours per level: tubes = colours + empty.
@@ -23,11 +24,12 @@ struct Move {
     uint8_t from = 0, to = 0, count = 0;   // `count` layers were poured (history only)
 };
 
-enum LockKind : uint8_t { LOCK_NONE = 0, LOCK_COLOR = 1, LOCK_TUBE = 2 };
+enum LockKind : uint8_t { LOCK_NONE = 0, LOCK_COLOR = 1, LOCK_TUBE = 2, ONLY_COLOR = 3 };
 
 struct State {
     uint8_t tubeCount = 0;
     // A locked tube can neither be poured from nor into until its lock opens: LOCK_COLOR opens when some
+    // ONLY_COLOR (not a lock): the tube accepts pours only of colour lockArg and only while it holds nothing else.
     // tube is finished in colour lockArg, LOCK_TUBE when tube lockArg is finished.
     uint8_t lockKind[MAX_TUBES] = {};
     uint8_t lockArg[MAX_TUBES] = {};
