@@ -8,8 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
-## v0.26.96
+## v0.26.97
 
+- Chips äventyr, etapp 3: monstren rör sig nu (var 0,2 s). Insekt följer vänster vägg, parameci höger, glidare och eldklot går rakt fram och svänger, boll studsar, stridsvagn går rakt (vänder vid blå knapp), tänder jagar Chip, vandrare och klibbe slumpar. Gröna knappar växlar växlingsväggar, röda knappar klonar från kloningsmaskiner, bruna knappar öppnar fällor (Chip och monster sitter fast tills knappen hålls nedtryckt, t.ex. av ett block) och teleportar flyttar Chip och monster. Monster som står i kloningsmaskiner är stilla. Is, kraftfält, tjuv, grus och engångsrutor återstår. Endast värdtestat (spelkärnan), ej provat på enhet.
+
+## v0.26.96
 - Chips äventyr: egna detaljerade sprites (Chip i fyra riktningar, monster, nycklar, stövlar, is, kraftfält, knappar, teleport, bomb m.fl.) i stället för enkla färgade rutor; dolda väggar syns inte längre som väggar. Valfritt tileset: lägg 32×32 PNG (max 16 KiB) som `tiles/XX.png` (XX = rutkod i hex, t.ex. `02.png` chip, `6C.png`–`6F.png` Chip N/V/S/Ö, `40.png`–`63.png` monster, `0A.png` block) i setets mapp eller i `/otr/games/chips/tiles/`; filer som saknas använder de inbyggda spritesen.
 - Flera nivåset: `/otr/games/chips/` listas i en väljare. En mapp per set (valfri `pack.txt`, första raden eller `name: ...` är namnet; `level.dat` föredras annars första `.dat`) eller lösa `.dat`-filer. Befintlig `level.dat` visas som setet "level". Endast build- och värdtestat (sökning av set), ej provat på enhet.
 

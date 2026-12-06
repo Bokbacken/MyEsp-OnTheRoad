@@ -206,8 +206,9 @@ void tick()
     if (due > 20) { due = 20; s_clockMs = now; }
     else s_clockMs += due * 50;
     const unsigned secs = s_game.secondsLeft();
-    for (unsigned i = 0; i < due; ++i) s_game.tick();
-    if (s_game.secondsLeft() != secs || s_game.status() != Cc::Status::PLAYING) {
+    bool changed = false;
+    for (unsigned i = 0; i < due && s_game.status() == Cc::Status::PLAYING; ++i) changed |= s_game.tick();
+    if (changed || s_game.secondsLeft() != secs || s_game.status() != Cc::Status::PLAYING) {
         if (s_game.status() != Cc::Status::PLAYING) { stopWalk(); s_joy.cancel(); }
         refresh();
         if (s_game.status() != Cc::Status::PLAYING) return;

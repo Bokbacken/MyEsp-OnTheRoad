@@ -1,7 +1,7 @@
 // cc_game.h - Chip's Challenge game core on top of Cc::Level (see cc_dat.h). Pure C++, host tested.
-// Stage 1b: Chip's own movement and the static tiles. Time, monsters, ice, force floors, buttons
-// and the other special tiles follow in later stages; until then those tiles behave as plain floor
-// (water/fire/bomb/exit/doors/blocks/thin walls are implemented).
+// Implemented: Chip's movement, static tiles, the clock, monsters (all nine kinds), buttons (green toggle
+// walls, red clone machines, brown traps, blue tank reversal), traps, clone machines and teleports.
+// Ice, force floors, thief, gravel and pass-once tiles follow later and behave as plain floor until then.
 #pragma once
 #include "cc_dat.h"
 
@@ -21,8 +21,10 @@ public:
     // Chip tries to step one tile. Always turns to face `d`. Returns true if Chip moved.
     bool move(Dir d);
 
-    // Advances the clock by one tick (1/20 s). Timed levels end in Death::TIME when the time runs out.
-    void tick();
+    // Advances the game by one tick (1/20 s): monsters move every MONSTER_PERIOD ticks, and timed levels end in
+    // Death::TIME when the time runs out. Returns true when monsters moved (the board needs redrawing).
+    bool tick();
+    static constexpr unsigned MONSTER_PERIOD = 4;
     bool timed() const { return m_level.timeLimit != 0; }
     unsigned secondsLeft() const { return (m_ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND; }
     static constexpr unsigned TICKS_PER_SECOND = 20;
@@ -55,6 +57,14 @@ private:
     bool creatureAt(int x, int y) const;
     bool thinBlocks(uint8_t tile, Dir side) const;
     bool blockCanEnter(uint8_t t) const;
+    bool trapOpen(int x, int y) const;
+    bool occupied(int x, int y) const;
+    bool creatureCanEnter(const Creature &c, Dir d) const;
+    bool teleportTarget(int x, int y, int &tx, int &ty) const;
+    unsigned rnd();
+    void press(int x, int y);
+    void stepMonsters();
+    void moveCreature(unsigned i, Dir d);
 
     Level m_level;
     uint8_t m_under[CELLS] = {};
@@ -68,6 +78,9 @@ private:
     uint8_t m_keys[4] = {};
     bool m_boots[4] = {};
     bool m_hint = false;
+    unsigned m_phase = 0;
+    bool m_slowTurn = false;   // Teeth and blobs move every other monster step
+    uint32_t m_rng = 1;
     Status m_status = Status::PLAYING;
     Death m_death = Death::NONE;
 };

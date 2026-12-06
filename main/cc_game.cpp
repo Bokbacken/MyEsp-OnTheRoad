@@ -27,6 +27,9 @@ void Game::load(const Level &lv) {
     m_ticksLeft = unsigned(lv.timeLimit) * TICKS_PER_SECOND;
     m_cx = m_cy = 0;
     m_face = S;
+    m_phase = 0;
+    m_slowTurn = false;
+    m_rng = 0x2545F491u + lv.number;
     bool foundChip = false;
     for (int i = 0; i < CELLS; ++i) {
         uint8_t top = lv.top[i], bot = lv.bottom[i];
@@ -34,10 +37,78 @@ void Game::load(const Level &lv) {
         m_block[i] = false;
         m_under[i] = movable ? bot : (top ? top : bot);
         if (top == 0x0A) m_block[i] = true;
-        else if (isMonster(top) && m_nCreatures < MAX_MONSTERS) m_creatures[m_nCreatures++] = {uint8_t(i % W), uint8_t(i / W), top};
         else if (top >= 0x6C && top <= 0x6F && !foundChip) {
             foundChip = true;
             m_cx = i % W; m_cy = i / W; m_face = Dir(top - 0x6C);
+        }
+    }
+    // Monsters move in the order of the level's monster list; any others (e.g. in clone machines) follow.
+    static bool added[CELLS];
+    memset(added, 0, sizeof(added));
+    auto add = [&](int x, int y) {
+        const int i = y * W + x;
+        if (x < 0 || y < 0 || x >= W || y >= H || added[i] || !isMonster(lv.top[i]) || m_nCreatures >= MAX_MONSTERS) return;
+        added[i] = true;
+        m_creatures[m_nCreatures++] = {uint8_t(x), uint8_t(y), lv.top[i]};
+    };
+    for (unsigned k = 0; k < lv.monsterCount; ++k) add(lv.monsters[k][0], lv.monsters[k][1]);
+    for (int i = 0; i < CELLS; ++i) add(i % W, i / W);
+}
+
+unsigned Game::rnd() {
+    m_rng ^= m_rng << 13; m_rng ^= m_rng >> 17; m_rng ^= m_rng << 5;
+    return m_rng >> 8;
+}
+
+bool Game::occupied(int x, int y) const {
+    return (x == m_cx && y == m_cy) || m_block[y * W + x] || creatureAt(x, y);
+}
+
+// A trap is open while any button linked to it is held down.
+bool Game::trapOpen(int x, int y) const {
+    for (unsigned i = 0; i < m_level.trapCount; ++i) {
+        const Link &l = m_level.traps[i];
+        if (l.targetX == x && l.targetY == y && occupied(l.buttonX, l.buttonY)) return true;
+    }
+    return false;
+}
+
+// The next teleport backwards in reading order that is free; false if there is none.
+bool Game::teleportTarget(int x, int y, int &tx, int &ty) const {
+    const int start = y * W + x;
+    for (int n = 1; n < CELLS; ++n) {
+        const int i = (start - n + CELLS) % CELLS;
+        if (m_under[i] != 0x29 || m_block[i] || creatureAt(i % W, i / W)) continue;
+        tx = i % W; ty = i / W;
+        return true;
+    }
+    return false;
+}
+
+// Something stepped on (x, y): buttons act.
+void Game::press(int x, int y) {
+    const uint8_t t = m_under[y * W + x];
+    if (t == 0x23) {   // Green: toggle walls flip
+        for (int i = 0; i < CELLS; ++i) {
+            if (m_under[i] == 0x25) m_under[i] = 0x26;
+            else if (m_under[i] == 0x26) m_under[i] = 0x25;
+        }
+    } else if (t == 0x28) {   // Blue: tanks turn around
+        for (unsigned i = 0; i < m_nCreatures; ++i)
+            if ((m_creatures[i].tile & ~3) == 0x4C) m_creatures[i].tile = uint8_t(0x4C | ((m_creatures[i].tile + 2) & 3));
+    } else if (t == 0x24) {   // Red: clone machines release a copy
+        for (unsigned k = 0; k < m_level.cloneCount; ++k) {
+            const Link &l = m_level.clones[k];
+            if (l.buttonX != x || l.buttonY != y || m_nCreatures >= MAX_MONSTERS) continue;
+            for (unsigned i = 0; i < m_nCreatures; ++i) {
+                const Creature c = m_creatures[i];
+                if (c.x != l.targetX || c.y != l.targetY) continue;
+                const Dir d = Dir(c.tile & 3);
+                if (!creatureCanEnter(c, d)) break;
+                m_creatures[m_nCreatures++] = {uint8_t(c.x + DX[d]), uint8_t(c.y + DY[d]), c.tile};
+                if (c.x + DX[d] == m_cx && c.y + DY[d] == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+                break;
+            }
         }
     }
 }
@@ -73,10 +144,11 @@ bool Game::canStep(int x, int y, Dir d) const {
     if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
     const int cur = y * W + x, ni = ny * W + nx;
     if (thinBlocks(m_under[cur], d) || thinBlocks(m_under[ni], back)) return false;
+    if (m_under[cur] == 0x2B && !trapOpen(x, y)) return false;
     if (m_block[ni] || creatureAt(nx, ny)) return false;
     const uint8_t t = m_under[ni];
     switch (t) {
-    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x25: case 0x2C:
+    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x25: case 0x2C: case 0x31:
         return false;
     case 0x16: case 0x17: case 0x18: case 0x19:
         return m_keys[t - 0x16] != 0;
@@ -120,10 +192,103 @@ bool Game::nextStep(int tx, int ty, Dir &first) const {
     return false;
 }
 
-void Game::tick() {
-    if (m_status != Status::PLAYING || !timed()) return;
+bool Game::creatureCanEnter(const Creature &c, Dir d) const {
+    const Dir back = Dir((d + 2) & 3);
+    const int nx = c.x + DX[d], ny = c.y + DY[d];
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
+    const int cur = c.y * W + c.x, ni = ny * W + nx;
+    if (thinBlocks(m_under[cur], d) || thinBlocks(m_under[ni], back)) return false;
+    if (m_block[ni] || creatureAt(nx, ny)) return false;
+    const uint8_t kind = c.tile & ~3;
+    switch (m_under[ni]) {
+    case 0x00: case 0x0C: case 0x1A: case 0x1B: case 0x1C: case 0x1D:
+    case 0x0D: case 0x12: case 0x13: case 0x14: case 0x32:
+    case 0x23: case 0x24: case 0x26: case 0x27: case 0x28:
+    case 0x29: case 0x2B: case 0x2F:
+        return true;
+    case 0x03: return kind == 0x50;   // Gliders swim
+    case 0x04: return kind == 0x44;   // Fireballs burn on
+    default:
+        return false;
+    }
+}
+
+void Game::moveCreature(unsigned i, Dir d) {
+    Creature &c = m_creatures[i];
+    c.x = uint8_t(c.x + DX[d]);
+    c.y = uint8_t(c.y + DY[d]);
+    c.tile = uint8_t((c.tile & ~3) | d);
+    if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+    press(c.x, c.y);
+    int tx, ty;
+    if (m_under[c.y * W + c.x] == 0x29 && teleportTarget(c.x, c.y, tx, ty)) {
+        c.x = uint8_t(tx); c.y = uint8_t(ty);
+        if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+    }
+}
+
+void Game::stepMonsters() {
+    m_slowTurn = !m_slowTurn;
+    for (unsigned i = 0; i < m_nCreatures && m_status == Status::PLAYING; ++i) {
+        const Creature c = m_creatures[i];
+        const int cell = c.y * W + c.x;
+        if (m_under[cell] == 0x31) continue;                                   // Waiting in a clone machine
+        if (m_under[cell] == 0x2B && !trapOpen(c.x, c.y)) continue;            // Held by a trap
+        const uint8_t kind = c.tile & ~3;
+        const Dir d = Dir(c.tile & 3);
+        const Dir left = Dir((d + 1) & 3), right = Dir((d + 3) & 3), back = Dir((d + 2) & 3);
+        Dir order[4];
+        unsigned n = 0;
+        switch (kind) {
+        case 0x40: order[0] = left; order[1] = d; order[2] = right; order[3] = back; n = 4; break;       // Bug
+        case 0x60: order[0] = right; order[1] = d; order[2] = left; order[3] = back; n = 4; break;       // Paramecium
+        case 0x50: order[0] = d; order[1] = left; order[2] = right; order[3] = back; n = 4; break;       // Glider
+        case 0x44: order[0] = d; order[1] = right; order[2] = left; order[3] = back; n = 4; break;       // Fireball
+        case 0x48: order[0] = d; order[1] = back; n = 2; break;                                          // Ball
+        case 0x4C: order[0] = d; n = 1; break;                                                           // Tank
+        case 0x54: {   // Teeth chase Chip, every other step
+            if (m_slowTurn) continue;
+            const int dx = m_cx - c.x, dy = m_cy - c.y;
+            const Dir h = dx < 0 ? WEST : E, v = dy < 0 ? N : S;
+            const bool vertFirst = (dy < 0 ? -dy : dy) > (dx < 0 ? -dx : dx);
+            if (vertFirst) { order[0] = v; order[1] = h; } else { order[0] = h; order[1] = v; }
+            if (!dx) { order[0] = v; n = 1; } else if (!dy) { order[0] = h; n = 1; } else n = 2;
+            break;
+        }
+        case 0x58: {   // Walker: straight on, otherwise a random way
+            order[0] = d; n = 1;
+            if (!creatureCanEnter(c, d)) {
+                const unsigned r = rnd();
+                for (unsigned k = 0; k < 3; ++k) order[n++] = Dir((d + 1 + (r + k) % 3) & 3);
+            }
+            break;
+        }
+        case 0x5C: {   // Blob: random, every other step
+            if (m_slowTurn) continue;
+            const unsigned r = rnd();
+            for (unsigned k = 0; k < 4; ++k) order[n++] = Dir((r + k) & 3);
+            break;
+        }
+        default: continue;
+        }
+        for (unsigned k = 0; k < n; ++k) {
+            if (creatureCanEnter(c, order[k])) { moveCreature(i, order[k]); break; }
+        }
+    }
+}
+
+bool Game::tick() {
+    if (m_status != Status::PLAYING) return false;
+    bool moved = false;
+    if (++m_phase >= MONSTER_PERIOD) {
+        m_phase = 0;
+        if (m_nCreatures) { stepMonsters(); moved = true; }
+        if (m_status != Status::PLAYING) return moved;
+    }
+    if (!timed()) return moved;
     if (m_ticksLeft) --m_ticksLeft;
     if (!m_ticksLeft) { m_status = Status::DEAD; m_death = Death::TIME; }
+    return moved;
 }
 
 bool Game::move(Dir d) {
@@ -134,6 +299,7 @@ bool Game::move(Dir d) {
     if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
     int cur = m_cy * W + m_cx, ni = ny * W + nx;
     if (thinBlocks(m_under[cur], d) || thinBlocks(m_under[ni], back)) return false;
+    if (m_under[cur] == 0x2B && !trapOpen(m_cx, m_cy)) return false;   // Held by a trap
 
     uint8_t t = m_under[ni];
     // Pushing a block first: it must be able to move on, or Chip stays put.
@@ -151,7 +317,7 @@ bool Game::move(Dir d) {
     }
 
     switch (t) {
-    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x25:
+    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x25: case 0x31:
         return false;
     case 0x2C:   // Invisible wall that appears when touched
         m_under[ni] = 0x01;
@@ -191,12 +357,17 @@ bool Game::move(Dir d) {
 
     m_cx = nx; m_cy = ny;
     m_hint = (t == 0x2F);
+    press(nx, ny);
     t = m_under[ni];
     if (creatureAt(nx, ny)) { m_status = Status::DEAD; m_death = Death::MONSTER; }
     else if (isWater(t) && !m_boots[0]) { m_status = Status::DEAD; m_death = Death::DROWNED; }
     else if (isFire(t) && !m_boots[1]) { m_status = Status::DEAD; m_death = Death::BURNED; }
     else if (t == 0x2A) { m_status = Status::DEAD; m_death = Death::BOMB; }
     else if (t == 0x15 || t == 0x3A || t == 0x3B) m_status = Status::WON;
+    else if (t == 0x29) {   // Teleport: jump to the previous free teleport
+        int tx, ty;
+        if (teleportTarget(nx, ny, tx, ty)) { m_cx = tx; m_cy = ty; }
+    }
     return true;
 }
 
