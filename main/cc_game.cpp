@@ -1,5 +1,6 @@
 #include "cc_game.h"
 
+#include <string.h>
 namespace Cc {
 
 namespace {
@@ -63,6 +64,59 @@ bool Game::blockCanEnter(uint8_t t) const {
     default:
         return false;
     }
+}
+
+bool Game::canStep(int x, int y, Dir d) const {
+    const Dir back = Dir((d + 2) & 3);
+    const int nx = x + DX[d], ny = y + DY[d];
+    if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
+    const int cur = y * W + x, ni = ny * W + nx;
+    if (thinBlocks(m_under[cur], d) || thinBlocks(m_under[ni], back)) return false;
+    if (m_block[ni] || creatureAt(nx, ny)) return false;
+    const uint8_t t = m_under[ni];
+    switch (t) {
+    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x25: case 0x2C:
+        return false;
+    case 0x16: case 0x17: case 0x18: case 0x19:
+        return m_keys[t - 0x16] != 0;
+    case 0x22:
+        return m_chipsLeft == 0;
+    case 0x03: return m_boots[0];
+    case 0x04: return m_boots[1];
+    case 0x2A: return false;
+    default:
+        return true;
+    }
+}
+
+bool Game::nextStep(int tx, int ty, Dir &first) const {
+    if (tx < 0 || ty < 0 || tx >= W || ty >= H || (tx == m_cx && ty == m_cy)) return false;
+    static uint8_t from[CELLS];   // Direction taken to reach each cell + 1 (0 = unvisited)
+    static uint16_t queue[CELLS];
+    memset(from, 0, sizeof(from));
+    const int start = m_cy * W + m_cx, goal = ty * W + tx;
+    unsigned head = 0, tail = 0;
+    queue[tail++] = uint16_t(start);
+    from[start] = 5;
+    while (head < tail && !from[goal]) {
+        const int c = queue[head++];
+        for (int d = 0; d < 4; ++d) {
+            if (!canStep(c % W, c / W, Dir(d))) continue;
+            const int n = (c / W + DY[d]) * W + (c % W + DX[d]);
+            if (from[n]) continue;
+            from[n] = uint8_t(d + 1);
+            queue[tail++] = uint16_t(n);
+        }
+    }
+    if (!from[goal]) return false;
+    int c = goal;
+    while (from[c] != 5) {
+        const int d = from[c] - 1;
+        const int prev = (c / W - DY[d]) * W + (c % W - DX[d]);
+        if (prev == start) { first = Dir(d); return true; }
+        c = prev;
+    }
+    return false;
 }
 
 bool Game::move(Dir d) {
