@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "adv_game_geometry.h"
 #include "app_config.h"
 #include "board_audio.h"
@@ -11,6 +12,7 @@
 #include "cc_game.h"
 #include "cc_sets.h"
 #include "esp_heap_caps.h"
+#include "karaoke.h"
 #include "lang.h"
 #include "my_theme.h"
 #include "otr_joystick.h"
@@ -30,6 +32,14 @@ Cc::SetInfo s_sets[Cc::MAX_SETS];
 unsigned s_setCount = 0;
 Cc::Status s_prevStatus = Cc::Status::PLAYING;   // For death/win sounds
 uint32_t s_lastBump = 0;
+// Background music: <set>/sounds/CHIP01.MID (odd levels) and CHIP02.MID (even), played by the karaoke
+// synth with the Yamaha XG SoundFont (fallback chain of the karaoke engine when it is missing).
+constexpr const char *MUSIC_FONT = "Yamaha_XG_Sound_Set.sf2";
+constexpr uint8_t MUSIC_VOLUME = 60;
+char s_soundsDir[170];
+int s_musicTrack = -1;      // Track opened for the current level (-1 = none yet)
+bool s_musicGaveUp = false;
+uint32_t s_musicCheck = 0;
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
 Cc::Game s_game;
@@ -50,9 +60,61 @@ int s_vx = 0, s_vy = 0;                  // Map tile in the viewport's top-left 
 const Cc::Dir JOY_TO_CC[4] = {Cc::N, Cc::E, Cc::S, Cc::WEST};
 
 // Loads the level file of set `index` (replacing any earlier set) and its artwork folder.
+void musicStop()
+{
+    Karaoke::close();
+    Karaoke::unloadFont();
+    s_musicTrack = -1;
+    s_musicGaveUp = false;
+}
+
+// Called every tick; checks four times a second.
+void musicUpdate()
+{
+    if (s_musicGaveUp || !s_soundsDir[0]) return;
+    const uint32_t now = lv_tick_get();
+    if (now - s_musicCheck < 250) return;
+    s_musicCheck = now;
+    const int want = int(s_index & 1);
+    if (s_musicTrack != want) {
+        if (Karaoke::fontState() == Karaoke::FontState::LOADING) return;
+        Karaoke::SongFile f;
+        char path[200];
+        snprintf(path, sizeof(path), "%s/CHIP0%d.MID", s_soundsDir, want + 1);
+        struct stat st;
+        bool have;
+        {
+            BoardSd::Guard guard;
+            have = stat(path, &st) == 0;
+        }
+        s_musicTrack = want;
+        Karaoke::close();
+        if (!have) return;
+        f.path = path;
+        f.size = uint32_t(st.st_size);
+        if (Karaoke::openWithFont(f, MUSIC_FONT) != Karaoke::Err::OK) { s_musicGaveUp = true; return; }
+        Karaoke::setSongVolume(MUSIC_VOLUME);
+        Karaoke::ensureFont(false);
+        return;
+    }
+    if (!Karaoke::isOpen()) return;
+    switch (Karaoke::fontState()) {
+    case Karaoke::FontState::READY:
+        if (!Karaoke::playing()) Karaoke::play(true);   // Also restarts a finished song (loops)
+        break;
+    case Karaoke::FontState::FAILED:
+        Karaoke::close();
+        s_musicGaveUp = true;
+        break;
+    default:
+        break;
+    }
+}
+
 bool loadSet(unsigned index)
 {
     if (index >= s_setCount) return false;
+    musicStop();
     heap_caps_free(s_file);
     s_file = nullptr;
     s_activeSet = -1;
@@ -79,6 +141,7 @@ bool loadSet(unsigned index)
     if (char *slash = strrchr(dir, '/')) *slash = 0;
     snprintf(dir + strlen(dir), sizeof(dir) - strlen(dir), "/sounds");
     Audio::setSoundDir(dir);
+    snprintf(s_soundsDir, sizeof(s_soundsDir), "%s", dir);
     return true;
 }
 
@@ -239,7 +302,9 @@ void doMove(Cc::Dir d)
 // Called every 20 ms: joystick steps first, otherwise the tap-to-walk route (replanned each step).
 void tick()
 {
-    if (!s_board || s_game.status() != Cc::Status::PLAYING) return;
+    if (!s_board) return;
+    musicUpdate();
+    if (s_game.status() != Cc::Status::PLAYING) return;
     const uint32_t now = lv_tick_get();
     // Game clock: 20 ticks per second, caught up from real time (capped so a stall cannot burn the clock)
     if (!s_clockMs) s_clockMs = now;
@@ -440,6 +505,8 @@ void play()
     lv_label_set_long_mode(s_message, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_pos(s_message, 4, msgY + 2);
     s_prompt = nullptr;
+    s_musicTrack = -1;
+    s_musicGaveUp = false;
     s_goalX = s_goalY = -1; s_clockMs = 0;
     buildJoystick(screen, (w - panel) / 2, h - panel, panel);
 
@@ -450,6 +517,7 @@ void play()
         else if (lv_event_get_code(event) == LV_EVENT_SCREEN_UNLOAD_START &&
                  lv_event_get_target(event) == lv_event_get_current_target(event)) {
             s_board = s_info = s_message = s_prompt = s_joyKnob = nullptr;
+            musicStop();
             s_goalX = s_goalY = -1;
             s_joy.cancel();
         }
