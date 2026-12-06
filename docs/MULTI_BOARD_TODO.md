@@ -1479,6 +1479,8 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - [x] Färgsortering v0.26.82: spelarval, poäng och gästläge (alla nivåer öppna) bekräftade av ägaren på enhet (vilken/vilka enheter ej angivet).
 - [x] Spelarprofil och statistik för Sudoku, Hitori och Patiens (v0.26.84): delad kod, se docs/PLAYER_STATS.md. Byggverifierad och värdtestad, ej provad på enhet.
 - [x] Färgsortering: Okabe-Ito-palett och mönster, av/på i Spelinställningar (v0.26.86). Byggverifierad, ej provad på enhet.
+- [x] Färgsortering v0.26.88: dimnivåer (9-10), gemensam kassa med köp av extra rör, träningsläge. Byggverifierad, värdtest för motorn, ej provad på enhet.
+- [ ] Provkör Färgsortering v0.26.88 på enhet: ?-lager i dimrör (läsbarhet, 14 rör två rader), köp av extra rör (kassa dras, träning/gäst gratis), träningsknapp, att gammal poängfil och sparat spel läses efter uppdatering.
 - [ ] Provkör Färgsortering v0.26.86 på enhet: att alla 10 färger går att skilja (särskilt ljusgrå/ljusblå, rosa/lila, grön/brun) med och utan mönster, mönster på lock och låsta rör, och att av/på sparas.
 - [x] Patiens: val av färdighögar vänster/höger, flyttade spelinställningar (v0.26.85). Byggverifierad, ej provad på enhet.
 - [ ] Provkör Patiens-inställningar v0.26.85: Spelinställningar > Patiens, speglad layout (dra, tryck, ledtråd, vinnaranimation) och att sparade val finns kvar.
