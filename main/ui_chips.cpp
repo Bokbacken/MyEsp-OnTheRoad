@@ -6,6 +6,7 @@
 #include <string.h>
 #include "adv_game_geometry.h"
 #include "app_config.h"
+#include "board_audio.h"
 #include "board_sd.h"
 #include "cc_game.h"
 #include "cc_sets.h"
@@ -27,6 +28,8 @@ constexpr size_t MAX_FILE = 1024 * 1024;
 uint8_t *s_file = nullptr;
 Cc::SetInfo s_sets[Cc::MAX_SETS];
 unsigned s_setCount = 0;
+Cc::Status s_prevStatus = Cc::Status::PLAYING;   // For death/win sounds
+uint32_t s_lastBump = 0;
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
 Cc::Game s_game;
@@ -70,6 +73,12 @@ bool loadSet(unsigned index)
     s_file = buf;
     s_activeSet = int(index);
     ChipsArt::useTileset(s_sets[index].tiles);
+    // Sounds live next to the level file: <set folder>/sounds (loose .dat files: <root>/sounds)
+    char dir[160];
+    snprintf(dir, sizeof(dir), "%s", s_sets[index].dat);
+    if (char *slash = strrchr(dir, '/')) *slash = 0;
+    snprintf(dir + strlen(dir), sizeof(dir) - strlen(dir), "/sounds");
+    Audio::setSoundDir(dir);
     return true;
 }
 
@@ -79,6 +88,8 @@ bool loadLevel(unsigned index)
     if (!s_dat.level(index, level)) return false;
     s_index = index;
     s_game.load(level);
+    s_game.takeEvents();
+    s_prevStatus = Cc::Status::PLAYING;
     return true;
 }
 
@@ -153,8 +164,38 @@ void drawBoard(lv_event_t *event)
     }
 }
 
+// Plays sounds for what the game core reported since the last call.
+void playEvents()
+{
+    using Sound::Sfx;
+    const unsigned ev = s_game.takeEvents();
+    const Cc::Status st = s_game.status();
+    if (st != Cc::Status::PLAYING && s_prevStatus == Cc::Status::PLAYING) {
+        Sfx s = Sfx::CHIP_DIE;
+        if (st == Cc::Status::WON) s = Sfx::CHIP_WIN;
+        else if (s_game.death() == Cc::Death::DROWNED) s = Sfx::CHIP_WATER;
+        else if (s_game.death() == Cc::Death::BOMB) s = Sfx::CHIP_BOMB;
+        else if (s_game.death() == Cc::Death::TIME) s = Sfx::CHIP_TIMEOUT;
+        s_prevStatus = st;
+        Audio::play(s);
+        return;
+    }
+    if (ev & Cc::Game::EV_TELEPORT) Audio::play(Sfx::CHIP_TELEPORT);
+    else if (ev & Cc::Game::EV_CHIP) Audio::play(Sfx::CHIP_CHIP);
+    else if (ev & Cc::Game::EV_SOCKET) Audio::play(Sfx::CHIP_SOCKET);
+    else if (ev & Cc::Game::EV_DOOR) Audio::play(Sfx::CHIP_DOOR);
+    else if (ev & Cc::Game::EV_ITEM) Audio::play(Sfx::CHIP_ITEM);
+    else if (ev & Cc::Game::EV_BUTTON) Audio::play(Sfx::CHIP_BUTTON);
+    else if (ev & Cc::Game::EV_PUSH) Audio::play(Sfx::CHIP_PUSH);
+    else if (ev & Cc::Game::EV_BUMP) {
+        const uint32_t now = lv_tick_get();
+        if (now - s_lastBump >= 300) { s_lastBump = now; Audio::play(Sfx::CHIP_BUMP); }
+    }
+}
+
 void refresh()
 {
+    playEvents();
     if (!s_board) return;
     char line[96];
     snprintf(line, sizeof(line), tr(Str::CHIPS_STATUS), unsigned(s_dat.number(s_index)), unsigned(s_game.chipsLeft()),

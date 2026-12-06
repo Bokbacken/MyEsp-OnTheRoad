@@ -5,6 +5,7 @@
 #include <string.h>
 #include "adv_resource_art.h"
 #include "board_sd.h"
+#include "cc_bmp.h"
 #include "esp_heap_caps.h"
 #include "my_theme.h"
 
@@ -62,6 +63,50 @@ bool loadOverride(const char *dir, int code)
     }
     s_ov[code].art = art;
     return true;
+}
+
+// Fills the codes that have no PNG from <dir>/tiles.bmp (one sheet, tile index = DAT code, row-major).
+// Optional <dir>/tileset.txt lines: size=<tile px>, columns=<n> (default 16 columns, size = width / columns).
+void loadSheet(const char *dir)
+{
+    char path[200];
+    if (snprintf(path, sizeof(path), "%s/tiles.bmp", dir) >= int(sizeof(path))) return;
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    constexpr long MAX_BMP = 2 * 1024 * 1024;
+    auto *data = n > 54 && n <= MAX_BMP ? static_cast<uint8_t *>(psram(size_t(n))) : nullptr;
+    const bool read = data && fread(data, 1, size_t(n), f) == size_t(n);
+    fclose(f);
+    Cc::Bmp bmp;
+    if (read && bmp.open(data, size_t(n))) {
+        int columns = 16, size = 0;
+        if (snprintf(path, sizeof(path), "%s/tileset.txt", dir) < int(sizeof(path))) {
+            if (FILE *t = fopen(path, "r")) {
+                char line[64];
+                while (fgets(line, sizeof(line), t)) {
+                    int v;
+                    if (sscanf(line, " size = %d", &v) == 1) size = v;
+                    else if (sscanf(line, " columns = %d", &v) == 1) columns = v;
+                }
+                fclose(t);
+            }
+        }
+        if (columns < 1 || columns > 64) columns = 16;
+        if (size < 1) size = bmp.w / columns;
+        for (int code = 0; code < TILE_CODES; ++code) {
+            if (s_ov[code].art) continue;
+            auto *art = static_cast<Adv::ResourceArt *>(psram(sizeof(Adv::ResourceArt)));
+            if (!art) break;
+            if (!bmp.tile(code, columns, size, art->bgra)) { heap_caps_free(art); continue; }
+            art->ready = true;
+            s_ov[code].art = art;
+            s_anyOverride = true;
+        }
+    }
+    heap_caps_free(data);
 }
 
 // Nearest-neighbour copy of the decoded 32x32 image at the current tile size.
@@ -447,6 +492,7 @@ void useTileset(const char *dir)
     BoardSd::Guard guard;
     for (int code = 0; code < TILE_CODES; ++code)
         if (loadOverride(dir, code)) s_anyOverride = true;
+    loadSheet(dir);
 }
 
 void release()

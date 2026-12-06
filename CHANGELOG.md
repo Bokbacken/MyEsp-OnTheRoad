@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.98
+
+- Chips Ã¤ventyr, ljud och BMP-tileset. Ljudeffekter: lÃ¤gg originalspelets WAV-filer med originalnamn i setets sounds-mapp (<set>/sounds/, fÃ¶r lÃ¶sa .dat-filer <rot>/sounds/): BLIP2 (chip), CLICK3 (nyckel/stÃ¶vlar), POP2 (knapp), DOOR, CLICK1 (uttag), HIT3 (stÃ¶ter emot), BOUNCE (knuffar block), WATER2 (drunknar), EXPLOSON (bomb), TELEPORT, BUMMER (dÃ¶d), BELL (tiden slut), WINLEVEL (klarad bana). Saknas en fil anvÃ¤nds ett inbyggt ljud (eller /otr/sounds/chip_*.wav). Kopplingen filnamnâ†’hÃ¤ndelse Ã¤r en gissning. Valfritt BMP-tileset: 	iles/tiles.bmp (en bild, 4/8/24/32 bitar, okomprimerad, magenta FF00FF = genomskinlig; ruta = DAT-kod, rad fÃ¶r rad, 16 kolumner som standard) plus valfri 	iles/tileset.txt med size= (ruta i pixlar) och columns=. PNG-rutor har fÃ¶retrÃ¤de. Layouten Ã¤r ej provad mot originalets bild. MIDI Ã¥terstÃ¥r. VÃ¤rdtestat (	est_cc_bmp, 	est_cc_game, 	est_audio), ej provat pÃ¥ enhet.
+
 ## v0.26.97
 
 - Chips Ã¤ventyr, etapp 3: monstren rÃ¶r sig nu (var 0,2 s). Insekt fÃ¶ljer vÃ¤nster vÃ¤gg, parameci hÃ¶ger, glidare och eldklot gÃ¥r rakt fram och svÃ¤nger, boll studsar, stridsvagn gÃ¥r rakt (vÃ¤nder vid blÃ¥ knapp), tÃ¤nder jagar Chip, vandrare och klibbe slumpar. GrÃ¶na knappar vÃ¤xlar vÃ¤xlingsvÃ¤ggar, rÃ¶da knappar klonar frÃ¥n kloningsmaskiner, bruna knappar Ã¶ppnar fÃ¤llor (Chip och monster sitter fast tills knappen hÃ¥lls nedtryckt, t.ex. av ett block) och teleportar flyttar Chip och monster. Monster som stÃ¥r i kloningsmaskiner Ã¤r stilla. Is, kraftfÃ¤lt, tjuv, grus och engÃ¥ngsrutor Ã¥terstÃ¥r. Endast vÃ¤rdtestat (spelkÃ¤rnan), ej provat pÃ¥ enhet.
@@ -18,15 +22,15 @@ a published GitHub Release.
 
 ## v0.26.95
 
-- Chips äventyr: tickloop (20 tick/s) och tidsgräns. Nivåer med tid visar nedräkning uppe till höger på banan (röd de sista 15 sekunderna) och förloras när tiden tar slut; nivåer utan tid påverkas inte. Endast byggverifierat och värdtestat (klockan i spelkärnan), ej provat på enhet.
+- Chips ï¿½ventyr: tickloop (20 tick/s) och tidsgrï¿½ns. Nivï¿½er med tid visar nedrï¿½kning uppe till hï¿½ger pï¿½ banan (rï¿½d de sista 15 sekunderna) och fï¿½rloras nï¿½r tiden tar slut; nivï¿½er utan tid pï¿½verkas inte. Endast byggverifierat och vï¿½rdtestat (klockan i spelkï¿½rnan), ej provat pï¿½ enhet.
 
 ## v0.26.94
 
-- Chips äventyr: nya kontroller. Samma joystick som i äventyret ligger nu under banan (tryck eller håll för att gå, ytterzonen går snabbare), och ett tryck på en ruta på banan gör att Chip går dit längs kortaste säkra väg (undviker väggar, block, monster, vatten, eld, bomber och låsta dörrar; ritar om vägen efter varje steg). Ett nytt tryck på joysticken avbryter. Banan blir något mindre för att få plats. Endast byggverifierat och värdtestat (vägplaneringen), ej provat på enhet.
+- Chips ï¿½ventyr: nya kontroller. Samma joystick som i ï¿½ventyret ligger nu under banan (tryck eller hï¿½ll fï¿½r att gï¿½, ytterzonen gï¿½r snabbare), och ett tryck pï¿½ en ruta pï¿½ banan gï¿½r att Chip gï¿½r dit lï¿½ngs kortaste sï¿½kra vï¿½g (undviker vï¿½ggar, block, monster, vatten, eld, bomber och lï¿½sta dï¿½rrar; ritar om vï¿½gen efter varje steg). Ett nytt tryck pï¿½ joysticken avbryter. Banan blir nï¿½got mindre fï¿½r att fï¿½ plats. Endast byggverifierat och vï¿½rdtestat (vï¿½gplaneringen), ej provat pï¿½ enhet.
 
 ## v0.26.93
 
-- Chips äventyr: åtgärdat att spelbilden inte reagerade på tryck (skärmens städning nollställde brädet vid första ritningen). Endast byggverifierat, ej provat på enhet.
+- Chips ï¿½ventyr: ï¿½tgï¿½rdat att spelbilden inte reagerade pï¿½ tryck (skï¿½rmens stï¿½dning nollstï¿½llde brï¿½det vid fï¿½rsta ritningen). Endast byggverifierat, ej provat pï¿½ enhet.
 
 ## v0.26.92
 

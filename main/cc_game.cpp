@@ -28,6 +28,7 @@ void Game::load(const Level &lv) {
     m_cx = m_cy = 0;
     m_face = S;
     m_phase = 0;
+    m_events = 0;
     m_slowTurn = false;
     m_rng = 0x2545F491u + lv.number;
     bool foundChip = false;
@@ -88,6 +89,7 @@ bool Game::teleportTarget(int x, int y, int &tx, int &ty) const {
 // Something stepped on (x, y): buttons act.
 void Game::press(int x, int y) {
     const uint8_t t = m_under[y * W + x];
+    if (t == 0x23 || t == 0x24 || t == 0x27 || t == 0x28) m_events |= EV_BUTTON;
     if (t == 0x23) {   // Green: toggle walls flip
         for (int i = 0; i < CELLS; ++i) {
             if (m_under[i] == 0x25) m_under[i] = 0x26;
@@ -292,6 +294,12 @@ bool Game::tick() {
 }
 
 bool Game::move(Dir d) {
+    const bool ok = tryMove(d);
+    if (!ok && m_status == Status::PLAYING) m_events |= EV_BUMP;
+    return ok;
+}
+
+bool Game::tryMove(Dir d) {
     m_face = d;
     if (m_status != Status::PLAYING) return false;
     Dir back = Dir((d + 2) & 3);
@@ -314,6 +322,7 @@ bool Game::move(Dir d) {
         else if (isFire(bt)) m_under[bi] = 0x00;       // The block puts the fire out (unverified against the original)
         else m_block[bi] = true;
         m_block[ni] = false;
+        m_events |= EV_PUSH;
     }
 
     switch (t) {
@@ -327,15 +336,18 @@ bool Game::move(Dir d) {
         if (!m_keys[c]) return false;
         if (c != 2) --m_keys[c];   // The green key is not used up
         m_under[ni] = 0x00;
+        m_events |= EV_DOOR;
         break;
     }
     case 0x22:   // Socket
         if (m_chipsLeft) return false;
         m_under[ni] = 0x00;
+        m_events |= EV_SOCKET;
         break;
     case 0x02:
         if (m_chipsLeft) --m_chipsLeft;
         m_under[ni] = 0x00;
+        m_events |= EV_CHIP;
         break;
     case 0x0B:
         m_under[ni] = 0x00;
@@ -346,10 +358,12 @@ bool Game::move(Dir d) {
     case 0x64: case 0x65: case 0x66: case 0x67:
         if (m_keys[t - 0x64] < 255) ++m_keys[t - 0x64];
         m_under[ni] = 0x00;
+        m_events |= EV_ITEM;
         break;
     case 0x68: case 0x69: case 0x6A: case 0x6B:
         m_boots[t - 0x68] = true;
         m_under[ni] = 0x00;
+        m_events |= EV_ITEM;
         break;
     default:
         break;
@@ -366,7 +380,7 @@ bool Game::move(Dir d) {
     else if (t == 0x15 || t == 0x3A || t == 0x3B) m_status = Status::WON;
     else if (t == 0x29) {   // Teleport: jump to the previous free teleport
         int tx, ty;
-        if (teleportTarget(nx, ny, tx, ty)) { m_cx = tx; m_cy = ty; }
+        if (teleportTarget(nx, ny, tx, ty)) { m_cx = tx; m_cy = ty; m_events |= EV_TELEPORT; }
     }
     return true;
 }

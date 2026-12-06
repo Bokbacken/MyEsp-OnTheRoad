@@ -21,6 +21,10 @@ public:
     // Chip tries to step one tile. Always turns to face `d`. Returns true if Chip moved.
     bool move(Dir d);
 
+    // Things that happened since the last call (for sound): bit flags of Event.
+    enum Event : unsigned { EV_CHIP = 1, EV_ITEM = 2, EV_BUTTON = 4, EV_DOOR = 8, EV_SOCKET = 16, EV_BUMP = 32, EV_PUSH = 64, EV_TELEPORT = 128 };
+    unsigned takeEvents() { const unsigned e = m_events; m_events = 0; return e; }
+
     // Advances the game by one tick (1/20 s): monsters move every MONSTER_PERIOD ticks, and timed levels end in
     // Death::TIME when the time runs out. Returns true when monsters moved (the board needs redrawing).
     bool tick();
@@ -57,6 +61,7 @@ private:
     bool creatureAt(int x, int y) const;
     bool thinBlocks(uint8_t tile, Dir side) const;
     bool blockCanEnter(uint8_t t) const;
+    bool tryMove(Dir d);
     bool trapOpen(int x, int y) const;
     bool occupied(int x, int y) const;
     bool creatureCanEnter(const Creature &c, Dir d) const;
@@ -79,6 +84,7 @@ private:
     bool m_boots[4] = {};
     bool m_hint = false;
     unsigned m_phase = 0;
+    unsigned m_events = 0;
     bool m_slowTurn = false;   // Teeth and blobs move every other monster step
     uint32_t m_rng = 1;
     Status m_status = Status::PLAYING;

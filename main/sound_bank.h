@@ -41,6 +41,19 @@ enum class Sfx : uint8_t {
     EXIT,         // Level exit / win
     TALK,         // Dialogue: typewriter blip
     QUEST,        // Dialogue: quest started / done
+    CHIP_CHIP,    // Chip's Challenge: chip collected
+    CHIP_ITEM,    // Key or boots collected
+    CHIP_BUTTON,  // Button pressed
+    CHIP_DOOR,    // Door opened
+    CHIP_SOCKET,  // Socket opened
+    CHIP_BUMP,    // Blocked
+    CHIP_PUSH,    // Block pushed
+    CHIP_WATER,   // Drowned
+    CHIP_BOMB,    // Bomb
+    CHIP_TELEPORT,
+    CHIP_DIE,
+    CHIP_TIMEOUT,
+    CHIP_WIN,     // Level complete
     COUNT
 };
 
@@ -48,6 +61,9 @@ enum class Music : uint8_t { NONE, ADVENTURE, DICE, COUNT };
 
 const char *sfxName(Sfx s);          // File stem, e.g. "dice_roll" (nullptr if out of range)
 const char *sfxMml(Sfx s);           // Built-in single-voice MML
+// File stem of the matching sound in the original Chip's Challenge (e.g. "BELL"), nullptr for other sounds.
+// Chip's Challenge sets look for <set>/sounds/<stem>.wav before /sdcard/otr/sounds/<name>.wav.
+const char *sfxOriginal(Sfx s);
 const char *musicName(Music m);      // File stem ("adventure", "dice"); nullptr for NONE
 const Synth::Song *musicSong(Music m);  // Built-in song; nullptr for NONE
 

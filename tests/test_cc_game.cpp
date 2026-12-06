@@ -35,6 +35,18 @@ int main() {
     CHECK(g.move(E) && g.status() == Status::WON);
     CHECK(!g.move(E));                                               // No moves after winning
 
+    // Events for sound.
+    l = base();
+    for (int x = 1; x <= 6; ++x) put(l, x, 5, 0x00);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x02); put(l, 3, 5, 0x64);
+    g.load(l);
+    CHECK(g.takeEvents() == 0);
+    CHECK(g.move(E) && g.takeEvents() == Game::EV_CHIP && g.takeEvents() == 0);
+    CHECK(g.move(E) && g.takeEvents() == Game::EV_ITEM);
+    CHECK(g.move(E) && g.takeEvents() == 0);
+    g.move(N);
+    CHECK((g.takeEvents() & Game::EV_BUMP) != 0);
+
     // Socket stays shut while chips remain.
     l = base();
     for (int x = 1; x <= 4; ++x) put(l, x, 5, 0x00);
