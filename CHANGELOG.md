@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.95
+
+- Chips äventyr: tickloop (20 tick/s) och tidsgräns. Nivåer med tid visar nedräkning uppe till höger på banan (röd de sista 15 sekunderna) och förloras när tiden tar slut; nivåer utan tid påverkas inte. Endast byggverifierat och värdtestat (klockan i spelkärnan), ej provat på enhet.
+
 ## v0.26.94
 
 - Chips äventyr: nya kontroller. Samma joystick som i äventyret ligger nu under banan (tryck eller håll för att gå, ytterzonen går snabbare), och ett tryck på en ruta på banan gör att Chip går dit längs kortaste säkra väg (undviker väggar, block, monster, vatten, eld, bomber och låsta dörrar; ritar om vägen efter varje steg). Ett nytt tryck på joysticken avbryter. Banan blir något mindre för att få plats. Endast byggverifierat och värdtestat (vägplaneringen), ej provat på enhet.
