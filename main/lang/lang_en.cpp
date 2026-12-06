@@ -150,6 +150,8 @@ extern const Entry LANG_EN[] = {
     {Str::SOLITAIRE_DRAW_3, "Draw 3 cards"},
     {Str::SOLITAIRE_STYLE_CLASSIC, "Cards: classic"},
     {Str::SOLITAIRE_STYLE_SIMPLE, "Cards: simple"},
+    {Str::SOLITAIRE_SIDE_RIGHT, "Foundations: right"},
+    {Str::SOLITAIRE_SIDE_LEFT, "Foundations: left"},
     {Str::SET_MENU_ANIMATIONS, "Animated home-screen icons"},
     {Str::SET_TIME_ZONE, "Time zone (automatic daylight saving)"},
     {Str::SET_TIME_ZONE_SAVED, "Previously saved time zone"},

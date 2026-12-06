@@ -150,6 +150,8 @@ extern const Entry LANG_SV[] = {
     {Str::SOLITAIRE_DRAW_3, "Dra 3 kort"},
     {Str::SOLITAIRE_STYLE_CLASSIC, "Kort: klassiska"},
     {Str::SOLITAIRE_STYLE_SIMPLE, "Kort: enkla"},
+    {Str::SOLITAIRE_SIDE_RIGHT, "Färdighögar: höger"},
+    {Str::SOLITAIRE_SIDE_LEFT, "Färdighögar: vänster"},
     {Str::SET_MENU_ANIMATIONS, "Rörliga bilder på startsidan"},
     {Str::SET_TIME_ZONE, "Tidszon (sommartid automatiskt)"},
     {Str::SET_TIME_ZONE_SAVED, "Tidigare sparad tidszon"},
