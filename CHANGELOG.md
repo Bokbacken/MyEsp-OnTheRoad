@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.92
+
+- Tidsfördriv: ny post "Chips äventyr" (första versionen av en Chip's Challenge-kompatibel modul). Läser en DAT-nivåfil från `/sdcard/otr/games/chips/level.dat` och spelar första nivån (sedan nästa) i en 9×9-vy; tryck eller håll på skärmen i den riktning Chip ska gå. Stöder väggar, tunna väggar, dörrar och nycklar, stövlar, chips och uttag, block, vatten, eld, bomb, dolda väggar, hint och exit. Ännu inte med tid, monsterrörelse, is, kraftfält, knappar eller sparning; de rutorna ritas som golv. Inga nivåfiler följer med; CCLP-set måste läggas på SD-kortet av användaren. Tidsfördriv-sidan kan nu rullas. Endast byggverifierat och värdtestat (DAT-läsare och spelkärna), ej provat på enhet.
+
 ## v0.26.91
 
 - Spelarinställningar: Patiens (sida, kortstil, antal kort) och Färgsortering (märken) sparas nu per spelare. Gäst är standard för alla: en spelare som inte ändrat ett värde ärver gästens, och en ändring som görs som gäst ändrar standarden. En spelares egna val sparas i NVS (namnrymd plprefs). Spelinställningarna visar raden "Gäller: Gäst (standard för alla)" eller "Gäller: <namn>". Det finns ännu ingen knapp för att återgå till standard för en spelare. Byggverifierat, ej provat på enhet.

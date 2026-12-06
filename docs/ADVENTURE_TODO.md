@@ -220,7 +220,7 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 
 - [x] Etapp 1a: DAT-läsare `main/cc_dat.*` (lager med RLE, titel, hint, lösenord, fällor, kloner, monsterlista) + värdtest `tests/test_cc_dat.cpp`.
 - [x] Etapp 1b: spelkärna `main/cc_game.*` (Chip, väggar, tunna väggar, dörrar/nycklar, stövlar, chips, uttag, block, vatten/eld/bomb, dolda väggar, hint, exit) + värdtest. Block i vatten/eld är overifierat mot originalet.
-- [ ] Etapp 1c: LVGL-vy 9x9 med 32x32-sprites, styrning, i tidsfördriv-menyn.
+- [x] Etapp 1c: LVGL-vy (`main/ui_chips.*`) med 9x9-vy, tryckstyrning, egna enkla ritade rutor (inga sprites än), nivåfil `/sdcard/otr/games/chips/level.dat`, post i tidsfördriv-menyn (v0.26.92). Ej enhetsprovad.
 - [ ] Etapp 2: tickloop (20 ticks/s), tid, HUD.
 - [ ] Etapp 3: monster, kloning, fällor, knappar, teleportar.
 - [ ] Etapp 4: is, kraftfält, tjuv, bomber, växlingsväggar, blå block, grus, dolda väggar.

@@ -28,6 +28,7 @@
 #include "ui_supernova.h"
 #include "ui_hitori.h"
 #include "ui_colorsort.h"
+#include "ui_chips.h"
 #include "ui_solitaire.h"
 #include "ui_sudoku.h"
 #include "ui_multiplayer.h"
@@ -245,8 +246,16 @@ void showMenu()
         lv_obj_update_layout(solitaire);
         lv_obj_set_pos(colorsort, 10, lv_obj_get_y(solitaire) + lv_obj_get_height(solitaire) + 8);
         lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
+        auto *chips = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::CHIPS_TITLE),
+                                      tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
+        lv_obj_update_layout(colorsort);
+        lv_obj_set_pos(chips, 10, lv_obj_get_y(colorsort) + lv_obj_get_height(colorsort) + 8);
+        lv_obj_add_event_cb(chips, [](lv_event_t *) { UiChips::show(); }, LV_EVENT_CLICKED, nullptr);
+        lv_obj_update_layout(chips);
         auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-        lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -8);
+        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(chips) + lv_obj_get_height(chips) + 8);
+        lv_obj_set_scroll_dir(page, LV_DIR_VER);
+        lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
         Theme::loadScreen(page);
     }, LV_EVENT_CLICKED, nullptr);
