@@ -42,8 +42,19 @@ int s_sel = -1, s_hintFrom = -1, s_hintTo = -1;
 uint32_t s_savedAt = 0, s_hintAt = 0;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_gameScreen = nullptr, *s_winPrompt = nullptr, *s_undoButton = nullptr;
 
-struct Save {
+struct SaveV3 {
     uint32_t version = 3;
+    uint32_t seed = 0;
+    uint32_t level = 0;
+    uint32_t playerId = 0;
+    uint32_t hints = 0;
+    uint32_t undos = 0;
+    ColorSort::State state;
+};
+
+struct Save {
+    uint32_t version = 4;
+    uint32_t training = 0;
     uint32_t seed = 0;
     uint32_t level = 0;
     uint32_t playerId = 0;
@@ -57,9 +68,10 @@ bool s_playerChosen = false, s_checkDead = false;
 uint16_t s_playerId = 0, s_gamePlayer = 0;
 char s_playerName[PLAYER_NAME_CAP] = "";
 uint32_t s_hints = 0, s_undos = 0, s_lastPoints = 0, s_lastTotal = 0;
+bool s_training = false, s_gameTraining = false;   // Menu choice for new puzzles / the running puzzle
 ColorSort::ScoreBook s_book;
 bool s_bookLoaded = false;
-lv_obj_t *s_deadPrompt = nullptr, *s_wheel = nullptr, *s_playerList = nullptr;
+lv_obj_t *s_buyPrompt = nullptr, *s_deadPrompt = nullptr, *s_wheel = nullptr, *s_playerList = nullptr;
 
 void bookPath(char *out, size_t cap) { MyFat::path(out, cap, "/colorsort_scores.bin"); }
 
@@ -72,9 +84,18 @@ void loadBook()
     bookPath(path, sizeof(path));
     FILE *f = fopen(path, "rb");
     if (!f) return;
-    auto *tmp = new (std::nothrow) ColorSort::ScoreBook();
-    if (tmp && fread(tmp, sizeof(*tmp), 1, f) == 1 && tmp->valid()) s_book = *tmp;
-    delete tmp;
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (size == long(sizeof(ColorSort::ScoreBookV1))) {   // Older file: no spending yet
+        auto *old = new (std::nothrow) ColorSort::ScoreBookV1();
+        if (old && fread(old, sizeof(*old), 1, f) == 1 && old->valid()) s_book.fromV1(*old);
+        delete old;
+    } else if (size == long(sizeof(ColorSort::ScoreBook))) {
+        auto *tmp = new (std::nothrow) ColorSort::ScoreBook();
+        if (tmp && fread(tmp, sizeof(*tmp), 1, f) == 1 && tmp->valid()) s_book = *tmp;
+        delete tmp;
+    }
     fclose(f);
 }
 
@@ -90,6 +111,12 @@ uint32_t playerPoints()
     loadBook();
     const auto *p = s_playerId ? s_book.find(s_playerId) : nullptr;
     return p ? p->points : 0;
+}
+
+uint32_t playerBalance()
+{
+    loadBook();
+    return s_playerId ? s_book.balance(s_playerId) : 0;
 }
 
 bool levelOpen(unsigned level) { return !s_playerId || playerPoints() >= ColorSort::unlockPoints(level); }
@@ -108,6 +135,7 @@ void save()
     data.playerId = s_gamePlayer;
     data.hints = s_hints;
     data.undos = s_undos;
+    data.training = s_gameTraining ? 1 : 0;
     MyNvs::Handle h("colorsort", false);
     if (!h || !h.setBlob("game", &data, sizeof(data)) || !h.commit()) {
         ESP_LOGE("colorsort", "cannot save game");
@@ -130,7 +158,18 @@ void load()
     uint8_t prefs[2];
     if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_patterns = prefs[1] != 0;
     Save data;
-    if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 3) return;
+    if (h.blobSize("game") == sizeof(SaveV3)) {
+        SaveV3 old;
+        if (!h.getBlob("game", &old, sizeof(old)) || old.version != 3) return;
+        data.seed = old.seed;
+        data.level = old.level;
+        data.playerId = old.playerId;
+        data.hints = old.hints;
+        data.undos = old.undos;
+        data.state = old.state;
+    } else if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 4) {
+        return;
+    }
     ColorSort::Game restored;
     if (!restored.restore(data.level, data.seed, data.state)) {
         ESP_LOGE("colorsort", "cannot restore game");
@@ -140,6 +179,7 @@ void load()
     s_gamePlayer = uint16_t(data.playerId);
     s_hints = data.hints;
     s_undos = data.undos;
+    s_gameTraining = data.training != 0;
     s_wonSaved = s_game.won();
     s_ready = true;
 }
@@ -257,8 +297,21 @@ void drawBoard(lv_event_t *event)
             if (st.lockKind[t] == ColorSort::LOCK_COLOR) pattern(layer, bx, by, bw, bh, st.lockArg[t]);
             continue;
         }
+        const unsigned hidden = s_game.hiddenLayers(t);
         for (unsigned i = 0; i < st.size[t]; ++i) {
             const int ly = y + s_g.tubeH - 4 - int(i + 1) * s_g.seg;
+            if (i < hidden) {
+                rect(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, 0x3A4B5E, std::max(3, s_g.seg / 5));
+                lv_draw_label_dsc_t text;
+                lv_draw_label_dsc_init(&text);
+                text.font = &my_font_14;
+                text.color = Theme::c(0xC8D2DC);
+                text.align = LV_TEXT_ALIGN_CENTER;
+                text.text = "?";
+                lv_area_t ta{x + 5, ly + 1 + (s_g.seg - 2 - my_font_14.line_height) / 2, x + s_g.tubeW - 6, ly + s_g.seg};
+                lv_draw_label(layer, &text, &ta);
+                continue;
+            }
             rect(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, COLORS[st.layers[t][i]], std::max(3, s_g.seg / 5));
             pattern(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, st.layers[t][i]);
         }
@@ -338,7 +391,7 @@ void refresh()
     if (s_game.won() && !s_wonSaved) {
         s_wonSaved = true;
         s_lastPoints = s_lastTotal = 0;
-        if (s_gamePlayer) {
+        if (s_gamePlayer && !s_gameTraining) {
             loadBook();
             s_lastPoints = ColorSort::pointsFor(s_game.level(), s_hints, s_undos);
             if (s_book.award(s_gamePlayer, s_game.level(), s_lastPoints)) saveBook();
@@ -361,6 +414,7 @@ void refresh()
     if (s_info) {
         char line[64];
         if (s_game.stuck()) snprintf(line, sizeof(line), "%s", tr(Str::COLORSORT_STUCK));
+        else if (s_gameTraining) snprintf(line, sizeof(line), "%s  %u (%s)", tr(Str::COLORSORT_TRAINING_SHORT), unsigned(s_game.state().moves), tr(Str::COLORSORT_TITLE));
         else snprintf(line, sizeof(line), "%s  %u", tr(Str::COLORSORT_TITLE), unsigned(s_game.state().moves));
         lv_label_set_text(s_info, line);
     }
@@ -394,12 +448,74 @@ void boardRelease(lv_event_t *event)
     refresh();
 }
 
+void closeBuyPrompt()
+{
+    if (!s_buyPrompt) return;
+    lv_obj_delete(s_buyPrompt);
+    s_buyPrompt = nullptr;
+}
+
+void rebuildBoard()
+{
+    if (!s_board) return;
+    const int w = UiMetrics::screenW();
+    computeGeo(w, lv_obj_get_height(s_board), s_game.state().tubeCount);
+}
+
+void applyTube(unsigned cost)
+{
+    closeBuyPrompt();
+    if (cost && !s_book.spend(s_gamePlayer, cost)) return;
+    if (!s_game.addTube()) return;
+    if (cost) saveBook();
+    s_dirty = true;
+    save();
+    rebuildBoard();
+    refresh();
+}
+
+void buyTube()
+{
+    if (s_buyPrompt || !s_game.started() || s_game.won()) return;
+    // Training and guests (who earn no points) get the help for free
+    if ((s_gameTraining || !s_gamePlayer) && s_game.canAddTube()) { applyTube(0); return; }
+    s_buyPrompt = lv_obj_create(s_gameScreen);
+    lv_obj_set_size(s_buyPrompt, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(s_buyPrompt, LV_OPA_80, 0);
+    lv_obj_add_flag(s_buyPrompt, LV_OBJ_FLAG_CLICKABLE);
+    auto *box = Theme::card(s_buyPrompt, UiMetrics::screenW() - 40, 170);
+    lv_obj_center(box);
+    const unsigned cost = ColorSort::extraTubeCost(s_game.level(), s_game.extraTubes());
+    loadBook();
+    const unsigned have = s_book.balance(s_gamePlayer);
+    char text[160];
+    bool canBuy = true;
+    if (!s_game.canAddTube()) { snprintf(text, sizeof(text), "%s", tr(Str::COLORSORT_BUY_MAX)); canBuy = false; }
+    else if (have < cost) { snprintf(text, sizeof(text), tr(Str::COLORSORT_BUY_NEED), cost, have); canBuy = false; }
+    else snprintf(text, sizeof(text), tr(Str::COLORSORT_BUY_ASK), cost, have);
+    auto *message = Theme::label(box, text, &my_font_14);
+    lv_obj_set_width(message, LV_PCT(100));
+    lv_label_set_long_mode(message, LV_LABEL_LONG_MODE_WRAP);
+    auto *cancel = Theme::button(box, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
+    lv_obj_align(cancel, canBuy ? LV_ALIGN_BOTTOM_LEFT : LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_add_event_cb(cancel, [](lv_event_t *) { closeBuyPrompt(); }, LV_EVENT_CLICKED, nullptr);
+    if (!canBuy) return;
+    auto *ok = Theme::button(box, tr(Str::COLORSORT_BUY), 110, 40, Theme::ACCENT);
+    lv_obj_align(ok, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_add_event_cb(ok, [](lv_event_t *e) {
+        applyTube(static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e))));
+    }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(cost)));
+}
+
 void tool(lv_event_t *event)
 {
     const auto action = static_cast<unsigned>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)));
     if (s_game.won()) return;
     if (action == 0) {
         if (s_game.undo()) { ++s_undos; s_sel = -1; s_hintOn = false; s_dirty = true; }
+    } else if (action == 2) {
+        buyTube();
+        return;
     } else {
         const uint32_t now = MySys::millis();
         if (s_hintOn && now - s_hintAt <= 5000) {
@@ -461,9 +577,9 @@ void play()
 
     s_sel = -1;
     s_hintOn = false;
-    const char *tools[] = {UNDO_SYMBOL, "?"};
-    const int buttonW = (w - 2 * margin - gap) / 2;
-    for (unsigned id = 0; id < 2; ++id) {
+    const char *tools[] = {UNDO_SYMBOL, "?", "+"};
+    const int buttonW = (w - 2 * margin - 2 * gap) / 3;
+    for (unsigned id = 0; id < 3; ++id) {
         auto *b = Theme::button(screen, tools[id], buttonW, buttonH, Theme::LINE);
         lv_obj_set_style_text_font(lv_obj_get_child(b, 0), &my_font_24, 0);
         lv_obj_set_pos(b, margin + int(id) * (buttonW + gap), h - buttonH - margin);
@@ -479,7 +595,7 @@ void play()
             if (lv_event_get_current_target_obj(event) == s_gameScreen) {
                 s_running = false;
                 save();
-                s_board = s_gameScreen = s_winPrompt = s_deadPrompt = s_info = s_undoButton = nullptr;
+                s_board = s_gameScreen = s_winPrompt = s_deadPrompt = s_buyPrompt = s_info = s_undoButton = nullptr;
             }
             lv_timer_pause(timer);
         } else if (lv_event_get_code(event) == LV_EVENT_DELETE) {
@@ -496,6 +612,7 @@ void startNew(unsigned level)
     s_ready = s_dirty = true;
     s_wonSaved = false;
     s_gamePlayer = s_playerId;
+    s_gameTraining = s_training;
     s_hints = s_undos = 0;
     save();
     play();
@@ -527,7 +644,7 @@ void levelPicked(lv_event_t *event)
 const Str LEVEL_TEXT[ColorSort::LEVEL_COUNT] = {Str::COLORSORT_LEVEL_1, Str::COLORSORT_LEVEL_2, Str::COLORSORT_LEVEL_3,
                                                 Str::COLORSORT_LEVEL_4,
                                                 Str::COLORSORT_LEVEL_5, Str::COLORSORT_LEVEL_6, Str::COLORSORT_LEVEL_7,
-                                                Str::COLORSORT_LEVEL_8};
+                                                Str::COLORSORT_LEVEL_8, Str::COLORSORT_LEVEL_9, Str::COLORSORT_LEVEL_10};
 
 void showPlayers();
 
@@ -638,9 +755,13 @@ void show()
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     char who[96];
-    snprintf(who, sizeof(who), tr(Str::COLORSORT_PLAYER_INFO), s_playerName, unsigned(playerPoints()));
+    snprintf(who, sizeof(who), tr(Str::COLORSORT_PLAYER_INFO), s_playerName, unsigned(playerBalance()), unsigned(playerPoints()));
     auto *player = Theme::button(list, who, LV_PCT(100), UiMetrics::buttonH(), Theme::LINE);
     lv_obj_add_event_cb(player, [](lv_event_t *) { s_playerChosen = false; show(); }, LV_EVENT_CLICKED, nullptr);
+    if (s_playerId) {
+        auto *train = Theme::button(list, tr(s_training ? Str::COLORSORT_TRAINING_ON : Str::COLORSORT_TRAINING_OFF), LV_PCT(100), UiMetrics::buttonH(), s_training ? Theme::GREEN : Theme::LINE);
+        lv_obj_add_event_cb(train, [](lv_event_t *) { s_training = !s_training; show(); }, LV_EVENT_CLICKED, nullptr);
+    }
     if (s_ready && !s_game.won() && s_gamePlayer == s_playerId) {
         auto *resume = Theme::button(list, tr(Str::COLORSORT_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
         lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);

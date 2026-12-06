@@ -206,7 +206,8 @@ bool search(const Board &start, unsigned nodeLimit, Move *path, unsigned &length
 Level levelInfo(unsigned level)
 {
     static const Level levels[LEVEL_COUNT] = {{4, 2, 0, 0, 0}, {6, 2, 0, 0, 0}, {8, 2, 0, 0, 0}, {10, 3, 0, 0, 0},
-                                                {8, 2, 2, 0, 0}, {10, 3, 2, 2, 0}, {8, 2, 0, 0, 3}, {10, 3, 1, 1, 2}};
+                                                {8, 2, 2, 0, 0}, {10, 3, 2, 2, 0}, {8, 2, 0, 0, 3}, {10, 3, 1, 1, 2},
+                                                {8, 2, 0, 0, 0, 5}, {10, 3, 1, 1, 2, 5}};
     return levels[level < LEVEL_COUNT ? level : 0];
 }
 
@@ -298,7 +299,9 @@ bool Game::restore(unsigned level, uint32_t seed, const State &saved)
 {
     if (level >= LEVEL_COUNT) return false;
     const Level info = levelInfo(level);
-    if (saved.tubeCount != info.colors + info.empty || saved.historyCount > HISTORY_CAPACITY) return false;
+    const unsigned base = info.colors + info.empty;
+    if (saved.tubeCount < base || saved.tubeCount > std::min(base + MAX_EXTRA_TUBES, MAX_TUBES) || saved.historyCount > HISTORY_CAPACITY) return false;
+    for (unsigned t = base; t < saved.tubeCount; ++t) if (saved.lockKind[t] != LOCK_NONE) return false;
     unsigned seen[MAX_COLORS + 1] = {};
     for (unsigned t = 0; t < saved.tubeCount; ++t) {
         if (saved.size[t] > CAPACITY) return false;
@@ -424,6 +427,39 @@ bool Game::selectable(unsigned tube) const
     return false;
 }
 
+unsigned Game::hiddenLayers(unsigned tube) const
+{
+    if (!started() || tube >= state_.tubeCount || tube >= levelInfo(level_).colors || state_.lockKind[tube] != LOCK_NONE) return 0;
+    const Level info = levelInfo(level_);
+    unsigned rank = 0;
+    for (unsigned t = 0; t < tube; ++t) if (state_.lockKind[t] == LOCK_NONE) ++rank;
+    if (rank >= info.fog) return 0;
+    const Board b = boardOf(state_);
+    return b.size[tube] - topRun(b, tube);
+}
+
+unsigned Game::extraTubes() const
+{
+    if (!started()) return 0;
+    const Level info = levelInfo(level_);
+    return state_.tubeCount - (info.colors + info.empty);
+}
+
+bool Game::canAddTube() const
+{
+    return started() && !won() && extraTubes() < MAX_EXTRA_TUBES && state_.tubeCount < MAX_TUBES;
+}
+
+bool Game::addTube()
+{
+    if (!canAddTube()) return false;
+    ++state_.tubeCount;
+    planLength_ = 0;
+    return true;
+}
+
+uint32_t extraTubeCost(unsigned level, unsigned already) { return (50u * (level + 1)) << std::min(already, 8u); }
+
 uint32_t pointsFor(unsigned level, unsigned hints, unsigned undos)
 {
     const uint32_t base = 100u * (level + 1), floor = base / 5, penalty = 15u * hints + 3u * undos;
@@ -432,7 +468,7 @@ uint32_t pointsFor(unsigned level, unsigned hints, unsigned undos)
 
 uint32_t unlockPoints(unsigned level)
 {
-    static const uint32_t table[LEVEL_COUNT] = {0, 300, 800, 1500, 2500, 4000, 6000, 8500};
+    static const uint32_t table[LEVEL_COUNT] = {0, 300, 800, 1500, 2500, 4000, 6000, 8500, 11500, 15000};
     return table[level < LEVEL_COUNT ? level : 0];
 }
 
@@ -442,9 +478,44 @@ const Progress *ScoreBook::find(uint16_t id) const
     return nullptr;
 }
 
-bool ScoreBook::valid() const
+bool ScoreBookV1::valid() const
 {
     if (magic != 0x43534231 || count > SCORE_PLAYERS) return false;
+    for (unsigned i = 0; i < count; ++i) if (!items[i].id) return false;
+    return true;
+}
+
+void ScoreBook::fromV1(const ScoreBookV1 &old)
+{
+    *this = ScoreBook();
+    count = old.count;
+    for (unsigned i = 0; i < old.count; ++i) {
+        items[i].id = old.items[i].id;
+        for (unsigned l = 0; l < LEVEL_COUNT_V1; ++l) items[i].wins[l] = old.items[i].wins[l];
+        items[i].points = old.items[i].points;
+    }
+}
+
+uint32_t ScoreBook::balance(uint16_t id) const
+{
+    const Progress *p = find(id);
+    return p && p->points > p->spent ? p->points - p->spent : 0;
+}
+
+bool ScoreBook::spend(uint16_t id, uint32_t amount)
+{
+    for (unsigned i = 0; i < count; ++i) {
+        if (items[i].id != id) continue;
+        if (items[i].points - std::min(items[i].points, items[i].spent) < amount) return false;
+        items[i].spent += amount;
+        return true;
+    }
+    return amount == 0;
+}
+
+bool ScoreBook::valid() const
+{
+    if (magic != 0x43534232 || count > SCORE_PLAYERS) return false;
     for (unsigned i = 0; i < count; ++i) if (!items[i].id) return false;
     return true;
 }

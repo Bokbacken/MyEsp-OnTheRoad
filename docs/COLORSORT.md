@@ -16,10 +16,18 @@ Lätt 4 färger + 2 tomma rör, Medel 6+2, Svår 8+2, Expert 10+3 (max 13 rör, 
 ## Poäng, nivåer och spelare
 - Spelaren väljs när man går in: gäst, ny spelare (sparas i det gemensamma spelarregistret, samma som Yatzy/Äventyr) eller en registrerad spelare. "Spelare"-knappen i nivåmenyn byter.
 - Poäng per vunnen bana: `100 x (nivå+1) - 15 per ledtråd - 3 per ångra`, aldrig under en femtedel. Ledtråd räknas när den visas. Poäng ges en gång per bana; "Ny bana" efter låst läge och omstart ger inga extra poäng.
-- Nivå n öppnas vid 0 / 300 / 800 / 1500 / 2500 / 4000 / 6000 / 8500 poäng (`ColorSort::unlockPoints`). Gäst har alla nivåer öppna och sparar inga poäng.
+- Nivå n öppnas vid 0 / 300 / 800 / 1500 / 2500 / 4000 / 6000 / 8500 / 11500 / 15000 poäng (`ColorSort::unlockPoints`). Gäst har alla nivåer öppna och sparar inga poäng.
 - Poäng och antal vinster per nivå sparas per spelar-id i `/ffat/colorsort_scores.bin` (atomisk skrivning, max 200 spelare). Det pågående spelet sparas fortfarande i en enda NVS-blob (version 3, med spelar-id, ledtrådar och ångra) och kan återupptas bara av samma spelare.
 - Låst läge: efter varje drag söker `Game::dead()` uttömmande (max 3000 noder). Bevisat ouppnåeligt läge visar "Ny bana" eller "Ångra". Nådd sökgräns räknas som inte låst.
 - Prickarna för rörlås ritas ovanför både det låsta röret och nyckelröret, så de syns från start.
+
+## Dimma, kassa och träning
+- Nivå 9 (Dimma: 8+2, 5 dimrör) och 10 (Dimmig mästare: 10+3, 1 färglås, 1 rörlås, 2 mottagare, 5 dimrör). I ett dimrör (vanligt rör utan lås, bland de första) syns bara översta färgföljden; lager under visas som `?` (`Game::hiddenLayers`, härleds ur läget, inget extra sparas). Lösaren påverkas inte.
+- Kassa = intjänade poäng minus köp (`Progress::points`/`spent`). Nivåer öppnas på intjänat, så köp låser inte nivåer. Man kan samla kassa genom att spela enkla banor.
+- Knappen `+` köper ett extra tomt rör (`Game::addTube`, max 2, aldrig över 14 rör). Pris `extraTubeCost` = 50 x (nivå+1), dubbelt för varje tidigare. Ångra och ledtråd kostar som förut (poängavdrag).
+- Träning (knapp i nivåmenyn för registrerade spelare): nya pussel ger ingen poäng och extra rör är gratis. Gäst har alltid gratis hjälp. Träningsflaggan sparas med spelet.
+- `colorsort_scores.bin` har nytt format (magic CSB2); gamla filer (CSB1) konverteras vid inläsning. Sparat spel version 4 (version 3 läses fortfarande).
+- Planerat härnäst: blockerade flaskor (öppnas av färdig färg eller antal drag) och stjärnor för få drag.
 
 ## Funktioner
 - Ångra (upp till 256 drag), ledtråd (`?`; tryck igen inom 5 s för att utföra), "Inga drag"-text, starta om pusslet, nästa pussel.
