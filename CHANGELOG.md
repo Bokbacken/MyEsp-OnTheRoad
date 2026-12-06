@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.102
+
+- P4: TLS now uses software AES/SHA so the update check no longer needs internal DMA memory shared with the C6 link (diagnostic; unverified on device).
+- Chip's Challenge level-set list (8.6 KB) moved from internal RAM to PSRAM. The update check regressed in v0.26.96, which added it.
+
 ## v0.26.101
 
 - Administration: button "Sök uppdatering nu" runs the firmware update check on demand (also with the startup check off) and shows the result (up to date / new version / failed); a new version raises the usual install prompt. Failed startup checks now retry every 30 s (3 tries) instead of giving up for the boot, and heap figures are logged around the manifest request for diagnosing the P4 SDIO and S3 low-RAM failures (cause still unproven).

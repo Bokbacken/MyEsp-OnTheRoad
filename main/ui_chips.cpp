@@ -11,6 +11,7 @@
 #include "board_sd.h"
 #include "cc_game.h"
 #include "cc_sets.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "karaoke.h"
 #include "lang.h"
@@ -28,7 +29,7 @@ constexpr int VIEW = 9;                  // Tiles visible in each direction
 constexpr size_t MAX_FILE = 1024 * 1024;
 
 uint8_t *s_file = nullptr;
-Cc::SetInfo s_sets[Cc::MAX_SETS];
+EXT_RAM_BSS_ATTR Cc::SetInfo s_sets[Cc::MAX_SETS];
 unsigned s_setCount = 0;
 Cc::Status s_prevStatus = Cc::Status::PLAYING;   // For death/win sounds
 uint32_t s_lastBump = 0;
