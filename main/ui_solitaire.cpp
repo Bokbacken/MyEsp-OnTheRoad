@@ -40,6 +40,7 @@ unsigned foundSlot(unsigned suit)
 }
 uint8_t s_style = 0;   // 0 classic (pips, court figures), 1 simple (big rank and suit)
 uint8_t s_draw = 1;    // Cards turned per draw in the next deal
+bool s_foundLeft = false;   // Mirror the top row: foundations left, stock and waste right (right-handed play)
 uint32_t s_savedAt = 0, s_hintAt = 0;
 GamePlayers::Session s_players{"/solitaire_stats.bin", "solitaire"};
 uint16_t s_gamePlayer = 0;   // Player credited for the running game; 0 = guest or a game restored after a reboot
@@ -55,8 +56,9 @@ struct Save {
 };
 
 struct Prefs {
-    uint8_t version = 1, style = 0, draw = 1;
+    uint8_t version = 1, style = 0, draw = 1, foundLeft = 0;
 };
+constexpr size_t PREFS_V1_SIZE = 3;   // Before foundLeft was added
 
 struct Pick {
     enum Kind : uint8_t { NONE, STOCK, WASTE, FOUND, COLUMN } kind = NONE;
@@ -98,6 +100,7 @@ void savePrefs()
     Prefs p;
     p.style = s_style;
     p.draw = s_draw;
+    p.foundLeft = s_foundLeft ? 1 : 0;
     MyNvs::Handle h("solitaire", false);
     if (!h || !h.setBlob("prefs", &p, sizeof(p)) || !h.commit()) ESP_LOGE("solitaire", "cannot save settings");
 }
@@ -107,9 +110,11 @@ void load()
     MyNvs::Handle h("solitaire", true);
     if (!h) return;
     Prefs p;
-    if (h.blobSize("prefs") == sizeof(Prefs) && h.getBlob("prefs", &p, sizeof(p)) && p.version == 1) {
+    const size_t prefsSize = h.blobSize("prefs");
+    if ((prefsSize == sizeof(Prefs) || prefsSize == PREFS_V1_SIZE) && h.getBlob("prefs", &p, prefsSize) && p.version == 1) {
         s_style = p.style == 1 ? 1 : 0;
         s_draw = p.draw == 3 ? 3 : 1;
+        s_foundLeft = prefsSize == sizeof(Prefs) && p.foundLeft == 1;
     }
     Save data;
     if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 1) return;
@@ -333,6 +338,9 @@ void drawCard(lv_layer_t *layer, int x, int y, unsigned card, bool full)
 // --- Geometry and picking --------------------------------------------------------------------
 
 int slotX(int i) { return s_g.x0 + i * (s_g.cw + s_g.gap); }
+// Top row slots: 0 stock, 1 waste, 2 gap, 3..6 foundations; mirrored when the foundations are on the left.
+int topX(int i) { return slotX(s_foundLeft ? 6 - i : i); }
+int wasteX(int k) { return topX(1) + (s_foundLeft ? -k : k) * s_g.fan; }
 
 void columnYs(unsigned c, int *ys)
 {
@@ -357,11 +365,7 @@ int wasteShown()
     return std::min(n, s_game.state().drawCount == 3 ? 3 : 1);
 }
 
-int wasteTopX()
-{
-    const int shown = wasteShown();
-    return slotX(1) + (shown > 1 ? (shown - 1) * s_g.fan : 0);
-}
+int wasteTopX() { return wasteX(std::max(wasteShown(), 1) - 1); }
 
 bool selectable(const Pick &p)
 {
@@ -391,10 +395,11 @@ Pick pickAt(int px, int py)
     const int step = s_g.cw + s_g.gap;
     if (py < s_g.ch + 3) {
         if (px < s_g.x0) return p;
-        const int slotIndex = (px - s_g.x0) / step;
+        const int visual = std::min((px - s_g.x0) / step, 6);
+        const int slotIndex = s_foundLeft ? 6 - visual : visual;
         if (slotIndex == 0) { p.kind = Pick::STOCK; return p; }
-        const int fanExtra = wasteShown() > 1 ? (wasteShown() - 1) * s_g.fan : 0;
-        if (px >= slotX(1) && px < slotX(1) + s_g.cw + fanExtra) { p.kind = Pick::WASTE; return p; }
+        const int wl = std::min(wasteX(0), wasteTopX());
+        if (px >= wl && px < std::max(wasteX(0), wasteTopX()) + s_g.cw) { p.kind = Pick::WASTE; return p; }
         if (slotIndex >= 3 && slotIndex <= 6) { p.kind = Pick::FOUND; p.a = int(FOUND_SUIT[slotIndex - 3]); }
         return p;
     }
@@ -415,7 +420,7 @@ void pickOrigin(const Pick &p, int &x, int &y)
 {
     x = y = 0;
     if (p.kind == Pick::WASTE) { x = wasteTopX(); }
-    else if (p.kind == Pick::FOUND) { x = slotX(3 + int(foundSlot(unsigned(p.a)))); }
+    else if (p.kind == Pick::FOUND) { x = topX(3 + int(foundSlot(unsigned(p.a)))); }
     else if (p.kind == Pick::COLUMN) {
         int ys[Solitaire::COLUMN_CAPACITY];
         columnYs(static_cast<unsigned>(p.a), ys);
@@ -426,9 +431,9 @@ void pickOrigin(const Pick &p, int &x, int &y)
 
 void outlinePick(lv_layer_t *layer, int ox, int oy, const Pick &p, uint32_t color)
 {
-    if (p.kind == Pick::STOCK) { outline(layer, ox + slotX(0), oy, s_g.cw, s_g.ch, color); return; }
+    if (p.kind == Pick::STOCK) { outline(layer, ox + topX(0), oy, s_g.cw, s_g.ch, color); return; }
     if (p.kind == Pick::WASTE) { outline(layer, ox + wasteTopX(), oy, s_g.cw, s_g.ch, color); return; }
-    if (p.kind == Pick::FOUND) { outline(layer, ox + slotX(3 + int(foundSlot(unsigned(p.a)))), oy, s_g.cw, s_g.ch, color); return; }
+    if (p.kind == Pick::FOUND) { outline(layer, ox + topX(3 + int(foundSlot(unsigned(p.a)))), oy, s_g.cw, s_g.ch, color); return; }
     if (p.kind != Pick::COLUMN) return;
     const int n = s_game.state().columnCount[p.a];
     int ys[Solitaire::COLUMN_CAPACITY];
@@ -450,26 +455,26 @@ void drawBoard(lv_event_t *event)
     const bool dragging = s_drag.active;
     const Pick &dp = s_drag.pick;
 
-    if (st.stockCount) drawBack(layer, ox + slotX(0), oy);
+    if (st.stockCount) drawBack(layer, ox + topX(0), oy);
     else {
-        slot(layer, ox + slotX(0), oy);
+        slot(layer, ox + topX(0), oy);
         if (st.wasteCount) {
             const int r = s_g.cw / 4;
-            rect(layer, ox + slotX(0) + s_g.cw / 2 - r, oy + s_g.ch / 2 - r, 2 * r, 2 * r, 0, LV_RADIUS_CIRCLE, 2,
+            rect(layer, ox + topX(0) + s_g.cw / 2 - r, oy + s_g.ch / 2 - r, 2 * r, 2 * r, 0, LV_RADIUS_CIRCLE, 2,
                  FELT_LINE, LV_OPA_TRANSP);
         }
     }
 
     const int wasteCount = st.wasteCount - (dragging && dp.kind == Pick::WASTE ? 1 : 0);
     const int shown = std::min(wasteCount, st.drawCount == 3 ? 3 : 1);
-    if (shown == 0) slot(layer, ox + slotX(1), oy);
+    if (shown == 0) slot(layer, ox + topX(1), oy);
     for (int k = 0; k < shown; ++k)
-        drawCard(layer, ox + slotX(1) + k * s_g.fan, oy, st.waste[wasteCount - shown + k], k == shown - 1);
+        drawCard(layer, ox + wasteX(k), oy, st.waste[wasteCount - shown + k], k == shown - 1);
 
     for (unsigned slotNo = 0; slotNo < 4; ++slotNo) {
         const unsigned suit = FOUND_SUIT[slotNo];
         const int count = st.foundation[suit] - (dragging && dp.kind == Pick::FOUND && dp.a == int(suit) ? 1 : 0);
-        const int x = ox + slotX(3 + int(slotNo));
+        const int x = ox + topX(3 + int(slotNo));
         if (count > 0) { drawCard(layer, x, oy, suit * 13 + unsigned(count) - 1, true); continue; }
         slot(layer, x, oy);
         const int s = s_g.cw * 40 / 100;
@@ -874,12 +879,35 @@ const char *styleLabel() { return tr(s_style == 1 ? Str::SOLITAIRE_STYLE_SIMPLE 
 
 bool running() { return s_running.load(); }
 
+namespace {
+void ensureLoaded()
+{
+    if (s_loaded) return;
+    s_loaded = true;
+    load();
+}
+}  // namespace
+
+const char *prefLabel(Pref pref)
+{
+    ensureLoaded();
+    if (pref == Pref::DRAW) return drawLabel();
+    if (pref == Pref::STYLE) return styleLabel();
+    return tr(s_foundLeft ? Str::SOLITAIRE_SIDE_LEFT : Str::SOLITAIRE_SIDE_RIGHT);
+}
+
+void togglePref(Pref pref)
+{
+    ensureLoaded();
+    if (pref == Pref::DRAW) s_draw = s_draw == 3 ? 1 : 3;
+    else if (pref == Pref::STYLE) s_style = s_style == 1 ? 0 : 1;
+    else s_foundLeft = !s_foundLeft;
+    savePrefs();
+}
+
 void show()
 {
-    if (!s_loaded) {
-        s_loaded = true;
-        load();
-    }
+    ensureLoaded();
     if (!s_players.chosen) { GamePlayers::pick(s_players, show); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
@@ -902,18 +930,6 @@ void show()
     }
     auto *neu = Theme::button(list, tr(Str::SOLITAIRE_NEW), LV_PCT(100), UiMetrics::buttonH(), Theme::ACCENT);
     lv_obj_add_event_cb(neu, newDeal, LV_EVENT_CLICKED, nullptr);
-    auto *drawButton = Theme::button(list, drawLabel(), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
-    lv_obj_add_event_cb(drawButton, [](lv_event_t *e) {
-        s_draw = s_draw == 3 ? 1 : 3;
-        savePrefs();
-        lv_label_set_text(lv_obj_get_child(lv_event_get_current_target_obj(e), 0), drawLabel());
-    }, LV_EVENT_CLICKED, nullptr);
-    auto *styleButton = Theme::button(list, styleLabel(), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
-    lv_obj_add_event_cb(styleButton, [](lv_event_t *e) {
-        s_style = s_style == 1 ? 0 : 1;
-        savePrefs();
-        lv_label_set_text(lv_obj_get_child(lv_event_get_current_target_obj(e), 0), styleLabel());
-    }, LV_EVENT_CLICKED, nullptr);
     auto *rules = Theme::label(list, tr(Str::SOLITAIRE_RULES), &my_font_14);
     lv_obj_set_width(rules, LV_PCT(100));
     lv_label_set_long_mode(rules, LV_LABEL_LONG_MODE_WRAP);

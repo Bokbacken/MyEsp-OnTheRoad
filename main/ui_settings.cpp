@@ -30,6 +30,7 @@
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
 #include "ui_sudoku.h"
+#include "ui_solitaire.h"
 #include "ui_screen_power.h"
 #include "ui_metrics.h"
 #include "hw_profile.h"
@@ -47,7 +48,7 @@ static lv_timer_t *s_timer = nullptr;
 static lv_obj_t *s_adminCards[5];
 static lv_obj_t *s_adminPad = nullptr;
 static lv_obj_t *s_soundSwitch = nullptr, *s_ecoSwitch = nullptr;
-static lv_obj_t *s_gameCard = nullptr, *s_joyCard = nullptr, *s_sudokuCard = nullptr;
+static lv_obj_t *s_gameCard = nullptr, *s_joyCard = nullptr, *s_sudokuCard = nullptr, *s_solitaireCard = nullptr;
 static lv_obj_t *s_userDisplay = nullptr, *s_soundCard = nullptr;
 
 static void showPage(Page page);
@@ -596,7 +597,7 @@ static void showPage(Page page)
     Theme::setStatusShareAvailable(false);
     s_edit = Config::get();
     memset(s_adminCards, 0, sizeof(s_adminCards));
-    s_gameCard = s_joyCard = s_sudokuCard = s_userDisplay = s_soundCard = nullptr;
+    s_gameCard = s_joyCard = s_sudokuCard = s_solitaireCard = s_userDisplay = s_soundCard = nullptr;
     s_sudokuDeadZoneVal = s_deadZoneActive = nullptr;
     s_adminPad = nullptr;
     s_soundSwitch = s_ecoSwitch = nullptr;
@@ -825,6 +826,21 @@ static void showPage(Page page)
         UiSudoku::confirmResetProgress();
     }, LV_EVENT_CLICKED, nullptr);
 
+    lv_obj_t *solitaire = Theme::card(body, LV_PCT(100), LV_SIZE_CONTENT);
+    s_solitaireCard = solitaire;
+    lv_obj_set_flex_flow(solitaire, LV_FLEX_FLOW_COLUMN);
+    Theme::label(solitaire, tr(Str::SOLITAIRE_TITLE), &my_font_14, Theme::ACCENT);
+    // These are saved by the game itself, so they apply at once regardless of Save/Cancel.
+    for (auto pref : {UiSolitaire::Pref::SIDE, UiSolitaire::Pref::STYLE, UiSolitaire::Pref::DRAW}) {
+        lv_obj_t *b = Theme::button(solitaire, UiSolitaire::prefLabel(pref), LV_PCT(100),
+                                    UiMetrics::buttonH(), Theme::TEAL);
+        lv_obj_add_event_cb(b, [](lv_event_t *e) {
+            const auto p = static_cast<UiSolitaire::Pref>(reinterpret_cast<uintptr_t>(lv_event_get_user_data(e)));
+            UiSolitaire::togglePref(p);
+            lv_label_set_text(lv_obj_get_child(lv_event_get_current_target_obj(e), 0), UiSolitaire::prefLabel(p));
+        }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(pref)));
+    }
+
     lv_obj_t *clk = Theme::card(body, LV_PCT(100), LV_SIZE_CONTENT);
     s_adminCards[2] = clk;
     lv_obj_set_flex_flow(clk, LV_FLEX_FLOW_COLUMN);
@@ -943,6 +959,7 @@ static void showPage(Page page)
         lv_obj_add_flag(s_gameCard, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_joyCard, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_sudokuCard, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(s_solitaireCard, LV_OBJ_FLAG_HIDDEN);
     }
 
     const int32_t inset = UiMetrics::marginSmall();

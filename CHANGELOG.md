@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.85
+
+### Added
+
+- Solitaire: choose foundation side (left/right) so the hand does not cover the waste.
+
+### Changed
+
+- Solitaire card style, draw count and foundation side moved from the game menu to Settings > Game settings. Saved preferences keep working.
+- Only build-verified; not tested on a device.
+
 ## v0.26.84
 
 ### Added
