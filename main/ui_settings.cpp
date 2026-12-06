@@ -990,7 +990,15 @@ static void showPage(Page page)
         lv_obj_add_flag(s_userDisplay, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_soundCard, LV_OBJ_FLAG_HIDDEN);
     }
-    // Opened from a game: show that game
+    // Opened from a game: show that game's settings only. From the main page every game is listed.
+    const bool all = page == Page::GAME && s_ctx == Game::ALL;
+    if (!all) {
+        lv_obj_add_flag(s_gameCard, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(s_joyCard, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (!all && !(page == Page::GAME && s_ctx == Game::SUDOKU)) lv_obj_add_flag(s_sudokuCard, LV_OBJ_FLAG_HIDDEN);
+    if (!all && !(page == Page::GAME && s_ctx == Game::SOLITAIRE)) lv_obj_add_flag(s_solitaireCard, LV_OBJ_FLAG_HIDDEN);
+    if (!all && !(page == Page::GAME && s_ctx == Game::COLORSORT)) lv_obj_add_flag(s_colorSortCard, LV_OBJ_FLAG_HIDDEN);
 
     const int32_t inset = UiMetrics::marginSmall();
     const int32_t halfW = (sw - 3 * inset) / 2;
