@@ -219,7 +219,7 @@ Originalets CHIPS.DAT får inte bundlas; community-set (CCLP) läggs på SD-kort
 kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publicerad filspecifikation).
 
 - [x] Etapp 1a: DAT-läsare `main/cc_dat.*` (lager med RLE, titel, hint, lösenord, fällor, kloner, monsterlista) + värdtest `tests/test_cc_dat.cpp`.
-- [ ] Etapp 1b: spelkärna `cc_game` (Chip, väggar, dörrar/nycklar, chips, uttag, exit) + värdtest.
+- [x] Etapp 1b: spelkärna `main/cc_game.*` (Chip, väggar, tunna väggar, dörrar/nycklar, stövlar, chips, uttag, block, vatten/eld/bomb, dolda väggar, hint, exit) + värdtest. Block i vatten/eld är overifierat mot originalet.
 - [ ] Etapp 1c: LVGL-vy 9x9 med 32x32-sprites, styrning, i tidsfördriv-menyn.
 - [ ] Etapp 2: tickloop (20 ticks/s), tid, HUD.
 - [ ] Etapp 3: monster, kloning, fällor, knappar, teleportar.
