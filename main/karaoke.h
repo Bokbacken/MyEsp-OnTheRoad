@@ -110,6 +110,10 @@ Effects effects();
 void setEffects(const Effects &e);
 
 Err open(const SongFile &f);    // Parses the file and applies its register entry; paused at 0
+// Like open() for a file anywhere on the SD card (e.g. a game's background music) with the given
+// SoundFont (in DIR_SF2; the usual fallback chain applies when missing) instead of the register's.
+// Not remembered in the song register. Call ensureFont(false) afterwards, then play(true) when READY.
+Err openWithFont(const SongFile &f, const char *font);
 void close();                   // Stops playback and detaches from the mixer
 bool isOpen();
 const Midi::Song *song();       // Valid while open (immutable)

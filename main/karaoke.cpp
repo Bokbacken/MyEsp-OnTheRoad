@@ -1067,6 +1067,8 @@ void setEffects(const Effects &e)
     Config::save();
 }
 
+std::string s_forceFont;   // Set by openWithFont() for the duration of open()
+
 Err open(const SongFile &sf)
 {
     memoryMark("song-open-start");
@@ -1188,6 +1190,7 @@ Err open(const SongFile &sf)
     s_melody = s_song.melody;
     s_player.load(&s_song);
     applySongSettings(settings, false);
+    if (!s_forceFont.empty()) s_songSf2 = s_forceFont.substr(0, 47);
     s_trReload = s_resumePlay = false;
     s_songGen++;
     if (s_songGen == 0) s_songGen = 1;   // 0 = "none"
@@ -1197,8 +1200,9 @@ Err open(const SongFile &sf)
     }
     s_open = true;
     s_savedSettings = currentSettings();
-    const std::string rel = sf.path.substr(strlen(DIR_SONGS) + 1);
-    s_reg.rememberSongPath(s_crc, s_size, rel.c_str());
+    const std::string songsPrefix = std::string(DIR_SONGS) + "/";
+    if (sf.path.compare(0, songsPrefix.size(), songsPrefix) == 0)
+        s_reg.rememberSongPath(s_crc, s_size, sf.path.substr(songsPrefix.size()).c_str());
     s_cur = sf;
     s_autoPlay = false;
     // Same bank as loaded: load this song's samples now. A different bank is started by the UI
@@ -1212,6 +1216,14 @@ Err open(const SongFile &sf)
     startDiag();
     memoryMark("song-open-end");
     return Err::OK;
+}
+
+Err openWithFont(const SongFile &sf, const char *font)
+{
+    s_forceFont = font ? font : "";
+    const Err e = open(sf);
+    s_forceFont.clear();
+    return e;
 }
 
 void close()

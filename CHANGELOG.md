@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.99
+
+- Chips bakgrundsmusik. Lägg originalets CHIP01.MID och CHIP02.MID i setets sounds-mapp; de spelas växelvis (udda/jämna banor) med karaoke-synten och SoundFonten Yamaha_XG_Sound_Set.sf2 från /otr/sf2 (saknas den används karaokemotorns vanliga reservordning). Musiken startar när bankens laddning är klar, loopar och stoppas (bank avlastas) när man lämnar spelet. Saknas MID-filerna blir det tyst. Nytt Karaoke::openWithFont (utan att komma ihåg låten i registret). Värdtestat endast som syntaxkontroll; ej provat på enhet (laddtid och minne med stor XG-bank okända).
+
 ## v0.26.98
 
 - Chips äventyr, ljud och BMP-tileset. Ljudeffekter: lägg originalspelets WAV-filer med originalnamn i setets sounds-mapp (<set>/sounds/, för lösa .dat-filer <rot>/sounds/): BLIP2 (chip), CLICK3 (nyckel/stövlar), POP2 (knapp), DOOR, CLICK1 (uttag), HIT3 (stöter emot), BOUNCE (knuffar block), WATER2 (drunknar), EXPLOSON (bomb), TELEPORT, BUMMER (död), BELL (tiden slut), WINLEVEL (klarad bana). Saknas en fil används ett inbyggt ljud (eller /otr/sounds/chip_*.wav). Kopplingen filnamn→händelse är en gissning. Valfritt BMP-tileset: 	iles/tiles.bmp (en bild, 4/8/24/32 bitar, okomprimerad, magenta FF00FF = genomskinlig; ruta = DAT-kod, rad för rad, 16 kolumner som standard) plus valfri 	iles/tileset.txt med size= (ruta i pixlar) och columns=. PNG-rutor har företräde. Layouten är ej provad mot originalets bild. MIDI återstår. Värdtestat (	est_cc_bmp, 	est_cc_game, 	est_audio), ej provat på enhet.
