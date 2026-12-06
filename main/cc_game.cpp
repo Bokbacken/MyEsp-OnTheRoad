@@ -24,6 +24,7 @@ void Game::load(const Level &lv) {
     for (auto &k : m_keys) k = 0;
     for (auto &b : m_boots) b = false;
     m_chipsLeft = lv.chipsNeeded;
+    m_ticksLeft = unsigned(lv.timeLimit) * TICKS_PER_SECOND;
     m_cx = m_cy = 0;
     m_face = S;
     bool foundChip = false;
@@ -117,6 +118,12 @@ bool Game::nextStep(int tx, int ty, Dir &first) const {
         c = prev;
     }
     return false;
+}
+
+void Game::tick() {
+    if (m_status != Status::PLAYING || !timed()) return;
+    if (m_ticksLeft) --m_ticksLeft;
+    if (!m_ticksLeft) { m_status = Status::DEAD; m_death = Death::TIME; }
 }
 
 bool Game::move(Dir d) {

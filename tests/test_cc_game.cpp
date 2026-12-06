@@ -123,5 +123,19 @@ int main() {
     put(l, 4, 5, 0x22);
     g.load(l);
     CHECK(g.nextStep(4, 4, d) && !g.nextStep(5, 5, d));   // Socket is shut while a chip remains
+
+    // Clock: untimed levels never expire; timed ones die with Death::TIME after the last tick.
+    g.load(l);
+    for (int i = 0; i < 1000; ++i) g.tick();
+    CHECK(!g.timed() && g.status() == Status::PLAYING);
+    l.timeLimit = 2;
+    g.load(l);
+    CHECK(g.timed() && g.secondsLeft() == 2);
+    for (unsigned i = 0; i < 20; ++i) g.tick();
+    CHECK(g.secondsLeft() == 1 && g.status() == Status::PLAYING);
+    for (unsigned i = 0; i < 19; ++i) g.tick();
+    CHECK(g.status() == Status::PLAYING);
+    g.tick();
+    CHECK(g.status() == Status::DEAD && g.death() == Death::TIME && g.secondsLeft() == 0);
     CHECK_DONE();
 }

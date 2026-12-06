@@ -32,6 +32,7 @@ int s_joyLit = -1;
 Otr::JoyController s_joy;
 int s_goalX = -1, s_goalY = -1;          // Tap-to-walk target (-1 = none)
 uint32_t s_lastWalk = 0;
+uint32_t s_clockMs = 0;                  // Time of the last accounted game tick (0 = not started)
 constexpr uint32_t WALK_MS = 140;        // Step interval while walking to a tapped tile
 int s_ts = 32, s_px = 0, s_py = 0;       // Tile size and pixel origin of the viewport inside the board
 int s_vx = 0, s_vy = 0;                  // Map tile in the viewport's top-left corner
@@ -176,6 +177,13 @@ void drawBoard(lv_event_t *event)
     s_py = py - area.y1;
     s_vx = vx;
     s_vy = vy;
+    if (s_game.timed()) {
+        char t[16];
+        snprintf(t, sizeof(t), "%u", s_game.secondsLeft());
+        const uint32_t col = s_game.secondsLeft() <= 15 ? 0xE03A3A : 0xFFFFFF;
+        rect(layer, area.x1 + bw - 52, area.y1 + 2, 50, 20, 0x000000, 4);
+        text(layer, area.x1 + bw - 52, area.y1 + 2, 50, 20, t, col);
+    }
 }
 
 void refresh()
@@ -200,7 +208,7 @@ void refresh()
             const bool won = s_game.status() == Cc::Status::WON;
             const unsigned next = won ? s_index + 1 : s_index;
             if (!loadLevel(next < s_dat.count() ? next : 0)) return;
-            s_goalX = s_goalY = -1;
+            s_goalX = s_goalY = -1; s_clockMs = 0;
             refresh();
         }, LV_EVENT_CLICKED, nullptr);
     }
@@ -225,6 +233,18 @@ void tick()
 {
     if (!s_board || s_game.status() != Cc::Status::PLAYING) return;
     const uint32_t now = lv_tick_get();
+    // Game clock: 20 ticks per second, caught up from real time (capped so a stall cannot burn the clock)
+    if (!s_clockMs) s_clockMs = now;
+    unsigned due = (now - s_clockMs) / 50;
+    if (due > 20) { due = 20; s_clockMs = now; }
+    else s_clockMs += due * 50;
+    const unsigned secs = s_game.secondsLeft();
+    for (unsigned i = 0; i < due; ++i) s_game.tick();
+    if (s_game.secondsLeft() != secs || s_game.status() != Cc::Status::PLAYING) {
+        if (s_game.status() != Cc::Status::PLAYING) { stopWalk(); s_joy.cancel(); }
+        refresh();
+        if (s_game.status() != Cc::Status::PLAYING) return;
+    }
     Otr::Dir jd = Otr::Dir::UP;
     if (s_joy.poll(now, true, jd)) {
         stopWalk();
@@ -411,7 +431,7 @@ void play()
     lv_label_set_long_mode(s_message, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_pos(s_message, 4, msgY + 2);
     s_prompt = nullptr;
-    s_goalX = s_goalY = -1;
+    s_goalX = s_goalY = -1; s_clockMs = 0;
     buildJoystick(screen, (w - panel) / 2, h - panel, panel);
 
     auto *timer = lv_timer_create([](lv_timer_t *) { tick(); }, 20, nullptr);

@@ -10,7 +10,7 @@ namespace Cc {
 enum Dir : uint8_t { N = 0, WEST = 1, S = 2, E = 3 };   // Same order as the N,W,S,E tile groups
 
 enum class Status : uint8_t { PLAYING, WON, DEAD };
-enum class Death : uint8_t { NONE, DROWNED, BURNED, BOMB, MONSTER };
+enum class Death : uint8_t { NONE, DROWNED, BURNED, BOMB, MONSTER, TIME };
 
 struct Creature { uint8_t x, y, tile; };   // Monster tile code (0x40-0x63), direction in the low two bits
 
@@ -21,6 +21,11 @@ public:
     // Chip tries to step one tile. Always turns to face `d`. Returns true if Chip moved.
     bool move(Dir d);
 
+    // Advances the clock by one tick (1/20 s). Timed levels end in Death::TIME when the time runs out.
+    void tick();
+    bool timed() const { return m_level.timeLimit != 0; }
+    unsigned secondsLeft() const { return (m_ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND; }
+    static constexpr unsigned TICKS_PER_SECOND = 20;
     // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`
     // with his current keys/chips: it avoids blocks, monsters, walls, locked doors and deadly tiles.
     // nextStep() finds the shortest such route to (tx, ty) and returns its first direction; the caller
@@ -59,6 +64,7 @@ private:
     int m_cx = 0, m_cy = 0;
     Dir m_face = S;
     unsigned m_chipsLeft = 0;
+    unsigned m_ticksLeft = 0;
     uint8_t m_keys[4] = {};
     bool m_boots[4] = {};
     bool m_hint = false;
