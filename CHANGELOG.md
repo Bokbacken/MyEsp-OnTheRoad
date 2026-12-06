@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.96
+
+- Chips Ã¤ventyr: egna detaljerade sprites (Chip i fyra riktningar, monster, nycklar, stÃ¶vlar, is, kraftfÃ¤lt, knappar, teleport, bomb m.fl.) i stÃ¤llet fÃ¶r enkla fÃ¤rgade rutor; dolda vÃ¤ggar syns inte lÃ¤ngre som vÃ¤ggar. Valfritt tileset: lÃ¤gg 32Ã—32 PNG (max 16 KiB) som `tiles/XX.png` (XX = rutkod i hex, t.ex. `02.png` chip, `6C.png`â€“`6F.png` Chip N/V/S/Ã–, `40.png`â€“`63.png` monster, `0A.png` block) i setets mapp eller i `/otr/games/chips/tiles/`; filer som saknas anvÃ¤nder de inbyggda spritesen.
+- Flera nivÃ¥set: `/otr/games/chips/` listas i en vÃ¤ljare. En mapp per set (valfri `pack.txt`, fÃ¶rsta raden eller `name: ...` Ã¤r namnet; `level.dat` fÃ¶redras annars fÃ¶rsta `.dat`) eller lÃ¶sa `.dat`-filer. Befintlig `level.dat` visas som setet "level". Endast build- och vÃ¤rdtestat (sÃ¶kning av set), ej provat pÃ¥ enhet.
+
 ## v0.26.95
 
 - Chips äventyr: tickloop (20 tick/s) och tidsgräns. Nivåer med tid visar nedräkning uppe till höger på banan (röd de sista 15 sekunderna) och förloras när tiden tar slut; nivåer utan tid påverkas inte. Endast byggverifierat och värdtestat (klockan i spelkärnan), ej provat på enhet.

@@ -22,7 +22,7 @@ if(CONFIG_OTR_HW_PROFILE_P4_43)
 endif()
 
 idf_component_register(
-  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "ui_chips.cpp" "sudoku_sd.cpp"
+  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "cc_sets.cpp" "ui_chips.cpp" "ui_chips_art.cpp" "sudoku_sd.cpp"
        "app_main.cpp" "app_config.cpp" "app_players.cpp" "app_web.cpp" "fat_time.cpp"
        "board_backlight.cpp" "board_rgb.cpp" "board_power.cpp" "power_history.cpp" "power_io.cpp" ${board_srcs}
        "board_audio.cpp" "board_battery.cpp" "board_sd.cpp" "app_web_files.cpp" "app_web_adventure_editor.cpp" "audio_synth.cpp" "sound_bank.cpp" "fs_path.cpp" "fs_upload.cpp"
