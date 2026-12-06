@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.101
+
+- Administration: button "Sök uppdatering nu" runs the firmware update check on demand (also with the startup check off) and shows the result (up to date / new version / failed); a new version raises the usual install prompt. Failed startup checks now retry every 30 s (3 tries) instead of giving up for the boot, and heap figures are logged around the manifest request for diagnosing the P4 SDIO and S3 low-RAM failures (cause still unproven).
+- Opening Pastimes first shows "Vänta… Jag kontrollerar…" so a stalled panel gives feedback. Not verified on device.
+
 ## v0.26.100
 
 - Chips terräng. Is (med hörn) och kraftfält glider Chip tills underlaget tar slut (skridskor/sugstövlar upphäver det); på is är egna steg låsta, på kraftfält går det att styra. Tjuven tar alla stövlar, engångsplattor blir vägg när Chip lämnat dem, grus går att gå på, och ett knuffat block krossar monster. Gles regelåtergivning: hörnens in-/utriktning och tidtagning (ett glidsteg per 2 ticks) är en tolkning, ej provad mot originalet eller på enhet. Värdtestat (test_cc_game, 78 kontroller).

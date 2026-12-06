@@ -35,6 +35,7 @@
 #include "ui_screen_power.h"
 #include "ui_metrics.h"
 #include "hw_profile.h"
+#include "fw_update.h"
 
 namespace UiSettings {
 
@@ -734,6 +735,14 @@ static void showPage(Page page)
     switchRow(powerAdmin, tr(Str::FW_UPDATE_AUTO), s_edit.autoUpdateCheck, [](lv_event_t *e) {
         s_edit.autoUpdateCheck = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     });
+    if (FwUpdate::supported()) {
+        lv_obj_t *chk = Theme::button(powerAdmin, tr(Str::FW_CHECK_NOW), LV_PCT(100), 44, Theme::LINE);
+        lv_obj_t *chkStatus = Theme::label(powerAdmin, "", &my_font_14, Theme::MUTED);
+        lv_obj_set_width(chkStatus, LV_PCT(100));
+        lv_label_set_long_mode(chkStatus, LV_LABEL_LONG_MODE_WRAP);
+        FwUpdate::bindStatus(chkStatus);
+        lv_obj_add_event_cb(chk, [](lv_event_t *) { FwUpdate::checkNow(); }, LV_EVENT_CLICKED, nullptr);
+    }
     lv_obj_t *screenOff = Theme::button(powerAdmin, tr(Str::SCREEN_SLEEP_NOW), LV_PCT(100), 44, Theme::LINE);
     lv_obj_add_event_cb(screenOff, [](lv_event_t *) { UiScreenPower::sleepNow(); }, LV_EVENT_CLICKED, nullptr);
 

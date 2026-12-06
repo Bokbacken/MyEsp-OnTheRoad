@@ -224,6 +224,10 @@ void showMenu()
                                         tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
                                         LV_SYMBOL_LIST, Theme::TEAL);
     lv_obj_add_event_cb(pastimes, [](lv_event_t *) {
+        // Building the page can stall the UI task; draw a notice first so the tap visibly registers.
+        lv_obj_t *wait = Theme::label(lv_layer_top(), tr(Str::WAIT_CHECKING), &my_font_14, Theme::GOLD);
+        lv_obj_center(wait);
+        lv_refr_now(nullptr);
         auto *page = Theme::screen();
         Theme::header(page, tr(Str::MENU_PASTIMES));
         auto *sudoku = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SUDOKU_TITLE),
@@ -258,6 +262,7 @@ void showMenu()
         lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
         Theme::loadScreen(page);
+        lv_obj_delete(wait);
     }, LV_EVENT_CLICKED, nullptr);
     if (!MenuArt::animateHome(scr,
             lv_obj_get_child(lv_obj_get_child(dice, 0), 0),

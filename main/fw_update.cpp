@@ -32,6 +32,11 @@ static const char *const BOARD = nullptr;   // Boards without a published releas
 #endif
 
 enum class Phase : uint8_t { IDLE, CHECKING, AVAILABLE, INSTALLING, DONE };
+enum class Check : uint8_t { FAILED, UP_TO_DATE, NEWER };
+enum class Result : uint8_t { NONE, CHECKING, UP_TO_DATE, AVAILABLE, FAILED };
+
+static volatile Result s_result = Result::NONE;
+static lv_obj_t *s_status = nullptr;
 
 static volatile Phase s_phase = Phase::IDLE;
 static bool s_prompted = false;
@@ -86,14 +91,24 @@ static void closeGet(esp_http_client_handle_t client)
     esp_http_client_cleanup(client);
 }
 
-// Returns true when the latest release holds a newer image for this board.
-static bool checkManifest()
+static void logHeap(const char *when)
+{
+    ESP_LOGI(TAG, "heap %s: internal free %u largest %u, DMA largest %u, PSRAM free %u", when,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
+static Check checkManifest()
 {
     int status = 0, length = 0;
+    logHeap("before manifest request");
     esp_http_client_handle_t client = openGet(FwUpdateLogic::MANIFEST_URL, status, length);
     if (!client) {
         ESP_LOGW(TAG, "manifest request failed");
-        return false;
+        logHeap("after failed request");
+        return Check::FAILED;
     }
     char *buf = (char *)malloc(MANIFEST_MAX);
     int total = 0;
@@ -133,8 +148,10 @@ static bool checkManifest()
         }
         cJSON_Delete(root);
     }
+    const bool answered = buf && total > 0 && status == 200;
     free(buf);
-    return newer;
+    if (newer) return Check::NEWER;
+    return answered ? Check::UP_TO_DATE : Check::FAILED;
 }
 
 static void checkTask(void *)
@@ -151,9 +168,23 @@ static void checkTask(void *)
             continue;
         }
         s_phase = Phase::CHECKING;
-        s_phase = checkManifest() ? Phase::AVAILABLE : Phase::IDLE;
-        break;   // An answer (even "up to date") is final for this boot; only busy/low-RAM retries
+        s_result = Result::CHECKING;
+        const Check r = checkManifest();
+        s_phase = r == Check::NEWER ? Phase::AVAILABLE : Phase::IDLE;
+        s_result = r == Check::NEWER ? Result::AVAILABLE : r == Check::UP_TO_DATE ? Result::UP_TO_DATE : Result::FAILED;
+        if (r != Check::FAILED) break;   // A real answer is final for this boot; failures retry
+        MySys::delayMs(30000);
     }
+    if (s_result == Result::CHECKING) s_result = Result::FAILED;
+    vTaskDelete(nullptr);
+}
+
+static void manualTask(void *)
+{
+    logHeap("manual check");
+    const Check r = checkManifest();
+    s_phase = r == Check::NEWER ? Phase::AVAILABLE : Phase::IDLE;
+    s_result = r == Check::NEWER ? Result::AVAILABLE : r == Check::UP_TO_DATE ? Result::UP_TO_DATE : Result::FAILED;
     vTaskDelete(nullptr);
 }
 
@@ -245,17 +276,56 @@ static void showPrompt()
 
 static void promptTick(lv_timer_t *)
 {
+    if (s_status) {
+        char text[96];
+        switch (s_result) {
+        case Result::CHECKING: snprintf(text, sizeof(text), "%s", tr(Str::FW_CHECKING)); break;
+        case Result::UP_TO_DATE: snprintf(text, sizeof(text), "%s (%s)", tr(Str::FW_UP_TO_DATE), FW_VERSION); break;
+        case Result::AVAILABLE: snprintf(text, sizeof(text), tr(Str::FW_UPDATE_PROMPT), s_version, FW_VERSION); break;
+        case Result::FAILED: snprintf(text, sizeof(text), "%s", tr(Str::FW_CHECK_FAILED)); break;
+        default: text[0] = 0;
+        }
+        lv_label_set_text(s_status, text);
+    }
     if (s_phase == Phase::AVAILABLE && !s_prompted && !s_box && !MyOta::busy()) {
         s_prompted = true;
         showPrompt();
     }
 }
 
+static bool s_timer = false;
+
+bool supported() { return BOARD != nullptr; }
+
+bool checkNow()
+{
+    if (!BOARD || (s_phase != Phase::IDLE && s_phase != Phase::DONE) || MyOta::busy() || !MyWifi::connected()) return false;
+    s_phase = Phase::CHECKING;
+    s_result = Result::CHECKING;
+    s_prompted = false;
+    if (xTaskCreate(manualTask, "fwmanual", 8192, nullptr, 1, nullptr) != pdPASS) {
+        s_phase = Phase::IDLE;
+        s_result = Result::FAILED;
+        return false;
+    }
+    return true;
+}
+
+void bindStatus(lv_obj_t *label)
+{
+    s_status = label;
+    lv_obj_add_event_cb(label, [](lv_event_t *) { s_status = nullptr; }, LV_EVENT_DELETE, nullptr);
+}
+
 void begin()
 {
-    if (!BOARD || !Config::get().autoUpdateCheck) return;
-    if (xTaskCreate(checkTask, "fwcheck", 8192, nullptr, 1, nullptr) != pdPASS) return;
-    lv_timer_create(promptTick, 3000, nullptr);
+    if (!BOARD) return;
+    if (!s_timer) {
+        s_timer = true;
+        lv_timer_create(promptTick, 1500, nullptr);
+    }
+    if (!Config::get().autoUpdateCheck) return;
+    xTaskCreate(checkTask, "fwcheck", 8192, nullptr, 1, nullptr);
 }
 
 }  // namespace FwUpdate
