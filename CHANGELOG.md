@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.88
+
+- Färgsortering: två nya nivåer med dimma (dolda lager; bara översta färgen
+  syns, resten visas som ?). Gemensam kassa per spelare (intjänade poäng minus
+  köp) där en extra tom flaska kan köpas (max 2 per pussel, pris 50 x (nivå+1),
+  dubbelt för nummer två). Träningsläge (spelare) ger gratis hjälp men ingen
+  poäng. Poängfilen konverteras automatiskt från den gamla; sparat spel från
+  v0.26.87 och äldre läses fortfarande. Värdtest för motorn; ej provat på enhet.
+
 ## v0.26.87
 
 - Patiens: när alla kort är uppvända erbjuds automatisk lösning av resten

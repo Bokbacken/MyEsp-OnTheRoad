@@ -229,6 +229,58 @@ int main()
         CHECK(!book.valid());
     }
 
+    // Fog: only the top run of a fogged tube is visible; locked, empty and later tubes never are
+    {
+        Game g;
+        CHECK(g.start(8, 3));
+        const auto &st = g.state();
+        unsigned fogged = 0;
+        for (unsigned t = 0; t < st.tubeCount; ++t) {
+            const unsigned hidden = g.hiddenLayers(t);
+            if (hidden) { ++fogged; CHECK(t < 8 && hidden < st.size[t]); }
+            if (t >= 8) CHECK(hidden == 0);
+        }
+        CHECK(fogged > 0 && fogged <= levelInfo(8).fog);
+        Game plain;
+        CHECK(plain.start(2, 3));
+        for (unsigned t = 0; t < plain.state().tubeCount; ++t) CHECK(plain.hiddenLayers(t) == 0);
+    }
+    // Extra tubes: limited, empty, saved with the state, and still solvable
+    {
+        Game g;
+        CHECK(g.start(0, 5) && g.extraTubes() == 0 && g.canAddTube());
+        const unsigned base = g.state().tubeCount;
+        CHECK(g.addTube() && g.addTube() && !g.canAddTube() && !g.addTube());
+        CHECK(g.state().tubeCount == base + 2 && g.state().size[base] == 0 && g.extraTubes() == 2);
+        Game r;
+        CHECK(r.restore(0, g.seed(), g.state()) && r.extraTubes() == 2);
+        State bad = g.state();
+        bad.tubeCount = uint8_t(base + 3);
+        CHECK(!r.restore(0, g.seed(), bad));
+        Move m;
+        CHECK(g.hint(m));
+        Game big;
+        CHECK(big.start(9, 1) && big.state().tubeCount == 13 && big.addTube() && !big.addTube());   // MAX_TUBES caps it
+        CHECK(extraTubeCost(0, 0) == 50 && extraTubeCost(0, 1) == 100 && extraTubeCost(9, 0) == 500);
+    }
+    // Shared pot: points earned minus points spent; old score files convert
+    {
+        ScoreBook book;
+        CHECK(book.award(4, 1, 300) && book.balance(4) == 300);
+        CHECK(book.spend(4, 120) && book.balance(4) == 180 && book.find(4)->points == 300);
+        CHECK(!book.spend(4, 181) && book.balance(4) == 180 && !book.spend(9, 1) && book.spend(9, 0));
+        auto *old = new ScoreBookV1();
+        CHECK(old->valid());
+        old->count = 1;
+        old->items[0].id = 11;
+        old->items[0].wins[3] = 4;
+        old->items[0].points = 777;
+        ScoreBook conv;
+        conv.fromV1(*old);
+        delete old;
+        CHECK(conv.valid() && conv.find(11) && conv.find(11)->wins[3] == 4 && conv.balance(11) == 777 && conv.find(11)->spent == 0);
+    }
+
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
