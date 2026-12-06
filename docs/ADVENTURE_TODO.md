@@ -211,3 +211,18 @@ Mät och begränsa minnesbehovet; allokera inte obegränsat många kartor.
 | 2026-11-01 | Editor: nya filer, kartstorlek, 128×128 | Maxkarta höjd från 80×80 till 128×128 (World ≈181 KB, Planner ≈640 KB i PSRAM, live-JSON 96 KiB), menyknappen utan "(test)". Node- och värdtester samt CI; minnesbeteende och editorn på S3/P4 är inte hårdvaruprovade. |
 | 2026-10-31 | Ägaren har testat grafiska editorn på P4 | Efter USB-återställning rapporterar ägaren att kartvyn ser bra ut och fungerar. Detta verifierar inte S3 eller maxkartans minnesbelastning. Nya koordinatlager återstår att hårdvarutesta. |
 | 2026-11-02 | Statiska `@about`-omslag i äventyrsmenyn | `cover`/`cover.image` visas som PNG på äventyrskort; saknad/ogiltig angiven bild får standardikon och loggvarning. Värdtestets produktionskodkontroller passerar; LVGL-layoutbygget och fysisk S3/P4-verifiering återstår. |
+
+## VIII. Chip's Challenge-modul (CCLP/DAT)
+
+Egen ren C++-modul (inte `otr_engine`) som läser DAT-nivåfiler och spelar dem med MS-reglerna.
+Originalets CHIPS.DAT får inte bundlas; community-set (CCLP) läggs på SD-kortet och licensen
+kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publicerad filspecifikation).
+
+- [x] Etapp 1a: DAT-läsare `main/cc_dat.*` (lager med RLE, titel, hint, lösenord, fällor, kloner, monsterlista) + värdtest `tests/test_cc_dat.cpp`.
+- [ ] Etapp 1b: spelkärna `cc_game` (Chip, väggar, dörrar/nycklar, chips, uttag, exit) + värdtest.
+- [ ] Etapp 1c: LVGL-vy 9x9 med 32x32-sprites, styrning, i tidsfördriv-menyn.
+- [ ] Etapp 2: tickloop (20 ticks/s), tid, HUD.
+- [ ] Etapp 3: monster, kloning, fällor, knappar, teleportar.
+- [ ] Etapp 4: is, kraftfält, tjuv, bomber, växlingsväggar, blå block, grus, dolda väggar.
+- [ ] Etapp 5: nivåväljare, SD-struktur med `pack.txt`, sparning, poäng per spelare.
+- [ ] Ingen enhetsverifiering gjord; endast värdtest.
