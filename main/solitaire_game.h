@@ -62,6 +62,11 @@ public:
 
     // One card to a foundation (waste first, then columns). False when none can go.
     bool autoStep();
+    // True when no card is face down, so the rest can be played out automatically.
+    bool canAutoFinish() const;
+    // One step of the automatic finish: a card to a foundation, otherwise a stock draw/recycle.
+    // `idle` counts the draws since the last foundation move; false once nothing more can be done.
+    bool autoFinishStep(unsigned &idle);
     bool hint(Hint &out) const;
     bool undo();
     bool canUndo() const { return undoCount_ != 0; }

@@ -11,6 +11,14 @@ Pastime under Fritid. Engine: `main/solitaire_game.*` (host test `tests/test_sol
 - The game is saved in NVS (`solitaire`/`game`) every 30 s, on leaving and on a win; settings in `solitaire`/`prefs`.
 - The screen stays awake while a game is in progress.
 
+## Auto-finish
+
+När ingen kolumn har nedvända kort frågar spelet en gång per giv om resten ska
+lösas automatiskt (`Game::canAutoFinish`). Upload-knappen startar samma sak.
+Ett steg var 120 ms: kort till färdighögen, annars dra/återvinn ur högen
+(`Game::autoFinishStep`). Stannar om en hel runda i högen inte ger något
+(då visas ett meddelande). Räknas inte som hjälp; vinsten registreras som vanligt.
+
 ## Game settings
 
 Settings > Game settings > Solitaire holds foundation side, card style and draw count; they are saved at once in `solitaire`/`prefs` (4 bytes; the older 3-byte form still loads).

@@ -1473,7 +1473,7 @@ fil `build/MyEsp_OnTheRoad.bin`:
 ## Status v0.26.70
 
 - [x] Hitori (Pastimes): generator med unik lösning, spel-UI, sparat spel och värdtest; se docs/HITORI.md. CI-byggd, ej provad på enhet.
-- [x] Patiens (Klondike): motor med värdtest, spel-UI (dra/tryck, ångra, tips, auto-fyll, sparat spel, två kortstilar); se docs/SOLITAIRE.md. Byggverifierad, ej provad på enhet.
+- [x] Patiens (Klondike): motor med värdtest, spel-UI (dra/tryck, ångra, tips, auto-fyll, sparat spel, två kortstilar); se docs/SOLITAIRE.md. Byggverifierad, ej provad på enhet. Auto-lösning av resten när alla kort är uppvända (v0.26.87): enhetskontroll återstår.
 - [ ] Provkör Patiens på P4 och S3: kortlayout, dra, tryck-välj, dra 1/3, tips, auto-fyll, spara/återuppta.
 - [x] Färgsortering: motor med värdtest, spel-UI, sparat spel; se docs/COLORSORT.md. Byggverifierad, ej provad på enhet.
 - [x] Färgsortering v0.26.82: spelarval, poäng och gästläge (alla nivåer öppna) bekräftade av ägaren på enhet (vilken/vilka enheter ej angivet).

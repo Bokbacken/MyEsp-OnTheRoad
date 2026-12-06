@@ -539,6 +539,79 @@ void closeWinPrompt()
 }
 
 void startNew();
+void refresh();
+void moved();
+
+lv_obj_t *s_autoPrompt = nullptr;
+lv_timer_t *s_autoTimer = nullptr;
+bool s_autoOffered = false;
+unsigned s_autoIdle = 0;
+
+void closeAutoPrompt()
+{
+    if (!s_autoPrompt) return;
+    lv_obj_delete(s_autoPrompt);
+    s_autoPrompt = nullptr;
+}
+
+void stopAuto()
+{
+    if (s_autoTimer) { lv_timer_delete(s_autoTimer); s_autoTimer = nullptr; }
+}
+
+void autoStepCb(lv_timer_t *)
+{
+    if (!s_gameScreen || lv_screen_active() != s_gameScreen) { stopAuto(); return; }
+    const bool more = s_game.autoFinishStep(s_autoIdle);
+    if (more) moved();
+    refresh();
+    if (more) return;
+    stopAuto();
+    if (!s_game.won() && s_board) {
+        closeAutoPrompt();
+        s_autoPrompt = lv_obj_create(s_gameScreen);
+        lv_obj_set_size(s_autoPrompt, LV_PCT(100), LV_PCT(100));
+        lv_obj_set_style_bg_opa(s_autoPrompt, LV_OPA_80, 0);
+        lv_obj_add_flag(s_autoPrompt, LV_OBJ_FLAG_CLICKABLE);
+        auto *box = Theme::card(s_autoPrompt, UiMetrics::screenW() - 40, 120);
+        lv_obj_center(box);
+        auto *message = Theme::label(box, tr(Str::SOLITAIRE_AUTO_FAIL), &my_font_14);
+        lv_obj_set_width(message, LV_PCT(100));
+        lv_label_set_long_mode(message, LV_LABEL_LONG_MODE_WRAP);
+        auto *ok = Theme::button(box, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
+        lv_obj_align(ok, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_add_event_cb(ok, [](lv_event_t *) { closeAutoPrompt(); }, LV_EVENT_CLICKED, nullptr);
+    }
+}
+
+void startAuto()
+{
+    closeAutoPrompt();
+    if (s_autoTimer || !s_game.canAutoFinish()) return;
+    s_autoIdle = 0;
+    s_autoTimer = lv_timer_create(autoStepCb, 120, nullptr);
+}
+
+void offerAuto()
+{
+    if (s_autoOffered || s_autoPrompt || s_autoTimer || !s_gameScreen || lv_screen_active() != s_gameScreen || !s_game.canAutoFinish()) return;
+    s_autoOffered = true;
+    s_autoPrompt = lv_obj_create(s_gameScreen);
+    lv_obj_set_size(s_autoPrompt, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_opa(s_autoPrompt, LV_OPA_80, 0);
+    lv_obj_add_flag(s_autoPrompt, LV_OBJ_FLAG_CLICKABLE);
+    auto *box = Theme::card(s_autoPrompt, UiMetrics::screenW() - 40, 140);
+    lv_obj_center(box);
+    auto *message = Theme::label(box, tr(Str::SOLITAIRE_AUTO_ASK), &my_font_14);
+    lv_obj_set_width(message, LV_PCT(100));
+    lv_label_set_long_mode(message, LV_LABEL_LONG_MODE_WRAP);
+    auto *no = Theme::button(box, tr(Str::SOLITAIRE_AUTO_NO), 110, 40, Theme::MUTED);
+    lv_obj_align(no, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_add_event_cb(no, [](lv_event_t *) { closeAutoPrompt(); }, LV_EVENT_CLICKED, nullptr);
+    auto *yes = Theme::button(box, tr(Str::SOLITAIRE_AUTO_YES), 110, 40, Theme::ACCENT);
+    lv_obj_align(yes, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_add_event_cb(yes, [](lv_event_t *) { startAuto(); }, LV_EVENT_CLICKED, nullptr);
+}
 
 void showWinPrompt()
 {
@@ -585,6 +658,7 @@ void refresh()
         lv_label_set_text(s_info, line);
     }
     if (s_board) lv_obj_invalidate(s_board);
+    offerAuto();
 }
 
 void moved()
@@ -731,6 +805,7 @@ void tool(lv_event_t *event)
             s_sel = Pick();
         }
     } else {
+        if (s_game.canAutoFinish()) { startAuto(); return; }
         bool any = false;
         while (s_game.autoStep()) any = true;
         if (any) moved();
@@ -829,6 +904,8 @@ void play()
             if (lv_event_get_current_target_obj(event) == s_gameScreen) {
                 s_running = false;
                 save();
+                stopAuto();
+                s_autoPrompt = nullptr;
                 s_board = s_gameScreen = s_winPrompt = s_info = s_undoButton = nullptr;
             }
             lv_timer_pause(timer);
@@ -845,6 +922,8 @@ void startNew()
     s_game.start(esp_random(), s_draw);
     s_ready = s_dirty = true;
     s_wonSaved = false;
+    s_autoOffered = false;
+    stopAuto();
     s_elapsed = 0;
     s_helped = false;
     s_gamePlayer = s_players.id;
