@@ -256,7 +256,8 @@ void play()
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         auto *t = static_cast<lv_timer_t *>(lv_event_get_user_data(event));
         if (lv_event_get_code(event) == LV_EVENT_DELETE) lv_timer_delete(t);
-        else if (lv_event_get_target(event) == lv_event_get_current_target(event)) {
+        else if (lv_event_get_code(event) == LV_EVENT_SCREEN_UNLOAD_START &&
+                 lv_event_get_target(event) == lv_event_get_current_target(event)) {
             s_board = s_info = s_message = s_prompt = nullptr;
             s_held = false;
         }
