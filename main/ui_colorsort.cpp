@@ -36,7 +36,7 @@ constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 ColorSort::Game s_game;
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_dirty = false, s_wonSaved = false, s_loaded = false, s_hintOn = false;
-bool s_patterns = true;   // Marks on each colour so they never rely on hue alone
+unsigned s_patterns = 1;   // Marks so colours never rely on hue alone: 0 off, 1 symbols, 2 thin stripes
 unsigned s_pendingLevel = 0;
 int s_sel = -1, s_hintFrom = -1, s_hintTo = -1;
 uint32_t s_savedAt = 0, s_hintAt = 0;
@@ -146,7 +146,7 @@ void save()
 
 void savePrefs()
 {
-    const uint8_t prefs[2] = {1, uint8_t(s_patterns ? 1 : 0)};
+    const uint8_t prefs[2] = {1, uint8_t(s_patterns)};
     MyNvs::Handle h("colorsort", false);
     if (!h || !h.setBlob("prefs", prefs, sizeof(prefs)) || !h.commit()) ESP_LOGE("colorsort", "cannot save settings");
 }
@@ -156,7 +156,7 @@ void load()
     MyNvs::Handle h("colorsort", true);
     if (!h) return;
     uint8_t prefs[2];
-    if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_patterns = prefs[1] != 0;
+    if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_patterns = prefs[1] <= 2 ? prefs[1] : 1;
     Save data;
     if (h.blobSize("game") == sizeof(SaveV3)) {
         SaveV3 old;
@@ -202,10 +202,37 @@ void rect(lv_layer_t *layer, int x, int y, int w, int h, uint32_t color, int rad
     lv_draw_rect(layer, &d, &a);
 }
 
+// Colours 1-5 stay plain; 6-10 get 1 px black lines every 4 px. Neighbouring hues differ in direction.
+void stripes(lv_layer_t *layer, int x, int y, int w, int h, unsigned c)
+{
+    if (c < 6) return;
+    static const uint8_t dir[11] = {0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 1};   // 0 horizontal, 1 vertical, 2 diagonal
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.color = lv_color_hex(0x000000);
+    d.width = 1;
+    auto line = [&](int x1, int y1, int x2, int y2) {
+        d.p1.x = x1; d.p1.y = y1; d.p2.x = x2; d.p2.y = y2;
+        lv_draw_line(layer, &d);
+    };
+    switch (dir[c]) {
+    case 0: for (int j = 1; j < h; j += 4) line(x, y + j, x + w - 1, y + j); break;
+    case 1: for (int i = 1; i < w; i += 4) line(x + i, y, x + i, y + h - 1); break;
+    default:
+        for (int o = 1 - h; o < w; o += 4) {   // Lines x - y = o, clipped to the box
+            const int t0 = std::max(0, -o), t1 = std::min(h - 1, w - 1 - o);
+            if (t0 <= t1) line(x + o + t0, y + t0, x + o + t1, y + t1);
+        }
+        break;
+    }
+}
+
 // Draws the mark of colour c inside a w*h area. Every colour has its own mark; colour 1 stays plain.
 void pattern(lv_layer_t *layer, int x, int y, int w, int h, unsigned c)
 {
-    if (!s_patterns || c < 2 || c > ColorSort::MAX_COLORS) return;
+    if (!s_patterns || c < 1 || c > ColorSort::MAX_COLORS) return;
+    if (s_patterns == 2) { stripes(layer, x, y, w, h, c); return; }
+    if (c < 2) return;
     const uint32_t col = COLORS[c];
     const unsigned lum = (((col >> 16) & 0xFF) * 299 + ((col >> 8) & 0xFF) * 587 + (col & 0xFF) * 114) / 1000;
     const uint32_t ink = lum > 150 ? 0x10202C : 0xFFFFFF;
@@ -731,13 +758,13 @@ void ensureLoaded()
 const char *patternsLabel()
 {
     ensureLoaded();
-    return tr(s_patterns ? Str::COLORSORT_PATTERNS_ON : Str::COLORSORT_PATTERNS_OFF);
+    return tr(s_patterns == 2 ? Str::COLORSORT_PATTERNS_STRIPES : s_patterns ? Str::COLORSORT_PATTERNS_ON : Str::COLORSORT_PATTERNS_OFF);
 }
 
 void togglePatterns()
 {
     ensureLoaded();
-    s_patterns = !s_patterns;
+    s_patterns = (s_patterns + 1) % 3;
     savePrefs();
 }
 

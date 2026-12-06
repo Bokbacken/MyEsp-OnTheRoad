@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.89
+
+- Färgsortering: nytt färgmärkesläge "ränder" (av / symboler / ränder). Färg 6-10 ritas med 1 px svarta linjer var 4:e pixel (liggande, stående, diagonalt), färg 1-5 är släta. Symboler finns kvar som alternativ. Byggverifierat, ej provat på enhet.
+
 ## v0.26.88
 
 - Färgsortering: två nya nivåer med dimma (dolda lager; bara översta färgen
