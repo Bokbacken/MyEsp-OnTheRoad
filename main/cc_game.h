@@ -1,0 +1,62 @@
+// cc_game.h - Chip's Challenge game core on top of Cc::Level (see cc_dat.h). Pure C++, host tested.
+// Stage 1b: Chip's own movement and the static tiles. Time, monsters, ice, force floors, buttons
+// and the other special tiles follow in later stages; until then those tiles behave as plain floor
+// (water/fire/bomb/exit/doors/blocks/thin walls are implemented).
+#pragma once
+#include "cc_dat.h"
+
+namespace Cc {
+
+enum Dir : uint8_t { N = 0, WEST = 1, S = 2, E = 3 };   // Same order as the N,W,S,E tile groups
+
+enum class Status : uint8_t { PLAYING, WON, DEAD };
+enum class Death : uint8_t { NONE, DROWNED, BURNED, BOMB, MONSTER };
+
+struct Creature { uint8_t x, y, tile; };   // Monster tile code (0x40-0x63), direction in the low two bits
+
+class Game {
+public:
+    void load(const Level &lv);
+
+    // Chip tries to step one tile. Always turns to face `d`. Returns true if Chip moved.
+    bool move(Dir d);
+
+    Status status() const { return m_status; }
+    Death death() const { return m_death; }
+    int chipX() const { return m_cx; }
+    int chipY() const { return m_cy; }
+    Dir facing() const { return m_face; }
+    unsigned chipsLeft() const { return m_chipsLeft; }
+    unsigned key(unsigned color) const { return color < 4 ? m_keys[color] : 0; }   // Blue, red, green, yellow
+    bool boots(unsigned kind) const { return kind < 4 && m_boots[kind]; }          // Flippers, fire, ice, suction
+    bool showingHint() const { return m_hint; }
+    const char *hint() const { return m_level.hint; }
+    const Level &level() const { return m_level; }
+
+    // For drawing: the terrain/item at a cell, a pushed block (0x0A or 0), and the creatures.
+    uint8_t under(int x, int y) const { return m_under[y * W + x]; }
+    bool block(int x, int y) const { return m_block[y * W + x]; }
+    unsigned creatureCount() const { return m_nCreatures; }
+    const Creature &creature(unsigned i) const { return m_creatures[i]; }
+
+private:
+    bool creatureAt(int x, int y) const;
+    bool thinBlocks(uint8_t tile, Dir side) const;
+    bool blockCanEnter(uint8_t t) const;
+
+    Level m_level;
+    uint8_t m_under[CELLS] = {};
+    bool m_block[CELLS] = {};
+    Creature m_creatures[MAX_MONSTERS] = {};
+    unsigned m_nCreatures = 0;
+    int m_cx = 0, m_cy = 0;
+    Dir m_face = S;
+    unsigned m_chipsLeft = 0;
+    uint8_t m_keys[4] = {};
+    bool m_boots[4] = {};
+    bool m_hint = false;
+    Status m_status = Status::PLAYING;
+    Death m_death = Death::NONE;
+};
+
+}  // namespace Cc
