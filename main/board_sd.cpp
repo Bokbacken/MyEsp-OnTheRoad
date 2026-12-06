@@ -455,6 +455,7 @@ bool begin()
 }
 
 bool mounted() { return s_info.mounted; }
+bool recounting() { return s_recountRunning; }
 
 bool transferHealthy()
 {
