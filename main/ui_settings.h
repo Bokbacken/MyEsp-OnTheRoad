@@ -6,7 +6,10 @@
 
 namespace UiSettings {
 void show();                 // Must run in the LVGL task or with Display::lock() held
-// Game settings opened from inside a game: only that game
+// Game settings opened from inside a game: only that game's settings are listed and Save/Cancel/Back
+// return through `back` (the game's own start screen) instead of the settings menu.
+enum class Game : uint8_t { ALL, SUDOKU, SOLITAIRE, COLORSORT };
+void showForGame(Game game, void (*back)());
 bool toggleSound();          // Persists the status-bar mute toggle, keeping an open editor in sync
 bool togglePowerSaving();    // Persists the battery long-press toggle, keeping an open editor in sync
 void prepareForMenuNavigation(); // Stops settings timers and reverts unsaved live previews
