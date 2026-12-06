@@ -55,6 +55,9 @@ static lv_obj_t *s_userDisplay = nullptr, *s_soundCard = nullptr;
 
 static void showPage(Page page);
 
+static Game s_ctx = Game::ALL;
+static void (*s_returnTo)() = nullptr;   // Set when opened from a game
+
 static bool adminPinDone(const char *pin, bool ok, void *)
 {
     if (!ok) {
@@ -495,6 +498,13 @@ static void leave(bool save)
     }
     applyHardware();   // Reverts the live preview when cancelled
     if (save) applyTextSize();
+    if (s_ctx != Game::ALL && s_returnTo) {
+        auto back = s_returnTo;
+        s_ctx = Game::ALL;
+        s_returnTo = nullptr;
+        back();
+        return;
+    }
     show();
 }
 
@@ -550,8 +560,17 @@ static lv_obj_t *switchRow(lv_obj_t *parent, const char *title, bool on, lv_even
     return sw;
 }
 
+void showForGame(Game game, void (*back)())
+{
+    s_ctx = game;
+    s_returnTo = back;
+    showPage(Page::GAME);
+}
+
 void show()
 {
+    s_ctx = Game::ALL;
+    s_returnTo = nullptr;
     Theme::setStatusShareAvailable(false);
     lv_obj_t *scr = Theme::screen();
     lv_obj_t *header = Theme::header(scr, tr(Str::SET_TITLE), false);
@@ -608,7 +627,10 @@ static void showPage(Page page)
         if (lv_event_get_target(e) == lv_event_get_current_target(e))
             s_soundSwitch = s_ecoSwitch = nullptr;
     }, LV_EVENT_DELETE, nullptr);
-    const char *title = page == Page::GAME ? tr(Str::MENU_SETTINGS_GAME) :
+    const char *title = page == Page::GAME && s_ctx == Game::SUDOKU ? tr(Str::SUDOKU_TITLE) :
+                        page == Page::GAME && s_ctx == Game::SOLITAIRE ? tr(Str::SOLITAIRE_TITLE) :
+                        page == Page::GAME && s_ctx == Game::COLORSORT ? tr(Str::COLORSORT_TITLE) :
+                        page == Page::GAME ? tr(Str::MENU_SETTINGS_GAME) :
                         page == Page::USER ? tr(Str::MENU_SETTINGS_USER) : tr(Str::MENU_SETTINGS_ADMIN);
     lv_obj_t *header = Theme::header(scr, title, false);
     lv_obj_set_height(header, LV_MAX(Theme::headerHeight(), UiMetrics::buttonH() + 12));
@@ -968,13 +990,7 @@ static void showPage(Page page)
         lv_obj_add_flag(s_userDisplay, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(s_soundCard, LV_OBJ_FLAG_HIDDEN);
     }
-    if (page != Page::GAME) {
-        lv_obj_add_flag(s_gameCard, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_joyCard, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_sudokuCard, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_solitaireCard, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(s_colorSortCard, LV_OBJ_FLAG_HIDDEN);
-    }
+    // Opened from a game: show that game
 
     const int32_t inset = UiMetrics::marginSmall();
     const int32_t halfW = (sw - 3 * inset) / 2;

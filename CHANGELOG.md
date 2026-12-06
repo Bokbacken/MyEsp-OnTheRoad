@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.90
+
+- Spelinställningar öppnade från ett spel (knappen Spelinställningar på startsidan för Sudoku, Patiens och Färgsortering) visar bara det spelets inställningar, och Spara/Avbryt/Tillbaka går tillbaka till spelets startsida i stället för huvudmenyn. Från huvudmenyn visas alla spels inställningar som förut. Byggverifierat, ej provat på enhet.
+- Planerat härnäst: spelarinställningar med gäst som standard (egen PR).
+
 ## v0.26.89
 
 - Färgsortering: nytt färgmärkesläge "ränder" (av / symboler / ränder). Färg 6-10 ritas med 1 px svarta linjer var 4:e pixel (liggande, stående, diagonalt), färg 1-5 är släta. Symboler finns kvar som alternativ. Byggverifierat, ej provat på enhet.

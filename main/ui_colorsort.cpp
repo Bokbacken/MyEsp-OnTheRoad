@@ -18,6 +18,7 @@
 #include "my_sys.h"
 #include "my_theme.h"
 #include "ui_metrics.h"
+#include "ui_settings.h"
 #include "ui_yatzy.h"
 
 namespace UiColorSort {
@@ -812,6 +813,8 @@ void show()
     auto *rules = Theme::label(list, tr(Str::COLORSORT_RULES), &my_font_14);
     lv_obj_set_width(rules, LV_PCT(100));
     lv_label_set_long_mode(rules, LV_LABEL_LONG_MODE_WRAP);
+    auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::COLORSORT, show); }, LV_EVENT_CLICKED, nullptr);
     auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
     lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);

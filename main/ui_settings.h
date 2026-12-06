@@ -6,6 +6,7 @@
 
 namespace UiSettings {
 void show();                 // Must run in the LVGL task or with Display::lock() held
+// Game settings opened from inside a game: only that game
 bool toggleSound();          // Persists the status-bar mute toggle, keeping an open editor in sync
 bool togglePowerSaving();    // Persists the battery long-press toggle, keeping an open editor in sync
 void prepareForMenuNavigation(); // Stops settings timers and reverts unsaved live previews
