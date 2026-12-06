@@ -17,6 +17,7 @@
 #include "my_storage.h"
 #include "my_sys.h"
 #include "my_theme.h"
+#include "player_prefs.h"
 #include "ui_metrics.h"
 #include "ui_settings.h"
 #include "ui_yatzy.h"
@@ -37,6 +38,9 @@ constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 ColorSort::Game s_game;
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_dirty = false, s_wonSaved = false, s_loaded = false, s_hintOn = false;
+unsigned s_defPatterns = 1;   // Guest default; s_patterns below is the current player's effective value
+uint8_t s_own[1] = {PlayerPrefs::INHERIT};
+uint16_t s_ownFor = 0xFFFF;
 unsigned s_patterns = 1;   // Marks so colours never rely on hue alone: 0 off, 1 symbols, 2 thin stripes
 unsigned s_pendingLevel = 0;
 int s_sel = -1, s_hintFrom = -1, s_hintTo = -1;
@@ -147,7 +151,7 @@ void save()
 
 void savePrefs()
 {
-    const uint8_t prefs[2] = {1, uint8_t(s_patterns)};
+    const uint8_t prefs[2] = {1, uint8_t(s_defPatterns)};
     MyNvs::Handle h("colorsort", false);
     if (!h || !h.setBlob("prefs", prefs, sizeof(prefs)) || !h.commit()) ESP_LOGE("colorsort", "cannot save settings");
 }
@@ -157,7 +161,7 @@ void load()
     MyNvs::Handle h("colorsort", true);
     if (!h) return;
     uint8_t prefs[2];
-    if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_patterns = prefs[1] <= 2 ? prefs[1] : 1;
+    if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_defPatterns = prefs[1] <= 2 ? prefs[1] : 1;
     Save data;
     if (h.blobSize("game") == sizeof(SaveV3)) {
         SaveV3 old;
@@ -756,22 +760,48 @@ void ensureLoaded()
 }
 }  // namespace
 
+static void syncPrefs()
+{
+    const uint16_t id = s_playerChosen ? s_playerId : 0;
+    if (id != s_ownFor) {
+        s_ownFor = id;
+        PlayerPrefs::load(char(99), id, s_own);
+    }
+    const unsigned v = s_own[0] != PlayerPrefs::INHERIT ? s_own[0] : s_defPatterns;
+    s_patterns = v <= 2 ? v : 1;
+}
+
+void appliesTo(char *out, size_t cap)
+{
+    PlayerPrefs::appliesTo(out, cap, s_playerChosen ? s_playerId : 0, s_playerName);
+}
+
 const char *patternsLabel()
 {
     ensureLoaded();
+    syncPrefs();
     return tr(s_patterns == 2 ? Str::COLORSORT_PATTERNS_STRIPES : s_patterns ? Str::COLORSORT_PATTERNS_ON : Str::COLORSORT_PATTERNS_OFF);
 }
 
 void togglePatterns()
 {
     ensureLoaded();
-    s_patterns = (s_patterns + 1) % 3;
-    savePrefs();
+    syncPrefs();
+    const uint8_t next = uint8_t((s_patterns + 1) % 3);
+    if (s_playerChosen && s_playerId) {
+        s_own[0] = next;
+        PlayerPrefs::save(char(99), s_playerId, s_own);
+    } else {
+        s_defPatterns = next;
+        savePrefs();
+    }
+    syncPrefs();
 }
 
 void show()
 {
     ensureLoaded();
+    syncPrefs();
     if (!s_playerChosen) { showPlayers(); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();

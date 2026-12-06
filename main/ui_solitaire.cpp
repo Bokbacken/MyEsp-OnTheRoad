@@ -14,6 +14,7 @@
 #include "my_storage.h"
 #include "my_sys.h"
 #include "my_theme.h"
+#include "player_prefs.h"
 #include "solitaire_game.h"
 #include "ui_metrics.h"
 #include "ui_settings.h"
@@ -42,6 +43,11 @@ unsigned foundSlot(unsigned suit)
 uint8_t s_style = 0;   // 0 classic (pips, court figures), 1 simple (big rank and suit)
 uint8_t s_draw = 1;    // Cards turned per draw in the next deal
 bool s_foundLeft = false;   // Mirror the top row: foundations left, stock and waste right (right-handed play)
+// s_style, s_draw and s_foundLeft hold the values for the current player: their own override
+// or, when inheriting, the guest default kept in s_def (style, draw, foundations left).
+uint8_t s_def[3] = {0, 1, 0};
+uint8_t s_own[3] = {PlayerPrefs::INHERIT, PlayerPrefs::INHERIT, PlayerPrefs::INHERIT};
+uint16_t s_ownFor = 0xFFFF;
 uint32_t s_savedAt = 0, s_hintAt = 0;
 GamePlayers::Session s_players{"/solitaire_stats.bin", "solitaire"};
 uint16_t s_gamePlayer = 0;   // Player credited for the running game; 0 = guest or a game restored after a reboot
@@ -99,9 +105,9 @@ void save()
 void savePrefs()
 {
     Prefs p;
-    p.style = s_style;
-    p.draw = s_draw;
-    p.foundLeft = s_foundLeft ? 1 : 0;
+    p.style = s_def[0];
+    p.draw = s_def[1];
+    p.foundLeft = s_def[2];
     MyNvs::Handle h("solitaire", false);
     if (!h || !h.setBlob("prefs", &p, sizeof(p)) || !h.commit()) ESP_LOGE("solitaire", "cannot save settings");
 }
@@ -113,9 +119,9 @@ void load()
     Prefs p;
     const size_t prefsSize = h.blobSize("prefs");
     if ((prefsSize == sizeof(Prefs) || prefsSize == PREFS_V1_SIZE) && h.getBlob("prefs", &p, prefsSize) && p.version == 1) {
-        s_style = p.style == 1 ? 1 : 0;
-        s_draw = p.draw == 3 ? 3 : 1;
-        s_foundLeft = prefsSize == sizeof(Prefs) && p.foundLeft == 1;
+        s_def[0] = p.style == 1 ? 1 : 0;
+        s_def[1] = p.draw == 3 ? 3 : 1;
+        s_def[2] = prefsSize == sizeof(Prefs) && p.foundLeft == 1;
     }
     Save data;
     if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 1) return;
@@ -953,6 +959,21 @@ void newDeal(lv_event_t *)
     lv_obj_add_event_cb(ok, [](lv_event_t *) { startNew(); }, LV_EVENT_CLICKED, nullptr);
 }
 
+uint16_t currentPlayer() { return s_players.chosen ? s_players.id : 0; }
+
+void syncPrefs()
+{
+    const uint16_t id = currentPlayer();
+    if (id != s_ownFor) {
+        s_ownFor = id;
+        PlayerPrefs::load(char(115), id, s_own);
+    }
+    auto eff = [](unsigned f) { return s_own[f] != PlayerPrefs::INHERIT ? s_own[f] : s_def[f]; };
+    s_style = eff(0) == 1 ? 1 : 0;
+    s_draw = eff(1) == 3 ? 3 : 1;
+    s_foundLeft = eff(2) == 1;
+}
+
 const char *drawLabel() { return tr(s_draw == 3 ? Str::SOLITAIRE_DRAW_3 : Str::SOLITAIRE_DRAW_1); }
 const char *styleLabel() { return tr(s_style == 1 ? Str::SOLITAIRE_STYLE_SIMPLE : Str::SOLITAIRE_STYLE_CLASSIC); }
 }  // namespace
@@ -968,9 +989,15 @@ void ensureLoaded()
 }
 }  // namespace
 
+void appliesTo(char *out, size_t cap)
+{
+    PlayerPrefs::appliesTo(out, cap, s_players.chosen ? s_players.id : 0, s_players.name);
+}
+
 const char *prefLabel(Pref pref)
 {
     ensureLoaded();
+    syncPrefs();
     if (pref == Pref::DRAW) return drawLabel();
     if (pref == Pref::STYLE) return styleLabel();
     return tr(s_foundLeft ? Str::SOLITAIRE_SIDE_LEFT : Str::SOLITAIRE_SIDE_RIGHT);
@@ -979,15 +1006,24 @@ const char *prefLabel(Pref pref)
 void togglePref(Pref pref)
 {
     ensureLoaded();
-    if (pref == Pref::DRAW) s_draw = s_draw == 3 ? 1 : 3;
-    else if (pref == Pref::STYLE) s_style = s_style == 1 ? 0 : 1;
-    else s_foundLeft = !s_foundLeft;
-    savePrefs();
+    syncPrefs();
+    const unsigned f = pref == Pref::STYLE ? 0 : pref == Pref::DRAW ? 1 : 2;
+    const uint8_t now = f == 0 ? s_style : f == 1 ? s_draw : (s_foundLeft ? 1 : 0);
+    const uint8_t next = f == 1 ? (now == 3 ? 1 : 3) : (now == 1 ? 0 : 1);
+    if (currentPlayer()) {
+        s_own[f] = next;
+        PlayerPrefs::save(char(115), currentPlayer(), s_own);
+    } else {
+        s_def[f] = next;
+        savePrefs();
+    }
+    syncPrefs();
 }
 
 void show()
 {
     ensureLoaded();
+    syncPrefs();
     if (!s_players.chosen) { GamePlayers::pick(s_players, show); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();

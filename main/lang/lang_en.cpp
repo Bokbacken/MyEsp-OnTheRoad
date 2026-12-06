@@ -430,6 +430,8 @@ extern const Entry LANG_EN[] = {
     {Str::MENU_SETTINGS_USER, "User settings"},
     {Str::MENU_SETTINGS_ADMIN, "Administration"},
     {Str::MENU_SETTINGS_GAME_DESC, "Settings for the current game"},
+    {Str::SETTINGS_APPLIES_GUEST, "Applies to: Guest (default for everyone)"},
+    {Str::SETTINGS_APPLIES_PLAYER, "Applies to: %s"},
     {Str::MENU_SETTINGS_PLAYERS_DESC, "Profiles, results and statistics"},
     {Str::MENU_SETTINGS_USER_DESC, "Sound, display and screen timeout"},
     {Str::MENU_SETTINGS_ADMIN_DESC, "Language, network, clock and diagnostics"},

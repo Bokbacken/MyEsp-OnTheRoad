@@ -430,6 +430,8 @@ extern const Entry LANG_SV[] = {
     {Str::MENU_SETTINGS_USER, "Användarinställningar"},
     {Str::MENU_SETTINGS_ADMIN, "Administration"},
     {Str::MENU_SETTINGS_GAME_DESC, "Inställningar för aktuellt spel"},
+    {Str::SETTINGS_APPLIES_GUEST, "Gäller: Gäst (standard för alla)"},
+    {Str::SETTINGS_APPLIES_PLAYER, "Gäller: %s"},
     {Str::MENU_SETTINGS_PLAYERS_DESC, "Profiler, resultat och statistik"},
     {Str::MENU_SETTINGS_USER_DESC, "Ljud, skärm och skärmsläckning"},
     {Str::MENU_SETTINGS_ADMIN_DESC, "Språk, nätverk, klocka och diagnostik"},
