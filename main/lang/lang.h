@@ -139,7 +139,7 @@
     X(CHIPS_TITLE) \
     X(CHIPS_SUBTITLE) \
     X(CHIPS_NO_FILE) \
-    X(CHIPS_START) \
+    X(CHIPS_PICK) \
     X(CHIPS_RESUME) \
     X(CHIPS_STATUS) \
     X(CHIPS_NEXT) \

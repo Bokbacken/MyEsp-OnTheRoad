@@ -222,8 +222,9 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [x] Etapp 1b: spelkärna `main/cc_game.*` (Chip, väggar, tunna väggar, dörrar/nycklar, stövlar, chips, uttag, block, vatten/eld/bomb, dolda väggar, hint, exit) + värdtest. Block i vatten/eld är overifierat mot originalet.
 - [x] Etapp 1c: LVGL-vy (`main/ui_chips.*`) med 9x9-vy, tryckstyrning, egna enkla ritade rutor (inga sprites än), nivåfil `/sdcard/otr/games/chips/level.dat`, post i tidsfördriv-menyn (v0.26.92). Ej enhetsprovad.
 - [x] Etapp 1d: joystick som i äventyret + tryck-för-att-gå med kortaste säkra väg (`Cc::Game::nextStep`, värdtestad) (v0.26.94). Ej enhetsprovad.
-- [x] Etapp 2: tickloop (20 ticks/s), tidsgr�ns och nedr�kning p� banan (v0.26.95). Ej enhetsprovad.
+- [x] Etapp 2: tickloop (20 ticks/s), tidsgräns och nedräkning på banan (v0.26.95). Ej enhetsprovad.
+- [x] Etapp 2b: egna detaljerade sprites (`main/ui_chips_art.*`, 32-rutnät; Chip i fyra riktningar, monster, nycklar, stövlar, is, kraftfält m.m.) som kan ersättas med PNG-filer, och flera nivåset (`main/cc_sets.*`, värdtestad): mapp per set med valfri `pack.txt`, lösa `.dat` listas också (v0.26.96). Ej enhetsprovad.
 - [ ] Etapp 3: monster, kloning, fällor, knappar, teleportar.
 - [ ] Etapp 4: is, kraftfält, tjuv, bomber, växlingsväggar, blå block, grus, dolda väggar.
-- [ ] Etapp 5: nivåväljare, SD-struktur med `pack.txt`, sparning, poäng per spelare.
+- [ ] Etapp 5: sparning per nivåset, nivåhopp med lösenord, poäng per spelare.
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.

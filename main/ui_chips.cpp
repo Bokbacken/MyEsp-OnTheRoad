@@ -6,22 +6,28 @@
 #include <string.h>
 #include "adv_game_geometry.h"
 #include "app_config.h"
+#include "board_sd.h"
 #include "cc_game.h"
+#include "cc_sets.h"
 #include "esp_heap_caps.h"
 #include "lang.h"
 #include "my_theme.h"
 #include "otr_joystick.h"
+#include "ui_chips_art.h"
 #include "ui_metrics.h"
 #include "ui_yatzy.h"
 
 namespace UiChips {
 namespace {
 
-constexpr const char *LEVEL_FILE = "/sdcard/otr/games/chips/level.dat";
+constexpr const char *ROOT = "/sdcard/otr/games/chips";
 constexpr int VIEW = 9;                  // Tiles visible in each direction
 constexpr size_t MAX_FILE = 1024 * 1024;
 
 uint8_t *s_file = nullptr;
+Cc::SetInfo s_sets[Cc::MAX_SETS];
+unsigned s_setCount = 0;
+int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
 Cc::Game s_game;
 unsigned s_index = 0;
@@ -40,22 +46,30 @@ int s_vx = 0, s_vy = 0;                  // Map tile in the viewport's top-left 
 // Joystick direction (Up, Right, Down, Left) -> Chip direction (N, W, S, E).
 const Cc::Dir JOY_TO_CC[4] = {Cc::N, Cc::E, Cc::S, Cc::WEST};
 
-bool loadFile()
+// Loads the level file of set `index` (replacing any earlier set) and its artwork folder.
+bool loadSet(unsigned index)
 {
-    if (s_file) return s_dat.count() > 0;
-    FILE *f = fopen(LEVEL_FILE, "rb");
+    if (index >= s_setCount) return false;
+    heap_caps_free(s_file);
+    s_file = nullptr;
+    s_activeSet = -1;
+    s_dat = Cc::Dat();
+    s_game = Cc::Game();
+    BoardSd::Guard guard;
+    FILE *f = fopen(s_sets[index].dat, "rb");
     if (!f) return false;
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     if (n < 6 || size_t(n) > MAX_FILE) { fclose(f); return false; }
     auto *buf = static_cast<uint8_t *>(heap_caps_malloc(size_t(n), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!buf) buf = static_cast<uint8_t *>(malloc(size_t(n)));
     if (!buf) { fclose(f); return false; }
     const bool ok = fread(buf, 1, size_t(n), f) == size_t(n);
     fclose(f);
-    if (!ok || !s_dat.open(buf, size_t(n))) { free(buf); return false; }
+    if (!ok || !s_dat.open(buf, size_t(n))) { heap_caps_free(buf); return false; }
     s_file = buf;
+    s_activeSet = int(index);
+    ChipsArt::useTileset(s_sets[index].tiles);
     return true;
 }
 
@@ -97,53 +111,6 @@ void text(lv_layer_t *layer, int x, int y, int w, int h, const char *s, uint32_t
     lv_draw_label(layer, &t, &a);
 }
 
-const uint32_t KEY_COLOR[4] = {0x2F6FE4, 0xE03A3A, 0x2EB85C, 0xE6C229};   // Blue, red, green, yellow
-
-// Own simple drawing for each tile kind; the original artwork is not used.
-void drawTile(lv_layer_t *layer, int x, int y, int s, uint8_t t)
-{
-    const int m = s / 6;
-    rect(layer, x, y, s, s, 0x1E2A36);   // Floor
-    if (t >= 0x16 && t <= 0x19) {
-        rect(layer, x + 1, y + 1, s - 2, s - 2, KEY_COLOR[t - 0x16], 3, 2, 0xFFFFFF);
-        return;
-    }
-    if (t >= 0x64 && t <= 0x67) {
-        rect(layer, x + m * 2, y + m, s - m * 4, s - m * 2, KEY_COLOR[t - 0x64], s / 4);
-        return;
-    }
-    switch (t) {
-    case 0x00: break;
-    case 0x01: case 0x05: case 0x36: case 0x37: case 0x38: case 0x1F: case 0x2C:
-        rect(layer, x, y, s, s, 0x7A8794, 2, 1, 0x4A5560);
-        if (t == 0x1F || t == 0x1E) rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x2F6FE4, 2);
-        break;
-    case 0x1E: rect(layer, x, y, s, s, 0x7A8794, 2, 1, 0x4A5560); rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x2F6FE4, 2); break;
-    case 0x02: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0xE6C229, s / 3, 2, 0x9A7F10); break;
-    case 0x03: rect(layer, x, y, s, s, 0x1A5FB4); rect(layer, x + m, y + s / 2 - 1, s - 2 * m, 2, 0x8FBFEF); break;
-    case 0x04: rect(layer, x, y, s, s, 0xD8531A); rect(layer, x + m * 2, y + m, s - m * 4, s - m * 2, 0xFFC247, s / 4); break;
-    case 0x06: rect(layer, x, y, s, m, 0xC9D1D9); break;
-    case 0x07: rect(layer, x, y, m, s, 0xC9D1D9); break;
-    case 0x08: rect(layer, x, y + s - m, s, m, 0xC9D1D9); break;
-    case 0x09: rect(layer, x + s - m, y, m, s, 0xC9D1D9); break;
-    case 0x30: rect(layer, x, y + s - m, s, m, 0xC9D1D9); rect(layer, x + s - m, y, m, s, 0xC9D1D9); break;
-    case 0x0B: rect(layer, x + 1, y + 1, s - 2, s - 2, 0x7A5A36, 4); break;
-    case 0x0C: case 0x1A: case 0x1B: case 0x1C: case 0x1D: rect(layer, x, y, s, s, 0x9CD7F0); break;
-    case 0x0D: case 0x12: case 0x13: case 0x14: case 0x32: rect(layer, x, y, s, s, 0x2D6A4F); text(layer, x, y, s, s, "+", 0xFFFFFF); break;
-    case 0x15: case 0x3A: case 0x3B: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x2EE06A, s / 2, 2, 0xFFFFFF); break;
-    case 0x22: rect(layer, x, y, s, s, 0x4A5560, 2, 2, 0xE6C229); text(layer, x, y, s, s, "#", 0xE6C229); break;
-    case 0x2A: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x111111, s / 2, 2, 0xE03A3A); break;
-    case 0x2F: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x2F6FE4, s / 3); text(layer, x, y, s, s, "?", 0xFFFFFF); break;
-    case 0x68: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x1A5FB4, s / 3, 2, 0xFFFFFF); break;
-    case 0x69: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0xD8531A, s / 3, 2, 0xFFFFFF); break;
-    case 0x6A: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x9CD7F0, s / 3, 2, 0xFFFFFF); break;
-    case 0x6B: rect(layer, x + m, y + m, s - 2 * m, s - 2 * m, 0x7A8794, s / 3, 2, 0xFFFFFF); break;
-    default:   // Tiles that are not implemented yet show as plain floor with a faint mark
-        rect(layer, x + s / 2 - 1, y + s / 2 - 1, 3, 3, 0x40505F);
-        break;
-    }
-}
-
 void drawBoard(lv_event_t *event)
 {
     lv_obj_t *board = lv_event_get_current_target_obj(event);
@@ -161,18 +128,18 @@ void drawBoard(lv_event_t *event)
         for (int i = 0; i < VIEW; ++i) {
             const int mx = vx + i, my = vy + j;
             const int x = px + i * s_ts, y = py + j * s_ts;
-            drawTile(layer, x, y, s_ts, s_game.under(mx, my));
-            if (s_game.block(mx, my)) rect(layer, x + 2, y + 2, s_ts - 4, s_ts - 4, 0x9A7B4F, 3, 2, 0x5B4526);
+            ChipsArt::drawTile(layer, x, y, s_ts, s_game.under(mx, my));
+            if (s_game.block(mx, my)) ChipsArt::drawBlock(layer, x, y, s_ts);
         }
     }
     for (unsigned c = 0; c < s_game.creatureCount(); ++c) {
         const auto &m = s_game.creature(c);
         const int i = m.x - vx, j = m.y - vy;
         if (i < 0 || j < 0 || i >= VIEW || j >= VIEW) continue;
-        rect(layer, px + i * s_ts + 3, py + j * s_ts + 3, s_ts - 6, s_ts - 6, 0xC03A8F, s_ts / 4, 2, 0xFFFFFF);
+        ChipsArt::drawCreature(layer, px + i * s_ts, py + j * s_ts, s_ts, m.tile);
     }
     const int ci = s_game.chipX() - vx, cj = s_game.chipY() - vy;
-    rect(layer, px + ci * s_ts + 3, py + cj * s_ts + 3, s_ts - 6, s_ts - 6, 0x4FC3F7, s_ts / 3, 2, 0xFFFFFF);
+    ChipsArt::drawChip(layer, px + ci * s_ts, py + cj * s_ts, s_ts, s_game.facing(), s_game.death());
     s_px = px - area.x1;
     s_py = py - area.y1;
     s_vx = vx;
@@ -463,18 +430,32 @@ void show()
     lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-    if (!loadFile()) {
+    {
+        BoardSd::Guard guard;
+        s_setCount = Cc::scanSets(ROOT, s_sets, Cc::MAX_SETS);
+    }
+    if (s_activeSet >= int(s_setCount)) s_activeSet = -1;
+    if (!s_setCount) {
         auto *msg = Theme::label(list, tr(Str::CHIPS_NO_FILE), &my_font_14);
         lv_obj_set_width(msg, LV_PCT(100));
         lv_label_set_long_mode(msg, LV_LABEL_LONG_MODE_WRAP);
     } else {
-        auto *start = Theme::button(list, tr(Str::CHIPS_START), LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
-        lv_obj_add_event_cb(start, [](lv_event_t *) {
-            if (loadLevel(0)) play();
-        }, LV_EVENT_CLICKED, nullptr);
-        auto *resume = Theme::button(list, tr(Str::CHIPS_RESUME), LV_PCT(100), UiMetrics::buttonH(), Theme::ACCENT);
-        lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
-        if (s_game.level().number == 0) lv_obj_add_flag(resume, LV_OBJ_FLAG_HIDDEN);
+        if (s_activeSet >= 0 && s_game.level().number != 0) {
+            char label[96];
+            snprintf(label, sizeof(label), "%s: %s", tr(Str::CHIPS_RESUME), s_sets[s_activeSet].name);
+            auto *resume = Theme::button(list, label, LV_PCT(100), UiMetrics::buttonH(), Theme::ACCENT);
+            lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
+        }
+        auto *pick = Theme::label(list, tr(Str::CHIPS_PICK), &my_font_14, Theme::MUTED);
+        lv_obj_set_width(pick, LV_PCT(100));
+        for (unsigned i = 0; i < s_setCount; ++i) {
+            auto *b = Theme::button(list, s_sets[i].name, LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
+            lv_obj_add_event_cb(b, [](lv_event_t *e) {
+                const unsigned index = unsigned(uintptr_t(lv_event_get_user_data(e)));
+                if (loadSet(index) && loadLevel(0)) play();
+                else show();
+            }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
+        }
     }
     auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
     lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
