@@ -560,13 +560,6 @@ static lv_obj_t *switchRow(lv_obj_t *parent, const char *title, bool on, lv_even
     return sw;
 }
 
-void showForGame(Game game, void (*back)())
-{
-    s_ctx = game;
-    s_returnTo = back;
-    showPage(Page::GAME);
-}
-
 void show()
 {
     s_ctx = Game::ALL;
@@ -1012,6 +1005,13 @@ static void showPage(Page page)
     refreshInfo(nullptr);
     s_timer = lv_timer_create(refreshInfo, 1000, nullptr);
     Theme::loadScreen(scr);
+}
+
+void showForGame(Game game, void (*back)())
+{
+    s_ctx = game;
+    s_returnTo = back;
+    showPage(Page::GAME);
 }
 
 }  // namespace UiSettings
