@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.87
+
+- Patiens: när alla kort är uppvända erbjuds automatisk lösning av resten
+  (dialog en gång per giv; upload-knappen startar den också). Spelet flyttar
+  kort till färdighögarna och drar ur högen tills det är klart eller kör fast.
+  Räknas inte som hjälp i statistiken. Värdtest för motorn; ej provat på enhet.
+
 ## v0.26.86
 
 ### Changed

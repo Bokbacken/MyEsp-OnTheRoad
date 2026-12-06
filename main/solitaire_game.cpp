@@ -204,6 +204,23 @@ bool Game::autoStep()
     return false;
 }
 
+bool Game::canAutoFinish() const
+{
+    if (!started_ || won()) return false;
+    for (unsigned c = 0; c < COLUMNS; ++c) if (s_.columnDown[c]) return false;
+    return true;
+}
+
+bool Game::autoFinishStep(unsigned &idle)
+{
+    if (!canAutoFinish()) return false;
+    if (autoStep()) { idle = 0; return true; }
+    const unsigned cards = s_.stockCount + s_.wasteCount;
+    if (cards == 0 || idle > cards) return false;
+    ++idle;
+    return draw();
+}
+
 bool Game::hint(Hint &out) const
 {
     out = Hint{};

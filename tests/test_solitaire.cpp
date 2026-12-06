@@ -120,6 +120,32 @@ int main()
         }
     }
 
+    // Automatic finish: every card face up, foundations hold A-10 of each suit.
+    for (int stuck = 0; stuck < 2; ++stuck) {
+        State s = emptyState();
+        for (unsigned i = 0; i < 4; ++i) s.foundation[i] = 10;
+        auto put = [&](unsigned c, unsigned suit, unsigned rank) { s.column[c][s.columnCount[c]++] = static_cast<uint8_t>(card(suit, rank)); };
+        // K, Q, J of each suit per column; the club jack is in the stock, or (stuck) the heart jack is under its king.
+        put(0, 0, 12); put(0, 1, 11); put(0, 0, 10);
+        put(2, 2, 12); put(2, 0, 11); put(2, 2, 10);
+        put(3, 3, 12); put(3, 2, 11);
+        if (!stuck) { put(1, 1, 12); put(1, 3, 11); put(1, 1, 10); s.stock[s.stockCount++] = static_cast<uint8_t>(card(3, 10)); }
+        else { put(1, 1, 10); put(1, 1, 12); put(1, 3, 11); s.stock[s.stockCount++] = static_cast<uint8_t>(card(3, 10)); }
+        Game g;
+        CHECK(g.restore(5, s));
+        CHECK(g.canAutoFinish());
+        unsigned idle = 0, guard = 0;
+        while (g.autoFinishStep(idle) && guard++ < 200) {}
+        CHECK(guard < 200);
+        CHECK(g.won() == (stuck == 0));
+    }
+    {
+        Game g;
+        g.start(2, 1);
+        unsigned idle = 0;
+        CHECK(!g.canAutoFinish() && !g.autoFinishStep(idle));   // face-down cards remain
+    }
+
     // Foundation and flipping: build a tiny endgame through the public API.
     {
         Game g;
