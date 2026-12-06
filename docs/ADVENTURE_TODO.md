@@ -224,7 +224,7 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [x] Etapp 1d: joystick som i äventyret + tryck-för-att-gå med kortaste säkra väg (`Cc::Game::nextStep`, värdtestad) (v0.26.94). Ej enhetsprovad.
 - [x] Etapp 2: tickloop (20 ticks/s), tidsgräns och nedräkning på banan (v0.26.95). Ej enhetsprovad.
 - [x] Etapp 2b: egna detaljerade sprites (`main/ui_chips_art.*`, 32-rutnät; Chip i fyra riktningar, monster, nycklar, stövlar, is, kraftfält m.m.) som kan ersättas med PNG-filer, och flera nivåset (`main/cc_sets.*`, värdtestad): mapp per set med valfri `pack.txt`, lösa `.dat` listas också (v0.26.96). Ej enhetsprovad.
-- [ ] Etapp 3: monster, kloning, fällor, knappar, teleportar.
-- [ ] Etapp 4: is, kraftfält, tjuv, bomber, växlingsväggar, blå block, grus, dolda väggar.
+- [x] Etapp 3: monster (alla nio sorter), kloningsmaskiner, fällor, knappar (grön/röd/brun/blå) och teleportar i `main/cc_game.*` (värdtestat, v0.26.97). Ej enhetsprovad; teleportens exakta utgångsregler och monsterhastighet (0,2 s) är förenklade jämfört med originalet.
+- [ ] Etapp 4: is, kraftfält, tjuv, bomber, växlingsväggar, blå block, grus, dolda väggar (växlingsväggar och dolda väggar finns redan; resten återstår).
 - [ ] Etapp 5: sparning per nivåset, nivåhopp med lösenord, poäng per spelare.
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.

@@ -137,5 +137,58 @@ int main() {
     CHECK(g.status() == Status::PLAYING);
     g.tick();
     CHECK(g.status() == Status::DEAD && g.death() == Death::TIME && g.secondsLeft() == 0);
+    // Monsters: gliders bounce along a corridor; tanks turn at the blue button; teeth hunt Chip.
+    auto ticks = [](Game &gm, unsigned n) { for (unsigned i = 0; i < n; ++i) gm.tick(); };
+    auto corridor = [](Level &lv, int x0, int x1) { lv = base(); for (int x = x0; x <= x1; ++x) put(lv, x, 5, 0x00); };
+    corridor(l, 1, 6);
+    put(l, 2, 5, 0x53);   // Glider heading east
+    g.load(l);
+    ticks(g, 3); CHECK(g.creature(0).x == 2);
+    ticks(g, 1); CHECK(g.creature(0).x == 3);
+    ticks(g, 8); CHECK(g.creature(0).x == 5);
+    ticks(g, 4); CHECK(g.creature(0).x == 6);
+    ticks(g, 4); CHECK(g.creature(0).x == 5 && (g.creature(0).tile & 3) == WEST);   // Dead end: turns back
+    corridor(l, 1, 6);
+    put(l, 2, 5, 0x4F); put(l, 4, 5, 0x28);   // Tank heading east, blue button ahead
+    g.load(l);
+    ticks(g, 8); CHECK(g.creature(0).x == 4 && (g.creature(0).tile & 3) == WEST);
+    ticks(g, 4); CHECK(g.creature(0).x == 3);
+    corridor(l, 1, 6);
+    put(l, 6, 5, 0x6E); put(l, 1, 5, 0x54);   // Teeth chase Chip: one step per 8 ticks
+    g.load(l);
+    ticks(g, 4); CHECK(g.creature(0).x == 1);
+    ticks(g, 4); CHECK(g.creature(0).x == 2);
+    ticks(g, 8 * 3); CHECK(g.status() == Status::PLAYING && g.creature(0).x == 5);
+    ticks(g, 8); CHECK(g.status() == Status::DEAD && g.death() == Death::MONSTER);
+
+    // Green button flips toggle walls; red button releases a clone from the machine; teleports link.
+    corridor(l, 1, 6);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x23); put(l, 3, 5, 0x25);
+    g.load(l);
+    CHECK(g.move(E) && g.under(3, 5) == 0x26 && g.move(E));
+    corridor(l, 1, 6);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x24);
+    for (int x = 3; x <= 6; ++x) put(l, x, 3, 0x00);
+    l.top[3 * W + 4] = 0x4B; l.bottom[3 * W + 4] = 0x31;   // Ball in a clone machine, facing east
+    l.cloneCount = 1; l.clones[0] = {2, 5, 4, 3};
+    g.load(l);
+    CHECK(g.creatureCount() == 1);
+    ticks(g, 16); CHECK(g.creature(0).x == 4 && g.creature(0).y == 3);   // Waits inside the machine
+    CHECK(g.move(E) && g.creatureCount() == 2 && g.creature(1).x == 5 && g.creature(1).y == 3);
+    corridor(l, 1, 6);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x29); put(l, 6, 5, 0x29);
+    g.load(l);
+    CHECK(g.move(E) && g.chipX() == 6 && g.chipY() == 5);
+
+    // Traps hold Chip until a linked button is pressed or covered.
+    corridor(l, 1, 6);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x2B); put(l, 5, 5, 0x27);
+    l.trapCount = 1; l.traps[0] = {5, 5, 2, 5};
+    g.load(l);
+    CHECK(g.move(E) && g.chipX() == 2 && !g.move(E) && g.chipX() == 2);
+    put(l, 5, 5, 0x27); l.top[5 * W + 5] = 0x0A;   // A block on the button
+    l.bottom[5 * W + 5] = 0x27;
+    g.load(l);
+    CHECK(g.move(E) && g.move(E) && g.chipX() == 3);
     CHECK_DONE();
 }
