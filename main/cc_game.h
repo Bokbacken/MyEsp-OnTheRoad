@@ -1,7 +1,8 @@
 // cc_game.h - Chip's Challenge game core on top of Cc::Level (see cc_dat.h). Pure C++, host tested.
 // Implemented: Chip's movement, static tiles, the clock, monsters (all nine kinds), buttons (green toggle
 // walls, red clone machines, brown traps, blue tank reversal), traps, clone machines and teleports.
-// Ice, force floors, thief, gravel and pass-once tiles follow later and behave as plain floor until then.
+// Ice (with corners), force floors (incl. random), thief, gravel, pass-once tiles and blocks crushing monsters.
+// Chip slides on ice/force floors unless he has the matching boots; a slide step takes SLIDE_PERIOD ticks.
 #pragma once
 #include "cc_dat.h"
 
@@ -32,6 +33,9 @@ public:
     bool timed() const { return m_level.timeLimit != 0; }
     unsigned secondsLeft() const { return (m_ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND; }
     static constexpr unsigned TICKS_PER_SECOND = 20;
+    static constexpr unsigned SLIDE_PERIOD = 2;
+    // True while Chip slides on ice: his own steps are ignored (force floors can be steered).
+    bool inputLocked() const;
     // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`
     // with his current keys/chips: it avoids blocks, monsters, walls, locked doors and deadly tiles.
     // nextStep() finds the shortest such route to (tx, ty) and returns its first direction; the caller
@@ -70,6 +74,9 @@ private:
     void press(int x, int y);
     void stepMonsters();
     void moveCreature(unsigned i, Dir d);
+    void updateSlide(Dir moved);
+    void slideStep();
+    void removeCreature(unsigned i);
 
     Level m_level;
     uint8_t m_under[CELLS] = {};
@@ -84,6 +91,9 @@ private:
     bool m_boots[4] = {};
     bool m_hint = false;
     unsigned m_phase = 0;
+    unsigned m_slidePhase = 0;
+    bool m_sliding = false;
+    Dir m_slideDir = S;
     unsigned m_events = 0;
     bool m_slowTurn = false;   // Teeth and blobs move every other monster step
     uint32_t m_rng = 1;

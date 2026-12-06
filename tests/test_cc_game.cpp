@@ -202,5 +202,52 @@ int main() {
     l.bottom[5 * W + 5] = 0x27;
     g.load(l);
     CHECK(g.move(E) && g.move(E) && g.chipX() == 3);
+
+    // Ice: Chip slides to the end, input is locked meanwhile, and he bounces off walls.
+    corridor(l, 1, 8);
+    put(l, 1, 5, 0x6F); for (int x = 2; x <= 5; ++x) put(l, x, 5, 0x0C);
+    g.load(l);
+    CHECK(g.move(E) && g.chipX() == 2 && g.inputLocked() && !g.move(WEST));
+    ticks(g, 2 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 4);
+    ticks(g, 2 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 6 && !g.inputLocked());   // Off the ice
+    put(l, 7, 5, 0x01); put(l, 6, 5, 0x0C);   // Ice against a wall: bounce
+    g.load(l);
+    CHECK(g.move(E)); ticks(g, 20 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 1 && !g.inputLocked());   // Bounced back along the ice to the start
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x6A);   // Ice boots: no sliding
+    g.load(l);
+    CHECK(g.move(E) && g.move(E) && g.move(E) && g.chipX() == 4 && !g.inputLocked());
+
+    // Ice corner (walls N and W) turns a northbound slider east.
+    corridor(l, 1, 8);
+    put(l, 4, 6, 0x6C); put(l, 4, 5, 0x1A); put(l, 5, 5, 0x00);
+    g.load(l);
+    CHECK(g.move(N) && g.chipX() == 4 && g.chipY() == 5);
+    ticks(g, Game::SLIDE_PERIOD); CHECK(g.chipX() == 5 && g.chipY() == 5 && !g.inputLocked());
+
+    // Force floor pushes Chip along; it can be steered; suction boots ignore it.
+    corridor(l, 1, 8);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x13); put(l, 3, 5, 0x13);
+    g.load(l);
+    CHECK(g.move(E) && g.chipX() == 2 && !g.inputLocked());
+    ticks(g, Game::SLIDE_PERIOD); CHECK(g.chipX() == 3);
+    ticks(g, Game::SLIDE_PERIOD); CHECK(g.chipX() == 4);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x6B);   // Suction boots on the way
+    g.load(l);
+    CHECK(g.move(E) && g.move(E) && g.move(E) && g.chipX() == 4);
+
+    // Thief steals boots, pass-once tile becomes a wall, gravel is walkable.
+    corridor(l, 1, 8);
+    put(l, 1, 5, 0x6F); put(l, 2, 5, 0x6A); put(l, 3, 5, 0x21); put(l, 4, 5, 0x2E); put(l, 5, 5, 0x2D);
+    g.load(l);
+    CHECK(g.move(E) && g.boots(2) && g.move(E) && !g.boots(2));
+    CHECK(g.move(E) && g.move(E) && g.under(4, 5) == 0x01 && g.chipX() == 5);   // Left the pass-once tile
+
+    // A pushed block crushes a monster.
+    corridor(l, 1, 8);
+    put(l, 1, 5, 0x6F); l.top[5 * W + 2] = 0x0A; l.top[5 * W + 3] = 0x48;
+    l.monsterCount = 1; l.monsters[0][0] = 3; l.monsters[0][1] = 5;
+    g.load(l);
+    CHECK(g.creatureCount() == 1);
+    CHECK(g.move(E) && g.creatureCount() == 0 && g.block(3, 5));
     CHECK_DONE();
 }
