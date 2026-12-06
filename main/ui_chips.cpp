@@ -1,12 +1,16 @@
 #include "ui_chips.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "adv_game_geometry.h"
+#include "app_config.h"
 #include "cc_game.h"
 #include "esp_heap_caps.h"
 #include "lang.h"
 #include "my_theme.h"
+#include "otr_joystick.h"
 #include "ui_metrics.h"
 #include "ui_yatzy.h"
 
@@ -23,9 +27,17 @@ Cc::Game s_game;
 unsigned s_index = 0;
 
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_message = nullptr, *s_prompt = nullptr;
-bool s_held = false;
-lv_point_t s_point{};
-int s_ts = 32, s_px = 0, s_py = 0;     // Tile size and pixel origin of the viewport inside the board
+lv_obj_t *s_joyKnob = nullptr, *s_joyArrow[4] = {};
+int s_joyLit = -1;
+Otr::JoyController s_joy;
+int s_goalX = -1, s_goalY = -1;          // Tap-to-walk target (-1 = none)
+uint32_t s_lastWalk = 0;
+constexpr uint32_t WALK_MS = 140;        // Step interval while walking to a tapped tile
+int s_ts = 32, s_px = 0, s_py = 0;       // Tile size and pixel origin of the viewport inside the board
+int s_vx = 0, s_vy = 0;                  // Map tile in the viewport's top-left corner
+
+// Joystick direction (Up, Right, Down, Left) -> Chip direction (N, W, S, E).
+const Cc::Dir JOY_TO_CC[4] = {Cc::N, Cc::E, Cc::S, Cc::WEST};
 
 bool loadFile()
 {
@@ -162,6 +174,8 @@ void drawBoard(lv_event_t *event)
     rect(layer, px + ci * s_ts + 3, py + cj * s_ts + 3, s_ts - 6, s_ts - 6, 0x4FC3F7, s_ts / 3, 2, 0xFFFFFF);
     s_px = px - area.x1;
     s_py = py - area.y1;
+    s_vx = vx;
+    s_vy = vy;
 }
 
 void refresh()
@@ -186,37 +200,182 @@ void refresh()
             const bool won = s_game.status() == Cc::Status::WON;
             const unsigned next = won ? s_index + 1 : s_index;
             if (!loadLevel(next < s_dat.count() ? next : 0)) return;
+            s_goalX = s_goalY = -1;
             refresh();
         }, LV_EVENT_CLICKED, nullptr);
     }
     lv_obj_invalidate(s_board);
 }
 
-void step()
+void stopWalk()
+{
+    s_goalX = s_goalY = -1;
+}
+
+void doMove(Cc::Dir d)
 {
     if (!s_board || s_game.status() != Cc::Status::PLAYING) return;
-    lv_area_t a;
-    lv_obj_get_coords(s_board, &a);
-    const int cx = a.x1 + s_px + (s_game.chipX() - LV_CLAMP(0, s_game.chipX() - VIEW / 2, Cc::W - VIEW)) * s_ts + s_ts / 2;
-    const int cy = a.y1 + s_py + (s_game.chipY() - LV_CLAMP(0, s_game.chipY() - VIEW / 2, Cc::H - VIEW)) * s_ts + s_ts / 2;
-    const int dx = s_point.x - cx, dy = s_point.y - cy;
-    if (abs(dx) < s_ts / 2 && abs(dy) < s_ts / 2) return;   // Tapping Chip himself does nothing
-    Cc::Dir d = abs(dx) >= abs(dy) ? (dx > 0 ? Cc::E : Cc::WEST) : (dy > 0 ? Cc::S : Cc::N);
     s_game.move(d);
+    if (s_game.status() != Cc::Status::PLAYING) { stopWalk(); s_joy.cancel(); }
     refresh();
 }
 
-void onTouch(lv_event_t *event)
+// Called every 20 ms: joystick steps first, otherwise the tap-to-walk route (replanned each step).
+void tick()
 {
-    lv_indev_t *input = lv_indev_active();
-    const lv_event_code_t code = lv_event_get_code(event);
-    if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) { s_held = false; return; }
-    if (!input) return;
-    lv_indev_get_point(input, &s_point);
-    if (code == LV_EVENT_PRESSED) {
-        s_held = true;
-        step();
+    if (!s_board || s_game.status() != Cc::Status::PLAYING) return;
+    const uint32_t now = lv_tick_get();
+    Otr::Dir jd = Otr::Dir::UP;
+    if (s_joy.poll(now, true, jd)) {
+        stopWalk();
+        doMove(JOY_TO_CC[int(jd)]);
+    } else if (!s_joy.held() && s_goalX >= 0 && now - s_lastWalk >= WALK_MS) {
+        s_lastWalk = now;
+        Cc::Dir d = Cc::N;
+        const int before = s_game.chipX() * 64 + s_game.chipY();
+        if (!s_game.nextStep(s_goalX, s_goalY, d)) { stopWalk(); return; }
+        doMove(d);
+        if (s_game.chipX() * 64 + s_game.chipY() == before) stopWalk();   // Blocked: give up
+        else if (s_game.chipX() == s_goalX && s_game.chipY() == s_goalY) stopWalk();
     }
+}
+
+// Tap on the board: walk to that tile along the shortest safe route.
+void boardEvent(lv_event_t *event)
+{
+    if (lv_event_get_code(event) != LV_EVENT_RELEASED || s_game.status() != Cc::Status::PLAYING) return;
+    lv_indev_t *input = lv_indev_active();
+    if (!input) return;
+    lv_point_t p;
+    lv_indev_get_point(input, &p);
+    lv_area_t a;
+    lv_obj_get_coords(s_board, &a);
+    const int rx = p.x - a.x1 - s_px, ry = p.y - a.y1 - s_py;
+    if (rx < 0 || ry < 0 || rx >= s_ts * VIEW || ry >= s_ts * VIEW) return;
+    const int tx = s_vx + rx / s_ts, ty = s_vy + ry / s_ts;
+    Cc::Dir d = Cc::N;
+    if (!s_game.nextStep(tx, ty, d)) {
+        if (tx != s_game.chipX() || ty != s_game.chipY()) lv_label_set_text(s_message, tr(Str::ADV_CANT_GO));
+        return;
+    }
+    s_goalX = tx;
+    s_goalY = ty;
+    s_lastWalk = 0;
+}
+
+// Joystick: knob follows the finger, the active direction arrow lights up (same pad as the adventure).
+void joyShow(bool down, int dx, int dy, const AdvUi::Game::JoyGeometry &j)
+{
+    if (!s_joyKnob) return;
+    int lit = -1;
+    if (down) {
+        const float d = sqrtf(float(dx * dx + dy * dy));
+        const float lim = float(j.radius - j.knobRadius / 2);
+        if (d > lim) {
+            dx = int(float(dx) * lim / d);
+            dy = int(float(dy) * lim / d);
+        }
+        lv_obj_set_pos(s_joyKnob, j.cx + dx - j.knobRadius, j.cy + dy - j.knobRadius);
+        const Otr::JoySample js = s_joy.sample();
+        if (js.moving) lit = int(js.dir);
+    }
+    if (down) lv_obj_remove_flag(s_joyKnob, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(s_joyKnob, LV_OBJ_FLAG_HIDDEN);
+    if (lit != s_joyLit) {
+        for (int i = 0; i < 4; ++i)
+            lv_obj_set_style_text_color(s_joyArrow[i], Theme::c(i == lit ? Theme::ACCENT : Theme::MUTED), 0);
+        s_joyLit = lit;
+    }
+}
+
+void joyEvent(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED &&
+        code != LV_EVENT_PRESS_LOST)
+        return;
+    auto *area = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
+    lv_area_t a;
+    lv_obj_get_coords(area, &a);
+    const AdvUi::Game::Rect box{a.x1, a.y1, lv_obj_get_width(area), lv_obj_get_height(area)};
+    const auto j = AdvUi::Game::joyGeometry(box);
+    lv_point_t pt;
+    lv_indev_get_point(lv_indev_active(), &pt);
+    const auto delta = AdvUi::Game::joyDelta(box, {pt.x, pt.y});
+    const uint32_t now = lv_tick_get();
+    if (code == LV_EVENT_PRESSED) {
+        stopWalk();
+        s_joy.press(delta.x, delta.y, now);
+    } else if (code == LV_EVENT_PRESSING) {
+        s_joy.drag(delta.x, delta.y, now);
+    } else {
+        s_joy.release(now);
+        joyShow(false, 0, 0, j);
+        return;
+    }
+    joyShow(true, delta.x, delta.y, j);
+}
+
+lv_obj_t *circle(lv_obj_t *parent, int cx, int cy, int r, uint32_t bg, lv_opa_t opa, uint32_t border)
+{
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, 2 * r, 2 * r);
+    lv_obj_set_pos(o, cx - r, cy - r);
+    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(o, Theme::c(bg), 0);
+    lv_obj_set_style_bg_opa(o, opa, 0);
+    lv_obj_set_style_border_color(o, Theme::c(border), 0);
+    lv_obj_set_style_border_width(o, 2, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    return o;
+}
+
+void buildJoystick(lv_obj_t *screen, int x, int y, int size)
+{
+    const AdvUi::Game::Rect box{0, 0, size, size};
+    const auto j = AdvUi::Game::joyGeometry(box);
+    lv_obj_t *area = lv_obj_create(screen);
+    lv_obj_remove_style_all(area);
+    lv_obj_set_size(area, size, size);
+    lv_obj_set_pos(area, x, y);
+    lv_obj_add_flag(area, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(area, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(area, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(area, joyEvent, LV_EVENT_ALL, nullptr);
+
+    circle(area, j.cx, j.cy, j.radius, Theme::PANEL_RAISED, LV_OPA_COVER, Theme::LINE);
+    lv_obj_t *mid = circle(area, j.cx, j.cy, (j.radius + j.stopRadius) / 2 + 4 * size / AdvUi::Game::JOY_SIZE,
+                           Theme::PANEL, LV_OPA_COVER, Theme::LINE);
+    lv_obj_set_style_border_width(mid, 1, 0);
+    lv_obj_set_style_border_opa(mid, LV_OPA_50, 0);
+    circle(area, j.cx, j.cy, j.stopRadius, 0x5A2328, LV_OPA_COVER, Theme::RED);
+
+    static const char *const SYM[4] = {LV_SYMBOL_UP, LV_SYMBOL_RIGHT, LV_SYMBOL_DOWN, LV_SYMBOL_LEFT};
+    static const int AX[4] = {0, 1, 0, -1}, AY[4] = {-1, 0, 1, 0};
+    for (int i = 0; i < 4; ++i) {
+        lv_obj_t *l = Theme::label(area, SYM[i], &my_font_18, Theme::MUTED);
+        const int off = j.radius - 14 * size / AdvUi::Game::JOY_SIZE;
+        lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_update_layout(l);
+        lv_obj_set_pos(l, j.cx + AX[i] * off - lv_obj_get_width(l) / 2, j.cy + AY[i] * off - lv_obj_get_height(l) / 2);
+        lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+        s_joyArrow[i] = l;
+    }
+    s_joyKnob = circle(area, j.cx, j.cy, j.knobRadius, Theme::ACCENT, LV_OPA_80, Theme::TEXT);
+    lv_obj_add_flag(s_joyKnob, LV_OBJ_FLAG_HIDDEN);
+    s_joyLit = -1;
+
+    const AppConfig &c = Config::get();
+    Otr::JoyConfig jc;
+    jc.zones = c.joyZones;
+    jc.slowMs = c.joySlowMs;
+    jc.fastMs = c.joyFastMs;
+    jc.holdMs = c.joyHoldMs;
+    jc.diag = c.joyDiag;
+    s_joy.configure(jc, j.radius, j.stopRadius);
+    s_joy.cancel();
 }
 
 void play()
@@ -236,30 +395,34 @@ void play()
     lv_obj_set_style_text_font(s_info, &my_font_14, 0);
     lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
 
+    const int panel = LV_MIN(w / 2, h / 3);          // Square joystick panel at the bottom, as in the adventure
+    const int msgY = h - panel - bottomH;
     s_board = lv_obj_create(screen);
     lv_obj_remove_style_all(s_board);
     lv_obj_set_pos(s_board, 0, top);
-    lv_obj_set_size(s_board, w, h - top - bottomH);
+    lv_obj_set_size(s_board, w, msgY - top);
     lv_obj_add_flag(s_board, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(s_board, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_board, drawBoard, LV_EVENT_DRAW_MAIN, nullptr);
-    lv_obj_add_event_cb(s_board, onTouch, LV_EVENT_ALL, nullptr);
+    lv_obj_add_event_cb(s_board, boardEvent, LV_EVENT_RELEASED, nullptr);
 
     s_message = Theme::label(screen, "", &my_font_14);
     lv_obj_set_size(s_message, w - 8, bottomH);
     lv_label_set_long_mode(s_message, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_message, 4, h - bottomH + 2);
+    lv_obj_set_pos(s_message, 4, msgY + 2);
     s_prompt = nullptr;
-    s_held = false;
+    s_goalX = s_goalY = -1;
+    buildJoystick(screen, (w - panel) / 2, h - panel, panel);
 
-    auto *timer = lv_timer_create([](lv_timer_t *) { if (s_held) step(); }, 160, nullptr);
+    auto *timer = lv_timer_create([](lv_timer_t *) { tick(); }, 20, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         auto *t = static_cast<lv_timer_t *>(lv_event_get_user_data(event));
         if (lv_event_get_code(event) == LV_EVENT_DELETE) lv_timer_delete(t);
         else if (lv_event_get_code(event) == LV_EVENT_SCREEN_UNLOAD_START &&
                  lv_event_get_target(event) == lv_event_get_current_target(event)) {
-            s_board = s_info = s_message = s_prompt = nullptr;
-            s_held = false;
+            s_board = s_info = s_message = s_prompt = s_joyKnob = nullptr;
+            s_goalX = s_goalY = -1;
+            s_joy.cancel();
         }
     }, LV_EVENT_ALL, timer);
     refresh();

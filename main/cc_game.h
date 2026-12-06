@@ -21,6 +21,13 @@ public:
     // Chip tries to step one tile. Always turns to face `d`. Returns true if Chip moved.
     bool move(Dir d);
 
+    // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`
+    // with his current keys/chips: it avoids blocks, monsters, walls, locked doors and deadly tiles.
+    // nextStep() finds the shortest such route to (tx, ty) and returns its first direction; the caller
+    // replans after each step, so picked-up keys and opened doors are taken into account.
+    bool canStep(int x, int y, Dir d) const;
+    bool nextStep(int tx, int ty, Dir &first) const;
+
     Status status() const { return m_status; }
     Death death() const { return m_death; }
     int chipX() const { return m_cx; }

@@ -106,5 +106,22 @@ int main() {
     put(l, 2, 5, 0x44); l.bottom[5 * W + 2] = 0x0C;
     g.load(l);
     CHECK(g.under(2, 5) == 0x0C && g.creature(0).tile == 0x44);
+
+    // Tap-to-walk planning avoids water and walls, and waits for keys/chips.
+    l = base();
+    for (int x = 1; x <= 5; ++x) put(l, x, 5, 0x00);
+    for (int x = 2; x <= 4; ++x) put(l, x, 4, 0x00);
+    put(l, 1, 5, 0x6E);
+    put(l, 3, 5, 0x03);
+    g.load(l);
+    Dir d = N;
+    CHECK(g.nextStep(5, 5, d) && d == E);
+    CHECK(g.move(E) && g.nextStep(5, 5, d) && d == N);
+    CHECK(!g.nextStep(3, 5, d));                    // Water is not a target
+    CHECK(!g.nextStep(2, 5, d));                    // Already there
+    CHECK(!g.nextStep(10, 10, d));                  // Walled off
+    put(l, 4, 5, 0x22);
+    g.load(l);
+    CHECK(g.nextStep(4, 4, d) && !g.nextStep(5, 5, d));   // Socket is shut while a chip remains
     CHECK_DONE();
 }
