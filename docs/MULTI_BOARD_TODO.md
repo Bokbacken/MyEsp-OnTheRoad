@@ -1482,7 +1482,8 @@ fil `build/MyEsp_OnTheRoad.bin`:
 - [x] Färgsortering v0.26.88: dimnivåer (9-10), gemensam kassa med köp av extra rör, träningsläge. Byggverifierad, värdtest för motorn, ej provad på enhet.
 - [x] Spelinställningar per spel: knapp på startsidan för Sudoku, Patiens och Färgsortering, filtrerad lista och retur till spelet (v0.26.90). Byggverifierad, ej provad på enhet.
 - [ ] Provkör v0.26.90: Spelinställningar från varje spel (endast det spelets kort, Spara/Avbryt/Tillbaka återvänder till spelet) och från huvudmenyn (alla spel, retur till inställningsmenyn).
-- [ ] Spelarinställningar med gäst = standard (per-spelare-värde eller ärv standard, raden "Gäller: ..."): ej påbörjat. Gäller först Patiens (sida, stil, antal kort) och Färgsortering (märken).
+- [x] Spelarinställningar med gäst = standard (per-spelare-värde eller ärv standard, raden "Gäller: ...") för Patiens (sida, stil, antal kort) och Färgsortering (märken), v0.26.91. Byggverifierad, ej provad på enhet. Kvar: knapp "Använd standard" per spelare, och samma modell för Sudoku/Hitori m.fl.
+- [ ] Provkör v0.26.91: ändra en inställning som gäst och som spelare; en spelare som inte ändrat ärver gästens, och spelarens val överlever omstart.
 - [ ] Provkör Färgsortering v0.26.89 ränder (Spelinställningar > Färgsortering): läsbarhet av 1 px linjer på S3 och P4, diagonal klippning, att färg 6-10 går att skilja.
 - [ ] Provkör Färgsortering v0.26.88 på enhet: ?-lager i dimrör (läsbarhet, 14 rör två rader), köp av extra rör (kassa dras, träning/gäst gratis), träningsknapp, att gammal poängfil och sparat spel läses efter uppdatering.
 - [ ] Provkör Färgsortering v0.26.86 på enhet: att alla 10 färger går att skilja (särskilt ljusgrå/ljusblå, rosa/lila, grön/brun) med och utan mönster, mönster på lock och låsta rör, och att av/på sparas.

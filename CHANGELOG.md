@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.91
+
+- Spelarinställningar: Patiens (sida, kortstil, antal kort) och Färgsortering (märken) sparas nu per spelare. Gäst är standard för alla: en spelare som inte ändrat ett värde ärver gästens, och en ändring som görs som gäst ändrar standarden. En spelares egna val sparas i NVS (namnrymd plprefs). Spelinställningarna visar raden "Gäller: Gäst (standard för alla)" eller "Gäller: <namn>". Det finns ännu ingen knapp för att återgå till standard för en spelare. Byggverifierat, ej provat på enhet.
+
 ## v0.26.90
 
 - Spelinställningar öppnade från ett spel (knappen Spelinställningar på startsidan för Sudoku, Patiens och Färgsortering) visar bara det spelets inställningar, och Spara/Avbryt/Tillbaka går tillbaka till spelets startsida i stället för huvudmenyn. Från huvudmenyn visas alla spels inställningar som förut. Byggverifierat, ej provat på enhet.

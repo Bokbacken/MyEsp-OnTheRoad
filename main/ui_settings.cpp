@@ -847,6 +847,9 @@ static void showPage(Page page)
     s_solitaireCard = solitaire;
     lv_obj_set_flex_flow(solitaire, LV_FLEX_FLOW_COLUMN);
     Theme::label(solitaire, tr(Str::SOLITAIRE_TITLE), &my_font_14, Theme::ACCENT);
+    static char solitaireApplies[96];
+    UiSolitaire::appliesTo(solitaireApplies, sizeof(solitaireApplies));
+    Theme::label(solitaire, solitaireApplies, &my_font_14, Theme::MUTED);
     // These are saved by the game itself, so they apply at once regardless of Save/Cancel.
     for (auto pref : {UiSolitaire::Pref::SIDE, UiSolitaire::Pref::STYLE, UiSolitaire::Pref::DRAW}) {
         lv_obj_t *b = Theme::button(solitaire, UiSolitaire::prefLabel(pref), LV_PCT(100),
@@ -862,6 +865,9 @@ static void showPage(Page page)
     s_colorSortCard = colorSort;
     lv_obj_set_flex_flow(colorSort, LV_FLEX_FLOW_COLUMN);
     Theme::label(colorSort, tr(Str::COLORSORT_TITLE), &my_font_14, Theme::ACCENT);
+    static char colorSortApplies[96];
+    UiColorSort::appliesTo(colorSortApplies, sizeof(colorSortApplies));
+    Theme::label(colorSort, colorSortApplies, &my_font_14, Theme::MUTED);
     lv_obj_t *patterns = Theme::button(colorSort, UiColorSort::patternsLabel(), LV_PCT(100),
                                        UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(patterns, [](lv_event_t *e) {
