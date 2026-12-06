@@ -12,6 +12,7 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "task_psram.h"
 #include "my_web.h"
 
 namespace KaraWeb {
@@ -332,7 +333,7 @@ bool begin()
     u.handler = wsHandler;
     u.is_websocket = true;
     if (httpd_register_uri_handler(MyWeb::handle(), &u) != ESP_OK) return false;
-    if (xTaskCreatePinnedToCore(senderTask, "kara_web", 4096, nullptr, 4, nullptr, 0) != pdPASS) return false;
+    if (createPsramStackTask(senderTask, "kara_web", 4096, nullptr, 4, 0) != pdPASS) return false;
     Audio::setTap(&tap, nullptr);
     s_running = true;
     ESP_LOGI(TAG, "/ws/karaoke ready");
