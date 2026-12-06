@@ -125,6 +125,8 @@
     X(FW_UPDATE_LATER) \
     X(FW_CHECK_NOW) \
     X(WAIT_CHECKING) \
+    X(WAIT_SD) \
+    X(WAIT_UPDATE) \
     X(FW_CHECKING) \
     X(FW_UP_TO_DATE) \
     X(FW_CHECK_FAILED) \

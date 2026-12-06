@@ -102,6 +102,8 @@ extern const Entry LANG_EN[] = {
     {Str::FW_UPDATE_INSTALL, "Install"},
     {Str::FW_UPDATE_LATER, "Later"},
     {Str::WAIT_CHECKING, "Please wait… checking…"},
+    {Str::WAIT_SD, "Please wait… checking the SD card (counting free space)…"},
+    {Str::WAIT_UPDATE, "Please wait… checking for a firmware update…"},
     {Str::FW_CHECK_NOW, "Check for updates now"},
     {Str::FW_CHECKING, "Checking for updates…"},
     {Str::FW_UP_TO_DATE, "You have the latest version"},

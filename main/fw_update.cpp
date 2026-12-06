@@ -297,6 +297,8 @@ static bool s_timer = false;
 
 bool supported() { return BOARD != nullptr; }
 
+bool busy() { return s_phase == Phase::CHECKING || s_phase == Phase::INSTALLING; }
+
 bool checkNow()
 {
     if (!BOARD || (s_phase != Phase::IDLE && s_phase != Phase::DONE) || MyOta::busy() || !MyWifi::connected()) return false;

@@ -1,5 +1,7 @@
 // ui_yatzy.cpp - Yatzy / Maxi-Yatzy screens (see header).
 #include "ui_yatzy.h"
+#include "board_sd.h"
+#include "fw_update.h"
 
 #include "my_sys.h"
 #include "esp_heap_caps.h"
@@ -225,7 +227,10 @@ void showMenu()
                                         LV_SYMBOL_LIST, Theme::TEAL);
     lv_obj_add_event_cb(pastimes, [](lv_event_t *) {
         // Building the page can stall the UI task; draw a notice first so the tap visibly registers.
-        lv_obj_t *wait = Theme::label(lv_layer_top(), tr(Str::WAIT_CHECKING), &my_font_14, Theme::GOLD);
+        const Str why = BoardSd::recounting() ? Str::WAIT_SD : FwUpdate::busy() ? Str::WAIT_UPDATE : Str::WAIT_CHECKING;
+        lv_obj_t *wait = Theme::label(lv_layer_top(), tr(why), &my_font_14, Theme::GOLD);
+        lv_obj_set_width(wait, UiMetrics::screenW() - 40);
+        lv_label_set_long_mode(wait, LV_LABEL_LONG_MODE_WRAP);
         lv_obj_center(wait);
         lv_refr_now(nullptr);
         auto *page = Theme::screen();

@@ -12,6 +12,9 @@ namespace FwUpdate {
 // True on boards with a published release asset.
 bool supported();
 
+// True while an update check or install is running.
+bool busy();
+
 // Starts a check now (also when the startup check is off); a newer version raises the install prompt.
 // Returns false when unsupported or a check/install is already running.
 bool checkNow();

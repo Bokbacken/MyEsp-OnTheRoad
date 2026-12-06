@@ -11,7 +11,7 @@ a published GitHub Release.
 ## v0.26.101
 
 - Administration: button "Sök uppdatering nu" runs the firmware update check on demand (also with the startup check off) and shows the result (up to date / new version / failed); a new version raises the usual install prompt. Failed startup checks now retry every 30 s (3 tries) instead of giving up for the boot, and heap figures are logged around the manifest request for diagnosing the P4 SDIO and S3 low-RAM failures (cause still unproven).
-- Opening Pastimes first shows "Vänta… Jag kontrollerar…" so a stalled panel gives feedback. Not verified on device.
+- Opening Pastimes first shows what the device is busy with ("Vänta… Jag kontrollerar SD-kortet…" during the SD free-space recount, "…uppdatering…" during an update check, else a generic wait) so a stalled panel gives feedback. Not verified on device.
 
 ## v0.26.100
 

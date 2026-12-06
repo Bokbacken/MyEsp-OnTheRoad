@@ -102,6 +102,8 @@ extern const Entry LANG_SV[] = {
     {Str::FW_UPDATE_INSTALL, "Installera"},
     {Str::FW_UPDATE_LATER, "Senare"},
     {Str::WAIT_CHECKING, "Vänta… Jag kontrollerar…"},
+    {Str::WAIT_SD, "Vänta… Jag kontrollerar SD-kortet (räknar ledigt utrymme)…"},
+    {Str::WAIT_UPDATE, "Vänta… Jag kontrollerar om det finns en uppdatering…"},
     {Str::FW_CHECK_NOW, "Sök uppdatering nu"},
     {Str::FW_CHECKING, "Söker uppdatering…"},
     {Str::FW_UP_TO_DATE, "Du har senaste versionen"},
