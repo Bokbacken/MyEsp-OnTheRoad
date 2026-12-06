@@ -102,6 +102,7 @@ bool writeCsvComments(FILE *file) { ++exports; return fputs("# raw_capture=mock\
 #include "ui_touch_test.cpp"
 namespace Backlight { bool sleeping() { return false; } }
 namespace UiYatzy { void showMenu() {} }
+namespace UiSettings { void showForGame(Game, void (*)()) {} }
 namespace GamePlayers {
 void pick(Session &s, void (*done)()) { s.chosen = true; s.id = 0; snprintf(s.name, sizeof(s.name), "Guest"); done(); }
 void begin(Session &, uint16_t, unsigned) {}

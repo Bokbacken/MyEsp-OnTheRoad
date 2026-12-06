@@ -19,6 +19,7 @@
 #include "sudoku_game.h"
 #include "sudoku_sd.h"
 #include "ui_metrics.h"
+#include "ui_settings.h"
 #include "ui_yatzy.h"
 
 LV_FONT_DECLARE(my_font_raw_12);
@@ -968,6 +969,8 @@ void show()
                                     UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(touchTest, [](lv_event_t *) { UiTouchTest::show(); },
                         LV_EVENT_CLICKED, nullptr);
+    auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
+    lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::SUDOKU, show); }, LV_EVENT_CLICKED, nullptr);
     auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
     lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
