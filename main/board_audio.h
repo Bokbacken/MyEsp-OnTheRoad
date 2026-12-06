@@ -54,6 +54,9 @@ void stopMusic();
 // Files under /sdcard/otr changed: AudioPaths::SOUNDS reloads clips on next use, MUSIC restarts the
 // background music from its (possibly new) file. Default: both.
 void invalidateFiles(uint8_t what = 3);
+// Extra folder searched first for effects that have an original file name (Sound::sfxOriginal), e.g. a
+// Chip's Challenge set's sounds folder. nullptr or "" clears it. Cached clips reload on next use.
+void setSoundDir(const char *dir);
 
 // External music source (karaoke synth). While set it replaces the music channel (the game music
 // is paused, not forgotten). The callback runs in the mixer task and adds n mono samples (16-bit

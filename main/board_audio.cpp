@@ -99,6 +99,8 @@ bool s_webMuted = false;   // Mixer task: DAC volume currently at 0 for the web 
 // Mixer task state (only touched by the task)
 FxChannel s_fx[FX_CHANNELS];
 Clip s_clips[(int)Sound::Sfx::COUNT];
+char s_soundDir[2][160] = {"", ""};   // Double buffered: written by the UI, read by the mixer
+std::atomic<int> s_soundDirIdx{0};
 uint32_t s_clipGen = 0;
 uint32_t s_counter = 0;
 Synth::SongPlayer s_song;
@@ -180,11 +182,8 @@ void freeClips()
     }
 }
 
-bool loadClip(Sound::Sfx id, Clip &c)
+bool loadClipFile(const char *path, Clip &c)
 {
-    c.state = 1;
-    char path[80];
-    snprintf(path, sizeof(path), "%s/otr/sounds/%s.wav", BoardSd::MOUNT, Sound::sfxName(id));
     BoardSd::Guard g;
     if (!BoardSd::mounted()) return false;
     struct stat st;
@@ -237,6 +236,17 @@ bool loadClip(Sound::Sfx id, Clip &c)
         ESP_LOGI(TAG, "loaded %s (%u samples)", path, (unsigned)c.len);
     }
     return ok;
+}
+
+bool loadClip(Sound::Sfx id, Clip &c)
+{
+    c.state = 1;
+    const char *orig = Sound::sfxOriginal(id);
+    const char *dir = s_soundDir[s_soundDirIdx.load()];
+    char path[200];
+    if (orig && dir[0] && snprintf(path, sizeof(path), "%s/%s.wav", dir, orig) < int(sizeof(path)) && loadClipFile(path, c)) return true;
+    snprintf(path, sizeof(path), "%s/otr/sounds/%s.wav", BoardSd::MOUNT, Sound::sfxName(id));
+    return loadClipFile(path, c);
 }
 
 void closeStream()
@@ -665,6 +675,14 @@ void stopMusic() { music(Sound::Music::NONE); }
 void invalidateFiles(uint8_t what)
 {
     if (what) post(CMD_INVALIDATE, what);
+}
+
+void setSoundDir(const char *dir)
+{
+    const int next = 1 - s_soundDirIdx.load();
+    snprintf(s_soundDir[next], sizeof(s_soundDir[next]), "%s", dir ? dir : "");
+    s_soundDirIdx.store(next);
+    invalidateFiles(AudioPaths::SOUNDS);
 }
 
 void releaseClips()
