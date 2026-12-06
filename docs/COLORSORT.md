@@ -26,6 +26,12 @@ Lätt 4 färger + 2 tomma rör, Medel 6+2, Svår 8+2, Expert 10+3 (max 13 rör, 
 - Spelet sparas i NVS (namnrymd `colorsort`) var 30:e sekund, vid utgång och vid vinst; ett skadat sparat spel avvisas.
 - Skärmsläckaren väntar medan ett pussel pågår.
 
+## Färgpalett och mönster
+
+- Paletten bygger på Okabe-Ito (färgblindsäker, 8 färger) med ljusare blå för mörk bakgrund, plus lila, brun och ljusgrå: vermillion, orange, gul, ljusgrå, grön, himmelsblå, blå, lila, rosa, brun (`COLORS[]` i `ui_colorsort.cpp`).
+- Forskning och färdiga set (Okabe-Ito 8, Kelly 22, Brewer/Tableau ca 10) ger att ca 6-8 färger är säkra enbart på färg; därför har varje färg utom den första ett eget mönster (punkt, ring, streck, två punkter, plus, ränder, ruta, tre punkter, två rutor) som ritas i varje lager, på mottagarens lock och på färglåset. Mönstren byter mellan mörkt och vitt efter färgens ljushet.
+- Mönster kan slås av under Spelinställningar > Färgsortering (NVS `colorsort`/`prefs`, standard på). Spelmotorn och sparade spel påverkas inte.
+
 ## Motor
 Givar skapas av ett frö och kontrolleras med en iterativ djupet-först-sökning (hashad tillståndstabell, max 160 drag). Ledtråden sparar hela lösningen så upprepade ledtrådar följer en väg.
 

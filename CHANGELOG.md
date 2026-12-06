@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.86
+
+### Changed
+
+- Colour Sort: palette rebuilt on the Okabe-Ito colour-blind-safe set (light grey kept apart from light blue), and every colour except the first now has its own pattern mark; patterns can be switched off under Game settings > Colour Sort. Game logic and saves are unchanged.
+- Only build-verified; the look on the displays has not been checked.
+
 ## v0.26.85
 
 ### Added

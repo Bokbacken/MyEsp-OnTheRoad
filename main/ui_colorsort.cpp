@@ -28,12 +28,15 @@ using ColorSort::CAPACITY;
 
 constexpr uint32_t BG = 0x10202C, TUBE_FILL = 0x1C3142, TUBE_LINE = 0x6B7C8F, AMBER = 0xF59E0B, OK_GREEN = 0x3DBE6A;
 constexpr uint32_t COLORS[ColorSort::MAX_COLORS + 1] = {
-    0, 0xD9363E, 0xF28C28, 0xF2D030, 0xCFD8DC, 0x14A44D, 0x37C6E8, 0x2F5FD0, 0x8E44AD, 0xF48FB1, 0x8D5B3A};
+    // Okabe-Ito colour-blind-safe set (brightened blue for the dark background) plus purple, brown and
+    // light grey; patterns (see pattern()) separate the pairs that stay close.
+    0, 0xD55E00, 0xE69F00, 0xF0E442, 0xE3E8EC, 0x009E73, 0x56B4E9, 0x3B6FE0, 0x9B59B6, 0xCC79A7, 0x8D5B3A};
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 
 ColorSort::Game s_game;
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_dirty = false, s_wonSaved = false, s_loaded = false, s_hintOn = false;
+bool s_patterns = true;   // Marks on each colour so they never rely on hue alone
 unsigned s_pendingLevel = 0;
 int s_sel = -1, s_hintFrom = -1, s_hintTo = -1;
 uint32_t s_savedAt = 0, s_hintAt = 0;
@@ -113,10 +116,19 @@ void save()
     s_dirty = false;
 }
 
+void savePrefs()
+{
+    const uint8_t prefs[2] = {1, uint8_t(s_patterns ? 1 : 0)};
+    MyNvs::Handle h("colorsort", false);
+    if (!h || !h.setBlob("prefs", prefs, sizeof(prefs)) || !h.commit()) ESP_LOGE("colorsort", "cannot save settings");
+}
+
 void load()
 {
     MyNvs::Handle h("colorsort", true);
     if (!h) return;
+    uint8_t prefs[2];
+    if (h.blobSize("prefs") == sizeof(prefs) && h.getBlob("prefs", prefs, sizeof(prefs)) && prefs[0] == 1) s_patterns = prefs[1] != 0;
     Save data;
     if (h.blobSize("game") != sizeof(Save) || !h.getBlob("game", &data, sizeof(data)) || data.version != 3) return;
     ColorSort::Game restored;
@@ -148,6 +160,28 @@ void rect(lv_layer_t *layer, int x, int y, int w, int h, uint32_t color, int rad
     }
     lv_area_t a{x, y, x + w - 1, y + h - 1};
     lv_draw_rect(layer, &d, &a);
+}
+
+// Draws the mark of colour c inside a w*h area. Every colour has its own mark; colour 1 stays plain.
+void pattern(lv_layer_t *layer, int x, int y, int w, int h, unsigned c)
+{
+    if (!s_patterns || c < 2 || c > ColorSort::MAX_COLORS) return;
+    const uint32_t col = COLORS[c];
+    const unsigned lum = (((col >> 16) & 0xFF) * 299 + ((col >> 8) & 0xFF) * 587 + (col & 0xFF) * 114) / 1000;
+    const uint32_t ink = lum > 150 ? 0x10202C : 0xFFFFFF;
+    const int u = std::max(2, h / 7), cx = x + w / 2, cy = y + h / 2;
+    auto dot = [&](int px, int d) { rect(layer, px - d / 2, cy - d / 2, d, d, ink, LV_RADIUS_CIRCLE); };
+    switch (c) {
+    case 2: dot(cx, std::max(4, h / 3)); break;
+    case 3: { const int d = std::max(6, h / 2); rect(layer, cx - d / 2, cy - d / 2, d, d, 0, LV_RADIUS_CIRCLE, u, ink, LV_OPA_TRANSP); break; }
+    case 4: rect(layer, cx - w / 3, cy - u / 2, w * 2 / 3, u, ink, 0); break;
+    case 5: dot(x + w / 3, std::max(3, h / 4)); dot(x + w * 2 / 3, std::max(3, h / 4)); break;
+    case 6: rect(layer, cx - w / 4, cy - u / 2, w / 2, u, ink, 0); rect(layer, cx - u / 2, cy - h / 3, u, h * 2 / 3, ink, 0); break;
+    case 7: for (int i = -1; i <= 1; ++i) rect(layer, cx + i * (w / 4) - u / 2, cy - h / 3, u, h * 2 / 3, ink, 0); break;
+    case 8: { const int d = std::max(6, h / 2); rect(layer, cx - d / 2, cy - d / 2, d, d, 0, 0, u, ink, LV_OPA_TRANSP); break; }
+    case 9: dot(x + w / 4, std::max(3, h / 5)); dot(cx, std::max(3, h / 5)); dot(x + w * 3 / 4, std::max(3, h / 5)); break;
+    default: { const int d = std::max(4, h / 3); rect(layer, x + w / 3 - d / 2, cy - d / 2, d, d, ink, 0); rect(layer, x + w * 2 / 3 - d / 2, cy - d / 2, d, d, ink, 0); break; }
+    }
 }
 
 void computeGeo(int w, int h, unsigned tubes)
@@ -208,6 +242,7 @@ void drawBoard(lv_event_t *event)
         if (st.lockKind[t] == ColorSort::ONLY_COLOR) {   // Receiver: colour cap marks the only colour it accepts
             const int capH = std::max(6, s_g.seg / 3);
             rect(layer, x - 2, y - capH - 2, s_g.tubeW + 4, capH, COLORS[st.lockArg[t]], capH / 2, 2, 0xFFFFFF);
+            pattern(layer, x + s_g.tubeW / 4, y - capH - 2, s_g.tubeW / 2, capH, st.lockArg[t]);
         }
         if (dots) {   // Above the tube so the layers never cover them
             const int d = std::max(4, s_g.tubeW / 8);
@@ -219,11 +254,13 @@ void drawBoard(lv_event_t *event)
             const int bx = x + (s_g.tubeW - bw) / 2, by = y + s_g.tubeH / 2;
             rect(layer, bx + bw / 6, by - bh, bw * 2 / 3, bh + 2, 0, bw / 3, std::max(2, bw / 8), line, LV_OPA_TRANSP);
             rect(layer, bx, by, bw, bh, line, 3);
+            if (st.lockKind[t] == ColorSort::LOCK_COLOR) pattern(layer, bx, by, bw, bh, st.lockArg[t]);
             continue;
         }
         for (unsigned i = 0; i < st.size[t]; ++i) {
             const int ly = y + s_g.tubeH - 4 - int(i + 1) * s_g.seg;
             rect(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, COLORS[st.layers[t][i]], std::max(3, s_g.seg / 5));
+            pattern(layer, x + 5, ly + 1, s_g.tubeW - 10, s_g.seg - 2, st.layers[t][i]);
         }
     }
 }
@@ -565,12 +602,31 @@ void showPlayers()
 
 bool running() { return s_running.load(); }
 
+namespace {
+void ensureLoaded()
+{
+    if (s_loaded) return;
+    s_loaded = true;
+    load();
+}
+}  // namespace
+
+const char *patternsLabel()
+{
+    ensureLoaded();
+    return tr(s_patterns ? Str::COLORSORT_PATTERNS_ON : Str::COLORSORT_PATTERNS_OFF);
+}
+
+void togglePatterns()
+{
+    ensureLoaded();
+    s_patterns = !s_patterns;
+    savePrefs();
+}
+
 void show()
 {
-    if (!s_loaded) {
-        s_loaded = true;
-        load();
-    }
+    ensureLoaded();
     if (!s_playerChosen) { showPlayers(); return; }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
