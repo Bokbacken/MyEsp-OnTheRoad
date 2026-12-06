@@ -323,7 +323,7 @@ void tick()
     if (s_joy.poll(now, true, jd)) {
         stopWalk();
         doMove(JOY_TO_CC[int(jd)]);
-    } else if (!s_joy.held() && s_goalX >= 0 && now - s_lastWalk >= WALK_MS) {
+    } else if (!s_joy.held() && s_goalX >= 0 && !s_game.inputLocked() && now - s_lastWalk >= WALK_MS) {
         s_lastWalk = now;
         Cc::Dir d = Cc::N;
         const int before = s_game.chipX() * 64 + s_game.chipY();

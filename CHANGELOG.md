@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.100
+
+- Chips terräng. Is (med hörn) och kraftfält glider Chip tills underlaget tar slut (skridskor/sugstövlar upphäver det); på is är egna steg låsta, på kraftfält går det att styra. Tjuven tar alla stövlar, engångsplattor blir vägg när Chip lämnat dem, grus går att gå på, och ett knuffat block krossar monster. Gles regelåtergivning: hörnens in-/utriktning och tidtagning (ett glidsteg per 2 ticks) är en tolkning, ej provad mot originalet eller på enhet. Värdtestat (test_cc_game, 78 kontroller).
+
 ## v0.26.99
 
 - Chips bakgrundsmusik. Lägg originalets CHIP01.MID och CHIP02.MID i setets sounds-mapp; de spelas växelvis (udda/jämna banor) med karaoke-synten och SoundFonten Yamaha_XG_Sound_Set.sf2 från /otr/sf2 (saknas den används karaokemotorns vanliga reservordning). Musiken startar när bankens laddning är klar, loopar och stoppas (bank avlastas) när man lämnar spelet. Saknas MID-filerna blir det tyst. Nytt Karaoke::openWithFont (utan att komma ihåg låten i registret). Värdtestat endast som syntaxkontroll; ej provat på enhet (laddtid och minne med stor XG-bank okända).

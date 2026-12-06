@@ -12,6 +12,20 @@ bool isMonster(uint8_t t) { return t >= 0x40 && t <= 0x63; }
 bool isChipTile(uint8_t t) { return (t >= 0x6C && t <= 0x6F) || t == 0x33 || t == 0x34 || t == 0x35 || t == 0x39 || (t >= 0x3C && t <= 0x3F); }
 bool isWater(uint8_t t) { return t == 0x03; }
 bool isFire(uint8_t t) { return t == 0x04; }
+bool isIce(uint8_t t) { return t == 0x0C || (t >= 0x1A && t <= 0x1D); }
+bool isForce(uint8_t t) { return t == 0x0D || t == 0x12 || t == 0x13 || t == 0x14 || t == 0x32; }
+
+// Ice corners 1A-1D have walls on N+W, N+E, S+E and S+W; sliding in turns between the two open sides.
+bool iceTurn(uint8_t t, Dir d, Dir &out) {
+    switch (t) {
+    case 0x1A: if (d == N) { out = E; return true; } if (d == WEST) { out = S; return true; } break;
+    case 0x1B: if (d == N) { out = WEST; return true; } if (d == E) { out = S; return true; } break;
+    case 0x1C: if (d == S) { out = WEST; return true; } if (d == E) { out = N; return true; } break;
+    case 0x1D: if (d == S) { out = E; return true; } if (d == WEST) { out = N; return true; } break;
+    default: break;
+    }
+    return false;
+}
 
 }  // namespace
 
@@ -28,6 +42,8 @@ void Game::load(const Level &lv) {
     m_cx = m_cy = 0;
     m_face = S;
     m_phase = 0;
+    m_slidePhase = 0;
+    m_sliding = false;
     m_events = 0;
     m_slowTurn = false;
     m_rng = 0x2545F491u + lv.number;
@@ -125,6 +141,10 @@ bool Game::creatureAt(int x, int y) const {
 bool Game::thinBlocks(uint8_t t, Dir side) const {
     if (t >= 0x06 && t <= 0x09) return Dir(t - 0x06) == side;
     if (t == 0x30) return side == S || side == E;
+    if (t == 0x1A) return side == N || side == WEST;
+    if (t == 0x1B) return side == N || side == E;
+    if (t == 0x1C) return side == S || side == E;
+    if (t == 0x1D) return side == S || side == WEST;
     return false;
 }
 
@@ -279,9 +299,50 @@ void Game::stepMonsters() {
     }
 }
 
+bool Game::inputLocked() const {
+    return m_sliding && m_status == Status::PLAYING && isIce(m_under[m_cy * W + m_cx]);
+}
+
+void Game::removeCreature(unsigned i) {
+    m_creatures[i] = m_creatures[--m_nCreatures];
+}
+
+// Decides after a step whether Chip keeps sliding: on ice in the same direction (turning at corners), on a
+// force floor in its direction. Boots of the matching kind make the tile ordinary floor.
+void Game::updateSlide(Dir moved) {
+    const uint8_t t = m_under[m_cy * W + m_cx];
+    m_sliding = false;
+    if (isIce(t) && !m_boots[2]) {
+        m_sliding = true;
+        m_slideDir = moved;
+        iceTurn(t, moved, m_slideDir);
+    } else if (isForce(t) && !m_boots[3]) {
+        m_sliding = true;
+        switch (t) {
+        case 0x0D: m_slideDir = S; break;
+        case 0x12: m_slideDir = N; break;
+        case 0x13: m_slideDir = E; break;
+        case 0x14: m_slideDir = WEST; break;
+        default: m_slideDir = Dir(rnd() & 3); break;
+        }
+    }
+}
+
+void Game::slideStep() {
+    const Dir d = m_slideDir;
+    const bool onIce = isIce(m_under[m_cy * W + m_cx]);
+    if (!tryMove(d) && onIce && m_status == Status::PLAYING) m_slideDir = Dir((d + 2) & 3);   // Bounce off the wall
+}
+
 bool Game::tick() {
     if (m_status != Status::PLAYING) return false;
     bool moved = false;
+    if (m_sliding && ++m_slidePhase >= SLIDE_PERIOD) {
+        m_slidePhase = 0;
+        slideStep();
+        moved = true;
+        if (m_status != Status::PLAYING) return moved;
+    }
     if (++m_phase >= MONSTER_PERIOD) {
         m_phase = 0;
         if (m_nCreatures) { stepMonsters(); moved = true; }
@@ -294,6 +355,7 @@ bool Game::tick() {
 }
 
 bool Game::move(Dir d) {
+    if (inputLocked()) return false;
     const bool ok = tryMove(d);
     if (!ok && m_status == Status::PLAYING) m_events |= EV_BUMP;
     return ok;
@@ -315,9 +377,11 @@ bool Game::tryMove(Dir d) {
         int bx = nx + DX[d], by = ny + DY[d];
         if (bx < 0 || by < 0 || bx >= W || by >= H) return false;
         int bi = by * W + bx;
-        if (m_block[bi] || creatureAt(bx, by) || thinBlocks(m_under[ni], d) || thinBlocks(m_under[bi], back)) return false;
+        if (m_block[bi] || thinBlocks(m_under[ni], d) || thinBlocks(m_under[bi], back)) return false;
         uint8_t bt = m_under[bi];
         if (!blockCanEnter(bt)) return false;
+        for (unsigned k = 0; k < m_nCreatures; ++k)   // A pushed block crushes a monster
+            if (m_creatures[k].x == bx && m_creatures[k].y == by) { removeCreature(k); break; }
         if (isWater(bt)) m_under[bi] = 0x0B;           // The block sinks and leaves dirt (unverified against the original)
         else if (isFire(bt)) m_under[bi] = 0x00;       // The block puts the fire out (unverified against the original)
         else m_block[bi] = true;
@@ -369,6 +433,7 @@ bool Game::tryMove(Dir d) {
         break;
     }
 
+    if (m_under[cur] == 0x2E) m_under[cur] = 0x01;   // A pass-once tile turns into a wall behind Chip
     m_cx = nx; m_cy = ny;
     m_hint = (t == 0x2F);
     press(nx, ny);
@@ -378,10 +443,13 @@ bool Game::tryMove(Dir d) {
     else if (isFire(t) && !m_boots[1]) { m_status = Status::DEAD; m_death = Death::BURNED; }
     else if (t == 0x2A) { m_status = Status::DEAD; m_death = Death::BOMB; }
     else if (t == 0x15 || t == 0x3A || t == 0x3B) m_status = Status::WON;
-    else if (t == 0x29) {   // Teleport: jump to the previous free teleport
+    else if (t == 0x21) {   // Thief steals all boots
+        for (auto &b : m_boots) b = false;
+    } else if (t == 0x29) {   // Teleport: jump to the previous free teleport
         int tx, ty;
         if (teleportTarget(nx, ny, tx, ty)) { m_cx = tx; m_cy = ty; m_events |= EV_TELEPORT; }
     }
+    if (m_status == Status::PLAYING) updateSlide(d);
     return true;
 }
 
