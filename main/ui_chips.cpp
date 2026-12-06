@@ -178,7 +178,7 @@ void drawBoard(lv_event_t *event)
     s_vx = vx;
     s_vy = vy;
     if (s_game.timed()) {
-        char t[8];
+        char t[16];
         snprintf(t, sizeof(t), "%u", s_game.secondsLeft());
         const uint32_t col = s_game.secondsLeft() <= 15 ? 0xE03A3A : 0xFFFFFF;
         rect(layer, area.x1 + bw - 52, area.y1 + 2, 50, 20, 0x000000, 4);
