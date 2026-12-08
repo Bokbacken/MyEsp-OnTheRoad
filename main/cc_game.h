@@ -33,7 +33,7 @@ public:
     bool timed() const { return m_level.timeLimit != 0; }
     unsigned secondsLeft() const { return (m_ticksLeft + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND; }
     static constexpr unsigned TICKS_PER_SECOND = 20;
-    static constexpr unsigned SLIDE_PERIOD = 2;
+    static constexpr unsigned SLIDE_PERIOD = 4;   // Same pace as the monsters (5 tiles/s)
     // True while Chip slides on ice: his own steps are ignored (force floors can be steered).
     bool inputLocked() const;
     // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`

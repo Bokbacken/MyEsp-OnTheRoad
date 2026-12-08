@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.111
+
+- Fix: Chip's Challenge, bana 9: Chip glider nu på is och tvångsgolv i samma takt som monstren (5 rutor/s, tidigare 10), så det går att styra av på rätt ruta. Värdet är en uppskattning av originalets hastighet. Ej enhetsprovad.
+
 ## v0.26.110
 
 - Fix: Chip's Challenge, bana 5: ett monster (t.ex. glidern) som går in på en bomb sprängs nu tillsammans med bomben i stället för att vända. Ej enhetsprovad.
