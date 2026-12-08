@@ -19,5 +19,8 @@
 bool otr_log_init();
 // Registers the two web routes (needs a started MyWeb server).
 bool otr_log_register_routes();
+// Pauses/resumes SD writes (counted; RAM capture continues). The SD card shares the SDMMC controller with the
+// C6 Wi-Fi link, so the firmware updater holds it off during network transfers.
+void otr_log_sd_hold(bool hold);
 // Total bytes captured since boot (for status displays)
 uint64_t otr_log_bytes();

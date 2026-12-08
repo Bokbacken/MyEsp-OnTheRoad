@@ -55,6 +55,7 @@ int sendJsonStr(httpd_req_t *r,int code,const char *text) { r->code=code; r->bod
 }
 bool s_ready=true;
 std::atomic<bool> s_sdEnabled{true};
+std::atomic<int> s_sdHold{0};
 void *s_sdMtx=nullptr;
 int mutexTakes=0, sdReads=0, appends=0, taskStep=0, mode=0;
 size_t consumed=0;
