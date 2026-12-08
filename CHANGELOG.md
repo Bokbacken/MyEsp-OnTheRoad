@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.104
+
+- Stacks of `power_history`, `battery_adc` and `log_sd` (13 KB) moved to PSRAM (all never exit and do no flash/NVS writes). `log_sse` is left internal because it exits via vTaskDelete. Host-test stubs updated. Unverified on device.
+
 ## v0.26.103
 
 - The stacks of two never-exiting background tasks (`kara_web` and `rgb`) now live in PSRAM, freeing internal RAM. lwIP, httpd and the Wi-Fi buffers are unchanged (still internal) so network performance is unaffected. Unverified on device; compare `fwupd: heap` DMA/internal values with v0.26.102.

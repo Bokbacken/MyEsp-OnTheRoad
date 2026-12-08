@@ -30,6 +30,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "task_psram.h"
 #include "my_web.h"
 #include "otr_log_core.h"
 
@@ -529,7 +530,7 @@ bool otr_log_init()
     s_ring.attach(mem, RING_BYTES);
     s_ready = true;
     s_prev = esp_log_set_vprintf(hook);
-    if (xTaskCreate(sdTask, "log_sd", 4096, nullptr, 1, nullptr) != pdPASS) ESP_LOGW(TAG, "SD writer not started");
+    if (createPsramStackTask(sdTask, "log_sd", 4096, nullptr, 1, tskNO_AFFINITY) != pdPASS) ESP_LOGW(TAG, "SD writer not started");
     ESP_LOGI(TAG, "capture on: %u KB ring, SD %s/otr_{0..2}.log x %u KB", (unsigned)(RING_BYTES / 1024), LOG_DIR,
              (unsigned)(FILE_MAX / 1024));
     return true;

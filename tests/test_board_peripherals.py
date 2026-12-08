@@ -100,6 +100,9 @@ inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *
 }
 
 inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+inline int createPsramStackTask(void (*fn)(void *), const char *, int, void *, int, int) {
+    sampleFn=fn; return failTask ? 0 : pdPASS;
+}
 inline void vTaskDelete(void *) {}
 
 using gpio_num_t=int;
@@ -584,7 +587,7 @@ def main():
             "esp_adc/adc_cali_scheme.h", "esp_adc/adc_oneshot.h", "driver/gpio.h",
             "driver/sdmmc_host.h", "esp_vfs_fat.h", "ff.h", "diskio_sdmmc.h",
             "sdmmc_cmd.h", "sd_protocol_defs.h", "sd_pwr_ctrl_by_on_chip_ldo.h", "esp_timer.h",
-                        "esp_heap_caps.h",
+                        "esp_heap_caps.h", "task_psram.h",
         ]
         for header in headers:
             path = work / header
