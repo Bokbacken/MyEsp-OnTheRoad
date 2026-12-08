@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.103
+
+- The stacks of two never-exiting background tasks (`kara_web` and `rgb`) now live in PSRAM, freeing internal RAM. lwIP, httpd and the Wi-Fi buffers are unchanged (still internal) so network performance is unaffected. Unverified on device; compare `fwupd: heap` DMA/internal values with v0.26.102.
+
 ## v0.26.102
 
 - P4: TLS now uses software AES/SHA so the update check no longer needs internal DMA memory shared with the C6 link (diagnostic; unverified on device).

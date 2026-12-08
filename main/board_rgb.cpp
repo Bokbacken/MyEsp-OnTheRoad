@@ -5,6 +5,7 @@
 #include "board_pins.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "task_psram.h"
 #include "led_strip.h"
 #include "my_sys.h"
 
@@ -123,7 +124,7 @@ bool begin()
         return false;
     }
     writeRaw(0, 0, 0);
-    g_ready = xTaskCreatePinnedToCore(rgbTask, "rgb", 2048, nullptr, 1, nullptr, 0) == pdPASS;
+    g_ready = createPsramStackTask(rgbTask, "rgb", 2048, nullptr, 1, 0) == pdPASS;
     return g_ready;
 }
 
