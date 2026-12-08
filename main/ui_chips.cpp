@@ -286,7 +286,7 @@ void refresh()
     if (s_game.saved() != s_seenSaved) {
         s_seenSaved = s_game.saved();
         s_savedAt = lv_tick_get() | 1;
-        Audio::play(Sfx::CHIP_TIMEOUT);
+        Audio::play(Sound::Sfx::CHIP_TIMEOUT);
     }
     const bool warn = s_savedAt && lv_tick_get() - s_savedAt < 2500;
     if (!warn) lv_obj_set_style_text_color(s_message, Theme::c(Theme::TEXT), 0);
