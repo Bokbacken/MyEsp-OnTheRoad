@@ -10,6 +10,7 @@
 #include "board_audio.h"
 #include "board_sd.h"
 #include "cc_game.h"
+#include "cc_progress.h"
 #include "cc_sets.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
@@ -47,6 +48,8 @@ bool s_musicOn = true;         // Persisted in NVS namespace "chips", key "music
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
 Cc::Game s_game;
+Cc::Progress s_progress;           // Of the loaded set; saved next to its level file
+bool s_recorded = false;               // The current win has been added to s_progress
 unsigned s_index = 0;
 
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_message = nullptr, *s_prompt = nullptr;
@@ -128,6 +131,7 @@ bool loadSet(unsigned index)
     s_activeSet = -1;
     s_dat = Cc::Dat();
     s_game = Cc::Game();
+    s_progress = Cc::Progress();
     BoardSd::Guard guard;
     FILE *f = fopen(s_sets[index].dat, "rb");
     if (!f) return false;
@@ -142,6 +146,7 @@ bool loadSet(unsigned index)
     if (!ok || !s_dat.open(buf, size_t(n))) { heap_caps_free(buf); return false; }
     s_file = buf;
     s_activeSet = int(index);
+    Cc::loadFile(s_sets[index].dat, s_progress);   // Missing file = fresh start
     ChipsArt::useTileset(s_sets[index].tiles);
     // Sounds live next to the level file: <set folder>/sounds (loose .dat files: <root>/sounds)
     char dir[160];
@@ -161,6 +166,7 @@ bool loadLevel(unsigned index)
     s_game.load(level);
     s_game.takeEvents();
     s_prevStatus = Cc::Status::PLAYING;
+    s_recorded = false;
     return true;
 }
 
@@ -273,7 +279,20 @@ void refresh()
              s_game.key(0), s_game.key(1), s_game.key(2), s_game.key(3));
     lv_label_set_text(s_info, line);
     if (s_game.showingHint()) lv_label_set_text(s_message, s_game.hint());
-    else lv_label_set_text(s_message, s_game.level().title);
+    else if (s_game.status() == Cc::Status::WON) {
+        const auto *b = s_progress.find(s_index);
+        char msg[96];
+        snprintf(msg, sizeof(msg), tr(Str::CHIPS_SCORE), (unsigned long)Cc::levelScore(s_dat.number(s_index), s_game.secondsLeft()),
+                 (unsigned long)(b ? b->score : 0));
+        lv_label_set_text(s_message, msg);
+    } else lv_label_set_text(s_message, s_game.level().title);
+    if (s_game.status() == Cc::Status::WON && !s_recorded) {
+        s_recorded = true;
+        if (s_progress.complete(s_index, s_dat.number(s_index), s_game.secondsLeft(), s_dat.count()) && s_activeSet >= 0) {
+            BoardSd::Guard guard;
+            if (!Cc::saveFile(s_sets[s_activeSet].dat, s_progress)) ESP_LOGW("chips", "cannot save progress");
+        }
+    }
     if (s_prompt) {
         lv_obj_delete_async(s_prompt);
         s_prompt = nullptr;
@@ -480,6 +499,42 @@ void buildJoystick(lv_obj_t *screen, int x, int y, int size)
     s_joy.cancel();
 }
 
+void play();
+
+// Lists the unlocked levels with their password and best score; a tap starts that level.
+void pickLevel()
+{
+    Theme::setStatusShareAvailable(false);
+    s_board = nullptr;
+    auto *screen = Theme::screen();
+    Theme::header(screen, tr(Str::CHIPS_LEVELS));
+    auto *list = lv_obj_create(screen);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, 8, UiMetrics::headerH());
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
+    static Cc::Level level;
+    const unsigned last = s_progress.reached < s_dat.count() ? s_progress.reached : s_dat.count() - 1;
+    for (unsigned i = 0; i <= last; ++i) {
+        if (!s_dat.level(i, level)) continue;
+        char best[24] = "";
+        if (const auto *b = s_progress.find(i)) snprintf(best, sizeof(best), tr(Str::CHIPS_BEST), (unsigned long)b->score);
+        char row[200];
+        snprintf(row, sizeof(row), tr(Str::CHIPS_LEVEL_ROW), unsigned(level.number), level.password, best);
+        auto *b = Theme::button(list, row, LV_PCT(100), UiMetrics::buttonH(), i == s_index ? Theme::ACCENT : Theme::GREEN);
+        lv_obj_add_event_cb(b, [](lv_event_t *e) {
+            const unsigned index = unsigned(uintptr_t(lv_event_get_user_data(e)));
+            if (index != s_index || s_game.status() != Cc::Status::PLAYING) loadLevel(index);
+            play();
+        }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
+    }
+    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
+    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
+    Theme::loadScreen(screen);
+}
+
 void play()
 {
     Theme::setStatusShareAvailable(false);
@@ -492,8 +547,11 @@ void play()
     auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
     lv_obj_set_pos(back, 6, 6);
     lv_obj_add_event_cb(back, [](lv_event_t *) { show(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_set_pos(s_info, 44, 6);
-    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - 50), my_font_14.line_height);
+    auto *levels = Theme::button(header, LV_SYMBOL_LIST, 32, 32, Theme::MUTED);
+    lv_obj_set_pos(levels, 44, 6);
+    lv_obj_add_event_cb(levels, [](lv_event_t *) { pickLevel(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_set_pos(s_info, 82, 6);
+    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - 88), my_font_14.line_height);
     lv_obj_set_style_text_font(s_info, &my_font_14, 0);
     lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
 
@@ -582,7 +640,7 @@ void show()
             auto *b = Theme::button(list, s_sets[i].name, LV_PCT(100), UiMetrics::buttonH(), Theme::GREEN);
             lv_obj_add_event_cb(b, [](lv_event_t *e) {
                 const unsigned index = unsigned(uintptr_t(lv_event_get_user_data(e)));
-                if (loadSet(index) && loadLevel(0)) play();
+                if (loadSet(index) && loadLevel(s_progress.reached < s_dat.count() ? s_progress.reached : 0)) play();
                 else show();
             }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
         }
