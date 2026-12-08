@@ -228,7 +228,7 @@ bool Game::creatureCanEnter(const Creature &c, Dir d) const {
     case 0x23: case 0x24: case 0x26: case 0x27: case 0x28:
     case 0x29: case 0x2B: case 0x2F:
         return true;
-    case 0x03: return kind == 0x50;   // Gliders swim
+    case 0x03: return kind == 0x50 || kind == 0x44;   // Gliders swim; fireballs may enter but are put out
     case 0x04: return kind == 0x44;   // Fireballs burn on
     default:
         return false;
@@ -241,6 +241,7 @@ void Game::moveCreature(unsigned i, Dir d) {
     c.y = uint8_t(c.y + DY[d]);
     c.tile = uint8_t((c.tile & ~3) | d);
     if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+    if (c.tile >= 0x44 && c.tile <= 0x47 && isWater(m_under[c.y * W + c.x])) { removeCreature(i); return; }   // Water puts a fireball out
     press(c.x, c.y);
     int tx, ty;
     if (m_under[c.y * W + c.x] == 0x29 && teleportTarget(c.x, c.y, tx, ty)) {
@@ -294,7 +295,12 @@ void Game::stepMonsters() {
         default: continue;
         }
         for (unsigned k = 0; k < n; ++k) {
-            if (creatureCanEnter(c, order[k])) { moveCreature(i, order[k]); break; }
+            if (creatureCanEnter(c, order[k])) {
+                const unsigned before = m_nCreatures;
+                moveCreature(i, order[k]);
+                if (m_nCreatures < before) --i;   // Slot i now holds the last creature
+                break;
+            }
         }
     }
 }
