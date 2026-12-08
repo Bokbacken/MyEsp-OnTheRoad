@@ -96,21 +96,21 @@ bool loadFile(const char *datPath, Progress &out)
     if (!progressPath(datPath, path, sizeof(path))) return false;
     FILE *f = fopen(path, "rb");
     if (!f) return false;
-    char buf[8192];
-    const size_t n = fread(buf, 1, sizeof(buf), f);
+    std::vector<char> buf(8192);   // Heap, not stack: the UI task has only 12 KB
+    const size_t n = fread(buf.data(), 1, buf.size(), f);
     fclose(f);
-    return parse(buf, n, out);
+    return parse(buf.data(), n, out);
 }
 
 bool saveFile(const char *datPath, const Progress &p)
 {
     char path[200];
     if (!progressPath(datPath, path, sizeof(path))) return false;
-    static char buf[8192];
-    const size_t n = serialize(p, buf, sizeof(buf));
+    std::vector<char> buf(8192);
+    const size_t n = serialize(p, buf.data(), buf.size());
     FILE *f = fopen(path, "wb");
     if (!f) return false;
-    const bool ok = fwrite(buf, 1, n, f) == n;
+    const bool ok = fwrite(buf.data(), 1, n, f) == n;
     return fclose(f) == 0 && ok;
 }
 

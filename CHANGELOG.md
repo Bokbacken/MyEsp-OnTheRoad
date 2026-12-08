@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.108
+
+- Fix: Chip's Challenge startade om enheten (panic i "lvgl"-tasken) när ett set öppnades, troligen stackspill från en 8 KB-buffert i framstegsladdningen. Bufferten ligger nu på heapen. Orsaken är utläst ur kod och core dump-uppgifter (task "lvgl", 12 KB stack), inte avkodad med backtrace. Ej enhetsprovad.
+
 ## v0.26.107
 
 - Chip's Challenge: framsteg sparas per nivåset (<fil>.dat.progress på SD): upplåsta banor, bästa tid och poäng. Setet startar på högsta upplåsta bana och en banlista (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng. Poängformeln är förenklad. Inmatning av lösenord och poäng per spelare återstår. Ej enhetsprovad.
