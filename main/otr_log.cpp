@@ -554,10 +554,4 @@ void otr_log_sd_hold(bool hold)
     else if (s_sdHold.load() > 0) s_sdHold.fetch_sub(1);
 }
 
-void otr_log_sd_hold(bool hold)
-{
-    if (hold) s_sdHold.fetch_add(1);
-    else if (s_sdHold.load() > 0) s_sdHold.fetch_sub(1);
-}
-
 uint64_t otr_log_bytes() { return s_ready ? ringHead() : 0; }
