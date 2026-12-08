@@ -339,6 +339,7 @@ void Game::updateSlide(Dir moved) {
 void Game::slideStep() {
     const Dir d = m_slideDir;
     const bool onIce = isIce(m_under[m_cy * W + m_cx]);
+    if (!onIce && m_steer >= 0 && tryMove(Dir(m_steer))) return;
     if (!tryMove(d) && onIce && m_status == Status::PLAYING) m_slideDir = Dir((d + 2) & 3);   // Bounce off the wall
 }
 
