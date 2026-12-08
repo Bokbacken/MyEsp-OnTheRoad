@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## v0.26.103
 
-- The stacks of four never-exiting background tasks (`kara_web`, `battery_adc`, `rgb`, `power_history`, ~15 KB) now live in PSRAM, freeing internal RAM. lwIP, httpd and the Wi-Fi buffers are unchanged (still internal) so network performance is unaffected. Unverified on device; compare `fwupd: heap` DMA/internal values with v0.26.102.
+- The stacks of two never-exiting background tasks (`kara_web` and `rgb`) now live in PSRAM, freeing internal RAM. lwIP, httpd and the Wi-Fi buffers are unchanged (still internal) so network performance is unaffected. Unverified on device; compare `fwupd: heap` DMA/internal values with v0.26.102.
 
 ## v0.26.102
 

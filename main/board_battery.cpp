@@ -19,7 +19,6 @@
 #include "esp_adc/adc_oneshot.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "task_psram.h"
 #include "freertos/portmacro.h"
 #endif
 
@@ -165,7 +164,7 @@ bool begin()
     initial.initialized = true;
     initial.adcCalibrated = calibrated;
     publish(initial);
-    if (createPsramStackTask(sampleTask, "battery_adc", 3072, nullptr, 2, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(sampleTask, "battery_adc", 3072, nullptr, 2, nullptr, 0) != pdPASS) {
         if (s_adcCali) {
             adc_cali_delete_scheme_curve_fitting(s_adcCali);
             s_adcCali = nullptr;
