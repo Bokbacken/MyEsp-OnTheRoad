@@ -183,6 +183,12 @@ int main() {
     g.load(l);
     ticks(g, 4); CHECK(g.creatureCount() == 1 && g.creature(0).x == 3);
 
+    // A monster that walks onto a bomb sets it off: both vanish.
+    corridor(l, 1, 6);
+    put(l, 2, 5, 0x53); put(l, 3, 5, 0x2A);
+    g.load(l);
+    ticks(g, 4); CHECK(g.creatureCount() == 0 && g.under(3, 5) == 0);
+
     // Green button flips toggle walls; red button releases a clone from the machine; teleports link.
     corridor(l, 1, 6);
     put(l, 1, 5, 0x6F); put(l, 2, 5, 0x23); put(l, 3, 5, 0x25);
