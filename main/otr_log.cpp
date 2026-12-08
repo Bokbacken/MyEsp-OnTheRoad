@@ -57,6 +57,7 @@ vprintf_like_t s_prev = nullptr;
 SemaphoreHandle_t s_sdMtx = nullptr;
 std::atomic<int> s_sseClients{0};
 std::atomic<bool> s_sdEnabled{true};
+std::atomic<int> s_sdHold{0};
 std::atomic<int> s_logLevel{ESP_LOG_INFO};
 bool s_ready = false;
 
@@ -169,7 +170,7 @@ void sdTask(void *)
         vTaskDelay(pdMS_TO_TICKS(SD_PERIOD_MS));
         if (!buf) continue;
         const bool mounted = BoardSd::transferHealthy();
-        if (!s_sdEnabled.load()) {
+        if (!s_sdEnabled.load() || s_sdHold.load() > 0) {
             wasMounted = false;
             continue;
         }
@@ -186,7 +187,7 @@ void sdTask(void *)
         xSemaphoreTake(s_sdMtx, portMAX_DELAY);
         size_t n;
         uint64_t next = pos;
-        while (s_sdEnabled.load() && (n = ringRead(buf, 8192, &next)) > 0) {
+        while (s_sdEnabled.load() && s_sdHold.load() <= 0 && (n = ringRead(buf, 8192, &next)) > 0) {
             if (!appendSd(buf, n)) break;
             pos = next;
         }
@@ -545,6 +546,18 @@ bool otr_log_register_routes()
     ok &= MyWeb::on("/api/log/config", HTTP_GET, handleLogConfigStatus);
     ok &= MyWeb::on("/api/log/config", HTTP_POST, handleLogConfigControl);
     return ok;
+}
+
+void otr_log_sd_hold(bool hold)
+{
+    if (hold) s_sdHold.fetch_add(1);
+    else if (s_sdHold.load() > 0) s_sdHold.fetch_sub(1);
+}
+
+void otr_log_sd_hold(bool hold)
+{
+    if (hold) s_sdHold.fetch_add(1);
+    else if (s_sdHold.load() > 0) s_sdHold.fetch_sub(1);
 }
 
 uint64_t otr_log_bytes() { return s_ready ? ringHead() : 0; }

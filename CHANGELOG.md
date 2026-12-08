@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.105
+
+- Diagnostik för misslyckad uppdateringsnedladdning på P4: SD-loggningen pausas under uppdateringskontrollen och nedladdningen (SD-kortet delar SDMMC-styrenhet med C6-länken), heap loggas före varje nedladdningsförsök och pausen mellan försöken är 5 s. Orsaken är inte bevisad; ej verifierad på enhet.
+
 ## v0.26.104
 
 - Stacks of `power_history`, `battery_adc` and `log_sd` (13 KB) moved to PSRAM (all never exit and do no flash/NVS writes). `log_sse` is left internal because it exits via vTaskDelete. Host-test stubs updated. Unverified on device.

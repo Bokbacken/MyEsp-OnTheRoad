@@ -15,6 +15,7 @@
 #include "fw_update_logic.h"
 #include "lang.h"
 #include "my_ota.h"
+#include "otr_log.h"
 #include "my_sys.h"
 #include "my_theme.h"
 #include "my_wifi.h"
@@ -100,7 +101,7 @@ static void logHeap(const char *when)
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
-static Check checkManifest()
+static Check checkManifestImpl()
 {
     int status = 0, length = 0;
     logHeap("before manifest request");
@@ -154,6 +155,14 @@ static Check checkManifest()
     return answered ? Check::UP_TO_DATE : Check::FAILED;
 }
 
+static Check checkManifest()
+{
+    otr_log_sd_hold(true);
+    const Check r = checkManifestImpl();
+    otr_log_sd_hold(false);
+    return r;
+}
+
 static void checkTask(void *)
 {
     while (!MyWifi::connected()) MySys::delayMs(2000);
@@ -194,15 +203,17 @@ static void installTask(void *)
     constexpr int MAX_RETRIES = 6;
     uint8_t *buf = (uint8_t *)malloc(4096);
     uint32_t written = 0;
+    otr_log_sd_hold(true);   // SD and the C6 share the SDMMC controller
     bool ok = false, begun = false, fatal = false;
     for (int retries = 0; buf && !fatal && !ok; retries++) {
         if (retries > MAX_RETRIES) break;
         if (retries) {
             ESP_LOGW(TAG, "download interrupted at %lu of %lu B, retry %d", (unsigned long)written,
                      (unsigned long)s_size, retries);
-            MySys::delayMs(2000);
+            MySys::delayMs(5000);
         }
         MyOta::touch();
+        logHeap("before download attempt");
         int status = 0, length = 0;
         esp_http_client_handle_t client = openGet(s_url, status, length, written);
         if (!client || status != (written ? 206 : 200)) {
@@ -238,6 +249,7 @@ static void installTask(void *)
         if (complete && !ok) break;   // Wrong length: retrying cannot fix it
     }
     free(buf);
+    otr_log_sd_hold(false);
     if (ok) ok = MyOta::end();
     else if (MyOta::busy()) MyOta::abort("Nedladdningen avbröts");
     if (ok) {
