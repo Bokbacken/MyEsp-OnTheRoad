@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.107
+
+- Chip's Challenge: framsteg sparas per nivåset (<fil>.dat.progress på SD): upplåsta banor, bästa tid och poäng. Setet startar på högsta upplåsta bana och en banlista (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng. Poängformeln är förenklad. Inmatning av lösenord och poäng per spelare återstår. Ej enhetsprovad.
+
 ## v0.26.106
 
 - Chip's Challenge: av/på för bakgrundsmusiken (knapp i set-listan, sparas i NVS "chips"/"music"). Ej enhetsprovad.

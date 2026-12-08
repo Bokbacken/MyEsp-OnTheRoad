@@ -298,6 +298,8 @@ jobs:
           /tmp/test_cc_sets
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain -Itests tests/test_cc_bmp.cpp main/cc_bmp.cpp -o /tmp/test_cc_bmp
           /tmp/test_cc_bmp
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain -Itests tests/test_cc_progress.cpp main/cc_progress.cpp -o /tmp/test_cc_progress
+          /tmp/test_cc_progress
           g++ -std=c++17 -Wall -Wextra -Werror -Imain tests/test_game_stats.cpp -o /tmp/test_game_stats
           /tmp/test_game_stats
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath

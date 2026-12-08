@@ -228,5 +228,6 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [x] Etapp 3b: ljud (originalets WAV-filer i <set>/sounds/ med originalnamn, inbyggda reservljud) och BMP-tileset (	iles/tiles.bmp + 	ileset.txt) i main/cc_bmp.*, Sound::sfxOriginal, Audio::setSoundDir (v0.26.98). Ej enhetsprovad; filnamn→händelse är gissat och BMP-layouten ej provad mot originalet. MIDI (CHIP01/02.MID) återstår.
 - [x] Etapp 3c: MIDI-bakgrundsmusik (<set>/sounds/CHIP01/02.MID, Yamaha_XG_Sound_Set.sf2) via Karaoke::openWithFont (v0.26.99). Av/på-knapp för musiken i set-listan (v0.26.106). Ej enhetsprovad.
 - [x] Etapp 4: is (med hörn), kraftfält (även slumpmässigt), tjuv, engångsplattor, grus och block som krossar monster (v0.26.100). Hörnriktning och glidhastighet är tolkade och ej provade mot originalet/enhet; blå block-/kraftfältsregler i detalj (t.ex. monster på is, block på kraftfält) återstår.
-- [ ] Etapp 5: sparning per nivåset, nivåhopp med lösenord, poäng per spelare.
+- [x] Etapp 5a: framsteg per nivåset (main/cc_progress.*, värdtestad): högsta upplåsta bana, bästa tid och poäng sparas i <fil>.dat.progress bredvid nivåfilen; set startar på högsta upplåsta bana; banlistan (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng och hoppar till vald bana (v0.26.107). Poäng = 500 x banans nummer + 10 x sekunder kvar (förenklad, ej originalets formel). Ej enhetsprovad.
+- [ ] Etapp 5b: ange lösenord för att hoppa till ej upplåst bana, poäng per spelare.
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.
