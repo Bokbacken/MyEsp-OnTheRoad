@@ -44,6 +44,9 @@ char s_soundsDir[170];
 int s_musicTrack = -1;      // Track opened for the current level (-1 = none yet)
 bool s_musicGaveUp = false;
 uint32_t s_musicCheck = 0;
+unsigned s_seenSaved = 0;     // Cheat-mode deaths already shown
+uint32_t s_savedAt = 0;
+bool s_cheat = false;           // Session only: never persisted
 bool s_musicOn = true;         // Persisted in NVS namespace "chips", key "music"
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
@@ -164,6 +167,8 @@ bool loadLevel(unsigned index)
     if (!s_dat.level(index, level)) return false;
     s_index = index;
     s_game.load(level);
+    s_game.setGod(s_cheat);
+    s_seenSaved = 0; s_savedAt = 0;
     s_game.takeEvents();
     s_prevStatus = Cc::Status::PLAYING;
     s_recorded = false;
@@ -278,7 +283,17 @@ void refresh()
     snprintf(line, sizeof(line), tr(Str::CHIPS_STATUS), unsigned(s_dat.number(s_index)), unsigned(s_game.chipsLeft()),
              s_game.key(0), s_game.key(1), s_game.key(2), s_game.key(3));
     lv_label_set_text(s_info, line);
-    if (s_game.showingHint()) lv_label_set_text(s_message, s_game.hint());
+    if (s_game.saved() != s_seenSaved) {
+        s_seenSaved = s_game.saved();
+        s_savedAt = lv_tick_get() | 1;
+        Audio::play(Sound::Sfx::CHIP_TIMEOUT);
+    }
+    const bool warn = s_savedAt && lv_tick_get() - s_savedAt < 2500;
+    if (!warn) lv_obj_set_style_text_color(s_message, Theme::c(Theme::TEXT), 0);
+    if (s_savedAt && lv_tick_get() - s_savedAt < 2500) {
+        lv_label_set_text(s_message, tr(Str::CHIPS_WOULD_DIE));
+        lv_obj_set_style_text_color(s_message, Theme::c(Theme::RED), 0);
+    } else if (s_game.showingHint()) lv_label_set_text(s_message, s_game.hint());
     else if (s_game.status() == Cc::Status::WON) {
         const auto *b = s_progress.find(s_index);
         char msg[96];
@@ -644,6 +659,9 @@ void show()
             if (!h || !h.setBool("music", s_musicOn) || !h.commit()) ESP_LOGE("chips", "cannot save music setting");
             show();
         }, LV_EVENT_CLICKED, nullptr);
+        auto *cheat = Theme::button(list, tr(s_cheat ? Str::CHIPS_CHEAT_ON : Str::CHIPS_CHEAT_OFF), LV_PCT(100),
+                                    UiMetrics::buttonH(), Theme::MUTED);
+        lv_obj_add_event_cb(cheat, [](lv_event_t *) { s_cheat = !s_cheat; s_game.setGod(s_cheat); show(); }, LV_EVENT_CLICKED, nullptr);
         auto *pick = Theme::label(list, tr(Str::CHIPS_PICK), &my_font_14, Theme::MUTED);
         lv_obj_set_width(pick, LV_PCT(100));
         for (unsigned i = 0; i < s_setCount; ++i) {
