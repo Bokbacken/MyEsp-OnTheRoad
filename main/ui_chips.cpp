@@ -44,6 +44,7 @@ char s_soundsDir[170];
 int s_musicTrack = -1;      // Track opened for the current level (-1 = none yet)
 bool s_musicGaveUp = false;
 uint32_t s_musicCheck = 0;
+bool s_cheat = false;           // Session only: never persisted
 bool s_musicOn = true;         // Persisted in NVS namespace "chips", key "music"
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
@@ -164,6 +165,7 @@ bool loadLevel(unsigned index)
     if (!s_dat.level(index, level)) return false;
     s_index = index;
     s_game.load(level);
+    s_game.setGod(s_cheat);
     s_game.takeEvents();
     s_prevStatus = Cc::Status::PLAYING;
     s_recorded = false;
@@ -644,6 +646,9 @@ void show()
             if (!h || !h.setBool("music", s_musicOn) || !h.commit()) ESP_LOGE("chips", "cannot save music setting");
             show();
         }, LV_EVENT_CLICKED, nullptr);
+        auto *cheat = Theme::button(list, tr(s_cheat ? Str::CHIPS_CHEAT_ON : Str::CHIPS_CHEAT_OFF), LV_PCT(100),
+                                    UiMetrics::buttonH(), Theme::MUTED);
+        lv_obj_add_event_cb(cheat, [](lv_event_t *) { s_cheat = !s_cheat; s_game.setGod(s_cheat); show(); }, LV_EVENT_CLICKED, nullptr);
         auto *pick = Theme::label(list, tr(Str::CHIPS_PICK), &my_font_14, Theme::MUTED);
         lv_obj_set_width(pick, LV_PCT(100));
         for (unsigned i = 0; i < s_setCount; ++i) {

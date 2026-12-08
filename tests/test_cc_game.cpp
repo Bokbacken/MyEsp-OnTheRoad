@@ -249,6 +249,13 @@ int main() {
     ticks(g, 4 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 3 && g.chipY() == 4 && !g.sliding());
     g.setSteer(-1);
 
+    // Cheat mode: water does not kill Chip.
+    l = base();
+    put(l, 2, 1, 0x6E); put(l, 3, 1, 0x03);
+    g.load(l); g.setGod(true);
+    g.move(E); CHECK(g.status() == Status::PLAYING);
+    g.setGod(false);
+
     // Force floor pushes Chip along; it can be steered; suction boots ignore it.
     corridor(l, 1, 8);
     put(l, 1, 5, 0x6F); put(l, 2, 5, 0x13); put(l, 3, 5, 0x13);

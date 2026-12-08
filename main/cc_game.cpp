@@ -124,7 +124,7 @@ void Game::press(int x, int y) {
                 const Dir d = Dir(c.tile & 3);
                 if (!creatureCanEnter(c, d)) break;
                 m_creatures[m_nCreatures++] = {uint8_t(c.x + DX[d]), uint8_t(c.y + DY[d]), c.tile};
-                if (c.x + DX[d] == m_cx && c.y + DY[d] == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+                if (c.x + DX[d] == m_cx && c.y + DY[d] == m_cy) kill(Death::MONSTER);
                 break;
             }
         }
@@ -241,14 +241,14 @@ void Game::moveCreature(unsigned i, Dir d) {
     c.x = uint8_t(c.x + DX[d]);
     c.y = uint8_t(c.y + DY[d]);
     c.tile = uint8_t((c.tile & ~3) | d);
-    if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+    if (c.x == m_cx && c.y == m_cy) kill(Death::MONSTER);
     if (c.tile >= 0x44 && c.tile <= 0x47 && isWater(m_under[c.y * W + c.x])) { removeCreature(i); return; }   // Water puts a fireball out
     if (m_under[c.y * W + c.x] == 0x2A) { m_under[c.y * W + c.x] = 0x00; removeCreature(i); return; }
     press(c.x, c.y);
     int tx, ty;
     if (m_under[c.y * W + c.x] == 0x29 && teleportTarget(c.x, c.y, tx, ty)) {
         c.x = uint8_t(tx); c.y = uint8_t(ty);
-        if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
+        if (c.x == m_cx && c.y == m_cy) kill(Death::MONSTER);
     }
 }
 
@@ -359,7 +359,7 @@ bool Game::tick() {
     }
     if (!timed()) return moved;
     if (m_ticksLeft) --m_ticksLeft;
-    if (!m_ticksLeft) { m_status = Status::DEAD; m_death = Death::TIME; }
+    if (!m_ticksLeft) { if (m_god) m_ticksLeft = 1; else kill(Death::TIME); }
     return moved;
 }
 
@@ -447,10 +447,10 @@ bool Game::tryMove(Dir d) {
     m_hint = (t == 0x2F);
     press(nx, ny);
     t = m_under[ni];
-    if (creatureAt(nx, ny)) { m_status = Status::DEAD; m_death = Death::MONSTER; }
-    else if (isWater(t) && !m_boots[0]) { m_status = Status::DEAD; m_death = Death::DROWNED; }
-    else if (isFire(t) && !m_boots[1]) { m_status = Status::DEAD; m_death = Death::BURNED; }
-    else if (t == 0x2A) { m_status = Status::DEAD; m_death = Death::BOMB; }
+    if (creatureAt(nx, ny)) kill(Death::MONSTER);
+    else if (isWater(t) && !m_boots[0]) kill(Death::DROWNED);
+    else if (isFire(t) && !m_boots[1]) kill(Death::BURNED);
+    else if (t == 0x2A) kill(Death::BOMB);
     else if (t == 0x15 || t == 0x3A || t == 0x3B) m_status = Status::WON;
     else if (t == 0x21) {   // Thief steals all boots
         for (auto &b : m_boots) b = false;

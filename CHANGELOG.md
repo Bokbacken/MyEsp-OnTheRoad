@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.112
+
+- Ny: Chip's Challenge har ett fuskläge (knapp i setlistan, gäller bara under sessionen): Chip dör inte av monster, vatten, eld, bomb eller tidsslut. Avsett för banprovning. Ej enhetsprovad.
+
 ## v0.26.111
 
 - Fix: Chip's Challenge, bana 9: på tvångsgolv (rullande trottoarer) går Chip nu åt det håll du håller (joystick eller tryck-för-att-gå) vid nästa glidsteg, i stället för att glida förbi. Ej enhetsprovad.
