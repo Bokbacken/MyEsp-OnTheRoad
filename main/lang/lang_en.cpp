@@ -129,6 +129,8 @@ extern const Entry LANG_EN[] = {
     {Str::CHIPS_STATUS, "Level %u  Chips %u  Keys %u/%u/%u/%u"},
     {Str::CHIPS_NEXT, "Next level"},
     {Str::CHIPS_RETRY, "Try again"},
+    {Str::CHIPS_MUSIC_ON, "Music: on"},
+    {Str::CHIPS_MUSIC_OFF, "Music: off"},
     {Str::COLORSORT_SUBTITLE, "Pour the tubes until each holds one colour"},
     {Str::COLORSORT_RULES, "Tap a tube, then tap where to pour. You can pour onto the same colour or an empty tube if there is room; the whole top run moves at once. Sort so every tube holds a single colour. A finished tube is done and cannot be used again, except that its colour may be poured into a receiver of the same colour. Each win scores points (fewer hints and undos score more) and unlocks harder levels. Dots mark the two tubes that belong together. If a level can no longer be won you can get a new one. Locked tubes (padlock, hidden contents) open when a tube of the frame colour is finished, or when the tube with the same dots is finished. Fog: in foggy tubes only the top colour shows, the rest is ?. Your pot is points earned minus purchases; + buys an extra empty tube (max 2). Training gives free help but no points. Buttons: undo, hint (?; press again to do it), extra tube (+)."},
     {Str::COLORSORT_RESUME, "Resume saved game"},

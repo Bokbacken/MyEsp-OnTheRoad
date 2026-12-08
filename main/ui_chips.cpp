@@ -13,8 +13,10 @@
 #include "cc_sets.h"
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "karaoke.h"
 #include "lang.h"
+#include "my_storage.h"
 #include "my_theme.h"
 #include "otr_joystick.h"
 #include "ui_chips_art.h"
@@ -41,6 +43,7 @@ char s_soundsDir[170];
 int s_musicTrack = -1;      // Track opened for the current level (-1 = none yet)
 bool s_musicGaveUp = false;
 uint32_t s_musicCheck = 0;
+bool s_musicOn = true;         // Persisted in NVS namespace "chips", key "music"
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
 Cc::Game s_game;
@@ -72,6 +75,10 @@ void musicStop()
 // Called every tick; checks four times a second.
 void musicUpdate()
 {
+    if (!s_musicOn) {
+        if (s_musicTrack >= 0) musicStop();   // Switched off while playing
+        return;
+    }
     if (s_musicGaveUp || !s_soundsDir[0]) return;
     const uint32_t now = lv_tick_get();
     if (now - s_musicCheck < 250) return;
@@ -533,6 +540,10 @@ void show()
 {
     Theme::setStatusShareAvailable(false);
     s_board = nullptr;
+    {
+        MyNvs::Handle h("chips", true);
+        if (h) s_musicOn = h.getBool("music", true);
+    }
     auto *screen = Theme::screen();
     Theme::header(screen, tr(Str::CHIPS_TITLE));
     auto *list = lv_obj_create(screen);
@@ -557,6 +568,14 @@ void show()
             auto *resume = Theme::button(list, label, LV_PCT(100), UiMetrics::buttonH(), Theme::ACCENT);
             lv_obj_add_event_cb(resume, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
         }
+        auto *music = Theme::button(list, tr(s_musicOn ? Str::CHIPS_MUSIC_ON : Str::CHIPS_MUSIC_OFF), LV_PCT(100),
+                                    UiMetrics::buttonH(), Theme::MUTED);
+        lv_obj_add_event_cb(music, [](lv_event_t *) {
+            s_musicOn = !s_musicOn;
+            MyNvs::Handle h("chips", false);
+            if (!h || !h.setBool("music", s_musicOn) || !h.commit()) ESP_LOGE("chips", "cannot save music setting");
+            show();
+        }, LV_EVENT_CLICKED, nullptr);
         auto *pick = Theme::label(list, tr(Str::CHIPS_PICK), &my_font_14, Theme::MUTED);
         lv_obj_set_width(pick, LV_PCT(100));
         for (unsigned i = 0; i < s_setCount; ++i) {
