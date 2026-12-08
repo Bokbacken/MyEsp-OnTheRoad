@@ -173,6 +173,16 @@ int main() {
     ticks(g, 8 * 3); CHECK(g.status() == Status::PLAYING && g.creature(0).x == 5);
     ticks(g, 8); CHECK(g.status() == Status::DEAD && g.death() == Death::MONSTER);
 
+    // A fireball that walks into water is put out; a glider swims on.
+    corridor(l, 1, 6);
+    put(l, 2, 5, 0x47); put(l, 3, 5, 0x03);
+    g.load(l);
+    ticks(g, 4); CHECK(g.creatureCount() == 0);
+    corridor(l, 1, 6);
+    put(l, 2, 5, 0x53); put(l, 3, 5, 0x03);
+    g.load(l);
+    ticks(g, 4); CHECK(g.creatureCount() == 1 && g.creature(0).x == 3);
+
     // Green button flips toggle walls; red button releases a clone from the machine; teleports link.
     corridor(l, 1, 6);
     put(l, 1, 5, 0x6F); put(l, 2, 5, 0x23); put(l, 3, 5, 0x25);
