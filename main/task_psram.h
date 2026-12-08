@@ -1,5 +1,6 @@
 #pragma once
 
+#ifndef OTR_HOST_STUB_TASK_PSRAM // Host tests provide their own createPsramStackTask
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -21,3 +22,5 @@ inline BaseType_t createPsramStackTask(TaskFunction_t fn, const char *name, uint
     if (core == tskNO_AFFINITY) return xTaskCreate(fn, name, stackBytes, arg, prio, nullptr);
     return xTaskCreatePinnedToCore(fn, name, stackBytes, arg, prio, nullptr, core);
 }
+
+#endif

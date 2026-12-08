@@ -100,6 +100,10 @@ inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *
 }
 
 inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+#define OTR_HOST_STUB_TASK_PSRAM 1
+inline int createPsramStackTask(void (*fn)(void *), const char *, int, void *, int, int) {
+    sampleFn=fn; return failTask ? 0 : pdPASS;
+}
 inline void vTaskDelete(void *) {}
 
 using gpio_num_t=int;

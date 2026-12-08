@@ -35,6 +35,8 @@ uint32_t nowMs=0;
 int64_t baseEpoch=0;
 void (*worker)(void *)=nullptr;
 inline int xTaskCreate(void (*f)(void *), const char *, int, void *, int, void *) { worker=f; return pdPASS; }
+constexpr int tskNO_AFFINITY=0x7FFFFFFF;
+inline int createPsramStackTask(void (*f)(void *), const char *, int, void *, int, int) { worker=f; return pdPASS; }
 inline void vTaskDelay(int ms) {
     nowMs += ms;
     if (nowMs >= 603000) throw std::runtime_error("done");
