@@ -100,6 +100,7 @@ inline int xTaskCreatePinnedToCore(void (*fn)(void *), const char *, int, void *
 }
 
 inline int xTaskCreate(void (*)(void *), const char *, int, void *, int, void *) { return pdPASS; }
+#define OTR_HOST_STUB_TASK_PSRAM 1
 inline int createPsramStackTask(void (*fn)(void *), const char *, int, void *, int, int) {
     sampleFn=fn; return failTask ? 0 : pdPASS;
 }
@@ -587,7 +588,7 @@ def main():
             "esp_adc/adc_cali_scheme.h", "esp_adc/adc_oneshot.h", "driver/gpio.h",
             "driver/sdmmc_host.h", "esp_vfs_fat.h", "ff.h", "diskio_sdmmc.h",
             "sdmmc_cmd.h", "sd_protocol_defs.h", "sd_pwr_ctrl_by_on_chip_ldo.h", "esp_timer.h",
-                        "esp_heap_caps.h", "task_psram.h",
+                        "esp_heap_caps.h",
         ]
         for header in headers:
             path = work / header
