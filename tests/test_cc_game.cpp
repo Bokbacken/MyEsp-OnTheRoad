@@ -253,7 +253,7 @@ int main() {
     l = base();
     put(l, 2, 1, 0x6E); put(l, 3, 1, 0x03);
     g.load(l); g.setGod(true);
-    g.move(E); CHECK(g.status() == Status::PLAYING);
+    g.move(E); CHECK(g.status() == Status::PLAYING && g.saved() == 1);
     g.setGod(false);
 
     // Force floor pushes Chip along; it can be steered; suction boots ignore it.

@@ -39,7 +39,8 @@ public:
     bool sliding() const { return m_sliding; }
     // Held direction (-1 = none): on a force floor Chip steps that way instead of sliding on, as in the original.
     void setSteer(int d) { m_steer = d; }
-    void setGod(bool on) { m_god = on; }   // Cheat mode: Chip cannot die
+    void setGod(bool on) { m_god = on; m_saved = 0; }
+    unsigned saved() const { return m_saved; }   // Deaths avoided by cheat mode   // Cheat mode: Chip cannot die
     // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`
     // with his current keys/chips: it avoids blocks, monsters, walls, locked doors and deadly tiles.
     // nextStep() finds the shortest such route to (tx, ty) and returns its first direction; the caller
@@ -99,7 +100,8 @@ private:
     bool m_sliding = false;
     int m_steer = -1;
     bool m_god = false;
-    void kill(Death d) { if (!m_god) { m_status = Status::DEAD; m_death = d; } }
+    unsigned m_saved = 0;
+    void kill(Death d) { if (m_god) ++m_saved; else { m_status = Status::DEAD; m_death = d; } }
     Dir m_slideDir = S;
     unsigned m_events = 0;
     bool m_slowTurn = false;   // Teeth and blobs move every other monster step

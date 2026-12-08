@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## v0.26.112
 
-- Ny: Chip's Challenge har ett fuskläge (knapp i setlistan, gäller bara under sessionen): Chip dör inte av monster, vatten, eld, bomb eller tidsslut. Avsett för banprovning. Ej enhetsprovad.
+- Ny: Chip's Challenge har ett fuskläge (knapp i setlistan, gäller bara under sessionen): Chip dör inte av monster, vatten, eld, bomb eller tidsslut. Varje räddad död visas som röd text "Här hade du dött!" och ett ljud. Avsett för banprovning. Ej enhetsprovad.
 
 ## v0.26.111
 

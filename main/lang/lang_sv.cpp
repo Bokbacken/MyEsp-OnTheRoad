@@ -133,6 +133,7 @@ extern const Entry LANG_SV[] = {
     {Str::CHIPS_MUSIC_OFF, "Musik: av"},
     {Str::CHIPS_CHEAT_ON, "Fuskläge: på (kan inte dö)"},
     {Str::CHIPS_CHEAT_OFF, "Fuskläge: av"},
+    {Str::CHIPS_WOULD_DIE, "Här hade du dött!"},
     {Str::CHIPS_LEVELS, "Banor"},
     {Str::CHIPS_LEVEL_ROW, "Bana %u  [%s]  %s"},
     {Str::CHIPS_BEST, "bäst %lu p"},
