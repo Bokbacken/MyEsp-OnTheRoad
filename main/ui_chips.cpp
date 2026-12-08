@@ -340,6 +340,16 @@ void tick()
     else s_clockMs += due * 50;
     const unsigned secs = s_game.secondsLeft();
     bool changed = false;
+    // Steering on force floors: the held direction (joystick or tap-to-walk route) applies at the next slide step
+    int steer = -1;
+    if (s_game.sliding()) {
+        if (s_joy.held() && s_joy.sample().moving) steer = int(JOY_TO_CC[int(s_joy.sample().dir)]);
+        else if (!s_joy.held() && s_goalX >= 0) {
+            Cc::Dir sd;
+            if (s_game.nextStep(s_goalX, s_goalY, sd)) steer = int(sd);
+        }
+    }
+    s_game.setSteer(steer);
     for (unsigned i = 0; i < due && s_game.status() == Cc::Status::PLAYING; ++i) changed |= s_game.tick();
     if (changed || s_game.secondsLeft() != secs || s_game.status() != Cc::Status::PLAYING) {
         if (s_game.status() != Cc::Status::PLAYING) { stopWalk(); s_joy.cancel(); }

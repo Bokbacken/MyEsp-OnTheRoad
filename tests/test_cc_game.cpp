@@ -240,6 +240,15 @@ int main() {
     CHECK(g.move(N) && g.chipX() == 4 && g.chipY() == 5);
     ticks(g, Game::SLIDE_PERIOD); CHECK(g.chipX() == 5 && g.chipY() == 5 && !g.inputLocked());
 
+    // Steering: holding east on a south-bound force floor leaves it at the side opening.
+    l = base();
+    for (int y = 2; y <= 6; ++y) put(l, 2, y, 0x0D);
+    put(l, 2, 1, 0x6E); put(l, 3, 4, 0x00); put(l, 4, 4, 0x00);
+    g.load(l);
+    g.move(S); g.setSteer(E);
+    ticks(g, 4 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 3 && g.chipY() == 4 && !g.sliding());
+    g.setSteer(-1);
+
     // Force floor pushes Chip along; it can be steered; suction boots ignore it.
     corridor(l, 1, 8);
     put(l, 1, 5, 0x6F); put(l, 2, 5, 0x13); put(l, 3, 5, 0x13);

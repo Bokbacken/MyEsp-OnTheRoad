@@ -36,6 +36,9 @@ public:
     static constexpr unsigned SLIDE_PERIOD = 2;
     // True while Chip slides on ice: his own steps are ignored (force floors can be steered).
     bool inputLocked() const;
+    bool sliding() const { return m_sliding; }
+    // Held direction (-1 = none): on a force floor Chip steps that way instead of sliding on, as in the original.
+    void setSteer(int d) { m_steer = d; }
     // Tap-to-walk planning. canStep() says whether Chip could safely step from (x, y) one tile in `d`
     // with his current keys/chips: it avoids blocks, monsters, walls, locked doors and deadly tiles.
     // nextStep() finds the shortest such route to (tx, ty) and returns its first direction; the caller
@@ -93,6 +96,7 @@ private:
     unsigned m_phase = 0;
     unsigned m_slidePhase = 0;
     bool m_sliding = false;
+    int m_steer = -1;
     Dir m_slideDir = S;
     unsigned m_events = 0;
     bool m_slowTurn = false;   // Teeth and blobs move every other monster step
