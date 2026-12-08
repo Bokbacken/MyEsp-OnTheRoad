@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.110
+
+- Fix: Chip's Challenge, bana 5: ett monster (t.ex. glidern) som går in på en bomb sprängs nu tillsammans med bomben i stället för att vända. Ej enhetsprovad.
+
 ## v0.26.109
 
 - Fix: Chip's Challenge, bana 5 (Lesson 5): eldklot som går ut i vatten släcks nu och försvinner, så de klonade eldbollarna samlas inte längre. Regeln är hämtad från originalets beteende (ej verifierad mot Tile World-källkoden). Ej enhetsprovad.

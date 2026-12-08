@@ -226,6 +226,7 @@ bool Game::creatureCanEnter(const Creature &c, Dir d) const {
     case 0x00: case 0x0C: case 0x1A: case 0x1B: case 0x1C: case 0x1D:
     case 0x0D: case 0x12: case 0x13: case 0x14: case 0x32:
     case 0x23: case 0x24: case 0x26: case 0x27: case 0x28:
+    case 0x2A:   // Bomb: monster and bomb go off together
     case 0x29: case 0x2B: case 0x2F:
         return true;
     case 0x03: return kind == 0x50 || kind == 0x44;   // Gliders swim; fireballs may enter but are put out
@@ -242,6 +243,7 @@ void Game::moveCreature(unsigned i, Dir d) {
     c.tile = uint8_t((c.tile & ~3) | d);
     if (c.x == m_cx && c.y == m_cy) { m_status = Status::DEAD; m_death = Death::MONSTER; }
     if (c.tile >= 0x44 && c.tile <= 0x47 && isWater(m_under[c.y * W + c.x])) { removeCreature(i); return; }   // Water puts a fireball out
+    if (m_under[c.y * W + c.x] == 0x2A) { m_under[c.y * W + c.x] = 0x00; removeCreature(i); return; }
     press(c.x, c.y);
     int tx, ty;
     if (m_under[c.y * W + c.x] == 0x29 && teleportTarget(c.x, c.y, tx, ty)) {
