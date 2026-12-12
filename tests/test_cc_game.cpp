@@ -249,6 +249,12 @@ int main() {
     ticks(g, 4 * Game::SLIDE_PERIOD); CHECK(g.chipX() == 3 && g.chipY() == 4 && !g.sliding());
     g.setSteer(-1);
 
+    // A pushed block detonates a bomb: both disappear.
+    l = base();
+    put(l, 2, 1, 0x6E); put(l, 3, 1, 0x0A); put(l, 4, 1, 0x2A);
+    g.load(l);
+    CHECK(g.move(E) && g.chipX() == 3 && !g.block(4, 1) && g.under(4, 1) == 0x00);
+
     // Cheat mode: water does not kill Chip.
     l = base();
     put(l, 2, 1, 0x6E); put(l, 3, 1, 0x03);

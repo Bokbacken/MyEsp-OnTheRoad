@@ -154,6 +154,7 @@ bool Game::blockCanEnter(uint8_t t) const {
     case 0x0C: case 0x1A: case 0x1B: case 0x1C: case 0x1D:
     case 0x0D: case 0x12: case 0x13: case 0x14: case 0x32:
     case 0x23: case 0x24: case 0x27: case 0x28:
+    case 0x2A:   // Bomb: block and bomb go off together
         return true;
     default:
         return false;
@@ -392,7 +393,7 @@ bool Game::tryMove(Dir d) {
         for (unsigned k = 0; k < m_nCreatures; ++k)   // A pushed block crushes a monster
             if (m_creatures[k].x == bx && m_creatures[k].y == by) { removeCreature(k); break; }
         if (isWater(bt)) m_under[bi] = 0x0B;           // The block sinks and leaves dirt (unverified against the original)
-        else if (isFire(bt)) m_under[bi] = 0x00;       // The block puts the fire out (unverified against the original)
+        else if (isFire(bt) || bt == 0x2A) m_under[bi] = 0x00;       // The block puts the fire out (unverified against the original)
         else m_block[bi] = true;
         m_block[ni] = false;
         m_events |= EV_PUSH;
