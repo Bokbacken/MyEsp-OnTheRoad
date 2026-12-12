@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.115
+
+### Textäventyr (Z-machine) i Fritidsmenyn
+
+- Nytt kort **Textäventyr** under Fritid: välj en spelfil (.z3/.z4/.z5/.z8) från `/sdcard/otr/zcode/`. Rullande textvy, knappar för N/S/E/W/Up/Dn/Look/Inv, Undo, Save/Load (en sparplats per spel i `/otr/zcode/saves/`), Enter och `Skriv` med tangentbord.
+- Ordkomplettering, kompassgrafik och bundlade spel är inte med än.
+- Inte provat på hårdvara; byggt men ej verifierat på S3/P4.
+
 ## v0.26.114
 
 ### Z-machine interpreter core (not yet reachable from the UI)

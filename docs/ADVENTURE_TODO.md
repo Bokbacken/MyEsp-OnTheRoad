@@ -237,6 +237,7 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD-kortet i `/otr/zcode/`. Spel medföljer inte i firmware; Lost Pig saknar tydlig omdistribueringslicens.
 
 - [x] Etapp 1 (0.26.114): tolkkärna i `components/otr_zcode` med värdtest (`tests/test_zcode.cpp`, kräver en story-fil). Inte hårdvarutestad.
-- [ ] Etapp 2: LVGL-gränssnitt: spelväljare, rullande textvy, kompass, verbknappar, tangentbord med ordkomplettering, ångra, spara/ladda.
+- [x] Etapp 2 (0.26.115): spelväljare, rullande textvy, verbknappar, `Skriv` med tangentbord, ångra, spara/ladda (`main/ui_zcode.cpp`). Inte hårdvarutestad.
+- [ ] Etapp 3: ordkomplettering från spelets ordlista, kompassgrafik, statusrad separat, rensa text vid många sidor.
 - [ ] Välj ett fritt licensierat spel att kunna bunta med SD-paketet.
 - [ ] Hårdvarutest på S3 och P4 (minne, SD-läsning, spara/ladda).
