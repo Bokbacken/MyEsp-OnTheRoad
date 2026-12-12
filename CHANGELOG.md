@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.116
+
+### Chips: lösenord för bana
+
+- Banlistan har en ny knapp **Lösenord**: skriv in en banas lösenord för att låsa upp den (och de tidigare) och starta den direkt. Okänt lösenord visar ett meddelande. Versaler/gemener spelar ingen roll.
+- Poäng per spelare ingår inte; framsteg sparas fortfarande per nivåset. Värdtestat, inte provat på hårdvara.
+
 ## v0.26.115
 
 ### Textäventyr (Z-machine) i Fritidsmenyn

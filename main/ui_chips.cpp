@@ -18,6 +18,7 @@
 #include "karaoke.h"
 #include "lang.h"
 #include "my_storage.h"
+#include "my_textinput.h"
 #include "my_theme.h"
 #include "otr_joystick.h"
 #include "ui_chips_art.h"
@@ -526,6 +527,33 @@ void buildJoystick(lv_obj_t *screen, int x, int y, int size)
 
 void play();
 
+lv_obj_t *s_pwInput = nullptr;
+bool s_badPassword = false;   // Shown once on the level list after an unknown password
+void pickLevel();
+
+// A known password unlocks its level (and the earlier ones) and starts it.
+void passwordDone(const char *text, bool confirmed, void *)
+{
+    if (!confirmed) {
+        s_pwInput = nullptr;
+        return;
+    }
+    TextInput::close(s_pwInput);
+    s_pwInput = nullptr;
+    const int index = s_dat.findPassword(text);
+    if (index < 0) {
+        s_badPassword = true;
+        pickLevel();
+        return;
+    }
+    if (unsigned(index) > s_progress.reached && s_activeSet >= 0) {
+        s_progress.reached = unsigned(index);
+        if (!Cc::saveFile(s_sets[s_activeSet].dat, s_progress)) ESP_LOGW("chips", "cannot save progress");
+    }
+    loadLevel(unsigned(index));
+    play();
+}
+
 // Lists the unlocked levels with their password and best score; a tap starts that level.
 void pickLevel()
 {
@@ -555,8 +583,19 @@ void pickLevel()
         }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
     }
     auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(back, LV_ALIGN_BOTTOM_LEFT, 8, -6);
     lv_obj_add_event_cb(back, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
+    if (s_badPassword) {
+        s_badPassword = false;
+        auto *note = Theme::label(screen, tr(Str::CHIPS_BAD_PASSWORD), &my_font_14);
+        lv_obj_align(note, LV_ALIGN_BOTTOM_MID, 0, -52);
+    }
+    auto *pw = Theme::button(screen, tr(Str::CHIPS_PASSWORD), 140, 34, Theme::GOLD);
+    lv_obj_align(pw, LV_ALIGN_BOTTOM_RIGHT, -8, -6);
+    lv_obj_add_event_cb(pw, [](lv_event_t *) {
+        s_pwInput = TextInput::open(lv_screen_active(), 0, 0, UiMetrics::screenW(), UiMetrics::screenH(),
+                                    tr(Str::CHIPS_PASSWORD), "", 8, false, passwordDone, nullptr);
+    }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
 

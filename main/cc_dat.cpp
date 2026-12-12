@@ -1,5 +1,6 @@
 #include "cc_dat.h"
 
+#include <ctype.h>
 #include <string.h>
 
 namespace Cc {
@@ -59,6 +60,23 @@ bool Dat::open(const uint8_t *data, size_t size) {
 unsigned Dat::number(unsigned index) const {
     if (index >= m_offsets.size()) return 0;
     return rd16(m_data + m_offsets[index] + 2);
+}
+
+int Dat::findPassword(const char *password) const {
+    if (!password) return -1;
+    while (*password == ' ') ++password;
+    char want[10] = "";
+    size_t n = 0;
+    while (password[n] && password[n] != ' ' && n < sizeof(want) - 1) {
+        want[n] = char(toupper(static_cast<unsigned char>(password[n])));
+        ++n;
+    }
+    if (n == 0) return -1;
+    Level l;
+    for (unsigned i = 0; i < m_offsets.size(); ++i) {
+        if (level(i, l) && strcmp(l.password, want) == 0) return int(i);
+    }
+    return -1;
 }
 
 bool Dat::level(unsigned index, Level &out) const {
