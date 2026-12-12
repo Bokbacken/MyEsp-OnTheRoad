@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.113
+
+- Fix: Chip's Challenge, bana 9: ett block som skjuts på en bomb spränger nu både blocket och bomben i stället för att fastna. Ej enhetsprovad.
+
 ## v0.26.112
 
 - Ny: Chip's Challenge har ett fuskläge (knapp i setlistan, gäller bara under sessionen): Chip dör inte av monster, vatten, eld, bomb eller tidsslut. Varje räddad död visas som röd text "Här hade du dött!" och ett ljud. Avsett för banprovning. Ej enhetsprovad.
