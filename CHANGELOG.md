@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.114
+
+### Z-machine interpreter core (not yet reachable from the UI)
+
+- New component `components/otr_zcode` based on Frotz 2.44 (GPL-2+): runs Z-code story files (.z3/.z5/.z8) as text, with input and output supplied by callbacks. Saves use one fixed slot per story.
+- Host test `tests/test_zcode.cpp` runs a story with scripted input twice in a row (Lost Pig was used; it is not bundled because it has no clear redistribution licence).
+- No UI yet; this delivery changes no behaviour on the device. Not tested on hardware.
+
 ## v0.26.113
 
 - Fix: Chip's Challenge, bana 9: ett block som skjuts på en bomb spränger nu både blocket och bomben i stället för att fastna. Ej enhetsprovad.
