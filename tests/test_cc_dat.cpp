@@ -49,6 +49,8 @@ int main() {
     CHECK(d.open(f.data(), f.size()));
     CHECK(d.count() == 2 && !d.lynx());
     CHECK(d.number(1) == 2 && d.number(5) == 0);
+    CHECK(d.findPassword("abcd") == 0 && d.findPassword("  ABCD ") == 0);
+    CHECK(d.findPassword("ZZZZ") == -1 && d.findPassword("") == -1 && d.findPassword(nullptr) == -1);
     Level l;
     CHECK(d.level(0, l));
     CHECK(l.timeLimit == 120 && l.chipsNeeded == 5);

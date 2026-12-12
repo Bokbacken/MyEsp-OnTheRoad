@@ -42,6 +42,8 @@ public:
     bool level(unsigned index, Level &out) const;
     // Level number of an entry without decoding the maps (0 when out of range).
     unsigned number(unsigned index) const;
+    // Index of the level whose password matches (ignoring case and surrounding spaces), or -1.
+    int findPassword(const char *password) const;
 
 private:
     const uint8_t *m_data = nullptr;

@@ -229,7 +229,8 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [x] Etapp 3c: MIDI-bakgrundsmusik (<set>/sounds/CHIP01/02.MID, Yamaha_XG_Sound_Set.sf2) via Karaoke::openWithFont (v0.26.99). Av/på-knapp för musiken i set-listan (v0.26.106). Ej enhetsprovad.
 - [x] Etapp 4: is (med hörn), kraftfält (även slumpmässigt), tjuv, engångsplattor, grus och block som krossar monster (v0.26.100). Hörnriktning och glidhastighet är tolkade och ej provade mot originalet/enhet; blå block-/kraftfältsregler i detalj (t.ex. monster på is, block på kraftfält) återstår.
 - [x] Etapp 5a: framsteg per nivåset (main/cc_progress.*, värdtestad): högsta upplåsta bana, bästa tid och poäng sparas i <fil>.dat.progress bredvid nivåfilen; set startar på högsta upplåsta bana; banlistan (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng och hoppar till vald bana (v0.26.107). Poäng = 500 x banans nummer + 10 x sekunder kvar (förenklad, ej originalets formel). Ej enhetsprovad.
-- [ ] Etapp 5b: ange lösenord för att hoppa till ej upplåst bana, poäng per spelare.
+- [x] Etapp 5b (0.26.116): knappen Lösenord i banlistan låser upp och startar bana via lösenord (Cc::Dat::findPassword, värdtestad). Ej enhetsprovad.
+- [ ] Poäng per spelare (kräver spelarbegrepp i Chips; ej påbörjat).
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.
 
 ## IX. Z-machine (Infocom/Inform-textäventyr)
@@ -237,7 +238,7 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD-kortet i `/otr/zcode/`. Spel medföljer inte i firmware; Lost Pig saknar tydlig omdistribueringslicens.
 
 - [x] Etapp 1 (0.26.114): tolkkärna i `components/otr_zcode` med värdtest (`tests/test_zcode.cpp`, kräver en story-fil). Inte hårdvarutestad.
-- [x] Etapp 2 (0.26.115): spelväljare, rullande textvy, verbknappar, `Skriv` med tangentbord, ångra, spara/ladda (`main/ui_zcode.cpp`). Inte hårdvarutestad.
+- [x] Etapp 2 (0.26.115): spelväljare, rullande textvy, verbknappar, `Skriv` med tangentbord, ångra, spara/ladda (`main/ui_zcode.cpp`). Ägarprovad på P4 med Lost Pig: startade och såg ut att fungera (spara/ladda och tangentbord ej särskilt bekräftat).
 - [ ] Etapp 3: ordkomplettering från spelets ordlista, kompassgrafik, statusrad separat, rensa text vid många sidor.
 - [ ] Välj ett fritt licensierat spel att kunna bunta med SD-paketet.
 - [ ] Hårdvarutest på S3 och P4 (minne, SD-läsning, spara/ladda).
