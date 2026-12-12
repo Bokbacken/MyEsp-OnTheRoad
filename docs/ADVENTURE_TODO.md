@@ -231,3 +231,12 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [x] Etapp 5a: framsteg per nivåset (main/cc_progress.*, värdtestad): högsta upplåsta bana, bästa tid och poäng sparas i <fil>.dat.progress bredvid nivåfilen; set startar på högsta upplåsta bana; banlistan (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng och hoppar till vald bana (v0.26.107). Poäng = 500 x banans nummer + 10 x sekunder kvar (förenklad, ej originalets formel). Ej enhetsprovad.
 - [ ] Etapp 5b: ange lösenord för att hoppa till ej upplåst bana, poäng per spelare.
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.
+
+## IX. Z-machine (Infocom/Inform-textäventyr)
+
+Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD-kortet i `/otr/zcode/`. Spel medföljer inte i firmware; Lost Pig saknar tydlig omdistribueringslicens.
+
+- [x] Etapp 1 (0.26.114): tolkkärna i `components/otr_zcode` med värdtest (`tests/test_zcode.cpp`, kräver en story-fil). Inte hårdvarutestad.
+- [ ] Etapp 2: LVGL-gränssnitt: spelväljare, rullande textvy, kompass, verbknappar, tangentbord med ordkomplettering, ångra, spara/ladda.
+- [ ] Välj ett fritt licensierat spel att kunna bunta med SD-paketet.
+- [ ] Hårdvarutest på S3 och P4 (minne, SD-läsning, spara/ladda).
