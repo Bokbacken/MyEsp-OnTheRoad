@@ -1,5 +1,7 @@
 # Flera kort: ESP32-S3 + ESP32-P4, arbetsplan och återstart av session
 
+> **v0.26.117: ESP32-S3 (ES3C35P och S3_35B) har tagits bort ur repot.** Projektet är nu enbart ESP32-P4 (P4_43). Punkter nedan som gäller S3 är historik och ska inte åtgärdas.
+
 ## Börja här i en ny session
 
 Repository: `Bokbacken/MyEsp-OnTheRoad`. Läs detta dokument och

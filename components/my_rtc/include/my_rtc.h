@@ -23,11 +23,7 @@
 
 namespace MyRtc {
 
-#if defined(CONFIG_OTR_HW_PROFILE_S3_35B)
-constexpr uint8_t I2C_ADDR = 0x51;
-#else
 constexpr uint8_t I2C_ADDR = 0x68;
-#endif
 
 enum class State : uint8_t {
     NOT_PROBED = 0,

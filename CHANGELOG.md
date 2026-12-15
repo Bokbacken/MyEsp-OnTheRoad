@@ -8,6 +8,18 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.117
+
+- **Removed ESP32-S3 support; the project is ESP32-P4 only (`P4_43`).** Deleted the
+  ES3C35P and Waveshare S3_35B profiles, their display/touch/power/RTC drivers
+  (`board_power`, `board_display*`, `board_touch_axs15231b`, PCF85063, `otr_i2c`
+  implementation), the S3 sdkconfig/partition/dependency-lock files, the SPI bus-lock
+  patch, factory touch-capture tooling, S3-only host tests and docs. The build and
+  release workflows now produce only the P4_43 firmware.
+- **Migration:** existing S3 devices no longer receive updates (the release
+  `update.json` lists P4_43 only). Their last release remains usable.
+- Verification: host tests only; the firmware compile is checked by CI and no
+  hardware verification has been made for this change.
 ## v0.26.116
 
 ### Chips: lösenord för bana

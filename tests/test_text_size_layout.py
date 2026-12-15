@@ -234,7 +234,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "sdkconfig.h").write_text("#pragma once\n")
     (tmp / "fonts.cpp").write_text(FONTS_TEST.replace("@RAW@", raw).replace(
         "@CAPS@", ",".join(str(cap_heights[px]) for px in available)))
-    for profile in ("ES3C35P", "P4_43", "S3_35B"):
+    for profile in ("P4_43",):
         subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(tmp),
                         "-I", str(ROOT / "components/my_ui/include"), "-I", str(ROOT / "main"),
                         "-DCONFIG_OTR_HW_PROFILE_" + profile, str(tmp / "fonts.cpp"),

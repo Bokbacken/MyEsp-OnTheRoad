@@ -33,7 +33,7 @@ static void check(int32_t screenWidth, int32_t screenHeight, int32_t inset, int3
 
 int main()
 {
-    // ES3C35P 320x480 rotated to Karaoke's 480x320; 90° and 270° have identical logical geometry.
+    // A 320x480 panel rotated to Karaoke's 480x320; 90° and 270° have identical logical geometry.
     check(480, 320, 10, 4, 44, 48, 266, 14, 52);
     check(480, 320, 10, 4, 44, 48, 266, 14, 52);
     // 480x800 profile rotated to the 800x480 logical Karaoke layout.

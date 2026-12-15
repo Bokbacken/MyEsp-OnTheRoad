@@ -1,5 +1,5 @@
-# MyEsp-OnTheRoad - ESP-IDF 6.1 defaults shared by all boards.
-# Target-specific settings: sdkconfig.defaults.esp32s3 / sdkconfig.defaults.esp32p4 (applied
+# MyEsp-OnTheRoad - ESP-IDF 6.1 defaults shared by all targets (ESP32-P4 only).
+# Target-specific settings: sdkconfig.defaults.esp32p4 (applied
 # automatically by ESP-IDF after `idf.py set-target <target>`).
 # After changing this file: delete sdkconfig (or run `idf.py fullclean`) so the defaults are re-applied.
 
@@ -15,7 +15,7 @@ CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
 CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.esp32p4.csv"
 
 # --- PSRAM. Large/non time-critical buffers (LVGL heap + draw buffers, player DB,
 # log ring) live here; malloc() above 4 KB may land in PSRAM, 64 KB internal kept for DMA/stacks.

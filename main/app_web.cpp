@@ -161,8 +161,6 @@ static void diagTouch(cJSON *o)
     char fw[24];
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
     snprintf(fw, sizeof(fw), "0x%04X (GT%.4s)", ti.fwVersion, (const char *)ti.fwRevision);
-#elif defined(CONFIG_OTR_HW_PROFILE_S3_35B)
-    snprintf(fw, sizeof(fw), "not reported");
 #else
     snprintf(fw, sizeof(fw), "%u (%u.%u.%u.%u)", ti.fwVersion, ti.fwRevision[0], ti.fwRevision[1], ti.fwRevision[2],
              ti.fwRevision[3]);

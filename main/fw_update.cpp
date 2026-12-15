@@ -26,8 +26,6 @@ static const char *TAG = "fwupd";
 
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
 static const char *const BOARD = "P4_43";
-#elif defined(CONFIG_OTR_HW_PROFILE_ES3C35P)
-static const char *const BOARD = "ES3C35P";
 #else
 static const char *const BOARD = nullptr;   // Boards without a published release asset
 #endif

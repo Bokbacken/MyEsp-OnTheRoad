@@ -1,5 +1,7 @@
 # Heemol 3.5-inch ESP32-S3 Touch Display
 
+> **Historical:** ESP32-S3 support was removed from the firmware in v0.26.117. This document is kept only as a hardware reference for the old board.
+
 ## Hardware reference, pinout, drivers, and bring-up notes
 
 **Document status:** Working hardware reference based on the photographed board, manufacturer specifications, and matching LCDWIKI ES3C35P technical material.  

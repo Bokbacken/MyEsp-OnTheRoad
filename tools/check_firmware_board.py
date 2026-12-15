@@ -6,7 +6,7 @@ import struct
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("image", type=Path)
-parser.add_argument("board", choices=("ES3C35P", "P4_43", "S3_35B"))
+parser.add_argument("board", choices=("P4_43",))
 args = parser.parse_args()
 image = args.image.read_bytes()
 offset = 24 + 8 + 256  # esp_image_header_t, first segment header, esp_app_desc_t.

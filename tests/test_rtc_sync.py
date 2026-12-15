@@ -15,8 +15,6 @@ code = (ROOT / "tests/test_rtc_sync.cpp").read_text()
 code = code.replace("// SYNC_UNDER_TEST", implementation("components/my_rtc/include/my_rtc_sync.h"))
 for profile, source, board in (
     ("DS3231", "my_rtc.cpp", "P4_43"),
-    ("DS3231", "my_rtc.cpp", "ES3C35P"),
-    ("PCF85063", "my_rtc_pcf85063.cpp", "S3_35B"),
     ("INTERNAL", "my_rtc_internal.cpp", "P4_43"),
 ):
     source_code = code.replace("// BACKEND_UNDER_TEST", implementation(f"components/my_rtc/{source}"))

@@ -26,13 +26,9 @@ class BuildPlanTests(unittest.TestCase):
         locked_hosted = lock.split("  espressif/esp_hosted:\n", 1)[1].split("\n  espressif/", 1)[0]
         self.assertIn(f"    version: {pinned.group(1)}\n", locked_hosted + "\n")
 
-    def test_s3_touch_capture_is_opt_in(self):
+    def test_build_command_is_one_shell_argument(self):
         root = Path(__file__).resolve().parents[1]
-        disabled = "# CONFIG_OTR_S3_TOUCH_DIAGNOSTICS is not set"
-        self.assertIn(disabled, (root / "sdkconfig.defaults.s3-35b").read_text().splitlines())
         workflow = (root / ".github/workflows/build.yaml").read_text()
-        # S3_35B is on hold (not built); its defaults file must still keep capture opt-in.
-        self.assertNotIn("grep -qx 'CONFIG_OTR_S3_TOUCH_DIAGNOSTICS=y'", workflow)
         build = workflow.split("- name: Build with ESP-IDF v6.1", 1)[1]
         command = build.split("command: |\n", 1)[1].split("\n      - name:", 1)[0]
         # The IDF action embeds its command in a single-quoted bash -c argument.

@@ -8,18 +8,6 @@ on:
         description: Build C6 radio firmware too
         type: boolean
         default: false
-      build_waveshare_factory:
-        description: Build Waveshare's ESP-IDF factory touch test
-        type: boolean
-        default: false
-      waveshare_ref:
-        description: Waveshare repository ref for the factory test
-        type: string
-        default: main
-      waveshare_touch_trace:
-        description: Buffer raw factory touch reads; Refresh dumps them to serial
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -30,90 +18,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-waveshare-factory:
-    name: Build Waveshare factory test
-    if: github.event_name == 'workflow_dispatch' && inputs.build_waveshare_factory
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Checkout trace tooling
-        if: inputs.waveshare_touch_trace
-        uses: actions/checkout@v4
-        with:
-          path: trace-tools
-          persist-credentials: false
-
-      - name: Checkout Waveshare example
-        uses: actions/checkout@v4
-        with:
-          repository: waveshareteam/ESP32-S3-Touch-LCD-3.5B
-          ref: ${{ inputs.waveshare_ref }}
-          path: waveshare
-          persist-credentials: false
-
-      - name: Record source revision
-        id: source
-        run: echo "sha=$(git -C waveshare rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Instrument factory touch reads
-        if: inputs.waveshare_touch_trace
-        run: |
-          python3 -m unittest discover -s trace-tools/tests -p test_instrument_waveshare_touch.py
-          python3 trace-tools/tools/instrument_waveshare_touch.py waveshare/examples/esp-idf/01_factory/components/esp_bsp/bsp_touch.c waveshare/examples/esp-idf/01_factory/main/drawing_screen.c
-
-      - name: Build ESP-IDF factory example
-        uses: espressif/esp-idf-ci-action@v1
-        with:
-          esp_idf_version: v5.5.4
-          target: esp32s3
-          command: |
-            set -eu
-            cd waveshare/examples/esp-idf/01_factory
-            idf.py --version
-            idf.py set-target esp32s3
-            idf.py build
-            mkdir -p webflash
-            idf.py merge-bin -o merged.bin
-            cp build/flasher_args.json webflash/flash_args.json
-            cp build/*.bin webflash/
-            test -s webflash/merged.bin
-            cat > webflash/README.txt <<'EOF'
-            Waveshare ESP32-S3-Touch-LCD-3.5B factory example
-
-            merged.bin is the complete ESP-IDF image merged for flashing at offset 0x0.
-            In a browser flasher that accepts a local binary, select merged.bin and use
-            flash address 0x0. Do not select merged.bin as an application-only image.
-
-            The build was made from the Waveshare ESP-IDF factory example, not from
-            MyEsp-OnTheRoad. After testing, restore the normal application by flashing
-            its firmware image.
-            EOF
-            echo "Waveshare source commit: ${{ steps.source.outputs.sha }}" >> webflash/README.txt
-            echo "Buffered touch trace enabled: ${{ inputs.waveshare_touch_trace }}" >> webflash/README.txt
-            cp components/esp_bsp/bsp_touch.c webflash/bsp_touch.c
-            cp main/drawing_screen.c webflash/drawing_screen.c
-            python3 - <<'PY'
-            import json
-            with open("webflash/manifest.json", "w", encoding="utf-8") as f:
-                json.dump({
-                    "name": "Waveshare ESP32-S3 Touch LCD 3.5B factory test",
-                    "version": "0.1",
-                    "builds": [{
-                        "chipFamily": "ESP32-S3",
-                        "parts": [{"path": "merged.bin", "offset": 0}]
-                    }]
-                }, f, indent=2)
-                f.write("\n")
-            PY
-
-      - name: Upload web flasher package
-        uses: actions/upload-artifact@v4
-        with:
-          name: waveshare-3.5b-factory${{ inputs.waveshare_touch_trace && '-touch-trace' || '' }}-webflash-${{ steps.source.outputs.sha }}
-          path: waveshare/examples/esp-idf/01_factory/webflash/
-          if-no-files-found: error
-          retention-days: 30
-
   changes:
     name: Select required builds
     runs-on: ubuntu-latest
@@ -203,11 +107,6 @@ jobs:
             target: esp32p4
             label: "-unverified"
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32p4"
-          - board: es3c35p
-            identity: ES3C35P
-            target: esp32s3
-            label: ""
-            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3"
 
     steps:
       - name: Require successful build selection
@@ -221,19 +120,14 @@ jobs:
           persist-credentials: false
 
       - name: Test release tooling (no publication)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 'p4-43'
         run: python3 -m unittest discover -s tests -p test_firmware_release.py
 
       - name: Test board peripherals (host)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 'p4-43'
         run: |
           python3 tests/test_board_peripherals.py
-          python3 tests/test_board_power_math.py
-          python3 tests/test_s3_35b_board_power.py
-          python3 tests/test_i2c_pacing.py
-          python3 tests/test_rtc_pcf85063.py
           python3 tests/test_rtc_sync.py
-          python3 -m unittest discover -s tests -p test_idf_spi_fix.py
           python3 tests/test_sd_log_diagnostics.py
           python3 tests/test_sd_clock.py
           python3 tests/test_upload_pipeline.py
@@ -332,9 +226,6 @@ jobs:
             set -eu
             idf.py --version
             idf.py -D SDKCONFIG_DEFAULTS="${{ matrix.defaults }}" set-target ${{ matrix.target }}
-            if [ "${{ matrix.board }}" = es3c35p ]; then
-              grep -qx 'CONFIG_OTR_HW_PROFILE_ES3C35P=y' sdkconfig
-            fi
             if [ "${{ matrix.board }}" = p4-43 ]; then
               grep -qx 'CONFIG_VIDEO_DECODER_HW_MJPEG_SUPPORT=y' sdkconfig
               grep -qx 'CONFIG_AVI_EXTRACTOR_SUPPORT=y' sdkconfig
@@ -347,14 +238,12 @@ jobs:
             idf.py merge-bin -o merged.bin
 
       - name: Test display, touch and UI layouts (host LVGL)
-        if: matrix.board == 'es3c35p'
+        if: matrix.board == 'p4-43'
         run: |
           python3 tests/test_pointer_click.py /tmp/pointer-click
-          python3 tests/test_s3_35b_display_touch.py
           g++ -std=c++17 -Wall -Wextra -Werror -Imain tests/test_touch_test_math.cpp -o /tmp/test_touch_test_math
           /tmp/test_touch_test_math
           python3 tests/test_sudoku_ui.py /tmp/sudoku-ui
-          TEST_TOUCH_CAPTURE=1 python3 tests/test_sudoku_ui.py /tmp/sudoku-ui-s3-capture
           python3 tests/test_adv_game_layout.py /tmp/adventure-layout
           python3 tests/test_yatzy_layout.py /tmp/menu-layout
           python3 tests/test_arcade_touch.py

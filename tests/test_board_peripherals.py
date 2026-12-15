@@ -520,17 +520,11 @@ PROFILE = r'''
 #include "hw_profile.h"
 int main() {
     const auto &p = HwProfile::active();
-    const auto &s3 = HwProfile::get(HwProfile::Id::ES3C35P);
-    const auto &p4 = HwProfile::get(HwProfile::Id::P4_43);
     assert(p.displayActiveWidthUm > 0 && p.displayActiveHeightUm > 0);
-    const uint32_t s3IconUm = s3.pixelPitchXUm() * 24u;
-    const uint32_t p4IconUm = p4.pixelPitchXUm() * 32u;
-    assert(s3IconUm > p4IconUm ? s3IconUm - p4IconUm <= 60 : p4IconUm - s3IconUm <= 60);
     auto unknown = p;
     unknown.displayActiveWidthUm = unknown.displayActiveHeightUm = 0;
     assert(unknown.pixelPitchXUm() == 0 && unknown.pixelPitchYUm() == 0);
     assert(unknown.ppiX() == 0 && unknown.ppiY() == 0);
-#ifdef CONFIG_OTR_HW_PROFILE_P4_43
     assert(p.id == HwProfile::Id::P4_43);
     assert(p.pixelPitchXUm() == 117 && p.pixelPitchYUm() == 117);
     assert(p.ppiX() == 217 && p.ppiY() == 217);
@@ -539,16 +533,6 @@ int main() {
     assert(p.soundFontMaxBytes == p.psramBytes && p.psramReserveBytes == 2u * 1024 * 1024);
     assert(!p.resampleSoundFonts);
     assert(p.maxKaraokeVoices == 192);
-#else
-    assert(p.id == HwProfile::Id::ES3C35P);
-    assert(p.pixelPitchXUm() == 154 && p.pixelPitchYUm() == 154);
-    assert(p.ppiX() == 165 && p.ppiY() == 165);
-    assert(p.pixelPitchXUm() * 24u >= 3690 && p.pixelPitchXUm() * 24u <= 3710);
-    assert(p.flashBytes == 16u * 1024 * 1024 && p.psramBytes == 8u * 1024 * 1024);
-    assert(p.soundFontMaxBytes == 7u * 1024 * 1024 && p.psramReserveBytes == 512u * 1024);
-    assert(p.resampleSoundFonts);
-    assert(p.maxKaraokeVoices == 48);
-#endif
 }
 '''
 
@@ -565,15 +549,12 @@ def partitions(path):
 
 
 def main():
-    s3 = partitions(ROOT / "partitions.csv")
     p4 = partitions(ROOT / "partitions.esp32p4.csv")
-    assert s3["app0"] == (0x10000, 0x500000)
-    assert s3["app1"] == (0x510000, 0x500000)
     assert p4["app0"] == (0x10000, 0x700000)
     assert p4["app1"] == (0x710000, 0x700000)
     assert p4["ffat"] == (0xE10000, 0x11E0000)
     assert p4["coredump"][0] + p4["coredump"][1] == 32 * 1024 * 1024
-    for table, flash in ((s3, 16 * 1024 * 1024), (p4, 32 * 1024 * 1024)):
+    for table, flash in ((p4, 32 * 1024 * 1024),):
         ranges = sorted((offset, offset + size, name) for name, (offset, size) in table.items())
         assert all(end <= flash for _, end, _ in ranges)
         assert all(ranges[i][1] <= ranges[i + 1][0] for i in range(len(ranges) - 1))
@@ -594,7 +575,7 @@ def main():
             path = work / header
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('#include "test_idf.h"\n')
-        for name, code, targets in [("rtc", RTC, ["p4"]), ("rtc-auto", RTC_AUTO, ["p4"]), ("adc", ADC, ["s3", "p4"]), ("sd", SD, ["s3", "p4", "p4-50"])]:
+        for name, code, targets in [("rtc", RTC, ["p4"]), ("rtc-auto", RTC_AUTO, ["p4"]), ("adc", ADC, ["p4"]), ("sd", SD, ["p4", "p4-50"])]:
             source = work / f"{name}.cpp"
             source.write_text(code)
             for target in targets:
@@ -616,7 +597,7 @@ def main():
                 for mode in modes:
                     subprocess.run([str(binary), mode], check=True)
                 print(f"{name}/{target}: passed")
-        for target in ["s3", "p4"]:
+        for target in ["p4"]:
             binary = work / f"config-{target}"
             flags = ["-DCONFIG_OTR_HW_PROFILE_P4_43"] if target == "p4" else []
             subprocess.run([

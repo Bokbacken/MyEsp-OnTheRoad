@@ -28,9 +28,6 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - board: ES3C35P
-            target: esp32s3
-            defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32s3"
           - board: P4_43
             target: esp32p4
             defaults: "sdkconfig.defaults;sdkconfig.defaults.esp32p4"
@@ -47,7 +44,6 @@ jobs:
       - name: Test release tooling (no publication)
         run: |
           python3 -m unittest discover -s tests -p test_firmware_release.py
-          python3 -m unittest discover -s tests -p test_idf_spi_fix.py
       - name: Build and verify ${{ matrix.board }} release package
         uses: espressif/esp-idf-ci-action@v1
         with:
@@ -96,10 +92,6 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-esp32s3-ES3C35P-v${{ needs.build.outputs.version }}
-          path: ${{ runner.temp }}/firmware-release/ES3C35P
       - uses: actions/download-artifact@v4
         with:
           name: release-esp32p4-P4_43-v${{ needs.build.outputs.version }}

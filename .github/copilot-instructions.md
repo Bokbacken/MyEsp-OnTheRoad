@@ -1,6 +1,6 @@
 # Repository and documentation conventions
 
-Keep changes focused and preserve ESP32-S3 and ESP32-P4 support. Follow the
+Keep changes focused and target the ESP32-P4 4.3" board only (ESP32-S3 support was removed). Follow the
 existing localization and test conventions. Do not claim physical verification
 from a successful build or host test.
 
@@ -52,11 +52,3 @@ Before creating a PR, check for a PR template and follow it if present.
 Include this trailer on commits:
 
 Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-
-## S3_35B touch sampling
-
-Keep touch and TCA9554/PWR polling in BoardPower's shared task: touch first
-each nominal 20 ms, then PWR every fifth pass. LVGL reads cached state only.
-Keep uniform idle reports silent and gesture click suppression enabled,
-including in opt-in raw diagnostics. See the Waveshare S3 hardware reference
-for the accepted solution and the limits of the hardware evidence.

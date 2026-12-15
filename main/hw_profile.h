@@ -1,14 +1,12 @@
 // hw_profile.h - board profile: board-specific facts kept out of the application logic.
-// Selected at build time via Kconfig (OTR_HW_PROFILE); default is the current board (ES3C35P).
+// Selected at build time via Kconfig (OTR_HW_PROFILE); the only board is P4_43.
 #pragma once
 #include <stdint.h>
 
 namespace HwProfile {
 
 enum class Id : uint8_t {
-    ES3C35P,   // ESP32-S3, ST77922 QSPI 320x480 (current, working board)
     P4_43,     // Waveshare ESP32-P4 4.3" 480x800
-    S3_35B,    // Waveshare ESP32-S3 3.5B, AXS15231B QSPI 320x480
 };
 
 struct Info {
