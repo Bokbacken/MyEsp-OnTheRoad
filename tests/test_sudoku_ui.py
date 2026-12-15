@@ -45,9 +45,7 @@ public:
 };
 }
 """)
-(WORK / "sdkconfig.h").write_text(
-    "#define CONFIG_OTR_HW_PROFILE_S3_35B 1\n" if os.environ.get("TEST_TOUCH_CAPTURE") else ""
-)
+(WORK / "sdkconfig.h").write_text("")
 (WORK / "freertos").mkdir(exist_ok=True)
 (WORK / "freertos" / "FreeRTOS.h").write_text("""
 #pragma once
@@ -89,15 +87,6 @@ inline void *heap_caps_calloc(size_t count, size_t size, int) { return std::call
 #include "ui_touch_test.h"
 static AppConfig testConfig{};
 namespace Config { AppConfig &get() { return testConfig; } }
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-namespace TouchRawCapture {
-int starts = 0, stops = 0, clears = 0, exports = 0;
-bool start() { ++starts; return true; }
-void stop() { ++stops; }
-void clear() { ++clears; }
-bool writeCsvComments(FILE *file) { ++exports; return fputs("# raw_capture=mock\n",file) >= 0; }
-}
-#endif
 #include "ui_sudoku.cpp"
 #include "ui_touch_test.cpp"
 namespace Backlight { bool sleeping() { return false; } }
@@ -759,11 +748,7 @@ int main() {
                 }
             }
             assert(sampleRows==UiTouchTest::s_sampleCount[0]+UiTouchTest::s_sampleCount[1]+UiTouchTest::s_sampleCount[2]);
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-            assert(rawHeaders==1);
-#else
             assert(rawHeaders==0);
-#endif
             assert(fclose(csv)==0);
         }
         lv_indev_delete(input);
@@ -771,9 +756,6 @@ int main() {
         UiTouchTest::show(); settle();
         printf("Touch diagnostic layout passed: %dx%d\n",size.x,size.y);
     }
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-    assert(TouchRawCapture::starts > 0 && TouchRawCapture::stops > 0);
-#endif
     lv_display_delete(display);
     lv_deinit();
 }

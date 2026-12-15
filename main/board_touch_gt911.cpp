@@ -1,5 +1,5 @@
 // board_touch_gt911.cpp - Goodix GT911 capacitive touch (P4_43 board) and the LVGL pointer input
-// device. Same Touch API as the ES3C35P driver: owns the shared I2C bus and the boot-time scan.
+// device. Implements the Touch API (board_touch.h): owns the shared I2C bus and the boot-time scan.
 // INT/RST are not used (polled, address strapped by the board: 0x5D or 0x14). Rotation is done in
 // software by LVGL, which also maps the pointer, so setRotation() is a no-op.
 #include "board_touch.h"

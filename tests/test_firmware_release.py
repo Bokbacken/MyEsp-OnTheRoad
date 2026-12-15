@@ -28,7 +28,7 @@ class ReleaseTests(unittest.TestCase):
         self.write("partitions.csv", "# Source layout\n")
         self.write("partitions.esp32p4.csv", "# P4 source layout\n")
         self.write("sdcard_bundle/otr/adventure/demo.adv", "Demo\n")
-        self.board = "ES3C35P"
+        self.board = "P4_43"
         self.make_build(self.board, "build")
         self.build = self.root / "build"
         self.output = self.root / "release"
@@ -79,9 +79,7 @@ class ReleaseTests(unittest.TestCase):
                             board or self.board, self.root)
 
     def package_all(self):
-        self.make_build("P4_43", "build_p4")
         self.package()
-        self.package("P4_43", self.root / "build_p4")
 
     def publish(self, refs=None, releases=None, annotated_sha=SHA):
         def api(endpoint, *args):
@@ -173,8 +171,7 @@ class ReleaseTests(unittest.TestCase):
             release.ota_slots("factory,app,factory,0x10000,5M\n")
 
     def test_wrong_target_profile_version_and_security_config(self):
-        for key, value in (("IDF_TARGET", "esp32p4"), ("OTR_HW_PROFILE_P4_43", True),
-                           ("OTR_HW_PROFILE_S3_35B", True), ("OTR_HW_PROFILE_ES3C35P", False),
+        for key, value in (("IDF_TARGET", "esp32s3"), ("OTR_HW_PROFILE_P4_43", False),
                            ("SECURE_BOOT", True),
                            ("SECURE_FLASH_ENC_ENABLED", True)):
             with self.subTest(key=key):
@@ -186,7 +183,7 @@ class ReleaseTests(unittest.TestCase):
                 self.config = original
         self.save_config()
         self.write("build/project_description.json",
-                   '{"target":"esp32s3","project_version":"9.9.9"}')
+                   '{"target":"esp32p4","project_version":"9.9.9"}')
         with self.assertRaisesRegex(ValueError, "target/version"):
             self.package()
 
@@ -207,15 +204,12 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "escapes"):
             release.flash_file(self.build, "../README.md")
 
-    def test_p4_package_uses_its_own_chip_id_and_partitions(self):
-        self.make_build("P4_43", "build_p4")
-        self.package("P4_43", self.root / "build_p4")
+    def test_package_uses_p4_chip_id_and_partitions(self):
+        self.package()
         out = self.output / "P4_43"
         release.verify_assets(out, "1.2.3", SHA, "P4_43")
         with zipfile.ZipFile(out / f"{release.prefix('1.2.3', 'P4_43')}-flash-metadata.zip") as archive:
             self.assertEqual(archive.read("source-partitions.csv"), b"# P4 source layout\n")
-        with self.assertRaisesRegex(ValueError, "target/version"):
-            self.package("ES3C35P", self.root / "build_p4", self.root / "wrong")
 
     def test_corrupt_missing_and_wrong_sha_assets(self):
         self.package()
@@ -260,7 +254,7 @@ class ReleaseTests(unittest.TestCase):
             release.stage_assets(self.output, "1.2.3", SHA, "owner/repo", staging)
             data = json.loads((staging / "update.json").read_text())
             self.assertEqual(data["version"], "1.2.3")
-            for board in ("ES3C35P", "P4_43"):
+            for board in ("P4_43",):
                 entry = data["boards"][board]
                 ota = staging / f"{release.prefix('1.2.3', board)}-ota.bin"
                 self.assertEqual(entry["size"], ota.stat().st_size)
@@ -269,12 +263,6 @@ class ReleaseTests(unittest.TestCase):
             sums = (staging / "SHA256SUMS").read_text()
             self.assertIn("update.json", sums)
             self.assertNotIn("SHA256SUMS ", sums)
-
-    def test_publication_requires_every_board(self):
-        self.package()
-        with self.assertRaisesRegex(ValueError, "one subdirectory per board"):
-            with tempfile.TemporaryDirectory() as tmp:
-                release.stage_assets(self.output, "1.2.3", SHA, "owner/repo", Path(tmp))
 
     def test_existing_same_sha_tag_is_reused_including_annotated(self):
         self.package_all()

@@ -130,7 +130,6 @@ with tempfile.TemporaryDirectory(prefix="otr-contacts-") as tmp:
     (work / "lvgl.h").write_text("#pragma once\nstruct lv_indev_t {};\n")
     (work / "sdkconfig.h").write_text("")
     for driver, defines in (
-        ("board_touch.cpp", []),
         ("board_touch_gt911.cpp", ["-DCONFIG_OTR_HW_PROFILE_P4_43=1"]),
     ):
         body = re.sub(r"^#include .*?$", "", (ROOT / "main" / driver).read_text(), flags=re.M)

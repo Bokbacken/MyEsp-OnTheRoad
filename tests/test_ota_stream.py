@@ -7,9 +7,6 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 p4 = (ROOT / "sdkconfig.defaults.esp32p4").read_text().splitlines()
 assert "CONFIG_LCD_DSI_ISR_CACHE_SAFE=y" in p4
-assert "CONFIG_LCD_DSI_ISR_CACHE_SAFE=y" not in (
-    ROOT / "sdkconfig.defaults.esp32s3"
-).read_text().splitlines()
 
 STUB = r'''
 #pragma once
@@ -39,7 +36,7 @@ inline int esp_partition_read(const esp_partition_t *, size_t offset, void *out,
     assert(offset==288 && size==16);
     uint32_t magic=legacy ? 0u : 0x4252544fu;
     memset(out,0,size); memcpy(out,&magic,4);
-    strncpy(static_cast<char *>(out)+4,wrongBoard ? "S3_35B" : "ES3C35P",size-4);
+    strncpy(static_cast<char *>(out)+4,wrongBoard ? "OTHER" : "P4_43",size-4);
     return ESP_OK;
 }
 inline esp_partition_t target={5*1024*1024,"app1"};

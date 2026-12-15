@@ -1,5 +1,7 @@
 # Adventure: arbetsplan och återstart av session
 
+> v0.26.117: ESP32-S3 stöds inte längre; kvarstående S3-kontroller är inaktuella.
+
 ## Börja här i en ny session
 
 Repository: `Bokbacken/MyEsp-OnTheRoad`. Läs detta dokument, därefter

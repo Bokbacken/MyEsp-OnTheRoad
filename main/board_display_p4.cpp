@@ -1,6 +1,6 @@
 // board_display_p4.cpp - Waveshare ESP32-P4 4.3": ST7701 over 2-lane MIPI-DSI (480x800 RGB565).
 //
-// Same Display API as the ES3C35P driver (board_display.cpp). The DPI panel owns one frame buffer
+// Implements the Display API (board_display.h). The DPI panel owns one frame buffer
 // in PSRAM; the LVGL flush copies each partial area into it (synchronous CPU copy + cache write
 // back), so my_lvgl can call lv_display_flush_ready() right after the callback. Rotation (180 deg
 // and the karaoke landscape mode) is done by LVGL in software. Panel init sequence and timing

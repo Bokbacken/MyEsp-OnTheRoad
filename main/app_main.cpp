@@ -1,4 +1,4 @@
-// MyEsp-OnTheRoad - Yatzy / Maxi-Yatzy travel console (ES3C35P ESP32-S3 3.5" and Waveshare ESP32-P4 4.3" boards)
+// MyEsp-OnTheRoad - Yatzy / Maxi-Yatzy travel console (Waveshare ESP32-P4 4.3" board)
 // (ST77922 QSPI 320x480 + capacitive touch, WS2812 LED, Wi-Fi station + web UI).
 // ESP-IDF 6.1 + LVGL 9. Build: `idf.py build` (see README.md).
 //
@@ -35,9 +35,6 @@
 #include "my_time.h"
 #include "my_wifi.h"
 #include "hw_profile.h"
-#if defined(CONFIG_OTR_HW_PROFILE_S3_35B)
-#include "board_power.h"
-#endif
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
 #include "host_ota.h"
 #endif
@@ -176,9 +173,6 @@ extern "C" void app_main(void)
     ESP_LOGI(TAG, "=== %s v%s ===", FW_NAME, FW_VERSION);
     const bool fsOk = MyFat::mount("ffat", "/ffat", false);   // Never erase profiles on a mount failure.
     if (fsOk) MyLog::setEventFile("/ffat/events.log", 256 * 1024);
-#if defined(CONFIG_OTR_HW_PROFILE_S3_35B)
-    if (!BoardPower::begin()) ESP_LOGE(TAG, "Board power initialization FAILED; inspect PMIC/EXIO diagnostics");
-#endif
     const bool sdOk = BoardSd::begin();   // microSD at /sdcard (4-bit, 1-bit fallback); optional
     Config::begin();
     Theme::setBatteryIndicatorReader(batteryIndicator);
@@ -291,7 +285,7 @@ extern "C" void app_main(void)
             snprintf(buf, sizeof(buf), "%s", MyRtc::stateText(rs.state));
         }
         bool waiting = false;
-#if defined(CONFIG_OTR_HW_PROFILE_P4_43) || defined(CONFIG_OTR_HW_PROFILE_S3_35B)
+#if defined(CONFIG_OTR_HW_PROFILE_P4_43)
         waiting = !MyRtc::temperatureAvailable() && rs.present && rs.ticking &&
                   rs.state == MyRtc::State::TIME_INVALID;
 #endif

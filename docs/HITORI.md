@@ -1,6 +1,6 @@
 # Hitori
 
-Hitori is a Pastimes puzzle on the S3_35B and P4_43 boards. Puzzles are generated on the
+Hitori is a Pastimes puzzle on the P4_43 board. Puzzles are generated on the
 device, so there is no puzzle bank or SD import.
 
 ## Rules

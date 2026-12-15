@@ -16,13 +16,7 @@ namespace MyOta {
 
 static const __attribute__((used, section(".rodata_custom_desc"), aligned(4))) BoardIdentity s_board = {
     BOARD_MAGIC,
-#if defined(CONFIG_OTR_HW_PROFILE_S3_35B)
-    "S3_35B"
-#elif defined(CONFIG_OTR_HW_PROFILE_P4_43)
     "P4_43"
-#else
-    "ES3C35P"
-#endif
 };
 
 static const char *TAG = "ota";

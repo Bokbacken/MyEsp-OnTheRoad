@@ -65,7 +65,7 @@ def main():
         }.items():
             print(f"{key}={value}", file=output)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        print(f"{reason}\n\nS3/P4 build: **{firmware}**; C6 build: **{c6}**.", file=summary)
+        print(f"{reason}\n\nFirmware build: **{firmware}**; C6 build: **{c6}**.", file=summary)
 
 
 if __name__ == "__main__":

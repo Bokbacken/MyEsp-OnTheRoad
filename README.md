@@ -1,9 +1,7 @@
 # MyEsp-OnTheRoad
 
 A portable touch-screen console for dice games, Sudoku, tile-based adventures and
-SoundFont-powered Karaoke. It runs on the **Heemol ESP32-S3 3.5"** and
-**Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** boards, with a separate
-**Waveshare ESP32-S3-Touch-LCD-3.5B** profile awaiting hardware verification, using **ESP-IDF 6.1**
+SoundFont-powered Karaoke. It runs on the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** board using **ESP-IDF 6.1**
 and **LVGL 9.6**.
 
 Play locally, join a hosted Yatzy game from another device or a browser, or
@@ -25,7 +23,6 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Karaoke and SoundFonts](docs/MUSIC_KARAOKE_PLAN.md) | Audio architecture and memory/quality tradeoffs |
 | [Multiplayer design](docs/MULTIPLAYER_DESIGN.md) | Host-authoritative Yatzy and joining devices |
 | [Hardware profile model](docs/HARDWARE_PROFILE_MODEL.md) | Profile structure, physical display metrics, evidence and future extensions |
-| [Waveshare S3 3.5B reference](docs/Waveshare_ESP32-S3-Touch-LCD-3.5B_Hardware_Reference.md) | New board wiring, safe power initialization, RTC and available telemetry |
 | [Hitori](docs/HITORI.md) | Rules, generator, controls and saved game |
 | [Sudoku](docs/SUDOKU.md) | Controls, saved progress, puzzle source and block import |
 | [Adventure work plan](docs/ADVENTURE_TODO.md) | Adventure/editor delivery status and remaining tests |
@@ -169,8 +166,7 @@ WAV: PCM 8 or 16 bit, mono or stereo, 8-44.1 kHz (mixed to 22 050 Hz mono). Effe
   are counted on the diagnostics page), and every toggle has a 500 ms guard (`Theme::debounce`).
 - **Drag is not click** – on every board, moving more than 20 physical pixels
   from the initial contact cancels all click variants until the next press,
-  even after dragging back. Release and scrolling events remain available;
-  S3_35B also cancels clicks after a read error during contact.
+  even after dragging back. Release and scrolling events remain available.
 - **File-manager cancellation** – stop folder upload batches and recursive
   deletion from the browser. Completed changes remain; partial results and
   errors stay in an acknowledgement dialog. See [file management](docs/FILE_MANAGEMENT.md).
@@ -182,11 +178,8 @@ WAV: PCM 8 or 16 bit, mono or stereo, 8-44.1 kHz (mixed to 22 050 Hz mono). Effe
   bar, potions/hearts, lives (finite or infinite), protective suit, hidden treasures under crates/bushes/
   walls/rocks/doors, and per-player saves on FFat (Continue / New game). See
   [docs/ENGINE_2D_BRIEF.md](docs/ENGINE_2D_BRIEF.md).
-- **Board support** – ES3C35P has an ST77922 QSPI 320×480 display and capacitive
-  touch; P4 has an ST7701 MIPI-DSI 480×800 display and GT911 touch. Both use
-  LVGL PSRAM draw buffers. S3_35B uses AXS15231B QSPI/touch, AXP2101 power
-  management and PCF85063 RTC, with 1-bit SDMMC. RGB LED controls are only
-  offered on ES3C35P. Text sizes use estimated physical pixel pitch, rather
+- **Board support** - P4 has an ST7701 MIPI-DSI 480x800 display and GT911 touch,
+  with LVGL PSRAM draw buffers. Text sizes use estimated physical pixel pitch, rather
   than identical pixel counts across panels. Independent **screen zoom**
   (85/100/115%) and **text size** use P4's existing physical Normal sizes as
   their reference. Game boards stay fitted; game and karaoke text follows
@@ -283,40 +276,18 @@ All input is touch.
 
 ## Hardware
 
-See [the S3 hardware reference](docs/hardware_reference.md),
-[the Waveshare ESP32-S3-Touch-LCD-3.5B reference](docs/Waveshare_ESP32-S3-Touch-LCD-3.5B_Hardware_Reference.md),
-and [the P4 hardware reference](docs/Waveshare_ESP32-P4-WIFI6-Touch-LCD-4.3_Hardware_Reference.md).
+See [the P4 hardware reference](docs/Waveshare_ESP32-P4-WIFI6-Touch-LCD-4.3_Hardware_Reference.md).
 The [hardware profile model](docs/HARDWARE_PROFILE_MODEL.md) explains how
 firmware profiles, per-board references, physical display geometry and
-verification status fit together.
-The table below is for S3 only; `main/board_pins.h` selects the active board's pin map.
-
-| Function | GPIO |
-|---|---|
-| LCD QSPI CS / CLK / D0 / D1 / D2 / D3 | 10 / 12 / 11 / 13 / 14 / 9 |
-| LCD TE / Backlight | 42 / 41 |
-| Touch SDA / SCL / INT / RST (I2C 0x55) | 38 / 39 / 47 / 48 |
-| DS3231 RTC (I2C 0x68, optional) | SDA 38 / SCL 39 (shared bus), 3V3 |
-| WS2812 LED (GRB) | 40 |
-| Battery ADC | 8 |
-
-microSD (4-bit SDMMC) and audio (ES8311 + amplifier) are used since v0.9.0; see the hardware reference for pins.
-
-**RTC module:** the Raspberry Pi "DS3231 for Pi" board (5-pin header marked `- NC C D +`) is wired as
-`-` → GND, `NC` → not connected, `C` (SCL) → IO39, `D` (SDA) → IO38, `+` → **3V3** (not 5 V – the board's
-pull-ups go to its supply). These modules have no charging circuit, so a CR1220/LIR1220 coin cell simply
-lasts until it is empty; the boot checklist shows "tid ogiltig (batteri?)" when the time was lost.
+verification status fit together. `main/board_pins.h` selects the pin map.
 
 ### Hardware profiles
 
-The default board profile follows the chip target (`idf.py set-target`): `ES3C35P` for `esp32s3` and
-`P4_43` (Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3, ST7701 MIPI-DSI 480x800, GT911 touch, Wi-Fi via
-an ESP32-C6 over ESP-Hosted) for `esp32p4` (`CONFIG_OTR_HW_PROFILE_*`). Pins live in
-`main/board_pins_<profile>.h`, board drivers behind the shared `main/board_*.h` APIs. The P4 port
+The only board profile is `P4_43` (Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3, ST7701 MIPI-DSI 480x800, GT911 touch, Wi-Fi via
+an ESP32-C6 over ESP-Hosted; `CONFIG_OTR_HW_PROFILE_P4_43`). ESP32-S3 boards are no longer supported. Pins live in
+`main/board_pins_p4_43.h`, board drivers behind the shared `main/board_*.h` APIs. The P4 port
 is tracked in [`docs/MULTI_BOARD_TODO.md`](docs/MULTI_BOARD_TODO.md), including
 owner-reported results and remaining hardware checks.
-`S3_35B` must be explicitly selected for Waveshare ESP32-S3-Touch-LCD-3.5B;
-it is not electrically interchangeable with ES3C35P.
 `main/hw_profile.*` exposes the active profile (name, logical display size, touch/audio/SD
 capabilities). `main/ui_metrics.*` holds shared UI sizes
 (margins, button sizes, card spacing) derived from physical pixel pitch; the main menu uses
@@ -328,10 +299,8 @@ are recorded in the multi-board work plan.
 Requires **ESP-IDF 6.1** (`idf.py`). Managed components (LVGL 9.6.0, mdns, cJSON, led_strip and,
 on ESP32-P4, ESP-Hosted) are fetched automatically on the first build; `dependencies.lock.<target>`
 pins the versions per target. Shared settings (custom partition table, app rollback, `-Os`) are in
-`sdkconfig.defaults`; board settings in `sdkconfig.defaults.esp32s3` (16 MB flash, octal PSRAM,
-USB console) and `sdkconfig.defaults.esp32p4` (chip rev v3.x, 32 MB flash, PSRAM, UART console,
-ESP-Hosted). S3 uses `partitions.csv` (16 MB); P4 uses
-`partitions.esp32p4.csv` (32 MB), with 7 MB OTA slots and 17.875 MiB FFat.
+`sdkconfig.defaults`; board settings in `sdkconfig.defaults.esp32p4` (chip rev v3.x, 32 MB flash, PSRAM,
+UART console, ESP-Hosted). The partition table is `partitions.esp32p4.csv` (32 MB), with 7 MB OTA slots and 17.875 MiB FFat.
 Existing P4 devices need a one-time full USB flash for the new layout; it erases
 NVS and FFat. Follow the
 [migration procedure](docs/MULTI_BOARD_TODO.md#p4-partitionstabell-usb-migrering).
@@ -359,20 +328,10 @@ The P4 layout is:
 
 ```sh
 . ~/esp/esp-idf-v6.1/export.sh
-# ES3C35P (ESP32-S3)
-idf.py -B build_esp32s3 -D SDKCONFIG=build_esp32s3/sdkconfig set-target esp32s3 build
-idf.py -B build_esp32s3 -D SDKCONFIG=build_esp32s3/sdkconfig merge-bin -o merged.bin
-idf.py -B build_esp32s3 -D SDKCONFIG=build_esp32s3/sdkconfig -p /dev/ttyACM0 flash monitor
 # Waveshare ESP32-P4 4.3" (flash/monitor via the USB-UART Type-C port)
 idf.py -B build_esp32p4 -D SDKCONFIG=build_esp32p4/sdkconfig set-target esp32p4 build
 idf.py -B build_esp32p4 -D SDKCONFIG=build_esp32p4/sdkconfig merge-bin -o merged.bin
 idf.py -B build_esp32p4 -D SDKCONFIG=build_esp32p4/sdkconfig -p /dev/ttyUSB0 flash monitor
-# Waveshare ESP32-S3-Touch-LCD-3.5B (use its own build/config directory)
-idf.py -B build_s3_35b -D SDKCONFIG=build_s3_35b/sdkconfig \
-  -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.defaults.s3-35b' \
-  set-target esp32s3 build
-idf.py -B build_s3_35b -D SDKCONFIG=build_s3_35b/sdkconfig merge-bin -o merged.bin
-idf.py -B build_s3_35b -D SDKCONFIG=build_s3_35b/sdkconfig -p /dev/ttyACM0 flash monitor
 ```
 
 `<build dir>/MyEsp_OnTheRoad.bin` is the OTA image, `<build dir>/merged.bin` the complete image
@@ -383,17 +342,10 @@ once installed, OTA rejects other boards and old images without that identity.
 USB flashing remains available for reverting to older versions.
 
 The firmware version comes from `PROJECT_VER` in the top-level `CMakeLists.txt`.
-S3 builds include Espressif's targeted SPI bus-lock race fix (`a16c003`)
-backported to the pinned ESP-IDF v6.1 source. CMake verifies source fingerprints
-and compiles a patched copy in the build directory, without changing the SDK.
-An SDK upgrade must explicitly review/update this backport; an unknown source
-fails configuration. P4 does not use this backport.
-
-CI builds the ES3C35P and P4_43 profiles and labels artifacts
-`firmware-esp32s3-es3c35p-v<PROJECT_VER>` and
+CI builds the P4_43 profile and labels the artifact
 `firmware-esp32p4-p4-43-v<PROJECT_VER>-unverified` (P4 hardware verification is incomplete;
-startup and Wi-Fi have been confirmed). The Waveshare S3_35B profile is on hold: it is not
-built or released (its touch is unsatisfactory), the source and host tests are kept.
+startup and Wi-Fi have been confirmed).
+This build label does not create a Git release tag.
 This build label does not create a Git release tag.
 
 ### Firmware releases
@@ -424,10 +376,9 @@ New PR updates cancel obsolete runs to avoid unnecessary waiting. These workflow
    moved since testing, test the new commit first; do not substitute an untested SHA.
    CLI equivalent: `gh workflow run release.yaml --ref main -f expected_sha=FULL_MAIN_SHA`.
 3. The workflow checks event/ref, checkout SHA and version, builds that exact dispatch
-   SHA using ESP-IDF v6.1 for **ES3C35P and P4_43** (separate jobs, each with its own
-   sdkconfig defaults), and runs `idf.py merge-bin` per board. It checks the generated target/profile, actual app header/version, app size against
+   SHA using ESP-IDF v6.1 for **P4_43**, and runs `idf.py merge-bin`. It checks the generated target/profile, actual app header/version, app size against
    **both generated OTA partitions**, required files and merged-image contents.
-   S3_35B is on hold and not built. Failed builds retain available debug/diagnostic CI artifacts.
+   Failed builds retain available debug/diagnostic CI artifacts.
 4. Only after the build/package job succeeds, a separate publishing job rechecks the
    dispatch identity, manifest and every checksum. It creates `v<PROJECT_VER>` at that
    same SHA (not whatever main points to later), then a **draft** GitHub Release with the
@@ -450,8 +401,7 @@ is not used. Tag creation does not need to trigger another workflow: build and
 publication are in this same workflow. Release runs are serialized (not cancelled);
 GitHub concurrency may replace an older pending run when multiple runs are queued.
 
-**Assets** (per board prefix `MyEsp-OnTheRoad-esp32s3-ES3C35P-v<PROJECT_VER>` or
-`MyEsp-OnTheRoad-esp32p4-P4_43-v<PROJECT_VER>`):
+**Assets** (board prefix `MyEsp-OnTheRoad-esp32p4-P4_43-v<PROJECT_VER>`):
 
 | Suffix / file | Purpose |
 |---|---|
@@ -467,8 +417,8 @@ Download assets together and run `sha256sum -c SHA256SUMS`. Example USB command
 (replace filenames, version and port; ESP-IDF v6.1's esptool installed):
 
 ```sh
-python -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash \
-  0x0 MyEsp-OnTheRoad-esp32s3-ES3C35P-vVERSION-initial-flash-0x0.bin
+python -m esptool --chip esp32p4 --port /dev/ttyUSB0 write-flash \
+  0x0 MyEsp-OnTheRoad-esp32p4-P4_43-vVERSION-initial-flash-0x0.bin
 ```
 
 Back up internal storage **and** SD before USB flashing. The merged image is an
@@ -504,17 +454,16 @@ After an actual local IDF build, the same packaging checks can be exercised with
 GitHub credentials or publication (output must not already exist):
 
 ```sh
-idf.py -B build_release_esp32s3 -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3" set-target esp32s3
-idf.py -B build_release_esp32s3 build
-idf.py -B build_release_esp32s3 merge-bin -o merged.bin
+idf.py -B build_release_esp32p4 -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32p4" set-target esp32p4
+idf.py -B build_release_esp32p4 build
+idf.py -B build_release_esp32p4 merge-bin -o merged.bin
 python "$IDF_PATH/components/partition_table/gen_esp32part.py" \
-  build_release_esp32s3/partition_table/partition-table.bin build_release_esp32s3/release-partitions.csv
-python3 tools/firmware_release.py package --board ES3C35P --build-dir build_release_esp32s3 \
-  --output build_release_esp32s3/release
+  build_release_esp32p4/partition_table/partition-table.bin build_release_esp32p4/release-partitions.csv
+python3 tools/firmware_release.py package --board P4_43 --build-dir build_release_esp32p4 \
+  --output build_release_esp32p4/release
 ```
 
-**Boards.** Releases cover ES3C35P and P4_43. The packager rejects every other profile;
-S3_35B is on hold (no builds, no releases, code kept). P4 images stay unverified until the
+**Boards.** Releases cover P4_43 only (ESP32-S3 support was removed in v0.26.117). P4 images stay unverified until the
 hardware checks in `docs/MULTI_BOARD_TODO.md` pass.
 
 **Automatic update check.** With *Check for updates at startup* on (Settings, default on), a
@@ -598,7 +547,7 @@ The resource harness validates both shipped copies with the production loader,
 script and world, then exercises pickup/cap/dialogue, session save/restore,
 checkpoint/restart, name-based carry/reset, live JSON and invalid-restore rollback.
 The UI harness exercises resource PNG/fallback pixels at both zooms and the
-Swedish/English inventory menu. ESP-IDF firmware build and physical ESP32-S3
+Swedish/English inventory menu. ESP-IDF firmware build and physical device
 checks remain open; see the demo README.
 
 Adventure v0.21.1 checks (run from the repository root; no ESP-IDF required):

@@ -24,9 +24,6 @@
 #include "ui_metrics.h"
 #include "ui_yatzy.h"
 #include "sdkconfig.h"
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-#include "touch_raw_capture.h"
-#endif
 
 #ifndef FW_VERSION
 #define FW_VERSION "dev"
@@ -290,9 +287,6 @@ void makeTargetPoint()
 
 void finishPass()
 {
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-    TouchRawCapture::stop();
-#endif
     s_page = Page::RESULTS;
     s_pressed = s_pending = false;
     s_pointerVisible = false;
@@ -345,12 +339,6 @@ void startPass(bool keypad, bool fullScreen = false)
         UiTouchTest::show();
         return;
     }
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-    if (!TouchRawCapture::start()) {
-        showSampleAllocationError();
-        return;
-    }
-#endif
     s_position = 0;
     s_targetCount = 0;
     const int columns = gridColumns(), rows = gridRows();
@@ -600,9 +588,6 @@ void screenInput(lv_event_t *event)
 
 void discardSession()
 {
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-    TouchRawCapture::clear();
-#endif
     memset(s_sampleCount, 0, sizeof(s_sampleCount));
     s_page = Page::MENU;
     UiTouchTest::show();
@@ -696,9 +681,6 @@ bool writeCsvContent(FILE *file)
     for (unsigned mode = 0; good && mode < 3; ++mode)
         for (size_t i = 0; good && i < s_sampleCount[mode]; ++i)
             good = writeSampleCsv(file, mode, s_samples[mode][i]);
-#ifdef CONFIG_OTR_HW_PROFILE_S3_35B
-    if (good) good = TouchRawCapture::writeCsvComments(file);
-#endif
     return good;
 }
 

@@ -8,7 +8,6 @@
 #include "my_rtc.h"
 #include "my_rtc_backends.h"
 #include "my_rtc_time.h"
-#include "my_rtc_pcf85063_time.h"
 
 constexpr int64_t SECOND = 1000000;
 constexpr time_t EPOCH = 1793820605;
@@ -99,11 +98,7 @@ esp_err_t i2c_master_transmit_receive(i2c_master_dev_handle_t, const uint8_t *re
     wallUs += clockStepUs;
     clockStepUs = 0;
     if (latchAtEnd) captured = rtcUs / SECOND;
-#ifdef TEST_PCF85063
-    MyRtcPcf85063Time::encode(captured, out);
-#else
     MyRtcTime::encode(captured, out);
-#endif
     if (invalidRegisters) out[0] = 0x6A;
     return ESP_OK;
 }
@@ -112,11 +107,7 @@ esp_err_t i2c_master_transmit(i2c_master_dev_handle_t, const uint8_t *data, size
     if (failWrite || (failStatusWrite && data[0] == 0x0F)) return ESP_FAIL;
     if (count == 8) {
         time_t written = 0;
-#ifdef TEST_PCF85063
-        assert(MyRtcPcf85063Time::decode(data + 1, written));
-#else
         assert(MyRtcTime::decode(data + 1, written));
-#endif
         assert(written == wallUs / SECOND); // Never encode a future rounded second.
         rtcUs = static_cast<int64_t>(written) * SECOND;
         ++rtcWrites;

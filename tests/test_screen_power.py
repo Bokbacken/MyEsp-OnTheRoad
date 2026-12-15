@@ -31,18 +31,6 @@ inline bool setPanelSleeping(bool sleep) {
     asleep=false; return true;
 }
 }
-namespace BoardPower {
-inline bool buttonPressed=false, offRequested=false, shutdownSuccess=true;
-inline int shutdownCalls=0;
-struct Status { bool powerButtonPressed, powerOffRequested; };
-inline Status status() { return {buttonPressed, offRequested}; }
-inline bool powerOff() {
-    ++shutdownCalls;
-    if (shutdownSuccess) offRequested=false;
-    return shutdownSuccess;
-}
-inline void cancelPowerOff() { offRequested=false; }
-}
 namespace MySys { inline uint32_t now=0; inline uint32_t millis() { return now; } }
 namespace MyOta { inline bool updating=false; inline bool busy() { return updating; } }
 namespace Karaoke { inline bool songPlaying=false; inline bool playing() { return songPlaying; } }
@@ -177,40 +165,6 @@ int main() {
     assert(!sample(1500260,false)); // Exactly 250 ms.
     assert(sample(1500261,true));
     assert(!sample(1500262,false));
-    UiScreenPower::sleepNow();
-    BoardPower::buttonPressed=true;
-    tick(1500270);
-    assert(!Backlight::sleeping()); // A short PWR press wakes the dark screen.
-    BoardPower::buttonPressed=false;
-    assert(!sample(1500521,false)); // Release the wake guard before wraparound checks.
-    MyOta::updating=true;
-    BoardPower::offRequested=true;
-    int shutdownCalls=BoardPower::shutdownCalls;
-    tick(2000000);
-    assert(BoardPower::offRequested && BoardPower::shutdownCalls==shutdownCalls);
-    tick(2029999);
-    assert(BoardPower::offRequested && BoardPower::shutdownCalls==shutdownCalls);
-    MyOta::updating=false;
-    tick(2030000);
-    assert(BoardPower::shutdownCalls==shutdownCalls+1); // Active OTA ended before the timeout.
-
-    AppWebFiles::transferring=true;
-    BoardPower::offRequested=true;
-    shutdownCalls=BoardPower::shutdownCalls;
-    tick(3000000);
-    tick(3029999);
-    assert(BoardPower::offRequested && BoardPower::shutdownCalls==shutdownCalls);
-    tick(3030000);
-    assert(!BoardPower::offRequested && BoardPower::shutdownCalls==shutdownCalls);
-    assert(powerMessageCount==1 && lastPowerMessage==UiScreenPower::PowerMessage::CANCELLED);
-    AppWebFiles::transferring=false;
-
-    BoardPower::offRequested=true;
-    BoardPower::shutdownSuccess=false;
-    tick(3040000);
-    assert(!BoardPower::offRequested);
-    assert(powerMessageCount==2 && lastPowerMessage==UiScreenPower::PowerMessage::FAILED);
-    BoardPower::shutdownSuccess=true;
     // Millisecond wraparound cannot make the cooldown or timeout end early.
     Config::get().screenOffSeconds=30;
     assert(sample(UINT32_MAX-100,true));
@@ -309,14 +263,14 @@ with tempfile.TemporaryDirectory(prefix="otr-screen-power-") as directory:
     work = pathlib.Path(directory)
     (work / "stubs.h").write_text(STUB)
     for name in ["my_sys.h", "my_ota.h", "my_lvgl.h", "esp_log.h",
-                 "driver/gpio.h", "driver/ledc.h", "sdkconfig.h", "adv_live.h", "board_power.h",
+                 "driver/gpio.h", "driver/ledc.h", "sdkconfig.h", "adv_live.h",
                  "board_audio.h", "app_web_files.h", "board_display.h"]:
         header = work / name
         header.parent.mkdir(parents=True, exist_ok=True)
         header.write_text('#include "stubs.h"\n')
     (work / "test.cpp").write_text(TEST)
     (work / "screen.cpp").write_text((ROOT / "main/ui_screen_power.cpp").read_text())
-    for profile in ["ES3C35P", "P4_43", "S3_35B"]:
+    for profile in ["P4_43"]:
         binary = work / f"power-{profile}"
         subprocess.run([
             "g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
@@ -327,4 +281,4 @@ with tempfile.TemporaryDirectory(prefix="otr-screen-power-") as directory:
             str(work / "test.cpp"), "-o", str(binary),
         ], check=True)
         subprocess.run([str(binary)], check=True)
-print("ES3C35P/P4/S3_35B screen power: backlight wake, touch release + 250 ms, OTA, brightness and polarity passed")
+print("P4 screen power: backlight wake, touch release + 250 ms, OTA, brightness and polarity passed")

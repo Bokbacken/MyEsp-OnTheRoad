@@ -37,12 +37,9 @@ not independent panel measurements or a newly verified manufacturer drawing:
 
 | Profile | Logical resolution | Active area used | Derived pixel pitch | Derived axis density |
 |---|---:|---:|---:|---:|
-| `ES3C35P` | 320 × 480 | 49.312 × 73.968 mm | about 154 µm | about 165 PPI |
 | `P4_43` | 480 × 800 | 56.208 × 93.680 mm | about 117 µm | about 217 PPI |
-| `S3_35B` | 320 × 480 | 49.312 × 73.968 mm | about 154 µm | about 165 PPI |
 
-`S3_35B` uses a nominal active area derived from a 3.5-inch 2:3 diagonal,
-not an independently verified measurement.
+ESP32-S3 profiles (`ES3C35P`, `S3_35B`) were removed in v0.26.117; `P4_43` is the only profile.
 
 These are approximate starting values, marked as such in the respective
 hardware references. Confirm them against an authoritative panel datasheet or

@@ -249,7 +249,7 @@ void task(void *)
                 "1,%s,%s,%lu,%d,%lld,%u,%u,%lu,%lu,%s,%s,%s,%lu,%u,"
                 "%lu,%llu,%lu,%d,%lu,%llu,%llu,%lu,"
                 "%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%lu,%s,%lu\n",
-                HwProfile::active().id == HwProfile::Id::P4_43 ? "p4-43" : "es3c35p", FW_VERSION,
+                HwProfile::active().id == HwProfile::Id::P4_43 ? "p4-43" : "unknown", FW_VERSION,
                 (unsigned long)MyDiag::bootCount(), (int)esp_reset_reason(), (long long)epoch,
                 (unsigned)MyTime::source(), certain ? 1u : 0u,
                 (unsigned long)now, (unsigned long)totals.elapsed,
