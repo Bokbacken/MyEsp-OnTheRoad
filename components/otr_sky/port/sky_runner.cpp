@@ -101,6 +101,7 @@ void runEngine() {
 	sv->gameVersion = disk->determineGameVersion();
 	NullMusic *music = new NullMusic(disk);
 	sv->systemFlags |= SF_SBLASTER | SF_ALLOW_TEXT | SF_PLAY_VOCS;
+	if (SkyEngine::isCDVersion()) sv->systemFlags |= SF_ALLOW_SPEECH;   // subtitles stay on too
 	sv->gameSpeed = 80;
 
 	SkyCompact *compact = new SkyCompact();
