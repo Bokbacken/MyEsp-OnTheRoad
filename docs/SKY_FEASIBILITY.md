@@ -14,7 +14,7 @@ host (Windows, x86-64) prototype, not from the P4.
   RTTI is kept on because two vendored files use `dynamic_cast`.
 - Runtime: engine task "sky" (20 KB stack, priority 3, core 0) at the original 80 ms game tick;
   it publishes the 320x200 index frame and palette under a mutex. The LVGL timer (40 ms)
-  scales it to the screen width (480x300, nearest neighbour) into an RGB565 canvas.
+  scales it in landscape (about 716x447, nearest neighbour, with an 84 px button strip on the right) into an RGB565 canvas; the engine cursor is drawn on top.
 - Memory: no special allocator; `CONFIG_SPIRAM_USE_MALLOC` already places allocations above
   4 KB in PSRAM, so engine data and the frame buffers land there.
 - Input: touch is the mouse; tap = left click, hold 500 ms = right click, Back (header arrow) exits.

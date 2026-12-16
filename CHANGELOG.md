@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.126
+
+- BASS now runs in landscape (same mode as Karaoke, honours the flip setting): the picture is about 716x447 instead of 480x300, with the back button in a strip on the right. Not hardware-verified.
+
 ## v0.26.125
 
 - BASS: the engine's mouse cursor is now drawn on the picture at the last touch position (the headless OSystem had no cursor, so it was impossible to see what was being pointed at). Touch controls themselves are unchanged: tap = left click (walk/use), hold 0.5 s = right click (look). Removed the ScummVM `Adding \0 to String` warning that filled the log. Not hardware-verified.

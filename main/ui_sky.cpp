@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 #include <string.h>
+#include "app_config.h"
+#include "board_display.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -13,12 +15,13 @@
 #include "ui_yatzy.h"
 
 // Experimental: unverified on hardware. The engine runs in its own task (components/otr_sky); this screen
-// scales its 320x200 palette frame to the screen width and turns touch into mouse input.
+// scales its 320x200 palette frame in landscape and turns touch into mouse input.
 namespace UiSky {
 namespace {
 
 constexpr const char *TAG = "sky_ui";
 constexpr const char *DATA_DIR = "/sdcard/otr/bass";
+constexpr int SIDE_W = 84;   // button strip right of the picture in landscape
 
 uint8_t *s_pix = nullptr;            // 320x200 palette indices from the engine
 uint8_t *s_pal = nullptr;            // 256 RGB triplets
@@ -55,6 +58,7 @@ void freeBuffers()
 
 void leave()
 {
+    if (!Display::setLandscape(false)) return;   // Keeps the 180-degree setting
     OtrSky::stop();
     UiYatzy::showMenu();
 }
@@ -173,9 +177,19 @@ void show()
         return;
     }
 
+    // Landscape gives the 8:5 frame far more room; the right-hand strip holds the buttons.
+    if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
+        OtrSky::stop();
+        messageScreen(tr(Str::SKY_LOAD_FAIL));
+        return;
+    }
     freeBuffers();
-    s_viewW = UiMetrics::screenW();
+    s_viewW = UiMetrics::screenW() - SIDE_W;
     s_viewH = SkyTouch::viewH(s_viewW);
+    if (s_viewH > UiMetrics::screenH()) {
+        s_viewH = UiMetrics::screenH();
+        s_viewW = s_viewH * SkyTouch::GAME_W / SkyTouch::GAME_H;
+    }
     s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
     s_pix = static_cast<uint8_t *>(heap_caps_calloc(OtrSky::PIXELS, 1, MALLOC_CAP_SPIRAM));
     s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
@@ -185,6 +199,7 @@ void show()
     if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_fb) {
         OtrSky::stop();
         freeBuffers();
+        Display::setLandscape(false);
         messageScreen(tr(Str::SKY_LOAD_FAIL));
         return;
     }
@@ -197,24 +212,22 @@ void show()
 
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    auto *header = Theme::header(screen, tr(Str::SKY_TITLE));
-    const int top = LV_MAX(UiMetrics::titleH(), Theme::headerHeight()) + 4;
-    auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
-    lv_obj_set_pos(back, 6, 6);
+    const int sideX = s_viewW + 4;
+    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, SIDE_W - 12, 48, Theme::MUTED);
+    lv_obj_set_pos(back, sideX + 2, 8);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
 
     s_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(s_canvas, 0, top);
+    lv_obj_set_pos(s_canvas, 0, (UiMetrics::screenH() - s_viewH) / 2);
     lv_obj_set_clickable(s_canvas, true);
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_canvas, touchEvent, LV_EVENT_ALL, nullptr);
 
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
-    lv_obj_set_width(s_status, s_viewW - 16);
+    lv_obj_set_width(s_status, SIDE_W - 8);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_status, 8, top + s_viewH + 8);
-
+    lv_obj_set_pos(s_status, sideX + 2, 68);
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
