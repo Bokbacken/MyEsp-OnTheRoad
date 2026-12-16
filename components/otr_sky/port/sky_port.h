@@ -33,6 +33,9 @@ void finishRequest(int result);
 bool slotFile(int slot, char *out, size_t cap);
 bool takeSkipLine();                                   // true once per skipLine() request
 bool fastMode();
+int sfxVolume();                                     // 0..100
+int speechVolume();                                  // 0..100
+bool subtitles();
 bool paused();
 int buttonState();                                   // bit 0 left, bit 1 right (finger down / long press)
 

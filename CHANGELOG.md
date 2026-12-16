@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.133
+
+### Added
+- Beneath a Steel Sky: Settings button with effects volume, speech volume (0 = off) and subtitles
+  on/off. Stored per player next to the save games (`settings.cfg`) and applied immediately.
+  Subtitles stay on when the data has no speech. Not hardware-verified.
+
 ## v0.26.132
 
 ### Fixed

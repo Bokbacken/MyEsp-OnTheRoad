@@ -146,6 +146,10 @@ void runEngine() {
 	uint32 delayCount = nowMs();
 	bool wasPaused = false;
 	while (!g_quit) {
+		if (SkyEngine::isCDVersion()) {
+			if (OtrSkyPort::subtitles()) sv->systemFlags |= SF_ALLOW_TEXT;
+			else sv->systemFlags &= ~SF_ALLOW_TEXT;
+		}
 		const bool pausedNow = OtrSkyPort::paused();
 		if (pausedNow != wasPaused) {
 			wasPaused = pausedNow;

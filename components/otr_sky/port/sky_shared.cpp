@@ -30,6 +30,9 @@ OtrSkyPort::Input s_in;
 volatile int s_held = 0;
 volatile int s_skipLines = 0;
 volatile bool s_fast = false;
+volatile int s_sfxVol = 100;
+volatile int s_speechVol = 100;
+volatile bool s_subs = true;
 volatile bool s_paused = false;
 OtrSky::Cursor s_cur;
 uint32_t s_curSeq = 0;
@@ -154,6 +157,9 @@ bool takeSkipLine()
 }
 
 bool fastMode() { return s_fast; }
+int sfxVolume() { return s_sfxVol; }
+int speechVolume() { return s_speechVol; }
+bool subtitles() { return s_subs; }
 bool paused() { return s_paused; }
 
 void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key)
@@ -324,6 +330,12 @@ int takeResult()
     return r;
 }
 void setFast(bool on) { s_fast = on; }
+void setAudio(int sfxVol, int speechVol, bool subtitles)
+{
+    s_sfxVol = sfxVol < 0 ? 0 : sfxVol > 100 ? 100 : sfxVol;
+    s_speechVol = speechVol < 0 ? 0 : speechVol > 100 ? 100 : speechVol;
+    s_subs = subtitles;
+}
 void setPaused(bool on) { s_paused = on; }
 
 bool copyCursor(Cursor &out, uint32_t *seq)

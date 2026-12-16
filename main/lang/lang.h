@@ -186,6 +186,10 @@
     X(SKY_SAVE_FAIL) \
     X(SKY_LOAD_ERR) \
     X(SKY_NOT_NOW) \
+    X(SKY_SETTINGS) \
+    X(SKY_SFX_VOL) \
+    X(SKY_SPEECH_VOL) \
+    X(SKY_SUBTITLES) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \
     X(CHIPS_SCORE) \

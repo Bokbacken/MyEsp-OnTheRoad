@@ -128,6 +128,7 @@ class MixerImpl : public Mixer {
 		bool dispose = false;
 		bool paused = false;
 		int id = -1;
+		bool speech = false;
 		uint8 vol = 255;
 		uint32 gen = 0;
 		int16 prev = 0, cur = 0;
@@ -185,7 +186,8 @@ public:
 		_lastRender = esp_timer_get_time();
 		for (auto &c : _ch) {
 			if (!c.s || c.paused) continue;
-			const int g = (gainQ8 * c.vol * 3) / (255 * 4);
+			const int typeVol = c.speech ? OtrSkyPort::speechVolume() : OtrSkyPort::sfxVolume();
+			const int g = (gainQ8 * c.vol * 3 / (255 * 4)) * typeVol / 100;
 			bool ended = false;
 			for (int i = 0; i < n; i++) {
 				while (c.frac >= 65536) {
@@ -207,7 +209,7 @@ public:
 	bool isReady() const override { return true; }
 	Common::Mutex &mutex() override { if (!_m) _m = new Common::Mutex(); return *_m; }
 
-	void playStream(SoundType, SoundHandle *handle, AudioStream *stream, int id, byte volume, int8,
+	void playStream(SoundType type, SoundHandle *handle, AudioStream *stream, int id, byte volume, int8,
 	                DisposeAfterUse::Flag dispose, bool, bool) override {
 		Guard g(_lock);
 		if (!stream) return;
@@ -222,6 +224,7 @@ public:
 		c.s = stream;
 		c.dispose = own;
 		c.id = id;
+		c.speech = type == kSpeechSoundType;
 		c.vol = volume;
 		c.gen = _gen++ & 0xFFFFFF;
 		const int rate = stream->getRate();
