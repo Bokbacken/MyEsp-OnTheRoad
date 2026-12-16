@@ -18,6 +18,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 #include "sky_port.h"
 
 OSystem *g_system = nullptr;
@@ -59,10 +63,35 @@ public:
 	int64 pos() const override { return ftell(_f); }
 	int64 size() const override { return _size; }
 	bool seek(int64 o, int w = SEEK_SET) override { _eos = false; return fseek(_f, (long)o, w) == 0; }
+	// Large SD reads go through a small internal-RAM chunk buffer: reading straight into PSRAM
+	// buffers returned no data on the P4 (BASS crashed with zeroed/garbage sky.cpt tables).
 	uint32 read(void *p, uint32 n) override {
-		size_t r = fread(p, 1, n, _f);
-		if (r != n) _eos = true;
-		return (uint32)r;
+		enum { CHUNK = 4096 };
+		byte *d = (byte *)p;
+		uint32 got = 0;
+		byte *tmp = nullptr;
+#ifdef ESP_PLATFORM
+		if (n > CHUNK) tmp = (byte *)heap_caps_malloc(CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#endif
+		if (tmp) {
+			while (got < n) {
+				uint32 want = n - got < CHUNK ? n - got : CHUNK;
+				size_t r = fread(tmp, 1, want, _f);
+				memcpy(d + got, tmp, r);
+				got += (uint32)r;
+				if (r != want) break;
+			}
+			free(tmp);
+		} else {
+			got = (uint32)fread(d, 1, n, _f);
+		}
+		if (got != n) {
+			_eos = true;
+			char m[80];
+			snprintf(m, sizeof(m), "sky: short read %u of %u (errno %d)", (unsigned)got, (unsigned)n, errno);
+			OtrSkyPort::logLine(1, m);
+		}
+		return got;
 	}
 };
 
