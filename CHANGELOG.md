@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.119
+
+- Filhanteraren laddar nu upp flera valda filer en i taget (kö utan parallella överföringar) för att undvika httpd-/ESP-Hosted-fel vid batch-kopiering. Värdtest uppdaterat; inte verifierat på enheten.
+
 ## v0.26.118
 
 - **Beneath a Steel Sky, first slice (experimental).** New component `components/otr_sky`
