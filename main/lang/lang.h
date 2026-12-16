@@ -190,6 +190,7 @@
     X(SKY_SFX_VOL) \
     X(SKY_SPEECH_VOL) \
     X(SKY_MUSIC_VOL) \
+    X(SKY_INVENTORY) \
     X(SKY_SUBTITLES) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \

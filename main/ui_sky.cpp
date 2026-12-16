@@ -256,6 +256,7 @@ void touchEvent(lv_event_t *e)
     lv_obj_get_coords(area, &a);
     int gx, gy;
     SkyTouch::toGame(pt.x - a.x1, pt.y - a.y1, s_viewW, s_viewH, gx, gy);
+    if (gy < 4) gy = 0;   // the top edge opens the inventory; make it easy to hit
     s_ptrX = gx;
     s_ptrY = gy;
     s_ptrDirty = true;
@@ -600,7 +601,16 @@ void launch()
                                   lv_color_hex(s_pausedOn ? Theme::GREEN : Theme::MUTED), 0);
     }, LV_EVENT_CLICKED, nullptr);
 
-    const int padY = 4 + 4 * (bh + 6);
+    auto *inv = Theme::button(screen, tr(Str::SKY_INVENTORY), bw, bh, Theme::BLUE);
+    lv_obj_set_pos(inv, sideX, 4 + 4 * (bh + 6));
+    lv_obj_add_event_cb(inv, [](lv_event_t *) {
+        // The inventory bar opens when the pointer reaches the top edge; a second press moves it back down
+        s_ptrY = s_ptrY <= 1 ? OtrSky::HEIGHT / 2 : 0;
+        s_ptrDirty = true;
+        OtrSky::pointerMove(s_ptrX, s_ptrY);
+    }, LV_EVENT_CLICKED, nullptr);
+
+    const int padY = 4 + 5 * (bh + 6);
     const int padH = LV_MAX(60, UiMetrics::screenH() - padY - bh - 10);
     auto *pad = lv_obj_create(screen);
     lv_obj_remove_style_all(pad);
