@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.132
+
+### Fixed
+- Beneath a Steel Sky: speech was never enabled, so the CD version stayed silent. The engine now
+  allows speech when the data is the CD version (subtitles stay on). Not hardware-verified.
+
 ## v0.26.131
 
 ### Added
