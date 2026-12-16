@@ -27,6 +27,12 @@ The engine ran headless against a minimal custom `OSystem`, loaded the game and
 rendered the intro scene (60 and 1500 frames). Not exercised: sound, the control
 panel, save/load, mouse input, frame rate, intro cutscene.
 
+32-bit build (`-m32 -Os -fno-exceptions -fno-rtti`, x86, without the debug module): the
+engine plus the host shim is about 133 KB text and 7 KB data in 18 objects; the
+largest are `logic` 22 KB, `mouse` 16 KB, `ibasstext` 15 KB and `screen` 13 KB.
+This excludes ScummVM's Common layer, and RISC-V code is typically somewhat larger
+than x86, so treat it as a lower bound. Flash headroom in the 7 MB OTA slot is ample.
+
 ## Difficulties
 
 - **Music:** AdLib/OPL needs an OPL emulator; CPU cost on the P4 is the main risk.
@@ -39,7 +45,7 @@ panel, save/load, mouse input, frame rate, intro cutscene.
 
 ## Next steps
 
-1. 32-bit `-Os` build to get real code sizes.
+1. ~~32-bit `-Os` build~~ done on x86 (see above); a RISC-V build still gives the true size.
 2. Platform layer: files over FatFs, 8-bit to RGB565 blit with palette, touch to mouse.
 3. Audio: sound effects first, then the music path.
 4. Measure `Logic::engine` and screen update time on the P4.
