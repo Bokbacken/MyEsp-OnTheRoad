@@ -123,7 +123,21 @@ void runEngine() {
 	markRunning();
 
 	uint32 delayCount = nowMs();
+	bool wasPaused = false;
 	while (!g_quit) {
+		const bool pausedNow = OtrSkyPort::paused();
+		if (pausedNow != wasPaused) {
+			wasPaused = pausedNow;
+			if (pausedNow) screen->halvePalette();
+			else screen->setPaletteEndian((uint8 *)compact->fetchCpt(sv->currentPalette));
+			g_system->updateScreen();
+			delayCount = nowMs();
+		}
+		if (pausedNow) {
+			sleepMs(40);
+			continue;
+		}
+		if (OtrSkyPort::takeSkipLine()) mouse->logicClick();
 		applyInput(mouse);
 		mouse->mouseEngine();
 		logic->engine();
@@ -133,6 +147,11 @@ void runEngine() {
 		screen->flip();
 		g_system->updateScreen();
 
+		if (OtrSkyPort::fastMode()) {
+			sleepMs(10);
+			delayCount = nowMs();
+			continue;
+		}
 		delayCount += sv->gameSpeed;
 		int needDelay = (int)(delayCount - nowMs());
 		if (needDelay < 0 || needDelay > (int)sv->gameSpeed) {

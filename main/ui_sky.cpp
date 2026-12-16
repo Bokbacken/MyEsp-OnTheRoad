@@ -21,7 +21,8 @@ namespace {
 
 constexpr const char *TAG = "sky_ui";
 constexpr const char *DATA_DIR = "/sdcard/otr/bass";
-constexpr int SIDE_W = 84;   // button strip right of the picture in landscape
+constexpr int SIDE_W = 160;           // button column right of the picture in landscape
+constexpr int VIEW_MAX_W = 640;      // 2x the 320x200 frame: crisp integer scale, 80 px left below it
 
 uint8_t *s_pix = nullptr;            // 320x200 palette indices from the engine
 uint8_t *s_pal = nullptr;            // 256 RGB triplets
@@ -39,6 +40,7 @@ OtrSky::Cursor s_cursor;
 uint32_t s_cursorSeq = 0;
 int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
+bool s_fastOn = false, s_pausedOn = false;
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
@@ -184,10 +186,10 @@ void show()
         return;
     }
     freeBuffers();
-    s_viewW = UiMetrics::screenW() - SIDE_W;
+    s_viewW = LV_MIN(UiMetrics::screenW() - SIDE_W, VIEW_MAX_W);
     s_viewH = SkyTouch::viewH(s_viewW);
-    if (s_viewH > UiMetrics::screenH()) {
-        s_viewH = UiMetrics::screenH();
+    if (s_viewH > UiMetrics::screenH() - 40) {
+        s_viewH = UiMetrics::screenH() - 40;
         s_viewW = s_viewH * SkyTouch::GAME_W / SkyTouch::GAME_H;
     }
     s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
@@ -212,22 +214,49 @@ void show()
 
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    const int sideX = s_viewW + 4;
-    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, SIDE_W - 12, 48, Theme::MUTED);
-    lv_obj_set_pos(back, sideX + 2, 8);
+    const int sideX = s_viewW + 6;
+    const int bw = SIDE_W - 12, bh = 56;
+    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, bw, bh, Theme::MUTED);
+    lv_obj_set_pos(back, sideX, 4);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+
+    auto *skip = Theme::button(screen, tr(Str::SKY_SKIP_LINE), bw, bh, Theme::BLUE);
+    lv_obj_set_pos(skip, sideX, 4 + (bh + 6));
+    lv_obj_add_event_cb(skip, [](lv_event_t *) { OtrSky::skipLine(); }, LV_EVENT_CLICKED, nullptr);
+
+    s_fastOn = false;
+    s_pausedOn = false;
+    OtrSky::setFast(false);
+    OtrSky::setPaused(false);
+    auto *fast = Theme::button(screen, tr(Str::SKY_FAST), bw, bh, Theme::MUTED);
+    lv_obj_set_pos(fast, sideX, 4 + 2 * (bh + 6));
+    lv_obj_add_event_cb(fast, [](lv_event_t *e) {
+        s_fastOn = !s_fastOn;
+        OtrSky::setFast(s_fastOn);
+        lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
+                                  lv_color_hex(s_fastOn ? Theme::GREEN : Theme::MUTED), 0);
+    }, LV_EVENT_CLICKED, nullptr);
+
+    auto *pause = Theme::button(screen, tr(Str::SKY_PAUSE), bw, bh, Theme::MUTED);
+    lv_obj_set_pos(pause, sideX, 4 + 3 * (bh + 6));
+    lv_obj_add_event_cb(pause, [](lv_event_t *e) {
+        s_pausedOn = !s_pausedOn;
+        OtrSky::setPaused(s_pausedOn);
+        lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
+                                  lv_color_hex(s_pausedOn ? Theme::GREEN : Theme::MUTED), 0);
+    }, LV_EVENT_CLICKED, nullptr);
 
     s_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(s_canvas, 0, (UiMetrics::screenH() - s_viewH) / 2);
+    lv_obj_set_pos(s_canvas, 0, 0);
     lv_obj_set_clickable(s_canvas, true);
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_canvas, touchEvent, LV_EVENT_ALL, nullptr);
 
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
-    lv_obj_set_width(s_status, SIDE_W - 8);
+    lv_obj_set_width(s_status, s_viewW - 8);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_status, sideX + 2, 68);
+    lv_obj_set_pos(s_status, 4, s_viewH + 6);
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;

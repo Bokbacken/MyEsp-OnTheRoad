@@ -41,4 +41,10 @@ void pointerMove(int x, int y);
 void pointerClick(bool right);
 void pointerHold(bool down);
 
+// The engine's keyboard shortcuts as buttons: skip the current spoken/text line (the space-bar action), fast mode
+// (Ctrl-F) and pause (P). Escape (skip intro) is not needed because the intro is always skipped.
+void skipLine();
+void setFast(bool on);
+void setPaused(bool on);
+
 }  // namespace OtrSky
