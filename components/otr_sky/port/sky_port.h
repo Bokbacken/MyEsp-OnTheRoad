@@ -1,5 +1,6 @@
 #pragma once
 // Internal glue between the OSystem shim (sky_osystem.cpp) and the engine runner (sky_runner.cpp).
+#include <stddef.h>
 #include <stdint.h>
 
 namespace OtrSkyPort {
@@ -22,6 +23,9 @@ void takeInput(Input &out);                          // pointer position + queue
 [[noreturn]] void failTask(const char *why);         // marks the run failed and ends the calling task
 void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key);  // null px = no cursor
 void setCursorVisible(bool visible);
+bool takeRequest(int &kind, int &slot);                // kind 1 = save, 2 = load (slot -1 = new game); false when none
+void finishRequest(int result);
+bool slotFile(int slot, char *out, size_t cap);
 bool takeSkipLine();                                   // true once per skipLine() request
 bool fastMode();
 bool paused();

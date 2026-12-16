@@ -175,6 +175,17 @@
     X(SKY_SKIP_LINE) \
     X(SKY_FAST) \
     X(SKY_PAUSE) \
+    X(SKY_SAVE) \
+    X(SKY_LOAD) \
+    X(SKY_SLOT) \
+    X(SKY_EMPTY) \
+    X(SKY_AUTOSAVE) \
+    X(SKY_NEW_GAME) \
+    X(SKY_SAVED) \
+    X(SKY_LOADED) \
+    X(SKY_SAVE_FAIL) \
+    X(SKY_LOAD_ERR) \
+    X(SKY_NOT_NOW) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \
     X(CHIPS_SCORE) \

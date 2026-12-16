@@ -47,4 +47,15 @@ void skipLine();
 void setFast(bool on);
 void setPaused(bool on);
 
+// Save games. The engine keeps its own save format (the ScummVM revision-6 layout without the control panel).
+// A save directory must be set before start(); the engine then loads <dir>/auto.sav at startup if it exists and
+// autosaves every few minutes. Requests run on the engine task at the top of its loop.
+constexpr int SAVE_SLOTS = 6;  // manual slots 1..SAVE_SLOTS; slot 0 is the autosave
+void setSaveDir(const char *dir);
+bool slotPath(int slot, char *out, size_t cap);   // false when no directory is set or slot is out of range
+bool requestSave(int slot);                       // false when another request is still pending
+bool requestLoad(int slot);                       // slot -1 starts a new game
+// 0 = nothing finished, 1 = done, -1 = failed, -2 = not possible right now (choosing, terminals, last rooms).
+int takeResult();
+
 }  // namespace OtrSky

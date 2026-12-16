@@ -18,7 +18,7 @@ host (Windows, x86-64) prototype, not from the P4.
 - Memory: no special allocator; `CONFIG_SPIRAM_USE_MALLOC` already places allocations above
   4 KB in PSRAM, so engine data and the frame buffers land there.
 - Input: touch is the mouse; tap = left click, hold 500 ms = right click, Back (header arrow) exits.
-- Not included: audio (null mixer), intro, control panel, save/load, language selection (English data).
+- Not included: audio (null mixer), intro, control panel, language selection (English data).
 - Untested: everything on the device: start-up, SD reads, frame rate, stack size, relaunch after
   exit, touch accuracy, memory use, crash behaviour. Only host syntax checks and CI compilation exist.
 - Known limitation: `OSystem` shim object and engine heap after a failed start are not reclaimed.

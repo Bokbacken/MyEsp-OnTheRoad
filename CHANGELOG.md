@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.129
+
+- BASS: save and load. The player is chosen first (guest included); saves live in /sdcard/otr/bass/saves/<guest|p<id>>/ as six slots (slot1.sav..slot6.sav) plus uto.sav. Buttons \Spara\/\Ladda\ below the picture open a slot list; Load also offers the autosave and a new game. Autosave every 5 minutes and when leaving the game, and the autosave is loaded at the next start. Saving is refused while choosing dialogue, in terminals and in the last rooms (as in the original). Format is ScummVM's revision 6 (older revisions are not imported). Not hardware-verified.
+
 ## v0.26.128
 
 - BASS: fine-aim trackpad in the lower right corner (drag moves the pointer at a third of finger speed) with separate L (left click) and R (right click) buttons. Not hardware-verified.
