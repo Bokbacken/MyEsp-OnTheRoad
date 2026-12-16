@@ -32,6 +32,7 @@ volatile int s_skipLines = 0;
 volatile bool s_fast = false;
 volatile int s_sfxVol = 100;
 volatile int s_speechVol = 100;
+volatile int s_musicVol = 70;
 volatile bool s_subs = true;
 volatile bool s_paused = false;
 OtrSky::Cursor s_cur;
@@ -159,6 +160,7 @@ bool takeSkipLine()
 bool fastMode() { return s_fast; }
 int sfxVolume() { return s_sfxVol; }
 int speechVolume() { return s_speechVol; }
+int musicVolume() { return s_musicVol; }
 bool subtitles() { return s_subs; }
 bool paused() { return s_paused; }
 
@@ -330,8 +332,9 @@ int takeResult()
     return r;
 }
 void setFast(bool on) { s_fast = on; }
-void setAudio(int sfxVol, int speechVol, bool subtitles)
+void setAudio(int sfxVol, int speechVol, int musicVol, bool subtitles)
 {
+    s_musicVol = musicVol < 0 ? 0 : musicVol > 100 ? 100 : musicVol;
     s_sfxVol = sfxVol < 0 ? 0 : sfxVol > 100 ? 100 : sfxVol;
     s_speechVol = speechVol < 0 ? 0 : speechVol > 100 ? 100 : speechVol;
     s_subs = subtitles;

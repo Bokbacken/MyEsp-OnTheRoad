@@ -151,6 +151,7 @@ extern const Entry LANG_SV[] = {
     {Str::SKY_SETTINGS, "Inställningar"},
     {Str::SKY_SFX_VOL, "Effektvolym"},
     {Str::SKY_SPEECH_VOL, "Talvolym"},
+    {Str::SKY_MUSIC_VOL, "Musikvolym"},
     {Str::SKY_SUBTITLES, "Undertexter"},
     {Str::CHIPS_TITLE, "Chips äventyr"},
     {Str::CHIPS_SUBTITLE, "Samla chips och nå utgången"},
