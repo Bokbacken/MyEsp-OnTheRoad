@@ -45,6 +45,18 @@ static void *cptAlloc(size_t n) {
 	return calloc(1, n + 64);
 }
 
+// OTR: checked allocation/read for sky.cpt so a bad read fails the engine cleanly (and logs why) instead of crashing.
+static void *cptAllocChecked(size_t n, const char *what) {
+	void *p = cptAlloc(n);
+	if (!p) error("sky.cpt: out of memory for %s (%u bytes)", what, (unsigned)n);
+	return p;
+}
+
+static void cptReadChecked(Common::File *f, void *buf, uint32 n, const char *what) {
+	uint32 got = f->read(buf, n);
+	if (got != n) error("sky.cpt: short read of %s: %u of %u bytes", what, (unsigned)got, (unsigned)n);
+}
+
 #define OFFS(type,item) ((uint32)(((ptrdiff_t)(&((type *)42)->item))-42))
 #define MK32(type,item) OFFS(type, item),0,0,0
 #define MK16(type,item) OFFS(type, item),0
@@ -171,16 +183,17 @@ SkyCompact::SkyCompact() {
 	}
 
 	uint32 rawSize = _cptFile->readUint32LE() * sizeof(uint16);
-	uint16 *rawPos = _rawBuf = (uint16 *)cptAlloc(rawSize);
+	uint16 *rawPos = _rawBuf = (uint16 *)cptAllocChecked(rawSize, "raw");
 
 	uint32 srcSize = _cptFile->readUint32LE() * sizeof(uint16);
-	uint16 *srcBuf = (uint16 *)cptAlloc(srcSize);
+	uint16 *srcBuf = (uint16 *)cptAllocChecked(srcSize, "src");
 	uint16 *srcPos = srcBuf;
-	_cptFile->read(srcBuf, srcSize);
+	cptReadChecked(_cptFile, srcBuf, srcSize, "src");
 
 	uint32 asciiSize = _cptFile->readUint32LE();
-	char *asciiPos = _asciiBuf = (char *)cptAlloc(asciiSize);
-	_cptFile->read(_asciiBuf, asciiSize);
+	char *asciiPos = _asciiBuf = (char *)cptAllocChecked(asciiSize, "ascii");
+	cptReadChecked(_cptFile, _asciiBuf, asciiSize, "ascii");
+	const char *asciiEnd = _asciiBuf + asciiSize;
 
 	// and fill them with the compact data
 	for (uint32 lcnt = 0; lcnt < _numDataLists; lcnt++) {
@@ -190,7 +203,8 @@ SkyCompact::SkyCompact() {
 				_cptTypes[lcnt][ecnt] = READ_LE_UINT16(srcPos++);
 				_compacts[lcnt][ecnt] = (Compact *)rawPos;
 				_cptNames[lcnt][ecnt] = asciiPos;
-				asciiPos += strlen(asciiPos) + 1;
+				if (asciiPos >= asciiEnd) error("sky.cpt: name table overrun");
+				asciiPos += strnlen(asciiPos, asciiEnd - asciiPos) + 1;
 
 				for (uint16 elemCnt = 0; elemCnt < _cptSizes[lcnt][ecnt]; elemCnt++)
 					*rawPos++ = READ_LE_UINT16(srcPos++);
@@ -217,7 +231,8 @@ SkyCompact::SkyCompact() {
 
 		assert(_cptNames[dlincId >> 12][dlincId & 0xFFF] == NULL);
 		_cptNames[dlincId >> 12][dlincId & 0xFFF] = asciiPos;
-		asciiPos += strlen(asciiPos) + 1;
+		if (asciiPos >= asciiEnd) error("sky.cpt: name table overrun");
+				asciiPos += strnlen(asciiPos, asciiEnd - asciiPos) + 1;
 	}
 	free(dlincBuf);
 
