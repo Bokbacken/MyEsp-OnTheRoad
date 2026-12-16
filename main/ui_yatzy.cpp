@@ -32,6 +32,7 @@
 #include "ui_colorsort.h"
 #include "ui_chips.h"
 #include "ui_zcode.h"
+#include "ui_sky.h"
 #include "ui_solitaire.h"
 #include "ui_sudoku.h"
 #include "ui_multiplayer.h"
@@ -266,9 +267,14 @@ void showMenu()
         lv_obj_update_layout(chips);
         lv_obj_set_pos(zcode, 10, lv_obj_get_y(chips) + lv_obj_get_height(chips) + 8);
         lv_obj_add_event_cb(zcode, [](lv_event_t *) { UiZcode::show(); }, LV_EVENT_CLICKED, nullptr);
+        auto *sky = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SKY_TITLE),
+                                    tr(Str::SKY_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
         lv_obj_update_layout(zcode);
+        lv_obj_set_pos(sky, 10, lv_obj_get_y(zcode) + lv_obj_get_height(zcode) + 8);
+        lv_obj_add_event_cb(sky, [](lv_event_t *) { UiSky::show(); }, LV_EVENT_CLICKED, nullptr);
+        lv_obj_update_layout(sky);
         auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(zcode) + lv_obj_get_height(zcode) + 8);
+        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(sky) + lv_obj_get_height(sky) + 8);
         lv_obj_set_scroll_dir(page, LV_DIR_VER);
         lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);

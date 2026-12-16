@@ -244,3 +244,11 @@ Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD
 - [ ] Etapp 3: ordkomplettering från spelets ordlista, kompassgrafik, statusrad separat, rensa text vid många sidor.
 - [ ] Välj ett fritt licensierat spel att kunna bunta med SD-paketet.
 - [ ] Hårdvarutest på S3 och P4 (minne, SD-läsning, spara/ladda).
+
+## X. Beneath a Steel Sky (ScummVM)
+
+Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger i `/sdcard/otr/bass/` och medföljer inte.
+
+- [x] Etapp 1 (0.26.118): `components/otr_sky` (ScummVM-delmängd + portlager), menykort under Fritid, touch som mus (tryck = vänsterklick, håll 500 ms = högerklick), Tillbaka. Endast CI-kompilerad och värdtest av touch-mappningen (`tests/test_sky_touch.cpp`); **inte hårdvarutestad**.
+- [ ] Hårdvarutest på P4: start, SD-läsning, bildfrekvens, stack/minne, omstart efter avslut.
+- [ ] Ljud (effekter först, sedan musik), intro, kontrollpanel/spara-ladda, språkval.

@@ -1,0 +1,231 @@
+// FreeRTOS/ESP-IDF side of the Sky port: task lifecycle, the mutex-protected frame handed to the UI and
+// the pointer input handed to the engine. ScummVM headers are deliberately not included here.
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "otr_sky.h"
+#include "sky_port.h"
+
+namespace OtrSkyPort {
+volatile bool g_quit = false;
+}
+
+namespace {
+
+constexpr const char *TAG = "sky";
+constexpr uint32_t TASK_STACK = 20480;
+
+SemaphoreHandle_t s_lock = nullptr;
+uint8_t *s_pixels = nullptr;
+uint8_t *s_palette = nullptr;
+uint32_t s_seq = 0;
+OtrSkyPort::Input s_in;
+volatile int s_held = 0;
+char s_dir[112] = "";
+char s_reason[96] = "";
+volatile OtrSky::State s_state = OtrSky::State::Idle;
+volatile bool s_taskDone = true;
+
+void setReason(const char *why)
+{
+    snprintf(s_reason, sizeof(s_reason), "%s", why ? why : "");
+}
+
+bool fileThere(const char *name)
+{
+    char path[160];
+    snprintf(path, sizeof(path), "%s/%s", s_dir, name);
+    FILE *f = fopen(path, "rb");
+    if (f) fclose(f);
+    return f != nullptr;
+}
+
+void taskMain(void *)
+{
+    OtrSkyPort::runEngine();
+    if (s_state == OtrSky::State::Loading || s_state == OtrSky::State::Running) s_state = OtrSky::State::Ended;
+    s_taskDone = true;
+    vTaskDelete(nullptr);
+}
+
+}  // namespace
+
+namespace OtrSkyPort {
+
+bool sharedInit()
+{
+    if (!s_lock) s_lock = xSemaphoreCreateMutex();
+    if (!s_lock) return false;
+    if (!s_pixels)
+        s_pixels = static_cast<uint8_t *>(heap_caps_calloc(OtrSky::PIXELS, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!s_pixels) s_pixels = static_cast<uint8_t *>(heap_caps_calloc(OtrSky::PIXELS, 1, MALLOC_CAP_8BIT));
+    if (!s_palette) s_palette = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
+    return s_pixels && s_palette;
+}
+
+void sharedFree()
+{
+    heap_caps_free(s_pixels);
+    heap_caps_free(s_palette);
+    s_pixels = s_palette = nullptr;
+}
+
+void setBaseDir(const char *dir) { snprintf(s_dir, sizeof(s_dir), "%s", dir ? dir : ""); }
+const char *baseDir() { return s_dir; }
+
+void publish(const uint8_t *pixels, const uint8_t *palette)
+{
+    if (!s_lock || !s_pixels) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    memcpy(s_pixels, pixels, OtrSky::PIXELS);
+    memcpy(s_palette, palette, 768);
+    ++s_seq;
+    xSemaphoreGive(s_lock);
+}
+
+void resetShared()
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    memset(s_pixels, 0, OtrSky::PIXELS);
+    memset(s_palette, 0, 768);
+    s_seq = 0;
+    s_in = Input();
+    s_in.x = OtrSky::WIDTH / 2;
+    s_in.y = OtrSky::HEIGHT / 2;
+    xSemaphoreGive(s_lock);
+    s_held = 0;
+}
+
+void takeInput(Input &out)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    out = s_in;
+    // One click per engine tick; the rest stay queued.
+    out.clickCount = s_in.clickCount > 0 ? 1 : 0;
+    if (s_in.clickCount > 0) {
+        for (int i = 1; i < s_in.clickCount; ++i) s_in.clicks[i - 1] = s_in.clicks[i];
+        --s_in.clickCount;
+    }
+    xSemaphoreGive(s_lock);
+}
+
+void failTask(const char *why)
+{
+    setReason(why);
+    ESP_LOGE(TAG, "engine stopped: %s", s_reason);
+    s_state = OtrSky::State::Failed;
+    s_taskDone = true;
+    vTaskDelete(nullptr);
+    for (;;) vTaskDelay(portMAX_DELAY);
+}
+
+int buttonState() { return s_held; }
+uint32_t nowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+
+void sleepMs(uint32_t ms)
+{
+    if (ms == 0) {
+        taskYIELD();
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1);
+}
+
+void logLine(int level, const char *text)
+{
+    if (level >= 2) ESP_LOGE(TAG, "%s", text);
+    else if (level == 1) ESP_LOGW(TAG, "%s", text);
+    else ESP_LOGI(TAG, "%s", text);
+}
+
+void markRunning()
+{
+    if (s_state == OtrSky::State::Loading) s_state = OtrSky::State::Running;
+}
+
+}  // namespace OtrSkyPort
+
+namespace OtrSky {
+
+bool start(const char *dataDir)
+{
+    if (!s_taskDone) {
+        setReason("busy");
+        return false;
+    }
+    OtrSkyPort::setBaseDir(dataDir);
+    setReason("");
+    const char *missing = !fileThere("sky.dsk") ? "sky.dsk"
+                        : !fileThere("sky.dnr") ? "sky.dnr"
+                        : !fileThere("sky.cpt") ? "sky.cpt" : nullptr;
+    if (missing) {
+        snprintf(s_reason, sizeof(s_reason), "missing %s", missing);
+        s_state = State::Failed;
+        return false;
+    }
+    if (!OtrSkyPort::sharedInit()) {
+        setReason("out of memory");
+        s_state = State::Failed;
+        return false;
+    }
+    OtrSkyPort::resetShared();
+    OtrSkyPort::g_quit = false;
+    s_state = State::Loading;
+    s_taskDone = false;
+    if (xTaskCreatePinnedToCore(taskMain, "sky", TASK_STACK, nullptr, 3, nullptr, 0) != pdPASS) {
+        s_taskDone = true;
+        s_state = State::Failed;
+        setReason("cannot start task");
+        return false;
+    }
+    return true;
+}
+
+void stop()
+{
+    OtrSkyPort::g_quit = true;
+    for (int i = 0; i < 150 && !s_taskDone; ++i) vTaskDelay(pdMS_TO_TICKS(20));
+    if (!s_taskDone) ESP_LOGW(TAG, "engine did not stop in time");
+    else if (s_state != State::Failed) s_state = State::Idle;
+}
+
+State state() { return s_state; }
+const char *failReason() { return s_reason; }
+
+bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
+{
+    if (!s_lock || !s_pixels || *seq == s_seq) return false;
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) return false;
+    memcpy(pixels, s_pixels, PIXELS);
+    memcpy(palette, s_palette, 768);
+    *seq = s_seq;
+    xSemaphoreGive(s_lock);
+    return true;
+}
+
+void pointerMove(int x, int y)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_in.x = x < 0 ? 0 : x >= WIDTH ? WIDTH - 1 : x;
+    s_in.y = y < 0 ? 0 : y >= HEIGHT ? HEIGHT - 1 : y;
+    xSemaphoreGive(s_lock);
+}
+
+void pointerClick(bool right)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_in.clickCount < 4) s_in.clicks[s_in.clickCount++] = right ? 1 : 2;
+    xSemaphoreGive(s_lock);
+}
+
+void pointerHold(bool down) { s_held = down ? 1 : 0; }
+
+}  // namespace OtrSky
