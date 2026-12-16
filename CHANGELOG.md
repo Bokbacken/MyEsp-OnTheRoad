@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.122
+
+- BASS: diagnostic. The v0.26.121 dump crashed in ROM `strlen` called from `SkyCompact` (null pointer) right after a `sky: short read` was logged, so a `sky.cpt` read still comes back short on the device. `sky.cpt` allocations and reads are now checked and the name-table parsing is bounded, so a failure ends the BASS run with a log line (`sky.cpt: short read of <part>: X of Y bytes` / `out of memory`) instead of a crash. This does not fix the short read itself; not hardware-verified.
+
 ## v0.26.121
 
 - BASS: the new core dump from v0.26.120 shows an assert in `SkyCompact` (`_cptNames` already set) - consistent with the large `sky.cpt` reads into PSRAM returning no data (zeroed buffers; earlier uninitialised ones caused the v0.26.118 PSRAM abort). File reads over 4 KB now go through a 4 KB internal-RAM chunk buffer, and short reads are logged (`sky: short read`). The cause is inferred from the dump, not hardware-verified.
