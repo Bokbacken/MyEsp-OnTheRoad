@@ -22,6 +22,9 @@ void takeInput(Input &out);                          // pointer position + queue
 [[noreturn]] void failTask(const char *why);         // marks the run failed and ends the calling task
 void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key);  // null px = no cursor
 void setCursorVisible(bool visible);
+bool takeSkipLine();                                   // true once per skipLine() request
+bool fastMode();
+bool paused();
 int buttonState();                                   // bit 0 left, bit 1 right (finger down / long press)
 
 // ScummVM translation units never include FreeRTOS/ESP-IDF headers; they come through here.

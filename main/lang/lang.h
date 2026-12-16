@@ -172,6 +172,9 @@
     X(SKY_NO_DATA) \
     X(SKY_LOAD_FAIL) \
     X(SKY_ENDED) \
+    X(SKY_SKIP_LINE) \
+    X(SKY_FAST) \
+    X(SKY_PAUSE) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \
     X(CHIPS_SCORE) \

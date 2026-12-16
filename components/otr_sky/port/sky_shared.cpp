@@ -28,6 +28,9 @@ uint8_t *s_palette = nullptr;
 uint32_t s_seq = 0;
 OtrSkyPort::Input s_in;
 volatile int s_held = 0;
+volatile int s_skipLines = 0;
+volatile bool s_fast = false;
+volatile bool s_paused = false;
 OtrSky::Cursor s_cur;
 uint32_t s_curSeq = 0;
 char s_dir[112] = "";
@@ -113,7 +116,20 @@ void resetShared()
     s_in.y = OtrSky::HEIGHT / 2;
     xSemaphoreGive(s_lock);
     s_held = 0;
+    s_skipLines = 0;
+    s_fast = false;
+    s_paused = false;
 }
+
+bool takeSkipLine()
+{
+    const bool pending = s_skipLines != 0;
+    s_skipLines = 0;
+    return pending;
+}
+
+bool fastMode() { return s_fast; }
+bool paused() { return s_paused; }
 
 void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key)
 {
@@ -251,6 +267,10 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
     xSemaphoreGive(s_lock);
     return true;
 }
+
+void skipLine() { s_skipLines = 1; }
+void setFast(bool on) { s_fast = on; }
+void setPaused(bool on) { s_paused = on; }
 
 bool copyCursor(Cursor &out, uint32_t *seq)
 {
