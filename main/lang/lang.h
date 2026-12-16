@@ -167,6 +167,11 @@
     X(ZCODE_ENTER) \
     X(ZCODE_ENDED) \
     X(ZCODE_LOAD_FAIL) \
+    X(SKY_TITLE) \
+    X(SKY_SUBTITLE) \
+    X(SKY_NO_DATA) \
+    X(SKY_LOAD_FAIL) \
+    X(SKY_ENDED) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \
     X(CHIPS_SCORE) \

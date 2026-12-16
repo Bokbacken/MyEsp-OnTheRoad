@@ -1,8 +1,27 @@
 # Beneath a Steel Sky (ScummVM `engines/sky`) feasibility on ESP32-P4
 
-Status: study only. Nothing from ScummVM is in this repository and no firmware
-change is made. Measurements are from a host (Windows, x86-64) prototype, not
-from the P4. The prototype lived outside the repository.
+Status: first integration slice in v0.26.118 (`components/otr_sky`, `main/ui_sky.cpp`),
+compiled by CI only and **unverified on hardware**. The measurements below are from a
+host (Windows, x86-64) prototype, not from the P4.
+
+## Integration status (v0.26.118)
+
+- Menu: Pastimes page, card "Beneath a Steel Sky" (experimental).
+- Data: `sky.dsk`, `sky.dnr`, `sky.cpt` in `/sdcard/otr/bass/` (not shipped; own copy of the game).
+- Component `components/otr_sky`: vendored ScummVM subset (origin commit and the one local
+  change in `LICENSE-ScummVM.txt`) plus a port layer in `port/` (OSystem shim, stdio `Common::File`,
+  runner without intro/audio/control panel, stubs). Built `-std=gnu++11 -fno-exceptions -Os`;
+  RTTI is kept on because two vendored files use `dynamic_cast`.
+- Runtime: engine task "sky" (20 KB stack, priority 3, core 0) at the original 80 ms game tick;
+  it publishes the 320x200 index frame and palette under a mutex. The LVGL timer (40 ms)
+  scales it to the screen width (480x300, nearest neighbour) into an RGB565 canvas.
+- Memory: no special allocator; `CONFIG_SPIRAM_USE_MALLOC` already places allocations above
+  4 KB in PSRAM, so engine data and the frame buffers land there.
+- Input: touch is the mouse; tap = left click, hold 500 ms = right click, Back (header arrow) exits.
+- Not included: audio (null mixer), intro, control panel, save/load, language selection (English data).
+- Untested: everything on the device: start-up, SD reads, frame rate, stack size, relaunch after
+  exit, touch accuracy, memory use, crash behaviour. Only host syntax checks and CI compilation exist.
+- Known limitation: `OSystem` shim object and engine heap after a failed start are not reclaimed.
 
 ## Scope and licence
 

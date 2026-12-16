@@ -1,0 +1,32 @@
+#pragma once
+// Internal glue between the OSystem shim (sky_osystem.cpp) and the engine runner (sky_runner.cpp).
+#include <stdint.h>
+
+namespace OtrSkyPort {
+
+struct Input {
+    int x = 0, y = 0;
+    int clicks[4] = {0, 0, 0, 0};  // Sky button codes: 1 = right, 2 = left
+    int clickCount = 0;
+};
+
+extern volatile bool g_quit;  // set by stop(); the engine loop and ScummVM wait loops observe it
+
+bool sharedInit();                                   // allocate the shared frame (PSRAM) and lock
+void sharedFree();
+void setBaseDir(const char *dir);
+const char *baseDir();
+void publish(const uint8_t *pixels, const uint8_t *palette);
+void resetShared();                                  // clear frame, input and held state
+void takeInput(Input &out);                          // pointer position + queued clicks since last call
+[[noreturn]] void failTask(const char *why);         // marks the run failed and ends the calling task
+int buttonState();                                   // bit 0 left, bit 1 right (finger down / long press)
+
+// ScummVM translation units never include FreeRTOS/ESP-IDF headers; they come through here.
+uint32_t nowMs();
+void sleepMs(uint32_t ms);
+void logLine(int level, const char *text);          // 0 = info, 1 = warning, 2 = error
+void markRunning();                                  // called by the runner once the game world is built
+void runEngine();                                    // sky_runner.cpp: blocks until quit or end of game
+
+}  // namespace OtrSkyPort

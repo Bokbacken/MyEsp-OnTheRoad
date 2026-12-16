@@ -1,0 +1,195 @@
+#include "ui_sky.h"
+
+#include <stdint.h>
+#include <string.h>
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "lang.h"
+#include "my_theme.h"
+#include "otr_sky.h"
+#include "sky_touch.h"
+#include "ui_metrics.h"
+#include "ui_yatzy.h"
+
+// Experimental: unverified on hardware. The engine runs in its own task (components/otr_sky); this screen
+// scales its 320x200 palette frame to the screen width and turns touch into mouse input.
+namespace UiSky {
+namespace {
+
+constexpr const char *TAG = "sky_ui";
+constexpr const char *DATA_DIR = "/sdcard/otr/bass";
+
+uint8_t *s_pix = nullptr;            // 320x200 palette indices from the engine
+uint8_t *s_pal = nullptr;            // 256 RGB triplets
+uint16_t *s_fb = nullptr;            // scaled RGB565 canvas buffer
+uint16_t *s_lut = nullptr;           // palette -> RGB565
+int *s_xmap = nullptr;               // canvas column -> source column
+size_t s_stride = 0;                 // canvas stride in pixels
+int s_viewW = 0, s_viewH = 0;
+uint32_t s_seq = 0;
+bool s_ended = false;
+lv_obj_t *s_canvas = nullptr;
+lv_obj_t *s_status = nullptr;
+SkyTouch::Gesture s_gesture;
+
+uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
+
+void freeBuffers()
+{
+    heap_caps_free(s_pix);
+    heap_caps_free(s_pal);
+    heap_caps_free(s_fb);
+    heap_caps_free(s_lut);
+    heap_caps_free(s_xmap);
+    s_pix = s_pal = nullptr;
+    s_fb = nullptr;
+    s_lut = nullptr;
+    s_xmap = nullptr;
+    s_canvas = s_status = nullptr;
+}
+
+void leave()
+{
+    OtrSky::stop();
+    UiYatzy::showMenu();
+}
+
+void messageScreen(const char *text)
+{
+    Theme::setStatusShareAvailable(false);
+    auto *screen = Theme::screen();
+    Theme::header(screen, tr(Str::SKY_TITLE));
+    auto *msg = Theme::label(screen, text, &my_font_14);
+    lv_obj_set_width(msg, UiMetrics::screenW() - 24);
+    lv_label_set_long_mode(msg, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_pos(msg, 12, UiMetrics::headerH() + 12);
+    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
+    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    Theme::loadScreen(screen);
+}
+
+// Nearest-neighbour scale of the palette frame into the RGB565 canvas.
+void redraw()
+{
+    if (!s_fb) return;
+    for (int i = 0; i < 256; ++i) {
+        const uint8_t r = s_pal[i * 3], g = s_pal[i * 3 + 1], b = s_pal[i * 3 + 2];
+        s_lut[i] = uint16_t(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+    }
+    for (int y = 0; y < s_viewH; ++y) {
+        const uint8_t *src = s_pix + size_t(y * SkyTouch::GAME_H / s_viewH) * OtrSky::WIDTH;
+        uint16_t *dst = s_fb + size_t(y) * s_stride;
+        for (int x = 0; x < s_viewW; ++x) dst[x] = s_lut[src[s_xmap[x]]];
+    }
+    lv_obj_invalidate(s_canvas);
+}
+
+void touchEvent(lv_event_t *e)
+{
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED &&
+        code != LV_EVENT_PRESS_LOST)
+        return;
+    auto *area = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
+    lv_point_t pt;
+    lv_indev_get_point(lv_indev_active(), &pt);
+    lv_area_t a;
+    lv_obj_get_coords(area, &a);
+    int gx, gy;
+    SkyTouch::toGame(pt.x - a.x1, pt.y - a.y1, s_viewW, s_viewH, gx, gy);
+    const uint32_t now = nowMs();
+
+    if (code == LV_EVENT_PRESSED) {
+        OtrSky::pointerMove(gx, gy);
+        OtrSky::pointerHold(true);
+        s_gesture.press(now);
+    } else if (code == LV_EVENT_PRESSING) {
+        OtrSky::pointerMove(gx, gy);
+        if (s_gesture.hold(now) == SkyTouch::Gesture::Right) OtrSky::pointerClick(true);
+    } else {
+        OtrSky::pointerHold(false);
+        if (code == LV_EVENT_RELEASED) {
+            OtrSky::pointerMove(gx, gy);
+            if (s_gesture.release() == SkyTouch::Gesture::Left) OtrSky::pointerClick(false);
+        } else {
+            s_gesture.release();
+        }
+    }
+}
+
+void tick(lv_timer_t *)
+{
+    if (OtrSky::copyFrame(s_pix, s_pal, &s_seq)) redraw();
+    const OtrSky::State st = OtrSky::state();
+    if (!s_ended && (st == OtrSky::State::Ended || st == OtrSky::State::Failed)) {
+        s_ended = true;
+        lv_label_set_text(s_status, st == OtrSky::State::Failed ? tr(Str::SKY_LOAD_FAIL) : tr(Str::SKY_ENDED));
+        const char *why = OtrSky::failReason();
+        if (st == OtrSky::State::Failed && why && *why) ESP_LOGW(TAG, "engine failed: %s", why);
+    }
+}
+
+}  // namespace
+
+void show()
+{
+    if (!OtrSky::start(DATA_DIR)) {
+        const char *why = OtrSky::failReason();
+        ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
+        messageScreen(tr(Str::SKY_NO_DATA));
+        return;
+    }
+
+    freeBuffers();
+    s_viewW = UiMetrics::screenW();
+    s_viewH = SkyTouch::viewH(s_viewW);
+    s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
+    s_pix = static_cast<uint8_t *>(heap_caps_calloc(OtrSky::PIXELS, 1, MALLOC_CAP_SPIRAM));
+    s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
+    s_lut = static_cast<uint16_t *>(heap_caps_calloc(256, sizeof(uint16_t), MALLOC_CAP_8BIT));
+    s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
+    s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, s_stride * s_viewH, 2, MALLOC_CAP_SPIRAM));
+    if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_fb) {
+        OtrSky::stop();
+        freeBuffers();
+        messageScreen(tr(Str::SKY_LOAD_FAIL));
+        return;
+    }
+    for (int x = 0; x < s_viewW; ++x) s_xmap[x] = x * SkyTouch::GAME_W / s_viewW;
+    s_seq = 0;
+    s_ended = false;
+
+    Theme::setStatusShareAvailable(false);
+    auto *screen = Theme::screen();
+    auto *header = Theme::header(screen, tr(Str::SKY_TITLE));
+    const int top = LV_MAX(UiMetrics::titleH(), Theme::headerHeight()) + 4;
+    auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
+    lv_obj_set_pos(back, 6, 6);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+
+    s_canvas = lv_canvas_create(screen);
+    lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
+    lv_obj_set_pos(s_canvas, 0, top);
+    lv_obj_set_clickable(s_canvas, true);
+    lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(s_canvas, touchEvent, LV_EVENT_ALL, nullptr);
+
+    s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
+    lv_obj_set_width(s_status, s_viewW - 16);
+    lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_pos(s_status, 8, top + s_viewH + 8);
+
+    auto *timer = lv_timer_create(tick, 40, nullptr);
+    lv_obj_add_event_cb(screen, [](lv_event_t *event) {
+        if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
+        lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
+        OtrSky::stop();
+        freeBuffers();
+    }, LV_EVENT_DELETE, timer);
+
+    Theme::loadScreen(screen);
+}
+
+}  // namespace UiSky

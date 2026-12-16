@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.118
+
+- **Beneath a Steel Sky, first slice (experimental).** New component `components/otr_sky`
+  (vendored ScummVM `engines/sky` subset, GPL-2+, plus a platform shim) and a Pastimes
+  menu card. Reads `sky.dsk`, `sky.dnr`, `sky.cpt` from `/sdcard/otr/bass/` (user-supplied).
+  Touch acts as the mouse (tap = left click, hold 500 ms = right click). No audio, intro,
+  control panel or save/load yet. **UNVERIFIED on hardware**: CI-compiled only; host test
+  covers only the touch mapping. See [docs/SKY_FEASIBILITY.md](docs/SKY_FEASIBILITY.md).
+
 ## v0.26.117
 
 - **Removed ESP32-S3 support; the project is ESP32-P4 only (`P4_43`).** Deleted the
