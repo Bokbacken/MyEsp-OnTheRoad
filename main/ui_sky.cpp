@@ -9,6 +9,13 @@
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_sd.h"
+#include "hw_profile.h"
+#include "otr_synth.h"
+#include <dirent.h>
+#include <strings.h>
+#include <string>
+#include <vector>
+#include <algorithm>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "game_players.h"
@@ -56,8 +63,83 @@ bool s_dlgWasPaused = false;
 bool s_resultPending = false;
 bool s_resultIsSave = false;
 bool s_dlgSave = false;
-int s_sfxVol = 100, s_speechVol = 100;
+int s_sfxVol = 100, s_speechVol = 100, s_musicVol = 70;
 bool s_subs = true;
+
+// General MIDI music: the SoundFont synth of the karaoke player, loaded whole in a task while the game starts.
+constexpr const char *DIR_SF2 = "/sdcard/otr/sf2";
+class SynthOut : public OtrSky::MidiOut {
+public:
+    Sf::Synth syn;
+    void send(uint8_t st, uint8_t d1, uint8_t d2) override { syn.midi(st, d1, d2); }
+    void reset() override { syn.reset(); }
+    void render(int32_t *acc, int n, int gainQ8) override { syn.render(acc, n, gainQ8); }
+};
+SynthOut *s_synth = nullptr;
+volatile bool s_synthLoading = false;
+
+bool pickFont(char *path, size_t cap)
+{
+    auto tryName = [&](const char *n) {
+        if (!n || !*n || strchr(n, '/') || strlen(DIR_SF2) + strlen(n) + 2 > cap) return false;
+        snprintf(path, cap, "%s/%s", DIR_SF2, n);
+        struct stat st;
+        return stat(path, &st) == 0 && Sf::probeFile(path) == Sf::LoadErr::OK;
+    };
+    if (tryName(Config::get().karaFont) || tryName("default.sf2")) return true;
+    DIR *d = opendir(DIR_SF2);
+    if (!d) return false;
+    std::vector<std::string> names;
+    while (dirent *e = readdir(d)) {
+        const size_t l = strlen(e->d_name);
+        if (e->d_name[0] != '.' && l > 4 && strcasecmp(e->d_name + l - 4, ".sf2") == 0) names.emplace_back(e->d_name);
+    }
+    closedir(d);
+    std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+    for (const std::string &n : names)
+        if (tryName(n.c_str())) return true;
+    return false;
+}
+
+void synthTask(void *)
+{
+    char path[160];
+    bool found;
+    {
+        BoardSd::Guard g;
+        found = pickFont(path, sizeof(path));
+    }
+    if (found) {
+        Audio::releaseClips();   // Cached effect clips give their PSRAM to the SoundFont
+        const HwProfile::Info &hw = HwProfile::active();
+        SynthOut *out = new SynthOut();
+        out->syn.setMemoryLimits(hw.soundFontMaxBytes, hw.psramReserveBytes);
+        out->syn.setVoiceCapacity(hw.maxKaraokeVoices < 32 ? hw.maxKaraokeVoices : 32);
+        out->syn.setMaxVoices(out->syn.voiceCapacity());
+        Sf::LoadErr le;
+        {
+            BoardSd::Guard g;
+            le = out->syn.load(path, 22050);
+        }
+        ESP_LOGI(TAG, "music font %s: %s", path, Sf::loadErrName(le));
+        if (le == Sf::LoadErr::OK) {
+            s_synth = out;
+            OtrSky::setMidiOut(out);
+        } else {
+            delete out;
+        }
+    } else {
+        ESP_LOGW(TAG, "music: no SoundFont in %s", DIR_SF2);
+    }
+    s_synthLoading = false;
+    vTaskDelete(nullptr);
+}
+
+void startSynth()
+{
+    s_synthLoading = true;
+    if (xTaskCreate(synthTask, "sky_sf2", 8192, nullptr, 4, nullptr) != pdPASS) s_synthLoading = false;
+}
 char s_cfgPath[140] = "";
 
 void launch();
@@ -97,6 +179,10 @@ void stopSky()
 {
     Audio::setExternal(nullptr, nullptr);   // returns once the mixer task no longer runs the callback
     OtrSky::stop();
+    while (s_synthLoading) vTaskDelay(pdMS_TO_TICKS(50));
+    OtrSky::setMidiOut(nullptr);
+    delete s_synth;
+    s_synth = nullptr;
 }
 
 void leave()
@@ -222,19 +308,22 @@ void padClick(bool right)
     OtrSky::pointerClick(right);
 }
 
-void applyAudio() { OtrSky::setAudio(s_sfxVol, s_speechVol, s_subs); }
+void applyAudio() { OtrSky::setAudio(s_sfxVol, s_speechVol, s_musicVol, s_subs); }
 
 void loadSettings()
 {
     s_sfxVol = s_speechVol = 100;
+    s_musicVol = 70;
     s_subs = true;
     BoardSd::Guard g;
     if (FILE *f = fopen(s_cfgPath, "r")) {
-        int a = 100, b = 100, c = 1;
-        if (fscanf(f, "%d %d %d", &a, &b, &c) == 3) {
+        int a = 100, b = 100, c = 1, m = 70;
+        const int got = fscanf(f, "%d %d %d %d", &a, &b, &c, &m);
+        if (got >= 3) {
             s_sfxVol = LV_CLAMP(0, a, 100);
             s_speechVol = LV_CLAMP(0, b, 100);
             s_subs = c != 0;
+            if (got >= 4) s_musicVol = LV_CLAMP(0, m, 100);
         }
         fclose(f);
     }
@@ -245,7 +334,7 @@ void saveSettings()
 {
     BoardSd::Guard g;
     if (FILE *f = fopen(s_cfgPath, "w")) {
-        fprintf(f, "%d %d %d\n", s_sfxVol, s_speechVol, s_subs ? 1 : 0);
+        fprintf(f, "%d %d %d %d\n", s_sfxVol, s_speechVol, s_subs ? 1 : 0, s_musicVol);
         fclose(f);
     }
 }
@@ -270,7 +359,7 @@ void openSettings()
     lv_obj_add_event_cb(back, [](lv_event_t *) { saveSettings(); closeDialog(true); }, LV_EVENT_CLICKED, nullptr);
 
     const int w = UiMetrics::screenW() - 60;
-    auto addSlider = [&](const char *label, int y, int value, bool speech) {
+    auto addSlider = [&](const char *label, int y, int value, int kind) {
         auto *l = Theme::label(s_dlg, label, &my_font_18);
         lv_obj_set_pos(l, 24, y);
         auto *s = lv_slider_create(s_dlg);
@@ -286,17 +375,19 @@ void openSettings()
         lv_obj_add_event_cb(s, [](lv_event_t *e) {
             auto *sl = static_cast<lv_obj_t *>(lv_event_get_target(e));
             const int v = lv_slider_get_value(sl);
-            if (lv_event_get_user_data(e)) s_speechVol = v; else s_sfxVol = v;
+            const intptr_t kind = reinterpret_cast<intptr_t>(lv_event_get_user_data(e));
+            if (kind == 1) s_speechVol = v; else if (kind == 2) s_musicVol = v; else s_sfxVol = v;
             applyAudio();
-        }, LV_EVENT_VALUE_CHANGED, speech ? reinterpret_cast<void *>(1) : nullptr);
+        }, LV_EVENT_VALUE_CHANGED, reinterpret_cast<void *>(static_cast<intptr_t>(kind)));
     };
-    addSlider(tr(Str::SKY_SFX_VOL), 70, s_sfxVol, false);
-    addSlider(tr(Str::SKY_SPEECH_VOL), 150, s_speechVol, true);
+    addSlider(tr(Str::SKY_SFX_VOL), 70, s_sfxVol, 0);
+    addSlider(tr(Str::SKY_SPEECH_VOL), 150, s_speechVol, 1);
+    addSlider(tr(Str::SKY_MUSIC_VOL), 230, s_musicVol, 2);
 
     char text[64];
     snprintf(text, sizeof(text), "%s: %s", tr(Str::SKY_SUBTITLES), s_subs ? "ON" : "OFF");
     auto *sub = Theme::button(s_dlg, text, 300, 50, s_subs ? Theme::GREEN : Theme::MUTED);
-    lv_obj_set_pos(sub, 24, 235);
+    lv_obj_set_pos(sub, 24, 315);
     lv_obj_add_event_cb(sub, [](lv_event_t *e) {
         s_subs = !s_subs;
         applyAudio();
@@ -440,6 +531,7 @@ void launch()
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
+    startSynth();
 
     // Landscape gives the 8:5 frame far more room; the right-hand strip holds the buttons.
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {

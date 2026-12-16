@@ -301,8 +301,10 @@ void destroyMixer(Audio::Mixer *m) {
 
 namespace OtrSky {
 void audioRender(int32_t *acc, int n, int gainQ8) {
-	if (!s_glock || xSemaphoreTake(s_glock, 0) != pdTRUE) return;
-	if (s_mixer) s_mixer->render(acc, n, gainQ8);
-	xSemaphoreGive(s_glock);
+	if (s_glock && xSemaphoreTake(s_glock, 0) == pdTRUE) {
+		if (s_mixer) s_mixer->render(acc, n, gainQ8);
+		xSemaphoreGive(s_glock);
+	}
+	OtrSkyPort::musicRender(acc, n, gainQ8);
 }
 }  // namespace OtrSky

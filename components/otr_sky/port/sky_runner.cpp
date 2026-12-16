@@ -50,27 +50,9 @@ void SkyEngine::setHintAnswerSeen(int a) { if (a < TOTAL_HINT_ANSWERS) _systemVa
 bool SkyEngine::isHintAnswerSeen(int a) { return a < TOTAL_HINT_ANSWERS ? _systemVars->_answerSeen[a] : false; }
 Common::String SkyEngine::giveButton(const Common::String &b) { return b; }
 
-// ---- MusicBase: no-op (no audio) ----
-MusicBase::MusicBase(Audio::Mixer *m, Disk *d) : _mixer(m), _skyDisk(d), _musicData(nullptr) {}
-MusicBase::~MusicBase() {}
-void MusicBase::loadSection(uint8) {}
-void MusicBase::startMusic(uint16 p) { _currentMusic = (uint8)p; }
-void MusicBase::stopMusic() {}
-bool MusicBase::musicIsPlaying() { return false; }
-uint8 MusicBase::giveVolume() { return 0; }
-uint8 MusicBase::giveCurrentMusic() { return _currentMusic; }
+MusicBase *newGmMusic(Disk *d);   // sky_music.cpp
 
 namespace {
-
-class NullMusic : public MusicBase {
-public:
-	NullMusic(Disk *d) : MusicBase(nullptr, d) {}
-	void setVolume(uint16) override {}
-protected:
-	void setupPointers() override {}
-	void setupChannels(uint8 *) override {}
-	void startDriver() override {}
-};
 
 void applyInput(Mouse *mouse) {
 	OtrSkyPort::Input in;
@@ -99,7 +81,7 @@ void runEngine() {
 	Disk *disk = new Disk();
 	Sound *sound = new Sound(g_system->getMixer(), disk, 127);
 	sv->gameVersion = disk->determineGameVersion();
-	NullMusic *music = new NullMusic(disk);
+	MusicBase *music = newGmMusic(disk);
 	sv->systemFlags |= SF_SBLASTER | SF_ALLOW_TEXT | SF_PLAY_VOCS;
 	if (SkyEngine::isCDVersion()) sv->systemFlags |= SF_ALLOW_SPEECH;   // subtitles stay on too
 	sv->gameSpeed = 80;

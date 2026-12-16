@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.134
+
+### Added
+- Beneath a Steel Sky: General MIDI music through the SoundFont synth of the karaoke player. The game's
+  own music driver data is played by a port of ScummVM's GM channel player (50 Hz poll inside the audio
+  callback). The SoundFont is chosen like the karaoke default (`Config` default font, `default.sf2`, else the
+  first valid `.sf2` in `/sdcard/otr/sf2`) and loaded whole when the game starts; without one the game stays
+  silent in the music channel. New music volume slider in Settings (0 = off); `settings.cfg` gets a fourth
+  value (older files still load). Digital music replacements and AdLib/MT-32 are not supported.
+  Not hardware-verified.
+
 ## v0.26.133
 
 ### Added

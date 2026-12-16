@@ -253,4 +253,5 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 
 - [x] Etapp 1 (0.26.118): `components/otr_sky` (ScummVM-delmängd + portlager), menykort under Fritid, touch som mus (tryck = vänsterklick, håll 500 ms = högerklick), Tillbaka. Endast CI-kompilerad och värdtest av touch-mappningen (`tests/test_sky_touch.cpp`); **inte hårdvarutestad**.
 - [ ] Hårdvarutest på P4: start, SD-läsning, bildfrekvens, stack/minne, omstart efter avslut.
-- [ ] Ljud (effekter först, sedan musik), intro, kontrollpanel/spara-ladda, språkval.
+- [x] Ljud: effekter, tal, inställningar och GM-musik via SoundFont-synten (v0.26.134, ej enhetsprovad).
+- [ ] Intro, kontrollpanel/spara-ladda, språkval.

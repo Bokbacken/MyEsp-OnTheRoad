@@ -51,7 +51,17 @@ void setFast(bool on);
 void setPaused(bool on);
 
 // Audio settings, effective immediately: volumes 0..100 (0 = off) and subtitles (always shown without speech data).
-void setAudio(int sfxVol, int speechVol, bool subtitles);
+void setAudio(int sfxVol, int speechVol, int musicVol, bool subtitles);
+// Synthesizer for the game's General MIDI music. The caller keeps it alive until after stop(); every call
+// happens under the music lock (the audio callback or the engine task). Pass nullptr to detach.
+class MidiOut {
+public:
+    virtual ~MidiOut() {}
+    virtual void send(uint8_t status, uint8_t d1, uint8_t d2) = 0;
+    virtual void reset() = 0;
+    virtual void render(int32_t *acc, int n, int gainQ8) = 0;
+};
+void setMidiOut(MidiOut *out);
 // Save games. The engine keeps its own save format (the ScummVM revision-6 layout without the control panel).
 // A save directory must be set before start(); the engine then loads <dir>/auto.sav at startup if it exists and
 // autosaves every few minutes. Requests run on the engine task at the top of its loop.

@@ -7,6 +7,7 @@ idf_component_register(
         port/sky_runner.cpp
         port/sky_save.cpp
         port/sky_audio.cpp
+        port/sky_music.cpp
         port/sky_stubs.cpp
         ${OTR_SKY_SCUMMVM_SRCS}
     INCLUDE_DIRS include
