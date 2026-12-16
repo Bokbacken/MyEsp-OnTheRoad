@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.128
+
+- BASS: fine-aim trackpad in the lower right corner (drag moves the pointer at a third of finger speed) with separate L (left click) and R (right click) buttons. Not hardware-verified.
+
 ## v0.26.127
 
 - BASS: picture is now a crisp 2x (640x400) in the top-left corner of the landscape screen, with a button column on the right (back, skip line, fast mode, pause) and room below for status. Skip line = the engine's space-bar action (advances speech/text), fast = Ctrl-F, pause = P. Escape (skip intro) is not needed because the intro is always skipped; the F5 control panel (save/load/restart) is not part of this port yet. Not hardware-verified.
