@@ -41,6 +41,7 @@ uint32_t s_cursorSeq = 0;
 int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_fastOn = false, s_pausedOn = false;
+int s_padAccX = 0, s_padAccY = 0;
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
@@ -151,6 +152,35 @@ void touchEvent(lv_event_t *e)
     }
 }
 
+// Relative trackpad: dragging nudges the pointer at a third of the finger speed for precise aiming.
+void padEvent(lv_event_t *e)
+{
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        s_padAccX = s_padAccY = 0;
+        return;
+    }
+    if (code != LV_EVENT_PRESSING) return;
+    lv_point_t v;
+    lv_indev_get_vect(lv_indev_active(), &v);
+    s_padAccX += v.x;
+    s_padAccY += v.y;
+    const int dx = s_padAccX / 3, dy = s_padAccY / 3;
+    if (!dx && !dy) return;
+    s_padAccX -= dx * 3;
+    s_padAccY -= dy * 3;
+    s_ptrX = LV_CLAMP(0, s_ptrX + dx, SkyTouch::GAME_W - 1);
+    s_ptrY = LV_CLAMP(0, s_ptrY + dy, SkyTouch::GAME_H - 1);
+    s_ptrDirty = true;
+    OtrSky::pointerMove(s_ptrX, s_ptrY);
+}
+
+void padClick(bool right)
+{
+    OtrSky::pointerMove(s_ptrX, s_ptrY);
+    OtrSky::pointerClick(right);
+}
+
 void tick(lv_timer_t *)
 {
     const bool frame = OtrSky::copyFrame(s_pix, s_pal, &s_seq);
@@ -245,6 +275,26 @@ void show()
         lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
                                   lv_color_hex(s_pausedOn ? Theme::GREEN : Theme::MUTED), 0);
     }, LV_EVENT_CLICKED, nullptr);
+
+    const int padY = 4 + 4 * (bh + 6);
+    const int padH = LV_MAX(60, UiMetrics::screenH() - padY - bh - 10);
+    auto *pad = lv_obj_create(screen);
+    lv_obj_remove_style_all(pad);
+    lv_obj_set_size(pad, bw, padH);
+    lv_obj_set_pos(pad, sideX, padY);
+    lv_obj_set_style_bg_color(pad, lv_color_hex(0x303030), 0);
+    lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(pad, 8, 0);
+    lv_obj_remove_flag(pad, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(pad, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(pad, padEvent, LV_EVENT_ALL, nullptr);
+    const int hw = (bw - 6) / 2;
+    auto *lb = Theme::button(screen, "L", hw, bh, Theme::BLUE);
+    lv_obj_set_pos(lb, sideX, padY + padH + 6);
+    lv_obj_add_event_cb(lb, [](lv_event_t *) { padClick(false); }, LV_EVENT_CLICKED, nullptr);
+    auto *rb = Theme::button(screen, "R", hw, bh, Theme::BLUE);
+    lv_obj_set_pos(rb, sideX + hw + 6, padY + padH + 6);
+    lv_obj_add_event_cb(rb, [](lv_event_t *) { padClick(true); }, LV_EVENT_CLICKED, nullptr);
 
     s_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
