@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.120
+
+- BASS: `sky.cpt` load buffers are now 64-byte aligned, zero-padded PSRAM blocks. v0.26.118 aborted from the PSRAM MSPI error ISR (invalid read address) while the sky task was inside `SkyCompact::SkyCompact`, on a buffer ending exactly at the end of PSRAM. The exact faulting access was not identified, so this is a defensive fix and is **not hardware-verified**.
+
 ## v0.26.119
 
 - Filhanteraren laddar nu upp flera valda filer en i taget (kö utan parallella överföringar) för att undvika httpd-/ESP-Hosted-fel vid batch-kopiering. Värdtest uppdaterat; inte verifierat på enheten.

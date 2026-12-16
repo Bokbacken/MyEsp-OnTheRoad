@@ -26,11 +26,24 @@
 #include "common/textconsole.h"
 #include "common/translation.h"
 #include "sky/compact.h"
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 // OTR: gui/message.h removed (no GUI in the ESP32 port)
 
 namespace Sky {
 
 #define	SKY_CPT_SIZE	419427
+
+// OTR: file buffers are cache-line aligned, zero-padded and rounded up so DMA/cache maintenance and
+// over-reads never touch memory past the end of the block (PSRAM end faults abort the chip).
+static void *cptAlloc(size_t n) {
+#ifdef ESP_PLATFORM
+	void *p = heap_caps_aligned_calloc(64, 1, ((n + 63) & ~(size_t)63) + 64, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	if (p) return p;
+#endif
+	return calloc(1, n + 64);
+}
 
 #define OFFS(type,item) ((uint32)(((ptrdiff_t)(&((type *)42)->item))-42))
 #define MK32(type,item) OFFS(type, item),0,0,0
@@ -158,15 +171,15 @@ SkyCompact::SkyCompact() {
 	}
 
 	uint32 rawSize = _cptFile->readUint32LE() * sizeof(uint16);
-	uint16 *rawPos = _rawBuf = (uint16 *)malloc(rawSize);
+	uint16 *rawPos = _rawBuf = (uint16 *)cptAlloc(rawSize);
 
 	uint32 srcSize = _cptFile->readUint32LE() * sizeof(uint16);
-	uint16 *srcBuf = (uint16 *)malloc(srcSize);
+	uint16 *srcBuf = (uint16 *)cptAlloc(srcSize);
 	uint16 *srcPos = srcBuf;
 	_cptFile->read(srcBuf, srcSize);
 
 	uint32 asciiSize = _cptFile->readUint32LE();
-	char *asciiPos = _asciiBuf = (char *)malloc(asciiSize);
+	char *asciiPos = _asciiBuf = (char *)cptAlloc(asciiSize);
 	_cptFile->read(_asciiBuf, asciiSize);
 
 	// and fill them with the compact data
@@ -191,7 +204,7 @@ SkyCompact::SkyCompact() {
 	free(srcBuf);
 
 	uint16 numDlincs = _cptFile->readUint16LE();
-	uint16 *dlincBuf = (uint16 *)malloc(numDlincs * 2 * sizeof(uint16));
+	uint16 *dlincBuf = (uint16 *)cptAlloc(numDlincs * 2 * sizeof(uint16));
 	uint16 *dlincPos = dlincBuf;
 	_cptFile->read(dlincBuf, numDlincs * 2 * sizeof(uint16));
 	// these compacts don't actually exist but only point to other ones...
@@ -211,7 +224,7 @@ SkyCompact::SkyCompact() {
 	// if this is v0.0288, parse this diff data
 	uint16 numDiffs = _cptFile->readUint16LE();
 	uint16 diffSize = _cptFile->readUint16LE();
-	uint16 *diffBuf = (uint16 *)malloc(diffSize * sizeof(uint16));
+	uint16 *diffBuf = (uint16 *)cptAlloc(diffSize * sizeof(uint16));
 	_cptFile->read(diffBuf, diffSize * sizeof(uint16));
 	if (SkyEngine::_systemVars->gameVersion == 288) {
 		uint16 *diffPos = diffBuf;
@@ -229,7 +242,7 @@ SkyCompact::SkyCompact() {
 
 	// these are the IDs that have to be saved into savegame files.
 	_numSaveIds = _cptFile->readUint16LE();
-	_saveIds = (uint16 *)malloc(_numSaveIds * sizeof(uint16));
+	_saveIds = (uint16 *)cptAlloc(_numSaveIds * sizeof(uint16));
 	_cptFile->read(_saveIds, _numSaveIds * sizeof(uint16));
 	for (cnt = 0; cnt < _numSaveIds; cnt++)
 		_saveIds[cnt] = FROM_LE_16(_saveIds[cnt]);
@@ -464,7 +477,7 @@ void *SkyCompact::getCompactElem(Compact *cpt, uint16 off) {
 uint8 *SkyCompact::createResetData(uint16 gameVersion) {
 	_cptFile->seek(_resetDataPos);
 	uint32 dataSize = _cptFile->readUint16LE() * sizeof(uint16);
-	uint16 *resetBuf = (uint16 *)malloc(dataSize);
+	uint16 *resetBuf = (uint16 *)cptAlloc(dataSize);
 	_cptFile->read(resetBuf, dataSize);
 	uint16 numDiffs = _cptFile->readUint16LE();
 	for (uint16 cnt = 0; cnt < numDiffs; cnt++) {
