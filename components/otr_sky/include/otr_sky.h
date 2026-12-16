@@ -17,6 +17,9 @@ enum class State : uint8_t { Idle, Loading, Running, Ended, Failed };
 bool start(const char *dataDir);
 // Asks the engine to quit and waits (bounded) for the task to finish.
 void stop();
+// Adds the engine audio (mono, 22 050 Hz, 16-bit scale) to acc; meant as the board mixer's external
+// source while a game runs. Safe to call when no engine is running.
+void audioRender(int32_t *acc, int n, int gainQ8);
 State state();
 const char *failReason();
 

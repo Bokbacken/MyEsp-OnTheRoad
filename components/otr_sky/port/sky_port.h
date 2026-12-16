@@ -3,7 +3,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
+namespace Audio { class Mixer; }
+
 namespace OtrSkyPort {
+
+Audio::Mixer *createMixer();                         // sky_audio.cpp: PCM mixer fed to the board output
+void destroyMixer(Audio::Mixer *m);
 
 struct Input {
     int x = 0, y = 0;
