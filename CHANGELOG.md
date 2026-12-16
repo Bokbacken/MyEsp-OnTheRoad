@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.121
+
+- BASS: the new core dump from v0.26.120 shows an assert in `SkyCompact` (`_cptNames` already set) - consistent with the large `sky.cpt` reads into PSRAM returning no data (zeroed buffers; earlier uninitialised ones caused the v0.26.118 PSRAM abort). File reads over 4 KB now go through a 4 KB internal-RAM chunk buffer, and short reads are logged (`sky: short read`). The cause is inferred from the dump, not hardware-verified.
+
 ## v0.26.120
 
 - BASS: `sky.cpt` load buffers are now 64-byte aligned, zero-padded PSRAM blocks. v0.26.118 aborted from the PSRAM MSPI error ISR (invalid read address) while the sky task was inside `SkyCompact::SkyCompact`, on a buffer ending exactly at the end of PSRAM. The exact faulting access was not identified, so this is a defensive fix and is **not hardware-verified**.
