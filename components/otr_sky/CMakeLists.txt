@@ -1,4 +1,4 @@
-file(GLOB_RECURSE OTR_SKY_SCUMMVM_SRCS CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/scummvm/*.cpp")
+file(GLOB_RECURSE OTR_SKY_SCUMMVM_SRCS "${CMAKE_CURRENT_LIST_DIR}/scummvm/*.cpp")
 
 idf_component_register(
     SRCS
