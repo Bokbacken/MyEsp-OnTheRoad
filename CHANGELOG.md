@@ -8,6 +8,18 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.126
+
+- BASS now runs in landscape (same mode as Karaoke, honours the flip setting): the picture is about 716x447 instead of 480x300, with the back button in a strip on the right. Not hardware-verified.
+
+## v0.26.125
+
+- BASS: the engine's mouse cursor is now drawn on the picture at the last touch position (the headless OSystem had no cursor, so it was impossible to see what was being pointed at). Touch controls themselves are unchanged: tap = left click (walk/use), hold 0.5 s = right click (look). Removed the ScummVM `Adding \0 to String` warning that filled the log. Not hardware-verified.
+
+## v0.26.124
+
+- BASS: the v0.26.123 log still showed `allocate_dma_buf: not enough mem` and `sky: no DMA read buffer` at engine start, and the Wi-Fi coprocessor link (`tx_bytes failed`) dropped. The engine's many small `malloc`/`new` calls (up to 4 KB, `SPIRAM_MALLOC_ALWAYSINTERNAL`) were draining internal DMA-capable RAM. While BASS runs, `malloc` now prefers PSRAM (`heap_caps_malloc_extmem_enable(0)`) and the normal threshold is restored when the engine stops or fails. This applies to every task during a BASS run. Not hardware-verified.
+
 ## v0.26.123
 
 - BASS: root cause found from the v0.26.122 log: `sdmmc_cmd: allocate_dma_buf: not enough mem` / `sdmmc_read_blocks failed (0x101)` made the first large `sky.cpt` read return 482 of 310992 bytes. The SD driver needs a bounce buffer from scarce internal RAM when the destination is not DMA-capable/aligned. The engine's file stream now reads aligned 4 KB blocks (unbuffered stdio) into one 64-byte-aligned internal DMA buffer and copies out, so no bounce buffer is needed. The earlier chunk buffer (v0.26.121) was not DMA-aligned. Not hardware-verified. The system hang/Wi-Fi coprocessor RPC loss after the failed start is not yet explained; internal-RAM exhaustion is the suspect.

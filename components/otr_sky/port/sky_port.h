@@ -20,6 +20,8 @@ void publish(const uint8_t *pixels, const uint8_t *palette);
 void resetShared();                                  // clear frame, input and held state
 void takeInput(Input &out);                          // pointer position + queued clicks since last call
 [[noreturn]] void failTask(const char *why);         // marks the run failed and ends the calling task
+void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key);  // null px = no cursor
+void setCursorVisible(bool visible);
 int buttonState();                                   // bit 0 left, bit 1 right (finger down / long press)
 
 // ScummVM translation units never include FreeRTOS/ESP-IDF headers; they come through here.

@@ -541,11 +541,6 @@ TEMPLATE void BASESTRING::assign(BaseString &&str) {
 }
 
 TEMPLATE void BASESTRING::assign(size_t count, value_type c) {
-	if (c == 0) {
-#ifndef SCUMMVM_UTIL
-		warning("Adding \\0 to String. This is permitted, but can have unwanted consequences. (This warning will be removed later.)");
-#endif
-	}
 
 	ensureCapacity(count, false);
 	cMemSet(_str, c, count);
@@ -987,11 +982,6 @@ TEMPLATE void BASESTRING::assignInsert(value_type c, uint32 p) {
 }
 
 TEMPLATE void BASESTRING::append(size_t count, value_type c) {
-	if (c == 0) {
-#ifndef SCUMMVM_UTIL
-		warning("Adding \\0 to String. This is permitted, but can have unwanted consequences. (This warning will be removed later.)");
-#endif
-	}
 	ensureCapacity(_size + count, true);
 
 	cMemSet(_str + _size, c, count);

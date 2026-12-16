@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "esp_heap_caps.h"
+#include "sdkconfig.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -27,10 +28,21 @@ uint8_t *s_palette = nullptr;
 uint32_t s_seq = 0;
 OtrSkyPort::Input s_in;
 volatile int s_held = 0;
+OtrSky::Cursor s_cur;
+uint32_t s_curSeq = 0;
 char s_dir[112] = "";
 char s_reason[96] = "";
 volatile OtrSky::State s_state = OtrSky::State::Idle;
 volatile bool s_taskDone = true;
+
+// The engine makes thousands of small malloc()/new calls. By default allocations up to
+// CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL bytes land in internal RAM and drained the DMA-capable memory the SD and
+// Wi-Fi coprocessor transports need (sdmmc allocate_dma_buf failures, lost C6 link). While the engine runs,
+// all malloc() goes to PSRAM first.
+void enginePsramFirst(bool on)
+{
+    heap_caps_malloc_extmem_enable(on ? 0 : CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+}
 
 void setReason(const char *why)
 {
@@ -49,6 +61,7 @@ bool fileThere(const char *name)
 void taskMain(void *)
 {
     OtrSkyPort::runEngine();
+    enginePsramFirst(false);
     if (s_state == OtrSky::State::Loading || s_state == OtrSky::State::Running) s_state = OtrSky::State::Ended;
     s_taskDone = true;
     vTaskDelete(nullptr);
@@ -102,6 +115,33 @@ void resetShared()
     s_held = 0;
 }
 
+void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!px || w > OtrSky::CURSOR_MAX || h > OtrSky::CURSOR_MAX) {
+        s_cur.w = s_cur.h = 0;
+    } else {
+        s_cur.w = w;
+        s_cur.h = h;
+        s_cur.hotX = hotX;
+        s_cur.hotY = hotY;
+        s_cur.key = key;
+        for (int y = 0; y < h; ++y) memcpy(&s_cur.px[y * OtrSky::CURSOR_MAX], px + y * w, w);
+    }
+    ++s_curSeq;
+    xSemaphoreGive(s_lock);
+}
+
+void setCursorVisible(bool visible)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_cur.visible = visible;
+    ++s_curSeq;
+    xSemaphoreGive(s_lock);
+}
+
 void takeInput(Input &out)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -121,6 +161,7 @@ void failTask(const char *why)
     ESP_LOGE(TAG, "engine stopped: %s", s_reason);
     s_state = OtrSky::State::Failed;
     s_taskDone = true;
+    enginePsramFirst(false);
     vTaskDelete(nullptr);
     for (;;) vTaskDelay(portMAX_DELAY);
 }
@@ -178,7 +219,9 @@ bool start(const char *dataDir)
     OtrSkyPort::g_quit = false;
     s_state = State::Loading;
     s_taskDone = false;
+    enginePsramFirst(true);
     if (xTaskCreatePinnedToCore(taskMain, "sky", TASK_STACK, nullptr, 3, nullptr, 0) != pdPASS) {
+        enginePsramFirst(false);
         s_taskDone = true;
         s_state = State::Failed;
         setReason("cannot start task");
@@ -207,6 +250,19 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
     *seq = s_seq;
     xSemaphoreGive(s_lock);
     return true;
+}
+
+bool copyCursor(Cursor &out, uint32_t *seq)
+{
+    if (!s_lock) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const bool changed = *seq != s_curSeq;
+    if (changed) {
+        out = s_cur;
+        *seq = s_curSeq;
+    }
+    xSemaphoreGive(s_lock);
+    return changed;
 }
 
 void pointerMove(int x, int y)
