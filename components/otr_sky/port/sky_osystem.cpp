@@ -51,50 +51,70 @@ Common::Rect OSystem::getSafeOverlayArea(int16 *w, int16 *h) const { return Comm
 namespace Common {
 
 class StdioStream : public SeekableReadStream {
-	FILE *_f; int64 _size; bool _eos;
+	enum { BLK = 4096 };
+	FILE *_f; int64 _size; int64 _pos; bool _eos;
+	byte *_blk; int64 _blkOff; uint32 _blkLen;
 public:
-	StdioStream(FILE *f) : _f(f), _eos(false) {
+	// The SD driver reads sector-aligned data straight into DMA-capable, cache-aligned memory only. Any
+	// other destination (PSRAM, odd offsets) makes it allocate a bounce buffer from scarce internal RAM, which
+	// failed (sdmmc allocate_dma_buf, ESP_ERR_NO_MEM) and aborted the sky.cpt load. So all file data is read in
+	// aligned 4 KB blocks into one DMA buffer and copied out.
+	StdioStream(FILE *f) : _f(f), _pos(0), _eos(false), _blk(nullptr), _blkOff(-1), _blkLen(0) {
+		setvbuf(f, nullptr, _IONBF, 0);
 		fseek(f, 0, SEEK_END); _size = ftell(f); fseek(f, 0, SEEK_SET);
+#ifdef ESP_PLATFORM
+		_blk = (byte *)heap_caps_aligned_alloc(64, BLK, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+#else
+		_blk = (byte *)malloc(BLK);
+#endif
+		if (!_blk) OtrSkyPort::logLine(1, "sky: no DMA read buffer, using direct reads");
 	}
-	~StdioStream() override { fclose(_f); }
+	~StdioStream() override { fclose(_f); free(_blk); }
 	bool err() const override { return ferror(_f) != 0; }
 	void clearErr() override { clearerr(_f); }
 	bool eos() const override { return _eos; }
-	int64 pos() const override { return ftell(_f); }
+	int64 pos() const override { return _pos; }
 	int64 size() const override { return _size; }
-	bool seek(int64 o, int w = SEEK_SET) override { _eos = false; return fseek(_f, (long)o, w) == 0; }
-	// Large SD reads go through a small internal-RAM chunk buffer: reading straight into PSRAM
-	// buffers returned no data on the P4 (BASS crashed with zeroed/garbage sky.cpt tables).
+	bool seek(int64 o, int w = SEEK_SET) override {
+		int64 np = w == SEEK_CUR ? _pos + o : w == SEEK_END ? _size + o : o;
+		if (np < 0) return false;
+		_eos = false; _pos = np;
+		return true;
+	}
 	uint32 read(void *p, uint32 n) override {
-		enum { CHUNK = 4096 };
 		byte *d = (byte *)p;
 		uint32 got = 0;
-		byte *tmp = nullptr;
-#ifdef ESP_PLATFORM
-		if (n > CHUNK) tmp = (byte *)heap_caps_malloc(CHUNK, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-#endif
-		if (tmp) {
-			while (got < n) {
-				uint32 want = n - got < CHUNK ? n - got : CHUNK;
-				size_t r = fread(tmp, 1, want, _f);
-				memcpy(d + got, tmp, r);
-				got += (uint32)r;
-				if (r != want) break;
+		while (got < n && _pos < _size) {
+			if (!_blk) {
+				if (fseek(_f, (long)_pos, SEEK_SET) != 0) break;
+				size_t r = fread(d + got, 1, n - got, _f);
+				got += (uint32)r; _pos += r;
+				break;
 			}
-			free(tmp);
-		} else {
-			got = (uint32)fread(d, 1, n, _f);
+			int64 off = _pos & ~(int64)(BLK - 1);
+			if (_blkOff != off) {
+				_blkOff = -1;
+				if (fseek(_f, (long)off, SEEK_SET) != 0) break;
+				_blkLen = (uint32)fread(_blk, 1, BLK, _f);
+				if (_blkLen == 0) break;
+				_blkOff = off;
+			}
+			int64 inBlk = _pos - off;
+			if (inBlk >= (int64)_blkLen) break;
+			uint32 c = _blkLen - (uint32)inBlk;
+			if (c > n - got) c = n - got;
+			memcpy(d + got, _blk + inBlk, c);
+			got += c; _pos += c;
 		}
 		if (got != n) {
 			_eos = true;
-			char m[80];
-			snprintf(m, sizeof(m), "sky: short read %u of %u (errno %d)", (unsigned)got, (unsigned)n, errno);
+			char m[96];
+			snprintf(m, sizeof(m), "sky: short read %u of %u at %lld (errno %d)", (unsigned)got, (unsigned)n, (long long)_pos, errno);
 			OtrSkyPort::logLine(1, m);
 		}
 		return got;
 	}
 };
-
 // Relative names resolve against the game data directory on the SD card.
 static String resolvePath(const Path &fn) {
 	String name = fn.toString('/');

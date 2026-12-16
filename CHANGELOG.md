@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.123
+
+- BASS: root cause found from the v0.26.122 log: `sdmmc_cmd: allocate_dma_buf: not enough mem` / `sdmmc_read_blocks failed (0x101)` made the first large `sky.cpt` read return 482 of 310992 bytes. The SD driver needs a bounce buffer from scarce internal RAM when the destination is not DMA-capable/aligned. The engine's file stream now reads aligned 4 KB blocks (unbuffered stdio) into one 64-byte-aligned internal DMA buffer and copies out, so no bounce buffer is needed. The earlier chunk buffer (v0.26.121) was not DMA-aligned. Not hardware-verified. The system hang/Wi-Fi coprocessor RPC loss after the failed start is not yet explained; internal-RAM exhaustion is the suspect.
+
 ## v0.26.122
 
 - BASS: diagnostic. The v0.26.121 dump crashed in ROM `strlen` called from `SkyCompact` (null pointer) right after a `sky: short read` was logged, so a `sky.cpt` read still comes back short on the device. `sky.cpt` allocations and reads are now checked and the name-table parsing is bounded, so a failure ends the BASS run with a log line (`sky.cpt: short read of <part>: X of Y bytes` / `out of memory`) instead of a crash. This does not fix the short read itself; not hardware-verified.
