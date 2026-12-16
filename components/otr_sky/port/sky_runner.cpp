@@ -88,6 +88,7 @@ using namespace Sky;
 namespace OtrSkyPort {
 
 void runEngine() {
+	saveInit();
 	g_system = makeEspSystem();
 	SkyEngine::_systemVars = new SystemVars();
 	SystemVars *sv = SkyEngine::_systemVars;
@@ -119,7 +120,6 @@ void runEngine() {
 	Logic *logic = new Logic(compact, screen, disk, text, music, mouse, sound);
 	mouse->useLogicInstance(logic);
 
-	saveInit();
 	SaveCtx sctx = {logic, compact, disk, sound, music, text, mouse, screen, sv, 0, 0};
 	sctx.savedCharSet = text->giveCurrentCharSet();
 	sctx.savedMouse = MOUSE_NORMAL;

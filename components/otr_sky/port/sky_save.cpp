@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sky_save.h"
+#include "sky_port.h"
+#include <errno.h>
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
 #endif
@@ -136,6 +138,8 @@ void saveInit()
 {
 #ifdef ESP_PLATFORM
 	if (!s_dma) s_dma = (uint8_t *)heap_caps_aligned_alloc(64, BLK, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+	if (!s_dma) s_dma = (uint8_t *)heap_caps_aligned_alloc(64, BLK, MALLOC_CAP_DMA);
+	if (!s_dma) logLine(1, "sky: no save buffer");
 #else
 	if (!s_dma) s_dma = (uint8_t *)malloc(BLK);
 #endif
@@ -158,7 +162,7 @@ bool saveAllowed()
 
 bool saveToFile(SaveCtx &c, const char *path)
 {
-	if (!s_dma) return false;
+	if (!s_dma) { logLine(1, "sky: save: no buffer"); return false; }
 	uint8_t *data = (uint8_t *)calloc(1, MAX_SAVE + BLK);
 	if (!data) return false;
 	if (expectedSize(c) > MAX_SAVE) { free(data); return false; }
@@ -168,6 +172,11 @@ bool saveToFile(SaveCtx &c, const char *path)
 	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
 	FILE *f = fopen(tmp, "wb");
 	bool ok = f != nullptr;
+	if (!f) {
+		char m[200];
+		snprintf(m, sizeof(m), "sky: save: cannot create %s (errno %d)", tmp, errno);
+		logLine(1, m);
+	}
 	if (f) {
 		setvbuf(f, nullptr, _IONBF, 0);
 		for (size_t off = 0; ok && off < len; off += BLK) {
@@ -180,14 +189,21 @@ bool saveToFile(SaveCtx &c, const char *path)
 	}
 	free(data);
 	if (!ok) {
+		char m[200];
+		snprintf(m, sizeof(m), "sky: save: write failed (errno %d)", errno);
+		logLine(1, m);
 		remove(tmp);
 		return false;
 	}
 	remove(path);
 	if (rename(tmp, path) != 0) {
+		char m[200];
+		snprintf(m, sizeof(m), "sky: save: rename failed (errno %d)", errno);
+		logLine(1, m);
 		remove(tmp);
 		return false;
 	}
+	logLine(0, "sky: saved");
 	return true;
 }
 
@@ -195,7 +211,12 @@ bool loadFromFile(SaveCtx &c, const char *path)
 {
 	if (!s_dma) return false;
 	FILE *f = fopen(path, "rb");
-	if (!f) return false;
+	if (!f) {
+		char m[200];
+		snprintf(m, sizeof(m), "sky: load: cannot open %s (errno %d)", path, errno);
+		logLine(1, m);
+		return false;
+	}
 	setvbuf(f, nullptr, _IONBF, 0);
 	uint8_t *data = nullptr;
 	uint32_t size = 0;
@@ -217,7 +238,9 @@ bool loadFromFile(SaveCtx &c, const char *path)
 		if (got >= size) { ok = true; break; }
 	}
 	fclose(f);
+	if (!ok) logLine(1, "sky: load: short or invalid file");
 	ok = ok && data && restorePrepared(c, data, size);
+	if (!ok) logLine(1, "sky: load: rejected");
 	free(data);
 	if (ok) afterRestore(c);
 	return ok;

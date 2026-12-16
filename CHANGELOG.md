@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.130
+
+- BASS: the save buffer is allocated before the engine takes the internal RAM (it was missing at save time, so nothing was written), and save/load failures are now logged with errno. Not hardware-verified.
+
 ## v0.26.129
 
 - BASS: save and load. The player is chosen first (guest included); saves live in /sdcard/otr/bass/saves/<guest|p<id>>/ as six slots (slot1.sav..slot6.sav) plus uto.sav. Buttons \Spara\/\Ladda\ below the picture open a slot list; Load also offers the autosave and a new game. Autosave every 5 minutes and when leaving the game, and the autosave is loaded at the next start. Saving is refused while choosing dialogue, in terminals and in the last rooms (as in the original). Format is ScummVM's revision 6 (older revisions are not imported). Not hardware-verified.
