@@ -18,9 +18,11 @@
 #include "sky/control.h"
 #include "sky/music/musicbase.h"
 #include "sky/grid.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "sky_port.h"
+#include "sky_save.h"
 
 OSystem *makeEspSystem();
 
@@ -117,10 +119,28 @@ void runEngine() {
 	Logic *logic = new Logic(compact, screen, disk, text, music, mouse, sound);
 	mouse->useLogicInstance(logic);
 
+	saveInit();
+	SaveCtx sctx = {logic, compact, disk, sound, music, text, mouse, screen, sv, 0, 0};
+	sctx.savedCharSet = text->giveCurrentCharSet();
+	sctx.savedMouse = MOUSE_NORMAL;
+
 	// Same as Control::restartGame(): skip the intro and start in the first scene.
 	screen->clearScreen(true);
 	logic->initScreen0();
+	char path[160];
+	if (slotFile(0, path, sizeof(path))) {
+		FILE *probe = fopen(path, "rb");
+		if (probe) {
+			fclose(probe);
+			if (!loadFromFile(sctx, path)) {
+				logLine(1, "sky: autosave could not be loaded; starting a new game");
+				screen->clearScreen(true);
+				logic->initScreen0();
+			}
+		}
+	}
 	markRunning();
+	uint32 lastAutoSave = nowMs();
 
 	uint32 delayCount = nowMs();
 	bool wasPaused = false;
@@ -133,9 +153,34 @@ void runEngine() {
 			g_system->updateScreen();
 			delayCount = nowMs();
 		}
+		int reqKind = 0, reqSlot = 0;
+		if (takeRequest(reqKind, reqSlot)) {
+			int result = -2;
+			if (reqKind == 2 && reqSlot == -1) {
+				result = saveAllowed() ? (newGame(sctx) ? 1 : -1) : -2;
+			} else if (reqKind == 2) {
+				if (saveAllowed() && slotFile(reqSlot, path, sizeof(path)))
+					result = loadFromFile(sctx, path) ? 1 : -1;
+			} else if (saveAllowed() && slotFile(reqSlot, path, sizeof(path))) {
+				sctx.savedCharSet = text->giveCurrentCharSet();
+				sctx.savedMouse = mouse->giveCurrentMouseType();
+				result = saveToFile(sctx, path) ? 1 : -1;
+			}
+			delayCount = nowMs();
+			lastAutoSave = nowMs();
+			finishRequest(result);
+		}
 		if (pausedNow) {
 			sleepMs(40);
 			continue;
+		}
+		if (nowMs() - lastAutoSave >= 300000) {
+			lastAutoSave = nowMs();
+			if (saveAllowed() && slotFile(0, path, sizeof(path))) {
+				sctx.savedCharSet = text->giveCurrentCharSet();
+				sctx.savedMouse = mouse->giveCurrentMouseType();
+				if (!saveToFile(sctx, path)) logLine(1, "sky: autosave failed");
+			}
 		}
 		if (OtrSkyPort::takeSkipLine()) mouse->logicClick();
 		applyInput(mouse);
@@ -161,6 +206,7 @@ void runEngine() {
 		sleepMs(needDelay > 0 ? (uint32_t)needDelay : 1);
 	}
 
+	saveDone();
 	// Mirrors ~SkyEngine(); the Control object is never created.
 	delete logic;
 	delete sound;

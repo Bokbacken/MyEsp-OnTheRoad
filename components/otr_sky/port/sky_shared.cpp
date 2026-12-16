@@ -34,6 +34,10 @@ volatile bool s_paused = false;
 OtrSky::Cursor s_cur;
 uint32_t s_curSeq = 0;
 char s_dir[112] = "";
+char s_saveDir[120] = "";
+volatile int s_reqKind = 0;
+volatile int s_reqSlot = 0;
+volatile int s_result = 0;
 char s_reason[96] = "";
 volatile OtrSky::State s_state = OtrSky::State::Idle;
 volatile bool s_taskDone = true;
@@ -119,7 +123,28 @@ void resetShared()
     s_skipLines = 0;
     s_fast = false;
     s_paused = false;
+    s_reqKind = 0;
+    s_result = 0;
 }
+
+bool slotFile(int slot, char *out, size_t cap)
+{
+    if (!s_saveDir[0] || slot < 0 || slot > OtrSky::SAVE_SLOTS) return false;
+    if (slot == 0) snprintf(out, cap, "%s/auto.sav", s_saveDir);
+    else snprintf(out, cap, "%s/slot%d.sav", s_saveDir, slot);
+    return true;
+}
+
+bool takeRequest(int &kind, int &slot)
+{
+    if (!s_reqKind) return false;
+    kind = s_reqKind;
+    slot = s_reqSlot;
+    s_reqKind = 0;
+    return true;
+}
+
+void finishRequest(int result) { s_result = result; }
 
 bool takeSkipLine()
 {
@@ -269,6 +294,35 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
 }
 
 void skipLine() { s_skipLines = 1; }
+
+void setSaveDir(const char *dir) { snprintf(s_saveDir, sizeof(s_saveDir), "%s", dir ? dir : ""); }
+
+bool slotPath(int slot, char *out, size_t cap) { return OtrSkyPort::slotFile(slot, out, cap); }
+
+bool requestSave(int slot)
+{
+    if (s_reqKind || state() != State::Running || slot < 0 || slot > SAVE_SLOTS) return false;
+    s_result = 0;
+    s_reqSlot = slot;
+    s_reqKind = 1;
+    return true;
+}
+
+bool requestLoad(int slot)
+{
+    if (s_reqKind || state() != State::Running || slot < -1 || slot > SAVE_SLOTS) return false;
+    s_result = 0;
+    s_reqSlot = slot;
+    s_reqKind = 2;
+    return true;
+}
+
+int takeResult()
+{
+    const int r = s_result;
+    s_result = 0;
+    return r;
+}
 void setFast(bool on) { s_fast = on; }
 void setPaused(bool on) { s_paused = on; }
 

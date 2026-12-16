@@ -247,6 +247,8 @@ Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD
 
 ## X. Beneath a Steel Sky (ScummVM)
 
+Sparning (0.26.129, ej verifierad på enhet): spelarval först, per spelare/gäst under \/sdcard/otr/bass/saves/\, 6 platser + autospar (var 5:e minut, vid avslut, laddas vid start), ScummVM-format rev 6. Se \components/otr_sky/port/sky_save.cpp\.
+
 Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger i `/sdcard/otr/bass/` och medföljer inte.
 
 - [x] Etapp 1 (0.26.118): `components/otr_sky` (ScummVM-delmängd + portlager), menykort under Fritid, touch som mus (tryck = vänsterklick, håll 500 ms = högerklick), Tillbaka. Endast CI-kompilerad och värdtest av touch-mappningen (`tests/test_sky_touch.cpp`); **inte hårdvarutestad**.
