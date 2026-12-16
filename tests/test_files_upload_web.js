@@ -144,9 +144,9 @@ async function uploadWith(policy, responses, fileCount = 2, uploadRoot = 'sd', r
   const result = await uploadWith('skip', Array.from({length: 6}, (_, i) =>
     i === 0 ? {ok: true, skipped: true} : {ok: true}), 6);
   assert.equal(result.requests.length, 6, 'batch continues after a skipped conflict');
-  assert.equal(result.maxActive, 4, 'SD file uploads allow up to four simultaneous sessions');
+  assert.equal(result.maxActive, 1, 'SD file uploads are queued one file at a time');
   assert.equal(result.progress, 100, 'aggregate progress completes');
-  assert(result.labels.includes('0/6 klara · 4 pågående · 0 B av 75 B skickat'));
+  assert(result.labels.includes('0/6 klara · 1 pågående · 0 B av 75 B skickat'));
   assert(result.labels.includes('6/6 klara · 0 pågående · 75 B av 75 B skickat'));
   assert(result.labels.filter(Boolean).every(label => !label.includes('.mid')),
     'batch status does not flicker between individual filenames');
@@ -158,9 +158,9 @@ async function uploadWith(policy, responses, fileCount = 2, uploadRoot = 'sd', r
     {ok: false, error: 'exists'}, {ok: true}, {ok: true}, {ok: true},
     {ok: true}, {ok: true}
   ], 6);
-  assert.equal(stopped.requests.length, 4, 'failure stops later scheduling but lets in-flight uploads finish');
+  assert.equal(stopped.requests.length, 1, 'failure stops later scheduling');
   assert.doesNotMatch(stopped.requests[0].url, /skip=1|overwrite=1/);
-  assert.deepEqual(stopped.toasts, ['same.mid: exists (3 andra filer hann bli klara)']);
+  assert.deepEqual(stopped.toasts, ['same.mid: exists']);
 
   const overwrite = await uploadWith('overwrite', [{ok: true}, {ok: true}]);
   assert.equal(overwrite.requests.length, 2);
@@ -192,8 +192,8 @@ async function uploadWith(policy, responses, fileCount = 2, uploadRoot = 'sd', r
   assert.match(tooDeep.toasts[0], /högst 3 mappnivåer/);
 
   const cancelled = await uploadWith('skip', Array(6).fill({ok: true}), 6, 'sd', [], 4, 'active');
-  assert.equal(cancelled.requests.length, 4, 'cancel prevents queued files from starting');
-  assert.equal(cancelled.aborted, 4, 'cancel aborts every in-flight XHR');
+  assert.equal(cancelled.requests.length, 1, 'cancel prevents queued files from starting');
+  assert.equal(cancelled.aborted, 1, 'cancel aborts every in-flight XHR');
   assert.match(cancelled.toasts[0], /Uppladdningen avbröts.*0\/6.*Pågående filer kan ha hunnit/);
   assert.equal(cancelled.reloads, 1);
   assert(cancelled.cancelHidden);
@@ -205,7 +205,7 @@ async function uploadWith(policy, responses, fileCount = 2, uploadRoot = 'sd', r
   assert.equal(cancelledRetry.requests.length, 1, 'cancel prevents retry after memory backoff');
   assert.match(cancelledRetry.toasts[0], /Uppladdningen avbröts/);
 
-  console.log('File upload policies, concurrent SD/serialized flash uploads, and directory handling passed');
+  console.log('File upload policies, serialized SD/flash uploads, and directory handling passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const server = fs.readFileSync('main/app_web_files.cpp', 'utf8');

@@ -620,7 +620,7 @@ function upload(files) {
         if (op.cancelled) break;
         await sendJson('POST', '/api/files/mkdir', {root: uploadRoot, path: join(uploadPath, folder)});
       }
-      const concurrency = uploadRoot === 'sd' ? Math.max(1, Math.min(4, uploadSlots)) : 1;
+      const concurrency = 1;   // One file at a time: the queue is kept, transfers never overlap
       await Promise.all(Array.from({length: Math.min(concurrency, items.length)}, worker));
       if (failure) {
         if (done) failure.message += ' (' + done + ' andra filer hann bli klara)';
