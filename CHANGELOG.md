@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.125
+
+- BASS: the engine's mouse cursor is now drawn on the picture at the last touch position (the headless OSystem had no cursor, so it was impossible to see what was being pointed at). Touch controls themselves are unchanged: tap = left click (walk/use), hold 0.5 s = right click (look). Removed the ScummVM `Adding \0 to String` warning that filled the log. Not hardware-verified.
+
 ## v0.26.124
 
 - BASS: the v0.26.123 log still showed `allocate_dma_buf: not enough mem` and `sky: no DMA read buffer` at engine start, and the Wi-Fi coprocessor link (`tx_bytes failed`) dropped. The engine's many small `malloc`/`new` calls (up to 4 KB, `SPIRAM_MALLOC_ALWAYSINTERNAL`) were draining internal DMA-capable RAM. While BASS runs, `malloc` now prefers PSRAM (`heap_caps_malloc_extmem_enable(0)`) and the normal threshold is restored when the engine stops or fails. This applies to every task during a BASS run. Not hardware-verified.

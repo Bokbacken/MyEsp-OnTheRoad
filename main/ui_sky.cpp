@@ -32,6 +32,10 @@ bool s_ended = false;
 lv_obj_t *s_canvas = nullptr;
 lv_obj_t *s_status = nullptr;
 SkyTouch::Gesture s_gesture;
+OtrSky::Cursor s_cursor;
+uint32_t s_cursorSeq = 0;
+int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
+bool s_ptrDirty = false;
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
@@ -70,6 +74,24 @@ void messageScreen(const char *text)
     Theme::loadScreen(screen);
 }
 
+// Draws the engine's cursor sprite at the last touch position, scaled like the frame.
+void drawCursor()
+{
+    if (!s_cursor.visible || s_cursor.w <= 0) return;
+    for (int cy = 0; cy < s_cursor.h; ++cy) {
+        const int y0 = (s_ptrY - s_cursor.hotY + cy) * s_viewH / SkyTouch::GAME_H;
+        const int y1 = (s_ptrY - s_cursor.hotY + cy + 1) * s_viewH / SkyTouch::GAME_H;
+        for (int cx = 0; cx < s_cursor.w; ++cx) {
+            const uint8_t c = s_cursor.px[cy * OtrSky::CURSOR_MAX + cx];
+            if (c == s_cursor.key) continue;
+            const int x0 = (s_ptrX - s_cursor.hotX + cx) * s_viewW / SkyTouch::GAME_W;
+            const int x1 = (s_ptrX - s_cursor.hotX + cx + 1) * s_viewW / SkyTouch::GAME_W;
+            for (int y = LV_MAX(y0, 0); y < LV_MIN(y1, s_viewH); ++y)
+                for (int x = LV_MAX(x0, 0); x < LV_MIN(x1, s_viewW); ++x) s_fb[size_t(y) * s_stride + x] = s_lut[c];
+        }
+    }
+}
+
 // Nearest-neighbour scale of the palette frame into the RGB565 canvas.
 void redraw()
 {
@@ -83,6 +105,7 @@ void redraw()
         uint16_t *dst = s_fb + size_t(y) * s_stride;
         for (int x = 0; x < s_viewW; ++x) dst[x] = s_lut[src[s_xmap[x]]];
     }
+    drawCursor();
     lv_obj_invalidate(s_canvas);
 }
 
@@ -99,6 +122,9 @@ void touchEvent(lv_event_t *e)
     lv_obj_get_coords(area, &a);
     int gx, gy;
     SkyTouch::toGame(pt.x - a.x1, pt.y - a.y1, s_viewW, s_viewH, gx, gy);
+    s_ptrX = gx;
+    s_ptrY = gy;
+    s_ptrDirty = true;
     const uint32_t now = nowMs();
 
     if (code == LV_EVENT_PRESSED) {
@@ -121,7 +147,12 @@ void touchEvent(lv_event_t *e)
 
 void tick(lv_timer_t *)
 {
-    if (OtrSky::copyFrame(s_pix, s_pal, &s_seq)) redraw();
+    const bool frame = OtrSky::copyFrame(s_pix, s_pal, &s_seq);
+    const bool cursor = OtrSky::copyCursor(s_cursor, &s_cursorSeq);
+    if (frame || cursor || s_ptrDirty) {
+        s_ptrDirty = false;
+        redraw();
+    }
     const OtrSky::State st = OtrSky::state();
     if (!s_ended && (st == OtrSky::State::Ended || st == OtrSky::State::Failed)) {
         s_ended = true;
@@ -159,6 +190,9 @@ void show()
     }
     for (int x = 0; x < s_viewW; ++x) s_xmap[x] = x * SkyTouch::GAME_W / s_viewW;
     s_seq = 0;
+    s_cursorSeq = 0;
+    s_cursor = OtrSky::Cursor();
+    s_ptrDirty = false;
     s_ended = false;
 
     Theme::setStatusShareAvailable(false);

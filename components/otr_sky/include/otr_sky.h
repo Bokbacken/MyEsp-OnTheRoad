@@ -24,6 +24,17 @@ const char *failReason();
 // *seq, updates *seq and returns true. Cheap when nothing changed.
 bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq);
 
+// The engine's mouse cursor sprite (8-bit palette indices, key colour is transparent). The UI draws it at the
+// pointer position because the headless OSystem has no hardware cursor.
+constexpr int CURSOR_MAX = 48;
+struct Cursor {
+    int w = 0, h = 0, hotX = 0, hotY = 0;
+    uint8_t key = 0;
+    bool visible = false;
+    uint8_t px[CURSOR_MAX * CURSOR_MAX] = {};
+};
+bool copyCursor(Cursor &out, uint32_t *seq);  // true when the cursor changed since *seq
+
 // Pointer in game coordinates (0..319, 0..199). A click is delivered on the next engine tick after
 // the move; the left button is the primary action, the right button looks at things.
 void pointerMove(int x, int y);

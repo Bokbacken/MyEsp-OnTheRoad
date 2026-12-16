@@ -314,9 +314,13 @@ public:
 	void copyRectToOverlay(const void *, int, int, int, int, int) override {}
 	int16 getOverlayHeight() const override { return 0; }
 	int16 getOverlayWidth() const override { return 0; }
-	bool showMouse(bool) override { return false; }
-	void setMouseCursor(const void *, uint, uint, int, int, uint32, const Graphics::PixelFormat *, const byte *, frac_t, frac_t) override {}
+	bool showMouse(bool visible) override { bool was = _cursorVisible; _cursorVisible = visible; OtrSkyPort::setCursorVisible(visible); return was; }
+	void setMouseCursor(const void *buf, uint w, uint h, int hotX, int hotY, uint32 key, const Graphics::PixelFormat *fmt, const byte *, frac_t, frac_t) override {
+		if (!buf || !w || !h || (fmt && fmt->bytesPerPixel != 1)) OtrSkyPort::publishCursor(nullptr, 0, 0, 0, 0, 0);
+		else OtrSkyPort::publishCursor((const uint8_t *)buf, (int)w, (int)h, hotX, hotY, (uint8_t)key);
+	}
 	void warpMouse(int, int) override {}
+	bool _cursorVisible = false;
 	uint32 getMillis(bool = false) override { return OtrSkyPort::nowMs(); }
 	void delayMillis(uint ms) override { OtrSkyPort::sleepMs(ms); }
 	void getTimeAndDate(TimeDate &td, bool = false) const override {

@@ -28,6 +28,8 @@ uint8_t *s_palette = nullptr;
 uint32_t s_seq = 0;
 OtrSkyPort::Input s_in;
 volatile int s_held = 0;
+OtrSky::Cursor s_cur;
+uint32_t s_curSeq = 0;
 char s_dir[112] = "";
 char s_reason[96] = "";
 volatile OtrSky::State s_state = OtrSky::State::Idle;
@@ -111,6 +113,33 @@ void resetShared()
     s_in.y = OtrSky::HEIGHT / 2;
     xSemaphoreGive(s_lock);
     s_held = 0;
+}
+
+void publishCursor(const uint8_t *px, int w, int h, int hotX, int hotY, uint8_t key)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!px || w > OtrSky::CURSOR_MAX || h > OtrSky::CURSOR_MAX) {
+        s_cur.w = s_cur.h = 0;
+    } else {
+        s_cur.w = w;
+        s_cur.h = h;
+        s_cur.hotX = hotX;
+        s_cur.hotY = hotY;
+        s_cur.key = key;
+        for (int y = 0; y < h; ++y) memcpy(&s_cur.px[y * OtrSky::CURSOR_MAX], px + y * w, w);
+    }
+    ++s_curSeq;
+    xSemaphoreGive(s_lock);
+}
+
+void setCursorVisible(bool visible)
+{
+    if (!s_lock) return;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_cur.visible = visible;
+    ++s_curSeq;
+    xSemaphoreGive(s_lock);
 }
 
 void takeInput(Input &out)
@@ -221,6 +250,19 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
     *seq = s_seq;
     xSemaphoreGive(s_lock);
     return true;
+}
+
+bool copyCursor(Cursor &out, uint32_t *seq)
+{
+    if (!s_lock) return false;
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const bool changed = *seq != s_curSeq;
+    if (changed) {
+        out = s_cur;
+        *seq = s_curSeq;
+    }
+    xSemaphoreGive(s_lock);
+    return changed;
 }
 
 void pointerMove(int x, int y)
