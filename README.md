@@ -25,6 +25,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Hardware profile model](docs/HARDWARE_PROFILE_MODEL.md) | Profile structure, physical display metrics, evidence and future extensions |
 | [Hitori](docs/HITORI.md) | Rules, generator, controls and saved game |
 | [Sudoku](docs/SUDOKU.md) | Controls, saved progress, puzzle source and block import |
+| [Beneath a Steel Sky study](docs/SKY_FEASIBILITY.md) | ScummVM sky engine feasibility on P4 (study only) |
 | [Adventure work plan](docs/ADVENTURE_TODO.md) | Adventure/editor delivery status and remaining tests |
 | [Multi-board work plan](docs/MULTI_BOARD_TODO.md) | Board support, unresolved issues and hardware checks |
 | [Wishlist](docs/WISHLIST.md) | Unplanned ideas (handheld scoring microphones, more pastimes) |
