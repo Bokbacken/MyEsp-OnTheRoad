@@ -1,6 +1,7 @@
 #include "ui_sky.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -55,6 +56,9 @@ bool s_dlgWasPaused = false;
 bool s_resultPending = false;
 bool s_resultIsSave = false;
 bool s_dlgSave = false;
+int s_sfxVol = 100, s_speechVol = 100;
+bool s_subs = true;
+char s_cfgPath[140] = "";
 
 void launch();
 
@@ -218,6 +222,93 @@ void padClick(bool right)
     OtrSky::pointerClick(right);
 }
 
+void applyAudio() { OtrSky::setAudio(s_sfxVol, s_speechVol, s_subs); }
+
+void loadSettings()
+{
+    s_sfxVol = s_speechVol = 100;
+    s_subs = true;
+    BoardSd::Guard g;
+    if (FILE *f = fopen(s_cfgPath, "r")) {
+        int a = 100, b = 100, c = 1;
+        if (fscanf(f, "%d %d %d", &a, &b, &c) == 3) {
+            s_sfxVol = LV_CLAMP(0, a, 100);
+            s_speechVol = LV_CLAMP(0, b, 100);
+            s_subs = c != 0;
+        }
+        fclose(f);
+    }
+    applyAudio();
+}
+
+void saveSettings()
+{
+    BoardSd::Guard g;
+    if (FILE *f = fopen(s_cfgPath, "w")) {
+        fprintf(f, "%d %d %d\n", s_sfxVol, s_speechVol, s_subs ? 1 : 0);
+        fclose(f);
+    }
+}
+
+void openSettings()
+{
+    if (s_dlg || s_ended) return;
+    s_dlgWasPaused = s_pausedOn;
+    OtrSky::setPaused(true);
+    s_dlg = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(s_dlg);
+    lv_obj_set_size(s_dlg, UiMetrics::screenW(), UiMetrics::screenH());
+    lv_obj_set_style_bg_color(s_dlg, lv_color_hex(Theme::BG), 0);
+    lv_obj_set_style_bg_opa(s_dlg, LV_OPA_90, 0);
+    lv_obj_remove_flag(s_dlg, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_dlg, LV_OBJ_FLAG_CLICKABLE);
+
+    auto *title = Theme::label(s_dlg, tr(Str::SKY_SETTINGS), &my_font_18);
+    lv_obj_set_pos(title, 16, 14);
+    auto *back = Theme::button(s_dlg, tr(Str::BTN_BACK), 120, 40, Theme::MUTED);
+    lv_obj_align(back, LV_ALIGN_TOP_RIGHT, -12, 6);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { saveSettings(); closeDialog(true); }, LV_EVENT_CLICKED, nullptr);
+
+    const int w = UiMetrics::screenW() - 60;
+    auto addSlider = [&](const char *label, int y, int value, bool speech) {
+        auto *l = Theme::label(s_dlg, label, &my_font_18);
+        lv_obj_set_pos(l, 24, y);
+        auto *s = lv_slider_create(s_dlg);
+        lv_obj_set_size(s, w, 14);
+        lv_obj_set_pos(s, 30, y + 40);
+        lv_obj_set_ext_click_area(s, 18);
+        lv_slider_set_range(s, 0, 100);
+        lv_slider_set_value(s, value, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+        lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+        lv_obj_add_event_cb(s, [](lv_event_t *e) {
+            auto *sl = static_cast<lv_obj_t *>(lv_event_get_target(e));
+            const int v = lv_slider_get_value(sl);
+            if (lv_event_get_user_data(e)) s_speechVol = v; else s_sfxVol = v;
+            applyAudio();
+        }, LV_EVENT_VALUE_CHANGED, speech ? reinterpret_cast<void *>(1) : nullptr);
+    };
+    addSlider(tr(Str::SKY_SFX_VOL), 70, s_sfxVol, false);
+    addSlider(tr(Str::SKY_SPEECH_VOL), 150, s_speechVol, true);
+
+    char text[64];
+    snprintf(text, sizeof(text), "%s: %s", tr(Str::SKY_SUBTITLES), s_subs ? "ON" : "OFF");
+    auto *sub = Theme::button(s_dlg, text, 300, 50, s_subs ? Theme::GREEN : Theme::MUTED);
+    lv_obj_set_pos(sub, 24, 235);
+    lv_obj_add_event_cb(sub, [](lv_event_t *e) {
+        s_subs = !s_subs;
+        applyAudio();
+        auto *b = static_cast<lv_obj_t *>(lv_event_get_target(e));
+        lv_obj_t *lab = lv_obj_get_child(b, 0);
+        char t[64];
+        snprintf(t, sizeof(t), "%s: %s", tr(Str::SKY_SUBTITLES), s_subs ? "ON" : "OFF");
+        if (lab) lv_label_set_text(lab, t);
+        lv_obj_set_style_bg_color(b, Theme::c(s_subs ? Theme::GREEN : Theme::MUTED), 0);
+    }, LV_EVENT_CLICKED, nullptr);
+}
+
 bool slotInfo(int slot, char *out, size_t cap)
 {
     char path[160];
@@ -340,6 +431,8 @@ void launch()
         BoardSd::ensureDir(dir);
     }
     OtrSky::setSaveDir(dir);
+    snprintf(s_cfgPath, sizeof(s_cfgPath), "%s/settings.cfg", dir);
+    loadSettings();
     if (!OtrSky::start(DATA_DIR)) {
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -455,6 +548,9 @@ void launch()
     auto *loadBtn = Theme::button(screen, tr(Str::SKY_LOAD), sbw, sbh, Theme::BLUE);
     lv_obj_set_pos(loadBtn, 4 + sbw + 10, sby);
     lv_obj_add_event_cb(loadBtn, [](lv_event_t *) { openSlots(false); }, LV_EVENT_CLICKED, nullptr);
+    auto *setBtn = Theme::button(screen, tr(Str::SKY_SETTINGS), sbw, sbh, Theme::MUTED);
+    lv_obj_set_pos(setBtn, 4 + 2 * (sbw + 10), sby);
+    lv_obj_add_event_cb(setBtn, [](lv_event_t *) { openSettings(); }, LV_EVENT_CLICKED, nullptr);
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;

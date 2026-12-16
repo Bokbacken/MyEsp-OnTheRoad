@@ -50,6 +50,8 @@ void skipLine();
 void setFast(bool on);
 void setPaused(bool on);
 
+// Audio settings, effective immediately: volumes 0..100 (0 = off) and subtitles (always shown without speech data).
+void setAudio(int sfxVol, int speechVol, bool subtitles);
 // Save games. The engine keeps its own save format (the ScummVM revision-6 layout without the control panel).
 // A save directory must be set before start(); the engine then loads <dir>/auto.sav at startup if it exists and
 // autosaves every few minutes. Requests run on the engine task at the top of its loop.
