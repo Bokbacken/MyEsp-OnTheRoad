@@ -21,11 +21,6 @@ namespace Common {
 bool inflateZlib(byte *, unsigned long *, const byte *, unsigned long) { error("zlib not available"); return false; }
 }
 
-namespace Audio {
-AudioStream *makeRawStream(const byte *, uint32, int, byte, DisposeAfterUse::Flag) { return nullptr; }
-AudioStream *makeLoopingAudioStream(SeekableAudioStream *, Timestamp, Timestamp, uint) { return nullptr; }
-}
-
 namespace Image {
 PNGDecoder::PNGDecoder() {}
 PNGDecoder::~PNGDecoder() {}

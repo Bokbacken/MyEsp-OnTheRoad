@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include "app_config.h"
+#include "board_audio.h"
 #include "board_display.h"
 #include "board_sd.h"
 #include "freertos/FreeRTOS.h"
@@ -88,11 +89,17 @@ void autosaveOnLeave()
     for (int i = 0; i < 40 && !OtrSky::takeResult(); ++i) vTaskDelay(pdMS_TO_TICKS(50));
 }
 
+void stopSky()
+{
+    Audio::setExternal(nullptr, nullptr);   // returns once the mixer task no longer runs the callback
+    OtrSky::stop();
+}
+
 void leave()
 {
     if (!Display::setLandscape(false)) return;   // Keeps the 180-degree setting
     autosaveOnLeave();
-    OtrSky::stop();
+    stopSky();
     UiYatzy::showMenu();
 }
 
@@ -339,10 +346,11 @@ void launch()
         messageScreen(tr(Str::SKY_NO_DATA));
         return;
     }
+    Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
 
     // Landscape gives the 8:5 frame far more room; the right-hand strip holds the buttons.
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
-        OtrSky::stop();
+        stopSky();
         messageScreen(tr(Str::SKY_LOAD_FAIL));
         return;
     }
@@ -360,7 +368,7 @@ void launch()
     s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
     s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, s_stride * s_viewH, 2, MALLOC_CAP_SPIRAM));
     if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_fb) {
-        OtrSky::stop();
+        stopSky();
         freeBuffers();
         Display::setLandscape(false);
         messageScreen(tr(Str::SKY_LOAD_FAIL));
@@ -451,7 +459,7 @@ void launch()
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
-        OtrSky::stop();
+        stopSky();
         freeBuffers();
     }, LV_EVENT_DELETE, timer);
 

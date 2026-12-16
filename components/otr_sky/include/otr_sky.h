@@ -17,7 +17,7 @@ enum class State : uint8_t { Idle, Loading, Running, Ended, Failed };
 bool start(const char *dataDir);
 // Asks the engine to quit and waits (bounded) for the task to finish.
 void stop();
-State state();
+// Adds the engine audio (mono, 22 050 Hz, 16-bit scale) to acc; meant as the board mixer
 const char *failReason();
 
 // Copies the latest frame (8-bit indices + 256 RGB triplets) when its sequence number differs from

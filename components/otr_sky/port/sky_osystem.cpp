@@ -226,60 +226,16 @@ public:
 	Common::Keymap *getGlobalKeymap() override { return nullptr; }
 };
 
-// ---- Null mixer: accepts and discards audio ----
-class NullMixer : public Audio::Mixer {
-	Common::Mutex *_m = nullptr;
-public:
-	bool isReady() const override { return false; }
-	Common::Mutex &mutex() override { if (!_m) _m = new Common::Mutex(); return *_m; }
-	void playStream(SoundType, Audio::SoundHandle *, Audio::AudioStream *s, int, byte, int8, DisposeAfterUse::Flag f, bool, bool) override {
-		if (f == DisposeAfterUse::YES) delete s;
-	}
-	void stopAll() override {}
-	void stopID(int) override {}
-	void stopHandle(Audio::SoundHandle) override {}
-	void pauseAll(bool) override {}
-	void pauseID(int, bool) override {}
-	void pauseHandle(Audio::SoundHandle, bool) override {}
-	bool isSoundIDActive(int) const override { return false; }
-	int getSoundID(Audio::SoundHandle) const override { return 0; }
-	bool isSoundHandleActive(Audio::SoundHandle) const override { return false; }
-	void muteSoundType(SoundType, bool) override {}
-	bool isSoundTypeMuted(SoundType) const override { return false; }
-	void setChannelVolume(Audio::SoundHandle, byte) override {}
-	byte getChannelVolume(Audio::SoundHandle) const override { return 0; }
-	void setChannelBalance(Audio::SoundHandle, int8) override {}
-	int8 getChannelBalance(Audio::SoundHandle) const override { return 0; }
-	void setChannelFaderL(Audio::SoundHandle, uint8) override {}
-	uint8 getChannelFaderL(Audio::SoundHandle) const override { return 0; }
-	void setChannelFaderR(Audio::SoundHandle, uint8) override {}
-	uint8 getChannelFaderR(Audio::SoundHandle) const override { return 0; }
-	void setChannelRate(Audio::SoundHandle, uint32) override {}
-	uint32 getChannelRate(Audio::SoundHandle) const override { return 0; }
-	void resetChannelRate(Audio::SoundHandle) override {}
-	uint32 getSoundElapsedTime(Audio::SoundHandle) const override { return 0; }
-	Audio::Timestamp getElapsedTime(Audio::SoundHandle) const override { return Audio::Timestamp(0, 1000); }
-	void loopChannel(Audio::SoundHandle) override {}
-	bool hasActiveChannelOfType(SoundType) const override { return false; }
-	void setVolumeForSoundType(SoundType, int) override {}
-	int getVolumeForSoundType(SoundType) const override { return 0; }
-	uint getOutputRate() const override { return 22050; }
-	bool getOutputStereo() const override { return false; }
-	uint getOutputBufSize() const override { return 0; }
-	uint getOutputBytesPerSample() const override { return 2; }
-	bool getClamping() const override { return false; }
-};
-
 class EspSystem : public OSystem {
-	NullMixer _mixer;
+	Audio::Mixer *_mixer;
 	UiEvents _events;
 	bool _dirty;
 public:
 	StubPalette _pal;
 	byte *_screen;
 	Graphics::Surface _surf;
-	EspSystem() : _dirty(false), _screen(nullptr) { _eventManager = &_events; }
-	~EspSystem() override { free(_screen); }
+	EspSystem() : _mixer(OtrSkyPort::createMixer()), _dirty(false), _screen(nullptr) { _eventManager = &_events; }
+	~EspSystem() override { OtrSkyPort::destroyMixer(_mixer); free(_screen); }
 	void initSize(uint w, uint h, const Graphics::PixelFormat *) override {
 		free(_screen); _screen = (byte *)calloc(w * h, 1);
 		_surf.init(w, h, w, _screen, Graphics::PixelFormat::createFormatCLUT8());
@@ -329,7 +285,7 @@ public:
 		td.tm_mday = m.tm_mday; td.tm_mon = m.tm_mon; td.tm_year = m.tm_year; td.tm_wday = m.tm_wday;
 	}
 	Common::MutexInternal *createMutex() override { return new NullMutex(); }
-	Audio::Mixer *getMixer() override { return &_mixer; }
+	Audio::Mixer *getMixer() override { return _mixer; }
 	void quit() override { OtrSkyPort::g_quit = true; }
 	void displayMessageOnOSD(const Common::U32String &) override {}
 	void displayActivityIconOnOSD(const Graphics::Surface *) override {}

@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.131
+
+### Added
+- Beneath a Steel Sky: sound effects. The null mixer is replaced by a small PCM mixer (8 channels,
+  8/16-bit raw streams, looping, volume, pause) that feeds the board mixer as its external source
+  while the game runs (this pauses the background music meanwhile). Speech exists only in the CD
+  version; the floppy data has effects only. Game music is not implemented yet. Not hardware-verified.
+
 ## v0.26.130
 
 - BASS: the save buffer is allocated before the engine takes the internal RAM (it was missing at save time, so nothing was written), and save/load failures are now logged with errno. Not hardware-verified.
