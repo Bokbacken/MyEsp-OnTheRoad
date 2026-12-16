@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.135
+
+### Added
+- Beneath a Steel Sky: Inventory button in the side column moves the pointer to the top edge (where the
+  inventory bar opens); a second press moves it back. Touches within 3 rows of the top edge snap to it.
+  Not hardware-verified.
+
 ## v0.26.134
 
 ### Added

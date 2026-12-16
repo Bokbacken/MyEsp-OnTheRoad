@@ -152,6 +152,7 @@ extern const Entry LANG_EN[] = {
     {Str::SKY_SFX_VOL, "Effects volume"},
     {Str::SKY_SPEECH_VOL, "Speech volume"},
     {Str::SKY_MUSIC_VOL, "Music volume"},
+    {Str::SKY_INVENTORY, "Inventory"},
     {Str::SKY_SUBTITLES, "Subtitles"},
     {Str::CHIPS_TITLE, "Chip's quest"},
     {Str::CHIPS_SUBTITLE, "Collect chips and reach the exit"},
