@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.138
+
+### Fixed
+- Loom: game files are opened case-insensitively (ScummVM asks for `000.lfl`, the files are `000.LFL`); failed opens are logged with path and errno.
+- Not hardware-verified.
+
 ## v0.26.137
 
 ### Fixed
