@@ -151,3 +151,16 @@ cutscenes (`Esc` in SCUMM).
 Not started. Needs from the owner: the exact file lists of the Loom CD and DOTT CD copies on disk
 (names and sizes of `*.LFL`, `*.000`, `*.001`, `monster.sou`, `*.exe`), to confirm the version and the
 layout of the speech file.
+
+## Host prototype result (2026-12-17)
+
+A headless x86-64 build of the selected SCUMM sources runs the owner's Loom files (loose `000.LFL`, `901..904.LFL`, `DISK01.LEC`) through the real engine main loop and renders the difficulty menu (STANDARD / PRACTICE / EXPERT) at 320x200. 3000 frames took about 1.3 s on the PC with a virtual clock. Not run on the device.
+
+What the port must provide (stubs in the prototype):
+- `Engine` base, `OSystem` (screen, palette, events, timer, mixer, CD manager), an FS factory.
+- An `Archive` over the SD directory registered in SearchMan, because the engine opens files through it. v4 file names are lowercase (`000.lfl`, `disk01.lec`); FAT is case-insensitive.
+- Loose-file Loom uses `kGenRoomNum` (`%03d.LFL`), not the Steam sub-range variant.
+- `setupMusic` must skip `MidiDriver::detectDevice`; keymapper, `getMetaEngine`, dialogs and FM-Towns font code are bypassed.
+- Loom Steam has no speech and no MIDI; music is CD audio from `Track1.ogg`, so an Ogg Vorbis decoder (stb_vorbis) is required in the CD manager.
+
+Still unmeasured: peak heap, real RISC-V code size (CI only), room-load time on the P4, input to get past the intro.
