@@ -24,6 +24,7 @@ struct Info {
 
 bool begin();                // Mount at boot (false = no card / failed, logged)
 bool mounted();
+void skipRecount();            // Call before begin(): no background free-space recount for this boot (game-mode switches)
 bool recounting();           // Background free-space recount in progress (SD bus busy)
 bool transferHealthy();      // Mounted and no recovery requested
 void requestRecovery();      // Abort transfers; remount only after the last transfer closes

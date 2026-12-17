@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "board_sd.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "my_storage.h"
@@ -12,6 +13,7 @@ static const char *TAG = "gamemode";
 namespace {
 const char *NS = "otr_boot";
 const char *KEY = "gm";
+const char *KEY_NR = "nr";   // Set when leaving a game: the next normal boot skips the SD recount too
 bool s_active = false;
 
 void reboot()
@@ -31,10 +33,11 @@ bool consumeBootFlag(char *game, size_t cap)
     MyNvs::Handle h(NS, false);
     if (!h) return false;
     const bool have = h.getStr(KEY, game, cap) && game[0];
-    if (have) {
-        h.erase(KEY);
-        h.commit();
-    }
+    const bool skip = have || h.getU8(KEY_NR, 0) != 0;
+    if (have) h.erase(KEY);
+    if (h.getU8(KEY_NR, 0)) h.erase(KEY_NR);
+    h.commit();
+    if (skip) BoardSd::skipRecount();   // The card was only just counted; a switch should not pay for it again
     s_active = have;
     return have;
 }
@@ -57,6 +60,10 @@ bool enterFor(const char *game)
 void leaveToNormal()
 {
     if (!s_active) return;
+    {
+        MyNvs::Handle h(NS, false);
+        if (h && h.setU8(KEY_NR, 1)) h.commit();
+    }
     reboot();
 }
 

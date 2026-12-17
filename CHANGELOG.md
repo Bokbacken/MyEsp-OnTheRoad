@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.155
+
+### Changed
+- Switching into or out of game mode no longer starts the background SD free-space recount (it needed DMA memory and held the volume lock right after boot). The displayed free space can be slightly stale until the next normal boot. Not hardware-verified.
+
 ## v0.26.154
 
 ### Fixed
