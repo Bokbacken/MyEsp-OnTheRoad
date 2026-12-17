@@ -50,12 +50,27 @@ class ScummEvents : public Common::EventManager {
 		}
 	}
 
+	uint32_t _diagMs = 0;
+	char _diag[160] = {0};
+
 public:
 	bool pollEvent(Common::Event &out) override {
 		while (OtrSkyPort::paused() && !OtrSkyPort::g_quit) OtrSkyPort::sleepMs(30);
 		if (_q.empty()) {
 			// Actor trails stay on screen otherwise; redraw background and actors each frame.
-			if (s_eng) s_eng->otrForceRedraw();
+			if (s_eng) {
+				s_eng->otrForceRedraw();
+				const uint32_t now = OtrSkyPort::nowMs();
+				if (now - _diagMs >= 2000) {
+					_diagMs = now;
+					char d[160];
+					s_eng->otrDiag(d, sizeof(d));
+					if (strcmp(d, _diag) != 0) {
+						strcpy(_diag, d);
+						OtrSkyPort::logLine(0, d);
+					}
+				}
+			}
 			OtrSkyPort::Input in;
 			OtrSkyPort::takeInput(in);
 			if (!_havePos || in.x != _pos.x || in.y != _pos.y) {
@@ -72,6 +87,9 @@ public:
 				push(right ? Common::EVENT_RBUTTONUP : Common::EVENT_LBUTTONUP, in.x, in.y);
 			}
 			if (const int k = OtrSkyPort::takeKey()) {
+				char m[24];
+				snprintf(m, sizeof(m), "scumm: key %c", k);
+				OtrSkyPort::logLine(0, m);
 				const int lower = (k >= 'A' && k <= 'Z') ? k + 32 : k;
 				key(Common::KEYCODE_a + (lower - 'a'), k);
 			}
