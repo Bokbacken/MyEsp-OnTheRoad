@@ -29,6 +29,8 @@ namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
 
+void pollTimers();
+
 class ScummEvents : public Common::EventManager {
 	Common::Queue<Common::Event> _q;
 	Common::Point _pos;
@@ -56,6 +58,7 @@ class ScummEvents : public Common::EventManager {
 public:
 	bool pollEvent(Common::Event &out) override {
 		while (OtrSkyPort::paused() && !OtrSkyPort::g_quit) OtrSkyPort::sleepMs(30);
+		pollTimers();
 		if (_q.empty()) {
 			// Actor trails stay on screen otherwise; redraw background and actors each frame.
 			if (s_eng) {
@@ -129,10 +132,43 @@ public:
 	bool isDataAndCDAudioReadFromSameCD() override { return false; }
 };
 
-class NullTimer : public Common::TimerManager {
+// Timer procs run from the engine's event poll. Loom CD's music timer (what its scripts wait on) is one of them.
+class PolledTimer : public Common::TimerManager {
+	struct Slot {
+		TimerProc proc = nullptr;
+		void *ref = nullptr;
+		uint32_t intervalUs = 0;
+		uint64_t nextUs = 0;
+	} _s[4];
+
 public:
-	bool installTimerProc(TimerProc, int32, void *, const Common::String &) override { return true; }
-	void removeTimerProc(TimerProc) override {}
+	bool installTimerProc(TimerProc proc, int32 interval, void *ref, const Common::String &) override {
+		removeTimerProc(proc);
+		for (Slot &s : _s) {
+			if (s.proc) continue;
+			s.proc = proc;
+			s.ref = ref;
+			s.intervalUs = interval > 0 ? (uint32_t)interval : 1000;
+			s.nextUs = (uint64_t)OtrSkyPort::nowMs() * 1000 + s.intervalUs;
+			return true;
+		}
+		return false;
+	}
+	void removeTimerProc(TimerProc proc) override {
+		for (Slot &s : _s)
+			if (s.proc == proc) s.proc = nullptr;
+	}
+	void clear() { for (Slot &s : _s) s.proc = nullptr; }
+	void poll() {
+		const uint64_t now = (uint64_t)OtrSkyPort::nowMs() * 1000;
+		for (Slot &s : _s) {
+			for (int n = 0; s.proc && s.nextUs <= now && n < 64; ++n) {
+				s.nextUs += s.intervalUs;
+				s.proc(s.ref);
+			}
+			if (s.proc && s.nextUs <= now) s.nextUs = now + s.intervalUs;
+		}
+	}
 };
 
 // The engine looks files up through SearchMan; this archive serves the game directory case-insensitively.
@@ -153,11 +189,14 @@ public:
 
 ScummEvents s_events;
 NullCd s_cd;
-NullTimer s_timer;
+PolledTimer s_timer;
+
+void pollTimers() { s_timer.poll(); }
 
 void runLoom() {
 	g_otrEvents = &s_events;
 	g_otrAudioCd = &s_cd;
+	s_timer.clear();
 	g_otrTimer = &s_timer;
 	g_system = makeEspSystem();
 	g_system->initBackend();

@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.145
+
+### Fixed
+- Loom: timer callbacks now run, so the CD music timer advances. Scripts that wait for it (for example after picking up the distaff) no longer hang. Not hardware-verified.
+
 ## v0.26.144
 
 ### Changed
