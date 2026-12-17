@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.146
+
+### Added
+- Loom: save and load (six slots, SaveFileManager backed by files in `/sdcard/otr/loom/saves`, performed by the engine's own save code), a notebook for four-note drafts (seeded with eced/Open, dece/Close, Cfgc/Transcend; "save last 4 notes" names the latest played notes; tap plays forwards, `<<` backwards) and a volume setting. The volume is stored but has no audible effect until Loom gets sound. Not hardware-verified.
+
 ## v0.26.145
 
 ### Fixed

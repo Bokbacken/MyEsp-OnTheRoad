@@ -23,6 +23,8 @@ OSystem *makeEspSystem();
 extern Common::EventManager *g_otrEvents;
 extern AudioCDManager *g_otrAudioCd;
 extern Common::TimerManager *g_otrTimer;
+extern Common::SaveFileManager *g_otrSaves;
+Common::SaveFileManager *otrScummSaves();
 extern Engine *g_engine;
 
 namespace {
@@ -52,6 +54,31 @@ class ScummEvents : public Common::EventManager {
 		}
 	}
 
+	bool _saveBusy = false;
+
+	// Bridges the UI's save/load requests to the engine, which performs them in its own loop.
+	void serviceSaves() {
+		if (!s_eng) return;
+		if (_saveBusy) {
+			const int r = s_eng->otrSaveResult();
+			if (r) {
+				_saveBusy = false;
+				OtrSkyPort::finishRequest(r);
+			}
+			return;
+		}
+		int kind, slot;
+		if (!OtrSkyPort::takeRequest(kind, slot)) return;
+		if (kind == 1 || kind == 2) {
+			if (slot < 0) slot = 0;
+			if (s_eng->otrRequest(kind == 1, slot)) {
+				_saveBusy = true;
+				return;
+			}
+		}
+		OtrSkyPort::finishRequest(-2);
+	}
+
 	uint32_t _diagMs = 0;
 	char _diag[160] = {0};
 
@@ -59,6 +86,7 @@ public:
 	bool pollEvent(Common::Event &out) override {
 		while (OtrSkyPort::paused() && !OtrSkyPort::g_quit) OtrSkyPort::sleepMs(30);
 		pollTimers();
+		serviceSaves();
 		if (_q.empty()) {
 			// Actor trails stay on screen otherwise; redraw background and actors each frame.
 			if (s_eng) {
@@ -198,6 +226,7 @@ void runLoom() {
 	g_otrAudioCd = &s_cd;
 	s_timer.clear();
 	g_otrTimer = &s_timer;
+	g_otrSaves = otrScummSaves();
 	g_system = makeEspSystem();
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);

@@ -4,6 +4,7 @@ idf_component_register(
     SRCS
         port/scumm_runner.cpp
         port/scumm_stubs.cpp
+        port/scumm_saves.cpp
         port/scumm_traps.S
         ${OTR_SCUMM_SCUMMVM_SRCS}
     INCLUDE_DIRS include
