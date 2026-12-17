@@ -5,12 +5,16 @@ idf_component_register(
         port/scumm_runner.cpp
         port/scumm_stubs.cpp
         port/scumm_saves.cpp
+        port/scumm_cd.cpp
+        port/stb_vorbis.c
         port/scumm_traps.S
         ${OTR_SCUMM_SCUMMVM_SRCS}
     INCLUDE_DIRS include
     PRIV_INCLUDE_DIRS port scummvm scummvm/engines ../otr_sky/port ../otr_sky/include ../otr_sky/scummvm ../otr_sky/scummvm/engines
     PRIV_REQUIRES otr_sky esp_timer heap freertos
 )
+
+set_source_files_properties(port/stb_vorbis.c PROPERTIES COMPILE_FLAGS "-w -Os -DSTB_VORBIS_NO_PUSHDATA_API")
 
 # Same flags as otr_sky: ScummVM is C++11 without exceptions, RTTI stays on. The SCUMM engine headers come first
 # so that its own copies win over the shared tree in otr_sky/scummvm.

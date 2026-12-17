@@ -137,7 +137,7 @@ extern const Entry LANG_SV[] = {
     {Str::LOOM_SAVE_LAST, "Spara senaste 4 toner"},
     {Str::LOOM_NEED_NOTES, "Spela fyra toner på distaffen först"},
     {Str::LOOM_VOLUME, "Volym"},
-    {Str::LOOM_VOLUME_NOTE, "Sparas, men spelet har inget ljud än - det kommer i en senare version."},
+    {Str::LOOM_VOLUME_NOTE, "Sparas. Styr CD-musiken (Track1.ogg på kortet)."},
     {Str::LOOM_NAME_HINT, "Namnge utkastet (t.ex. Open)"},
     {Str::SKY_TITLE, "Beneath a Steel Sky"},
     {Str::SKY_SUBTITLE, "Experimentellt: kräver spelfilerna på SD-kortet"},

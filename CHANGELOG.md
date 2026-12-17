@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.148
+
+### Added
+- Loom: CD music. The ripped CD track (Track1.ogg, any TrackN.ogg) in the game folder is decoded with stb_vorbis (new components/otr_scumm/port/stb_vorbis.c, public domain) by a background task into a ring buffer (about 64 KB plus 1.5 MB working memory, both in PSRAM) and mixed through the Sky mixer; the settings volume now controls it. Sound effects and speech are not handled yet. Not hardware-verified.
+
 ## v0.26.147
 
 ### Added

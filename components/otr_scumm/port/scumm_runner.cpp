@@ -27,6 +27,8 @@ extern Common::SaveFileManager *g_otrSaves;
 Common::SaveFileManager *otrScummSaves();
 extern Engine *g_engine;
 
+namespace OtrScumm { AudioCDManager *newOggCd(); }
+
 namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
@@ -144,21 +146,6 @@ public:
 	Common::Keymap *getGlobalKeymap() override { return nullptr; }
 };
 
-class NullCd : public AudioCDManager {
-public:
-	bool open() override { return true; }
-	void close() override {}
-	bool play(int, int, int, int, bool = false, Audio::Mixer::SoundType = Audio::Mixer::kMusicSoundType) override { return true; }
-	bool playAbsolute(int, int, int, bool = false, Audio::Mixer::SoundType = Audio::Mixer::kMusicSoundType, const char * = "disc.cue") override { return true; }
-	bool isPlaying() const override { return false; }
-	void setVolume(byte) override {}
-	void setBalance(int8) override {}
-	void stop() override {}
-	void update() override {}
-	Status getStatus() const override { return Status(); }
-	bool existExtractedCDAudioFiles(uint) override { return true; }
-	bool isDataAndCDAudioReadFromSameCD() override { return false; }
-};
 
 // Timer procs run from the engine's event poll. Loom CD's music timer (what its scripts wait on) is one of them.
 class PolledTimer : public Common::TimerManager {
@@ -216,14 +203,13 @@ public:
 };
 
 ScummEvents s_events;
-NullCd s_cd;
 PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
 void runLoom() {
 	g_otrEvents = &s_events;
-	g_otrAudioCd = &s_cd;
+	g_otrAudioCd = OtrScumm::newOggCd();
 	s_timer.clear();
 	g_otrTimer = &s_timer;
 	g_otrSaves = otrScummSaves();
