@@ -27,6 +27,8 @@ extern Engine *g_engine;
 
 namespace {
 
+Scumm::ScummEngine *s_eng = nullptr;
+
 class ScummEvents : public Common::EventManager {
 	Common::Queue<Common::Event> _q;
 	Common::Point _pos;
@@ -61,6 +63,9 @@ public:
 			}
 			if (in.clickCount > 0) {
 				const bool right = in.clicks[0] == 1;
+				char m[64];
+				snprintf(m, sizeof(m), "scumm: %s click at %d,%d room %d", right ? "right" : "left", in.x, in.y, s_eng ? (int)s_eng->_currentRoom : -1);
+				OtrSkyPort::logLine(0, m);
 				push(right ? Common::EVENT_RBUTTONDOWN : Common::EVENT_LBUTTONDOWN, in.x, in.y);
 				push(right ? Common::EVENT_RBUTTONUP : Common::EVENT_LBUTTONUP, in.x, in.y);
 			}
@@ -156,10 +161,12 @@ void runLoom() {
 
 	Scumm::ScummEngine *e = new Scumm::ScummEngine_v4(g_system, dr);
 	g_engine = e;
+	s_eng = e;
 	OtrSkyPort::markRunning();
 	Common::Error err = e->run();
 	if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "scumm: run() returned an error");
 	// The engine and the OSystem shim are not destroyed: their destructors reach parts that are stubbed out.
+	s_eng = nullptr;
 	g_engine = nullptr;
 	g_system = nullptr;
 }

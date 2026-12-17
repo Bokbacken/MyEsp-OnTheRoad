@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.141
+
+### Changed
+- Loom: log every mouse click and the current room, to find why the Practice menu entry does not react.
+- Not hardware-verified.
+
 ## v0.26.140
 
 ### Changed
