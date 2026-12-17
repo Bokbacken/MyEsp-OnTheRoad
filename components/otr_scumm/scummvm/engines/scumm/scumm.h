@@ -963,6 +963,7 @@ protected:
 	int _curPalIndex = 0;
 
 public:
+	void otrForceRedraw() { _fullRedraw = true; }
 	byte _currentRoom = 0;	// FIXME - should be protected but Actor::isInCurrentRoom uses it
 	int _roomResource = 0;  // FIXME - should be protected but Sound::pauseSounds uses it
 	bool _egoPositioned = false;	// Used by Actor::putActor, hence public

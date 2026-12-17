@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.142
+
+### Fixed
+- Loom: force a full redraw every frame so moving actors no longer leave ghost trails. Not hardware-verified.
+
 ## v0.26.141
 
 ### Changed

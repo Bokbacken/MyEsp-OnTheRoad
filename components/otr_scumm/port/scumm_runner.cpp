@@ -54,6 +54,8 @@ public:
 	bool pollEvent(Common::Event &out) override {
 		while (OtrSkyPort::paused() && !OtrSkyPort::g_quit) OtrSkyPort::sleepMs(30);
 		if (_q.empty()) {
+			// Actor trails stay on screen otherwise; redraw background and actors each frame.
+			if (s_eng) s_eng->otrForceRedraw();
 			OtrSkyPort::Input in;
 			OtrSkyPort::takeInput(in);
 			if (!_havePos || in.x != _pos.x || in.y != _pos.y) {
