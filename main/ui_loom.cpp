@@ -10,6 +10,7 @@
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_sd.h"
+#include "game_players.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
@@ -31,7 +32,7 @@ namespace {
 
 constexpr const char *TAG = "loom_ui";
 constexpr const char *DATA_DIR = "/sdcard/otr/loom";
-constexpr const char *SAVE_DIR = "/sdcard/otr/loom/saves";
+constexpr const char *SAVE_ROOT = "/sdcard/otr/loom/saves";
 constexpr int SAVE_SLOTS = 6;
 constexpr int MAX_BOOK = 16;
 constexpr int SIDE_W = 160;
@@ -55,6 +56,9 @@ int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
+char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
+GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
+void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
 struct BookEntry {
@@ -232,7 +236,7 @@ void replayDraft(bool backwards)
     }
 }
 
-void notePath(char *out, size_t cap) { snprintf(out, cap, "%s/notebook.txt", SAVE_DIR); }
+void notePath(char *out, size_t cap) { snprintf(out, cap, "%s/notebook.txt", s_saveDir); }
 
 void saveBook()
 {
@@ -275,7 +279,7 @@ void loadBook()
     fclose(f);
 }
 
-void settingsPath(char *out, size_t cap) { snprintf(out, cap, "%s/settings.cfg", SAVE_DIR); }
+void settingsPath(char *out, size_t cap) { snprintf(out, cap, "%s/settings.cfg", s_saveDir); }
 
 void applyVolume() { OtrSky::setAudio(s_volume, s_volume, s_volume, true); }
 
@@ -362,7 +366,7 @@ lv_obj_t *newList()
     return list;
 }
 
-void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/loom.s%02d", SAVE_DIR, slot); }
+void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/loom.s%02d", s_saveDir, slot); }
 
 bool slotInfo(int slot, char *out, size_t cap)
 {
@@ -571,12 +575,20 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
+namespace {
+void launch()
+{
     AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
+    snprintf(s_saveDir, sizeof(s_saveDir), "%s/%s%u", SAVE_ROOT, s_session.id ? "p" : "guest", s_session.id ? unsigned(s_session.id) : 0u);
     {
         BoardSd::Guard g;
-        BoardSd::ensureDir(SAVE_DIR);
+        BoardSd::ensureDir(s_saveDir);
     }
-    OtrSky::setSaveDir(SAVE_DIR);
+    OtrSky::setSaveDir(s_saveDir);
     loadSettings();
     loadBook();
     s_dlgOpen = false;
@@ -712,5 +724,6 @@ void show()
 
     Theme::loadScreen(screen);
 }
+}  // namespace
 
 }  // namespace UiLoom
