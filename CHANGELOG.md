@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.140
+
+### Changed
+- Web server is stopped while Loom or Sky runs (frees internal RAM; no file transfer during a game) and restarted when the game is left. It is kept running if an upload, download or OTA is in progress.
+- Not hardware-verified.
+
 ## v0.26.139
 
 ### Fixed

@@ -30,6 +30,7 @@ struct Config {
 };
 
 bool begin(const Config &cfg);
+void end();       // Stops the server and frees its sockets; begin() starts it again
 bool started();
 httpd_handle_t handle();
 

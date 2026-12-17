@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include "app_config.h"
+#include "app_web.h"
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_sd.h"
@@ -183,6 +184,7 @@ void stopSky()
     OtrSky::setMidiOut(nullptr);
     delete s_synth;
     s_synth = nullptr;
+    AppWeb::resume();
 }
 
 void leave()
@@ -525,7 +527,9 @@ void launch()
     OtrSky::setSaveDir(dir);
     snprintf(s_cfgPath, sizeof(s_cfgPath), "%s/settings.cfg", dir);
     loadSettings();
+    AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
     if (!OtrSky::start(DATA_DIR)) {
+        AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
         messageScreen(tr(Str::SKY_NO_DATA));

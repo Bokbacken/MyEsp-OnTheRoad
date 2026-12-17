@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "app_config.h"
+#include "app_web.h"
 #include "board_audio.h"
 #include "board_display.h"
 #include "freertos/FreeRTOS.h"
@@ -68,6 +69,7 @@ void stopGame()
 {
     Audio::setExternal(nullptr, nullptr);
     OtrSky::stop();
+    AppWeb::resume();
 }
 
 void leave()
@@ -211,7 +213,9 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
     if (!OtrScumm::startLoom(DATA_DIR)) {
+        AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
         messageScreen(tr(Str::LOOM_NO_DATA));
