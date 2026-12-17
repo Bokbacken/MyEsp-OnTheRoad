@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.157
+
+### Added
+- Diagnostics for the web file download failure (the C6 link stops answering when the Files tab/download is used, even though the update check now passes): internal/DMA heap is logged every 30 s and at file list and download start/end. No behaviour change. Not hardware-verified.
+
 ## v0.26.156
 
 ### Fixed

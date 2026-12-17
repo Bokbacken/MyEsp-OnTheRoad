@@ -291,8 +291,17 @@ esp_err_t sendUploadSkipped(httpd_req_t *r)
 }  // namespace
 
 // ----------------------------------------------------------------------------------------
+static void logHeap(const char *what)
+{
+    ESP_LOGI(TAG, "heap %s: internal free %u largest %u, DMA largest %u", what,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+}
+
 static esp_err_t handleList(httpd_req_t *r)
 {
+    logHeap("file list");
     MyWeb::Req q(r);
     char root[8] = "sd";
     if (q.has("root")) q.get("root", root, sizeof(root));
@@ -363,6 +372,7 @@ static esp_err_t handleList(httpd_req_t *r)
 
 static esp_err_t handleDownload(httpd_req_t *r)
 {
+    logHeap("download start");
     MyWeb::Req q(r);
     long maxSize = 0;
     bool badLimit = false;
@@ -433,6 +443,7 @@ static esp_err_t handleDownload(httpd_req_t *r)
     }
     if (!closeFile()) e = ESP_FAIL;
     free(buf);
+    logHeap("download end");
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "download %s interrupted", t.path);
         return e;
