@@ -255,3 +255,9 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Hårdvarutest på P4: start, SD-läsning, bildfrekvens, stack/minne, omstart efter avslut.
 - [x] Ljud: effekter, tal, inställningar och GM-musik via SoundFont-synten (v0.26.134, ej enhetsprovad).
 - [ ] Intro, kontrollpanel/spara-ladda, språkval.
+
+## Y. Loom och Day of the Tentacle (SCUMM, förstudie)
+
+- [ ] Förstudie klar (skrivbordsstudie, ingen kod): se `docs/SCUMM_FEASIBILITY.md`. Nästa steg: värdprototyp av beskuren `engines/scumm` (Loom CD först), mät kod, heap och rumsladdning.
+- [ ] Ägaren bekräftar filförteckning för Loom CD och DOTT CD (`*.LFL`, `*.000/001`, `monster.sou`).
+
