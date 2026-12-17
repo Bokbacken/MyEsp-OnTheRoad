@@ -20,14 +20,14 @@ Engine::Engine(OSystem *s) : _system(s), _mixer(s->getMixer()), _timer(s->getTim
 	_engineStartTime(0), _autosaveInterval(0), _lastAutosaveTime(0), _saveSlotToLoad(-1), _autoSaving(false), _debugger(nullptr) {}
 Engine::~Engine() {}
 bool Engine::shouldQuit() { return OtrSkyPort::g_quit; }
-bool Engine::enhancementEnabled(int) const { return false; }
+bool Engine::enhancementEnabled(int32) const { return false; }
 uint32 Engine::getTotalPlayTime() const { return 0; }
 void Engine::setTotalPlayTime(uint32) {}
 PauseToken Engine::pauseEngine() { return PauseToken(); }
 PauseToken::~PauseToken() {}
 void PauseToken::clear() {}
 void PauseToken::operator=(PauseToken &&) {}
-bool Engine::existExtractedCDAudioFiles(uint32) { return false; }
+bool Engine::existExtractedCDAudioFiles(uint) { return false; }
 bool Engine::isDataAndCDAudioReadFromSameCD() { return false; }
 void Engine::warnMissingExtractedCDAudio() {}
 void Engine::drawHotspots() {}
