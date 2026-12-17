@@ -20,6 +20,8 @@
 #include <string.h>
 #include <time.h>
 #include <errno.h>
+#include <dirent.h>
+#include <strings.h>
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
 #endif
@@ -137,12 +139,40 @@ static String resolvePath(const Path &fn) {
 	return String(OtrSkyPort::baseDir()) + "/" + name;
 }
 
+// FAT is case-insensitive, but fall back to a directory scan so lower-cased engine names always find upper-case files.
+static FILE *openCI(const String &full) {
+	FILE *f = fopen(full.c_str(), "rb");
+	if (f) return f;
+	const int fopenErr = errno;
+	const char *slash = strrchr(full.c_str(), '/');
+	if (slash) {
+		String dir(full.c_str(), slash), base(slash + 1);
+		DIR *d = opendir(dir.c_str());
+		if (d) {
+			while (struct dirent *e = readdir(d)) {
+				if (strcasecmp(e->d_name, base.c_str()) == 0) {
+					String alt = dir + "/" + e->d_name;
+					f = fopen(alt.c_str(), "rb");
+					break;
+				}
+			}
+			closedir(d);
+		}
+	}
+	if (!f) {
+		char m[160];
+		snprintf(m, sizeof(m), "sky: open failed %s (errno %d)", full.c_str(), fopenErr);
+		OtrSkyPort::logLine(1, m);
+	}
+	return f;
+}
+
 File::File() : _handle(nullptr) {}
 File::~File() { close(); }
 bool File::open(const Path &fn) {
 	close();
 	String full = resolvePath(fn);
-	FILE *f = fopen(full.c_str(), "rb");
+	FILE *f = openCI(full);
 	if (!f) return false;
 	_handle = new StdioStream(f);
 	_name = fn.toString('/');
@@ -152,7 +182,7 @@ bool File::open(const Path &fn, Archive &) { return open(fn); }
 bool File::open(const FSNode &) { return false; }
 bool File::open(SeekableReadStream *s, const String &n) { close(); _handle = s; _name = n; return s != nullptr; }
 bool File::exists(const Path &fn) {
-	FILE *f = fopen(resolvePath(fn).c_str(), "rb");
+	FILE *f = openCI(resolvePath(fn));
 	if (f) fclose(f);
 	return f != nullptr;
 }
