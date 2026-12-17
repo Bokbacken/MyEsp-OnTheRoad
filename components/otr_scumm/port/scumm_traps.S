@@ -1010,49 +1010,49 @@ _ZN5Scumm7SoundSE24getAudioStreamFromOffsetEmNS_11SoundSETypeE:
 	.balign 16
 	.globl _ZN6Common9SingletonI12MusicManagerE10_singletonE
 _ZN6Common9SingletonI12MusicManagerE10_singletonE:
-	.zero 4096
+	.zero 64
 	.globl _ZN6Common9SingletonI19ChainedGamesManagerE10_singletonE
 _ZN6Common9SingletonI19ChainedGamesManagerE10_singletonE:
-	.zero 4096
+	.zero 64
 	.globl _ZN8Graphics13g_consolefontE
 _ZN8Graphics13g_consolefontE:
-	.zero 4096
+	.zero 64
 	.globl _ZN8Graphics13g_sysfont_bigE
 _ZN8Graphics13g_sysfont_bigE:
-	.zero 4096
+	.zero 64
 	.globl _ZN8Graphics9g_sysfontE
 _ZN8Graphics9g_sysfontE:
-	.zero 4096
+	.zero 64
 	.globl _ZTV6Engine
 _ZTV6Engine:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN3GUI13MessageDialogE
 _ZTVN3GUI13MessageDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN3GUI18TimedMessageDialogE
 _ZTVN3GUI18TimedMessageDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN3GUI6DialogE
 _ZTVN3GUI6DialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm10InfoDialogE
 _ZTVN5Scumm10InfoDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm13ConfirmDialogE
 _ZTVN5Scumm13ConfirmDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm18ValueDisplayDialogE
 _ZTVN5Scumm18ValueDisplayDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm19Indy3IQPointsDialogE
 _ZTVN5Scumm19Indy3IQPointsDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm22SubtitleSettingsDialogE
 _ZTVN5Scumm22SubtitleSettingsDialogE:
-	.zero 4096
+	.zero 64
 	.globl _ZTVN5Scumm25LoomTownsDifficultyDialogE
 _ZTVN5Scumm25LoomTownsDifficultyDialogE:
-	.zero 4096
+	.zero 64
 	.text
 	.globl _ZN5Scumm15Player_Towns_v14initEv
 	.type _ZN5Scumm15Player_Towns_v14initEv, @function
