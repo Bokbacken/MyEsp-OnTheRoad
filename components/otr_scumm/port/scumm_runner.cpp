@@ -8,6 +8,8 @@
 #include "common/queue.h"
 #include "common/textconsole.h"
 #include "common/timer.h"
+#include "common/archive.h"
+#include "common/file.h"
 #include "backends/audiocd/audiocd.h"
 #include "engines/engine.h"
 #include "scumm/scumm.h"
@@ -104,6 +106,22 @@ public:
 	void removeTimerProc(TimerProc) override {}
 };
 
+// The engine looks files up through SearchMan; this archive serves the game directory case-insensitively.
+class DirArchive : public Common::Archive {
+public:
+	bool hasFile(const Common::Path &p) const override { return Common::File::exists(p); }
+	int listMembers(Common::ArchiveMemberList &) const override { return 0; }
+	const Common::ArchiveMemberPtr getMember(const Common::Path &p) const override {
+		return hasFile(p) ? Common::ArchiveMemberPtr(new Common::GenericArchiveMember(p, *this)) : Common::ArchiveMemberPtr();
+	}
+	Common::SeekableReadStream *createReadStreamForMember(const Common::Path &p) const override {
+		Common::File *f = new Common::File;
+		if (f->open(p)) return f;
+		delete f;
+		return nullptr;
+	}
+};
+
 ScummEvents s_events;
 NullCd s_cd;
 NullTimer s_timer;
@@ -114,6 +132,7 @@ void runLoom() {
 	g_otrTimer = &s_timer;
 	g_system = makeEspSystem();
 	g_system->initBackend();
+	SearchMan.add("otr", new DirArchive);
 
 	ConfMan.addGameDomain("loom");
 	ConfMan.setActiveDomain("loom");

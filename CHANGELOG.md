@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.139
+
+### Fixed
+- Loom: the engine's file lookup (SearchMan) now serves the game directory, so `000.LFL` and the other room files are found.
+- Not hardware-verified.
+
 ## v0.26.138
 
 ### Fixed
