@@ -256,16 +256,7 @@ void loadBook()
     notePath(path, sizeof(path));
     BoardSd::Guard g;
     FILE *f = fopen(path, "r");
-    if (!f) {
-        // First start: the three drafts everyone learns early, as an editable starting point
-        static const char *SEED[3][2] = {{"eced", "Open"}, {"dece", "Close"}, {"Cfgc", "Transcend"}};
-        for (auto &s : SEED) {
-            snprintf(s_book[s_bookN].notes, sizeof(s_book[s_bookN].notes), "%s", s[0]);
-            snprintf(s_book[s_bookN].name, sizeof(s_book[s_bookN].name), "%s", s[1]);
-            ++s_bookN;
-        }
-        return;
-    }
+    if (!f) return;   // Drafts differ per game, so the notebook starts empty
     char line[64];
     while (s_bookN < MAX_BOOK && fgets(line, sizeof(line), f)) {
         size_t n = strlen(line);
