@@ -963,7 +963,7 @@ protected:
 	int _curPalIndex = 0;
 
 public:
-	void otrForceRedraw() { _fullRedraw = true; }
+	void otrForceRedraw();
 	// Save/load requested from the UI; the engine loop performs it, and otrSaveResult() reports 1/-1 (0 while pending).
 	bool otrRequest(bool save, int slot) {
 		if (_saveLoadFlag) return false;

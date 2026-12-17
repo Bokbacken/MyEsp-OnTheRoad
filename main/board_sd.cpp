@@ -108,6 +108,7 @@ bool fastCountFree()
 // Recounting a large card takes tens of seconds, so it runs once in the background after boot.
 // FatFs holds the volume lock while counting; other SD access waits until it is done.
 std::atomic<bool> s_recountRunning{false};
+std::atomic<bool> s_skipRecount{false};
 
 void recountTask(void *)
 {
@@ -382,7 +383,7 @@ bool mountLocked(bool formatIfFail = false)
         return false;
     }
     s_logMissing = true;
-    if (!s_recountRunning.exchange(true) && xTaskCreate(recountTask, "sd_recount", 4096, nullptr, 1, nullptr) != pdPASS)
+    if (!s_skipRecount && !s_recountRunning.exchange(true) && xTaskCreate(recountTask, "sd_recount", 4096, nullptr, 1, nullptr) != pdPASS)
         s_recountRunning = false;
     uint64_t total = 0, freeB = 0;
     if (esp_vfs_fat_info(MOUNT, &total, &freeB) == ESP_OK) {
@@ -451,6 +452,7 @@ bool begin()
 
 bool mounted() { return s_info.mounted; }
 bool recounting() { return s_recountRunning; }
+void skipRecount() { s_skipRecount = true; }
 
 bool transferHealthy()
 {

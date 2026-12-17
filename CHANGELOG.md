@@ -8,6 +8,31 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.156
+
+### Fixed
+- Normal mode: the update check's TLS handshake drained internal DMA RAM, after which every ESP-Hosted RPC failed (	x_bytes failed, 700+ log lines), the web UI stalled and log downloads were interrupted (v0.26.155 log). During the manifest check and firmware download small allocations now go to PSRAM (same mechanism as BASS). Not hardware-verified.
+
+## v0.26.155
+
+### Changed
+- Switching into or out of game mode no longer starts the background SD free-space recount (it needed DMA memory and held the volume lock right after boot). The displayed free space can be slightly stale until the next normal boot. Not hardware-verified.
+
+## v0.26.154
+
+### Fixed
+- Loom: the per-frame full redraw added against actor trails (v0.26.142) also erased text printed once onto the screen, such as the level choice labels. It now only runs while an actor is visible in the room. Not hardware-verified.
+
+## v0.26.153
+
+### Fixed
+- Game mode: the Loom CD-music decoder task overflowed its 6 KB stack (stb_vorbis needs more) and panicked right after the first scene loaded, rebooting the device. The stack is now 16 KB; game mode frees enough internal RAM for this (hardware log: internal free 112 KB, DMA largest 69 KB versus about 69 KB / 25 KB in normal mode). Not hardware-verified.
+
+## v0.26.152
+
+### Added
+- Game mode: starting Loom or Beneath a Steel Sky stores a one-shot boot flag in NVS and reboots. That boot skips Wi-Fi, the C6 host radio, the web server and the update check, so the engine gets the internal RAM and DMA memory the network stack normally uses; the clock comes from the RTC. Leaving the game (any path to the main menu) reboots back into normal mode, and a crash also returns to normal mode because the flag is consumed at boot. The serial log prints game mode '<id>': internal free ..., DMA largest ... for measuring the gain. Not hardware-verified.
+
 ## v0.26.151
 
 ### Fixed

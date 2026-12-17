@@ -4250,6 +4250,17 @@ void ScummEngine_v60he::pauseEngineIntern(bool pause) {
 	ScummEngine::pauseEngineIntern(pause);
 }
 
+// Actor trails stay on screen otherwise, but a full redraw also wipes text that was printed once straight onto the
+// screen (Loom's level choice). So only redraw while an actor is on screen.
+void ScummEngine::otrForceRedraw() {
+	for (int i = 1; i < _numActors; i++) {
+		if (_actors[i] && _actors[i]->_visible && _actors[i]->isInCurrentRoom()) {
+			_fullRedraw = true;
+			return;
+		}
+	}
+}
+
 void ScummEngine::pauseGame() {
 	pauseDialog();
 }

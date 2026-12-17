@@ -7,6 +7,7 @@
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #include "app_config.h"
@@ -46,6 +47,9 @@
 #include "ui_settings.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
+#include "ui_loom.h"
+#include "ui_sky.h"
+#include "game_mode.h"
 #include "ui_multiplayer.h"
 #include "my_theme.h"
 #include "karaoke.h"
@@ -168,6 +172,8 @@ extern "C" void app_main(void)
 {
     // --- Core services: NVS, log capture, filesystem, settings, clock, diagnostics ---
     MyNvs::initFlash();
+    char gameId[16];
+    const bool gameMode = GameMode::consumeBootFlag(gameId, sizeof(gameId));   // One-shot: a crash returns to normal mode
     MyLog::begin();
     otr_log_init();   // v0.13.7: 64 KB byte ring + SD rotation, chained after MyLog
     ESP_LOGI(TAG, "=== %s v%s ===", FW_NAME, FW_VERSION);
@@ -342,11 +348,12 @@ extern "C" void app_main(void)
     hooks.busy = otaBusy;
     hooks.onStatus = onWifiStatus;
     hooks.mdnsTxtFw = FW_VERSION;
-    const bool wifiOk = MyWifi::begin(hooks);   // STA only; connects to saved networks in the background
+    const bool wifiOk = !gameMode && MyWifi::begin(hooks);   // STA only; connects to saved networks in the background
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
-    if (HwProfile::active().hasHostRadio) HostOta::cacheVersionInfo();
+    if (!gameMode && HwProfile::active().hasHostRadio) HostOta::cacheVersionInfo();
 #endif
-    {
+    if (gameMode) UiBoot::set(UiBoot::Item::WIFI, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
+    else {
         char buf[72];
         if (MyWifi::hasSavedCredentials()) snprintf(buf, sizeof(buf), tr(Str::BOOT_WIFI_SAVED), MyWifi::savedCount());
         else snprintf(buf, sizeof(buf), "%s", tr(Str::BOOT_WIFI_NONE));
@@ -370,7 +377,8 @@ extern "C" void app_main(void)
 
     AppWeb::onConfigChanged(UiSettings::applyHardware);
     const bool webOk = wifiOk && AppWeb::begin();
-    {
+    if (gameMode) UiBoot::set(UiBoot::Item::WEB, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
+    else {
         char buf[64];
         snprintf(buf, sizeof(buf), tr(Str::BOOT_WEB_INFO), cfg.hostname);
         UiBoot::set(UiBoot::Item::WEB, webOk ? UiBoot::State::OK : UiBoot::State::FAIL, webOk ? buf : tr(Str::BOOT_WEB_FAIL));
@@ -384,17 +392,31 @@ extern "C" void app_main(void)
     // A new OTA image confirms itself once the boot sequence completed without crashing
     // (a crash before this point makes the bootloader return to the previous image).
     if (MyOta::pendingVerify()) MyOta::markValid();
-    MySys::delayMs(fails ? 5000 : 1500);
+    if (gameMode) {
+        // Measuring point for the memory the game gets without the network stack
+        ESP_LOGI(TAG, "game mode '%s': internal free %u largest %u, DMA largest %u, PSRAM free %u", gameId,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    }
+    MySys::delayMs(gameMode ? 300 : fails ? 5000 : 1500);
 
     if (displayOk) {
         // Saved network -> connect screen (auto-connect already running), otherwise the network list.
         // Both lead to the main menu (Avbryt / success), so the games work without Wi-Fi.
         DisplayLock lock;
-        if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);
-        else if (wifiOk) UiWifi::showNetworks();
-        else UiYatzy::showMenu();
-        UiOta::begin();
-        FwUpdate::begin();
+        if (gameMode) {
+            if (!strcmp(gameId, "sky")) UiSky::show();
+            else if (!strcmp(gameId, "loom")) UiLoom::show();
+            else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
+        } else {
+            if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);
+            else if (wifiOk) UiWifi::showNetworks();
+            else UiYatzy::showMenu();
+            UiOta::begin();
+            FwUpdate::begin();
+        }
         UiScreenPower::setPowerMessageHandler(showPowerMessage);
         UiScreenPower::begin();
     }
@@ -404,7 +426,7 @@ extern "C" void app_main(void)
     uint32_t lastBatteryAlertCheck = lastRtcCheck;
     uint32_t lastBatteryLog = lastRtcCheck - BatteryMath::LOG_INTERVAL_MS;
     for (;;) {
-        MyWifi::loop();
+        if (!gameMode) MyWifi::loop();
         MyTime::loop();
         const uint32_t now = MySys::millis();
         const BoardBattery::Status battery = BoardBattery::status();

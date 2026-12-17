@@ -19,6 +19,7 @@
 #include <algorithm>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "game_mode.h"
 #include "game_players.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -510,6 +511,7 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    if (GameMode::enterFor("sky")) return;   // Reboots into the lean game mode first
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }

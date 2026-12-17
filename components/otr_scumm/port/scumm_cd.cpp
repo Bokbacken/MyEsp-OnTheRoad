@@ -149,7 +149,7 @@ public:
 		_ring = static_cast<int16 *>(heap_caps_malloc(RING * sizeof(int16), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		_mem = heap_caps_malloc(ALLOC_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 		if (!_lock || !_ring || !_mem || !openTrack(track)) return false;
-		return xTaskCreatePinnedToCore(taskEntry, "oggdec", 6144, this, 2, nullptr, 0) == pdPASS;
+		return xTaskCreatePinnedToCore(taskEntry, "oggdec", 16384, this, 2, nullptr, 0) == pdPASS;
 	}
 
 	void quit() { _quit = true; }

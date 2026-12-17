@@ -138,6 +138,7 @@ extern const Entry LANG_EN[] = {
     {Str::LOOM_NEED_NOTES, "Play four notes on the distaff first"},
     {Str::LOOM_VOLUME, "Volume"},
     {Str::LOOM_VOLUME_NOTE, "Saved. Controls the CD music (Track1.ogg on the card)."},
+    {Str::BOOT_GAME_MODE, "Game mode: network is off"},
     {Str::LOOM_NAME_HINT, "Name this draft (e.g. Open)"},
     {Str::SKY_TITLE, "Beneath a Steel Sky"},
     {Str::SKY_SUBTITLE, "Experimental: needs the game files on the SD card"},

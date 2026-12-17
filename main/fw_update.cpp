@@ -7,6 +7,7 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
+#include "sdkconfig.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -153,8 +154,15 @@ static Check checkManifestImpl()
     return answered ? Check::UP_TO_DATE : Check::FAILED;
 }
 
+// TLS makes many small allocations; below ALWAYSINTERNAL they would drain the internal DMA RAM the C6 SDIO link needs.
+struct PsramMalloc {
+    PsramMalloc() { heap_caps_malloc_extmem_enable(0); }
+    ~PsramMalloc() { heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL); }
+};
+
 static Check checkManifest()
 {
+    PsramMalloc psram;
     otr_log_sd_hold(true);
     const Check r = checkManifestImpl();
     otr_log_sd_hold(false);
@@ -199,6 +207,7 @@ static void installTask(void *)
 {
     // A weak link can drop the connection mid-download; reconnect and resume with a Range request.
     constexpr int MAX_RETRIES = 6;
+    PsramMalloc psram;
     uint8_t *buf = (uint8_t *)malloc(4096);
     uint32_t written = 0;
     otr_log_sd_hold(true);   // SD and the C6 share the SDMMC controller

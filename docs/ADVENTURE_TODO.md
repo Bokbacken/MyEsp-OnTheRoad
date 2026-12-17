@@ -262,6 +262,7 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [x] Värdprototyp klar: Loom CD kör i äkta SCUMM-motor på x86 och ritar svårighetsmenyn.
 - [ ] Etapp 1 (0.26.136): `components/otr_scumm` (v4-motorn), menykort "Loom", pekare/skip/paus. Tyst, inga sparningar. CI-kompilerad endast; **inte hårdvarutestad**, appstorlek och heap omätta.
 - [ ] Etapp 2 (0.26.147): sparning/laddning (6 platser, saves/loom.sNN), anteckningsbok för fyra-tonsutkast (manuell: 'spara senaste 4 toner') och volyminställning (utan effekt före ljud). CI-kompilerad endast; **inte hårdvarutestad**. Etapp 3 (0.26.148): CD-musik ur Track1.ogg via stb_vorbis (CI-kompilerad, **inte hårdvarutestad**; effekter/tal ej undersökta).
+- [ ] Spelläge (0.26.152): Loom och Sky startar om i ett nätverkslöst läge (flagga i NVS, se docs/GAME_MODE.md) och startar om till normalläge vid avslut. CI-kompilerad endast; **inte hårdvarutestad** – mät heap-raden game mode ... i loggen och kontrollera att DMA-minnet räcker, att Loom startar efter omstart och att avslut ger normalläge igen.
 - [ ] Etapp 2: sparning/laddning och inställningar. Etapp 3: CD-ljud ur `Track1.ogg` (stb_vorbis). Etapp 4: DOTT (v6, tal ur `monster.sof`, MIDI via GM-synt).
 - [ ] Ägaren bekräftar filförteckning för Loom CD och DOTT CD (`*.LFL`, `*.000/001`, `monster.sou`).
 
