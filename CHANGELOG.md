@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.153
+
+### Fixed
+- Game mode: the Loom CD-music decoder task overflowed its 6 KB stack (stb_vorbis needs more) and panicked right after the first scene loaded, rebooting the device. The stack is now 16 KB; game mode frees enough internal RAM for this (hardware log: internal free 112 KB, DMA largest 69 KB versus about 69 KB / 25 KB in normal mode). Not hardware-verified.
+
 ## v0.26.152
 
 ### Added
