@@ -8,6 +8,26 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.151
+
+### Fixed
+- Loom CD music used too much internal RAM (12 KB task stack, internal stdio buffer) and left it allocated after leaving the game, which starved SD DMA buffers. The decoder task stack is now 6 KB, the stdio buffer lives in PSRAM and the task, stream and buffers are freed when Loom exits. Not hardware-verified.
+
+## v0.26.150
+
+### Fixed
+- Loom CD music played too fast: the persistent stream reported the sample rate before the Ogg file was opened. The first track is now opened before the stream joins the mixer. Not hardware-verified.
+
+## v0.26.149
+
+### Fixed
+- Loom CD music: one decoder task and one mixer stream now stay alive for the whole game; each note/track change is a seek instead of reopening the file, so quick distaff note sequences are no longer reduced to the last note. Not hardware-verified.
+
+## v0.26.148
+
+### Added
+- Loom: CD music. The ripped CD track (Track1.ogg, any TrackN.ogg) in the game folder is decoded with stb_vorbis (new components/otr_scumm/port/stb_vorbis.c, public domain) by a background task into a ring buffer (about 64 KB plus 1.5 MB working memory, both in PSRAM) and mixed through the Sky mixer; the settings volume now controls it. Sound effects and speech are not handled yet. Not hardware-verified.
+
 ## v0.26.147
 
 ### Added
