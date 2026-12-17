@@ -964,6 +964,11 @@ protected:
 
 public:
 	void otrForceRedraw() { _fullRedraw = true; }
+	void otrDiag(char *buf, size_t n) {
+		int len = snprintf(buf, n, "room %d put %d cur %d msg %d talk %d scr", (int)_currentRoom, (int)_userPut, (int)_cursor.state, (int)_haveMsg, (int)_talkDelay);
+		for (int i = 0; i < NUM_SCRIPT_SLOT && len > 0 && len < (int)n - 8; ++i)
+			if (vm.slot[i].status != ssDead) len += snprintf(buf + len, n - len, " %d%s", (int)vm.slot[i].number, vm.slot[i].status == ssPaused ? "p" : "");
+	}
 	byte _currentRoom = 0;	// FIXME - should be protected but Actor::isInCurrentRoom uses it
 	int _roomResource = 0;  // FIXME - should be protected but Sound::pauseSounds uses it
 	bool _egoPositioned = false;	// Used by Actor::putActor, hence public

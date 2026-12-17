@@ -8,6 +8,16 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.145
+
+### Fixed
+- Loom: timer callbacks now run, so the CD music timer advances. Scripts that wait for it (for example after picking up the distaff) no longer hang. Not hardware-verified.
+
+## v0.26.144
+
+### Changed
+- Loom: diagnostic log of room, input lock, cursor state and running scripts (when it changes) and of note key presses, to find why the game locks up. Not hardware-verified.
+
 ## v0.26.143
 
 ### Added
