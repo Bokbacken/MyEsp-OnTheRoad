@@ -29,6 +29,10 @@ uint32_t s_seq = 0;
 OtrSkyPort::Input s_in;
 volatile int s_held = 0;
 volatile int s_skipLines = 0;
+constexpr int KEYQ = 16;
+volatile int s_keyQ[KEYQ];
+volatile int s_keyHead = 0, s_keyTail = 0;
+uint32_t s_keyLastMs = 0;
 volatile bool s_fast = false;
 volatile int s_sfxVol = 100;
 volatile int s_speechVol = 100;
@@ -127,6 +131,7 @@ void resetShared()
     xSemaphoreGive(s_lock);
     s_held = 0;
     s_skipLines = 0;
+    s_keyHead = s_keyTail = 0;
     s_fast = false;
     s_paused = false;
     s_reqKind = 0;
@@ -151,6 +156,17 @@ bool takeRequest(int &kind, int &slot)
 }
 
 void finishRequest(int result) { s_result = result; }
+
+int takeKey()
+{
+    if (s_keyHead == s_keyTail) return 0;
+    const uint32_t now = nowMs();
+    if (now - s_keyLastMs < 120) return 0;
+    s_keyLastMs = now;
+    const int k = s_keyQ[s_keyTail];
+    s_keyTail = (s_keyTail + 1) % KEYQ;
+    return k;
+}
 
 bool takeSkipLine()
 {
@@ -315,6 +331,14 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
 }
 
 void skipLine() { s_skipLines = 1; }
+
+void pressKey(int ascii)
+{
+    const int next = (s_keyHead + 1) % KEYQ;
+    if (next == s_keyTail) return;
+    s_keyQ[s_keyHead] = ascii;
+    s_keyHead = next;
+}
 
 void setSaveDir(const char *dir) { snprintf(s_saveDir, sizeof(s_saveDir), "%s", dir ? dir : ""); }
 

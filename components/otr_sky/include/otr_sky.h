@@ -52,6 +52,7 @@ void pointerHold(bool down);
 // The engine's keyboard shortcuts as buttons: skip the current spoken/text line (the space-bar action), fast mode
 // (Ctrl-F) and pause (P). Escape (skip intro) is not needed because the intro is always skipped.
 void skipLine();
+void pressKey(int ascii);   // queue a keyboard key (SCUMM games: Loom's c d e f g a b C notes)
 void setFast(bool on);
 void setPaused(bool on);
 

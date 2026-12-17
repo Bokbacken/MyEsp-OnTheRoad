@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include "app_config.h"
 #include "app_web.h"
 #include "board_audio.h"
@@ -48,6 +49,7 @@ int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
+char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
@@ -192,6 +194,21 @@ void padClick(bool right)
     OtrSky::pointerClick(right);
 }
 
+void playNote(char note)
+{
+    for (int i = 0; i < 3; ++i) s_draft[i] = s_draft[i + 1];
+    s_draft[3] = note;
+    OtrSky::pressKey(note);
+}
+
+void replayDraft(bool backwards)
+{
+    for (int i = 0; i < 4; ++i) {
+        const char n = s_draft[backwards ? 3 - i : i];
+        if (n) OtrSky::pressKey(n);
+    }
+}
+
 void tick(lv_timer_t *)
 {
     const bool frame = OtrSky::copyFrame(s_pix, s_pal, &s_seq);
@@ -255,6 +272,7 @@ void show()
     s_ptrDirty = false;
     s_ended = false;
     s_pausedOn = false;
+    memset(s_draft, 0, sizeof(s_draft));
     OtrSky::setFast(false);
     OtrSky::setPaused(false);
 
@@ -309,7 +327,26 @@ void show()
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
     lv_obj_set_width(s_status, s_viewW - 8);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_status, 4, s_viewH + 2);
+    lv_obj_set_pos(s_status, 4, s_viewH - 22);
+
+    // Distaff keys and draft replay under the picture
+    const int keyY = s_viewH + 4;
+    const int keyH = LV_MAX(32, UiMetrics::screenH() - keyY - 4);
+    const int kw = (s_viewW - 9 * 4) / 10;
+    static const char NOTES[8] = {'c', 'd', 'e', 'f', 'g', 'a', 'b', 'C'};
+    for (int i = 0; i < 8; ++i) {
+        const char label[2] = {NOTES[i], 0};
+        auto *kb = Theme::button(screen, label, kw, keyH, Theme::BLUE);
+        lv_obj_set_pos(kb, i * (kw + 4), keyY);
+        lv_obj_add_event_cb(kb, [](lv_event_t *e) { playNote(char(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)))); },
+                            LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(NOTES[i])));
+    }
+    auto *fwd = Theme::button(screen, ">>", kw, keyH, Theme::GREEN);
+    lv_obj_set_pos(fwd, 8 * (kw + 4), keyY);
+    lv_obj_add_event_cb(fwd, [](lv_event_t *) { replayDraft(false); }, LV_EVENT_CLICKED, nullptr);
+    auto *rev = Theme::button(screen, "<<", kw, keyH, Theme::GREEN);
+    lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
+    lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;

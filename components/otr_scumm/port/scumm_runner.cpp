@@ -71,6 +71,10 @@ public:
 				push(right ? Common::EVENT_RBUTTONDOWN : Common::EVENT_LBUTTONDOWN, in.x, in.y);
 				push(right ? Common::EVENT_RBUTTONUP : Common::EVENT_LBUTTONUP, in.x, in.y);
 			}
+			if (const int k = OtrSkyPort::takeKey()) {
+				const int lower = (k >= 'A' && k <= 'Z') ? k + 32 : k;
+				key(Common::KEYCODE_a + (lower - 'a'), k);
+			}
 			if (OtrSkyPort::takeSkipLine()) key(Common::KEYCODE_ESCAPE, 27);
 		}
 		if (_q.empty()) return false;

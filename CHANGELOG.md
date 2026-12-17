@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.143
+
+### Added
+- Loom: note keys c d e f g a b C under the picture, plus buttons that replay the last four notes played (the draft) forwards or backwards. Not hardware-verified.
+
 ## v0.26.142
 
 ### Fixed
