@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.151
+
+### Fixed
+- Loom CD music used too much internal RAM (12 KB task stack, internal stdio buffer) and left it allocated after leaving the game, which starved SD DMA buffers. The decoder task stack is now 6 KB, the stdio buffer lives in PSRAM and the task, stream and buffers are freed when Loom exits. Not hardware-verified.
+
 ## v0.26.150
 
 ### Fixed

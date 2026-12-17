@@ -27,7 +27,7 @@ extern Common::SaveFileManager *g_otrSaves;
 Common::SaveFileManager *otrScummSaves();
 extern Engine *g_engine;
 
-namespace OtrScumm { AudioCDManager *newOggCd(); }
+namespace OtrScumm { AudioCDManager *newOggCd(); void shutdownOggCd(); }
 
 namespace {
 
@@ -243,6 +243,7 @@ void runLoom() {
 	OtrSkyPort::markRunning();
 	Common::Error err = e->run();
 	if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "scumm: run() returned an error");
+	OtrScumm::shutdownOggCd();
 	// The engine and the OSystem shim are not destroyed: their destructors reach parts that are stubbed out.
 	s_eng = nullptr;
 	g_engine = nullptr;
