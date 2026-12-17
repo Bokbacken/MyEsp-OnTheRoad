@@ -1,9 +1,47 @@
 # LucasArts SCUMM games (Loom CD, Day of the Tentacle CD) feasibility on ESP32-P4
 
-Status: **desk study only**. No code, no build and no measurement on the P4 or a host yet. Source
-sizes come from the ScummVM `engines/scumm` tree (master, 453 files, 8.0 MB). Everything about
-RAM, speed and data layout below is an estimate or recollection of ScummVM behaviour and must be
-verified with a host prototype first, as was done for BASS (`docs/SKY_FEASIBILITY.md`).
+Status: desk study plus a first **host compile survey** (below). The engine has not been run, on a
+host or on the P4. Source sizes come from the ScummVM `engines/scumm` tree (master, 453 files,
+8.0 MB). RAM, speed and data-layout statements are estimates or recollection of ScummVM behaviour
+until a host run exists, as was done for BASS (`docs/SKY_FEASIBILITY.md`).
+
+## Owner copies (file lists reported 2026-12-17)
+
+- **Loom** (Steam-style CD): `000.LFL`, `901..904.LFL`, `DISK01.LEC` (4.1 MB), `LOOM.EXE`,
+  `Track1.ogg` (38 MB). SCUMM v4 with a single `.LEC` data file; the CD music/audio lives in the
+  Ogg track(s). ScummVM plays such tracks through CD-audio emulation; it needs an Ogg Vorbis
+  decoder and we do not know yet which part of the game uses `Track1.ogg` (music or audio drama).
+- **Day of the Tentacle** (CD): `TENTACLE.000` (7.9 KB), `TENTACLE.001` (11.4 MB), `monster.sof` (95 MB),
+  `MT32_CONTROL.ROM`, `MT32_PCM.ROM`. SCUMM v6. `monster.sof` is the Ogg-compressed speech
+  file produced by ScummVM Tools (instead of `monster.sou`), so an Ogg Vorbis decoder is required
+  for speech. The MT-32 ROMs are only for MT-32 emulation and are not needed; music would use
+  the General MIDI synth, as in BASS.
+
+## Host compile survey (2026-12-17)
+
+Method: the ScummVM tree at `a591c649`, `g++ -m32 -std=c++11 -Os -fno-exceptions -ffunction-sections`,
+with `ENABLE_SCUMM` defined and HE/v7/v8 not. Only the objects were compiled; nothing was linked into
+a running program.
+
+- 41 of 42 selected files compile without changes: all v3-v6 script/object/actor/costume/gfx/room/
+  resource/sound/saveload code plus the MIDI iMUSE (`imuse.cpp`, `imuse_part`, `imuse_player`,
+  `instrument`, `sysex_scumm`, `drivers/midi`). The only failure, `charset.cpp`, references
+  `Graphics::FontTowns` (FM-Towns font) and needs that branch removed.
+- Code size (x86 32-bit `-Os`): **629 KB text, about 1 KB data**. Largest: `scumm` 67 KB, `script_v5` 55 KB,
+  `script_v6` 47 KB, `actor` 41 KB, `gfx` 40 KB, `saveload` 37 KB. Compare 133 KB for BASS.
+  This excludes `charset`, the `Engine` base class and the Common/Graphics/Audio support code, and
+  RISC-V code is usually somewhat larger. Flash is probably still fine, but check the OTA slot
+  before committing to it.
+- Linking the objects together leaves about 680 undefined symbols. Most belong to code that was left out on
+  purpose and need a stub or an `#ifdef` (v2 engine, `MacGui`, HE and Towns classes, `GUI::Dialog`
+  and `ScummDialog`, `SoundSE`). The rest is the shared layer: `Common::ReadStream`/`File`/`Path`/`String`,
+  `ConfigManager`, `MacResManager`, `Graphics::Surface`/`CursorManager`, `Serializer`, `RandomSource`
+  and the `Engine` base class. Most of these are already vendored in `components/otr_sky/scummvm`.
+- Missing build prerequisites found: `backends/audiocd`, `backends/keymapper` and `backends/plugins`
+  headers are pulled in by `scumm.h`/`soundcd.h`/`input.cpp`/`base/plugins.h` and have to be stubbed.
+- Conclusion: no show-stopper found, but SCUMM is a real port of about the size of a second BASS
+  integration plus the stub work above. The unresolved items are the run-time ones: heap, frame
+  rate, room load time, Vorbis decoding and the Loom CD track usage.
 
 ## Games and engine versions
 
@@ -101,7 +139,7 @@ cutscenes (`Esc` in SCUMM).
 
 ## Proposed plan
 
-1. **Host prototype (no hardware):** build a trimmed `engines/scumm` on the PC against a minimal
+1. **Host prototype (no hardware), next:** (compile survey done, see above; remaining: stubs, link, run) build a trimmed `engines/scumm` on the PC against a minimal
    `OSystem`, headless, as was done for BASS. Targets: Loom CD first, then DOTT. Measure source
    subset, 32-bit `-Os` code size, peak heap, and whether room loading works with real files.
    This answers risks 1 and 3 before any firmware work.
