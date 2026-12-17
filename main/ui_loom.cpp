@@ -240,7 +240,7 @@ void notePath(char *out, size_t cap) { snprintf(out, cap, "%s/notebook.txt", s_s
 
 void saveBook()
 {
-    char path[96];
+    char path[160];
     notePath(path, sizeof(path));
     BoardSd::Guard g;
     FILE *f = fopen(path, "w");
@@ -252,7 +252,7 @@ void saveBook()
 void loadBook()
 {
     s_bookN = 0;
-    char path[96];
+    char path[160];
     notePath(path, sizeof(path));
     BoardSd::Guard g;
     FILE *f = fopen(path, "r");
@@ -273,7 +273,7 @@ void loadBook()
         if (n < 6 || line[4] != ' ') continue;
         memcpy(s_book[s_bookN].notes, line, 4);
         s_book[s_bookN].notes[4] = 0;
-        snprintf(s_book[s_bookN].name, sizeof(s_book[s_bookN].name), "%s", line + 5);
+        snprintf(s_book[s_bookN].name, sizeof(s_book[s_bookN].name), "%.23s", line + 5);
         ++s_bookN;
     }
     fclose(f);
@@ -285,7 +285,7 @@ void applyVolume() { OtrSky::setAudio(s_volume, s_volume, s_volume, true); }
 
 void loadSettings()
 {
-    char path[96];
+    char path[160];
     settingsPath(path, sizeof(path));
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "r")) {
@@ -298,7 +298,7 @@ void loadSettings()
 
 void saveSettings()
 {
-    char path[96];
+    char path[160];
     settingsPath(path, sizeof(path));
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "w")) {
@@ -370,7 +370,7 @@ void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/loom.s
 
 bool slotInfo(int slot, char *out, size_t cap)
 {
-    char path[96];
+    char path[160];
     slotPathOf(slot, path, sizeof(path));
     BoardSd::Guard g;
     struct stat st;
@@ -491,7 +491,7 @@ void openNotebook()
         lv_obj_set_size(row, rowW, 46);
         lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         char text[64];
-        snprintf(text, sizeof(text), "%s   %s", s_book[i].notes, s_book[i].name);
+        snprintf(text, sizeof(text), "%.4s   %.23s", s_book[i].notes, s_book[i].name);
         auto *play = Theme::button(row, text, rowW - 2 * (smallW + 6), 46, Theme::GREEN);
         lv_obj_set_pos(play, 0, 0);
         lv_obj_add_event_cb(play, [](lv_event_t *e) { playEntry(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))), false); },
