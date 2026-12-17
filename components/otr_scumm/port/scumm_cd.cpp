@@ -128,11 +128,12 @@ class OggStream : public Audio::AudioStream {
 	}
 
 public:
-	bool init() {
+	// Opens the first track here so that getRate() is right when the mixer reads it.
+	bool init(int track) {
 		_lock = xSemaphoreCreateMutex();
 		_ring = static_cast<int16 *>(heap_caps_malloc(RING * sizeof(int16), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		_mem = heap_caps_malloc(ALLOC_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-		if (!_lock || !_ring || !_mem) return false;
+		if (!_lock || !_ring || !_mem || !openTrack(track)) return false;
 		return xTaskCreatePinnedToCore(taskEntry, "oggdec", 12288, this, 2, nullptr, 0) == pdPASS;
 	}
 
@@ -176,11 +177,11 @@ class OggCd : public AudioCDManager {
 	Status _st;
 	bool _failed = false;
 
-	bool ensure(Audio::Mixer::SoundType type) {
+	bool ensure(Audio::Mixer::SoundType type, int track) {
 		if (_failed || !g_system) return false;
 		if (!_s) {
 			OggStream *s = new OggStream;
-			if (!s->init()) { _failed = true; return false; }
+			if (!s->init(track)) { OtrSkyPort::logLine(1, "scumm: CD track unavailable"); delete s; return false; }
 			_s = s;
 		}
 		if (!g_system->getMixer()->isSoundHandleActive(_h))
@@ -199,7 +200,7 @@ public:
 		_st.start = startFrame;
 		_st.duration = duration;
 		if (onlyEmulate) return true;
-		if (!ensure(type)) return false;
+		if (!ensure(type, track)) return false;
 		_s->request(true, track, numLoops, startFrame, duration);
 		return true;
 	}

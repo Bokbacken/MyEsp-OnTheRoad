@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.150
+
+### Fixed
+- Loom CD music played too fast: the persistent stream reported the sample rate before the Ogg file was opened. The first track is now opened before the stream joins the mixer. Not hardware-verified.
+
 ## v0.26.149
 
 ### Fixed
