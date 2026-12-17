@@ -31,11 +31,6 @@ _ZN3GUI13MessageDialogC1ERKN6Common6StringES4_S4_N8Graphics9TextAlignEPKc:
 _ZN3GUI13MessageDialogC1ERKN6Common9U32StringE:
 	li a0, 0
 	ret
-	.globl _ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEj
-	.type _ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEj, @function
-_ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEj:
-	li a0, 0
-	ret
 	.globl _ZN3GUI6Dialog10drawDialogENS_9DrawLayerEb
 	.type _ZN3GUI6Dialog10drawDialogENS_9DrawLayerEb, @function
 _ZN3GUI6Dialog10drawDialogENS_9DrawLayerEb:
@@ -64,11 +59,6 @@ _ZN3GUI6Dialog12releaseFocusEv:
 	.globl _ZN3GUI6Dialog12removeWidgetEPNS_6WidgetE
 	.type _ZN3GUI6Dialog12removeWidgetEPNS_6WidgetE, @function
 _ZN3GUI6Dialog12removeWidgetEPNS_6WidgetE:
-	li a0, 0
-	ret
-	.globl _ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEjj
-	.type _ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEjj, @function
-_ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEjj:
 	li a0, 0
 	ret
 	.globl _ZN3GUI6Dialog13handleKeyDownEN6Common8KeyStateE
@@ -286,11 +276,6 @@ _ZN5Scumm11ScummEngine17getGUIStringWidthEPKc:
 _ZN5Scumm11ScummEngine18getGUIStringHeightEPKc:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm11ScummEngine18showBannerAndPauseEiiPKcz
-	.type _ZN5Scumm11ScummEngine18showBannerAndPauseEiiPKcz, @function
-_ZN5Scumm11ScummEngine18showBannerAndPauseEiiPKcz:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm11ScummEngine19mac_toggleSmoothingEv
 	.type _ZN5Scumm11ScummEngine19mac_toggleSmoothingEv, @function
 _ZN5Scumm11ScummEngine19mac_toggleSmoothingEv:
@@ -324,11 +309,6 @@ _ZN5Scumm11ScummEngine19upgradeGfxUsageBitsEv:
 	.globl _ZN5Scumm11ScummEngine20mac_drawIndy3TextBoxEv
 	.type _ZN5Scumm11ScummEngine20mac_drawIndy3TextBoxEv, @function
 _ZN5Scumm11ScummEngine20mac_drawIndy3TextBoxEv:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm11ScummEngine20printMessageAndPauseEPKciib
-	.type _ZN5Scumm11ScummEngine20printMessageAndPauseEPKciib, @function
-_ZN5Scumm11ScummEngine20printMessageAndPauseEPKciib:
 	li a0, 0
 	ret
 	.globl _ZN5Scumm11ScummEngine21mac_drawStripToScreenEPNS_10VirtScreenEiiiii
@@ -394,11 +374,6 @@ _ZN5Scumm11ScummEngine25towns_resetPalCycleFieldsEv:
 	.globl _ZN5Scumm11ScummEngine26mac_undrawIndy3CreditsTextEv
 	.type _ZN5Scumm11ScummEngine26mac_undrawIndy3CreditsTextEv, @function
 _ZN5Scumm11ScummEngine26mac_undrawIndy3CreditsTextEv:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcii
-	.type _ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcii, @function
-_ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcii:
 	li a0, 0
 	ret
 	.globl _ZN5Scumm11ScummEngine26towns_processPalCycleFieldEv
@@ -771,11 +746,6 @@ _ZN5Scumm6MacGui14resetAfterLoadEv:
 _ZN5Scumm6MacGui15setPaletteDirtyEv:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm6MacGui16getFontByScummIdEi
-	.type _ZN5Scumm6MacGui16getFontByScummIdEi, @function
-_ZN5Scumm6MacGui16getFontByScummIdEi:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm6MacGui16runRestartDialogEv
 	.type _ZN5Scumm6MacGui16runRestartDialogEv, @function
 _ZN5Scumm6MacGui16runRestartDialogEv:
@@ -851,11 +821,6 @@ _ZN5Scumm7SoundHE16handleSoundFrameEv:
 _ZN5Scumm7SoundHE9feedMixerEv:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm7SoundHE9playVoiceEjj
-	.type _ZN5Scumm7SoundHE9playVoiceEjj, @function
-_ZN5Scumm7SoundHE9playVoiceEjj:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm7SoundHEC1EPNS_11ScummEngineEPN5Audio5MixerEPN6Common5MutexE
 	.type _ZN5Scumm7SoundHEC1EPNS_11ScummEngineEPN5Audio5MixerEPN6Common5MutexE, @function
 _ZN5Scumm7SoundHEC1EPNS_11ScummEngineEPN5Audio5MixerEPN6Common5MutexE:
@@ -866,24 +831,9 @@ _ZN5Scumm7SoundHEC1EPNS_11ScummEngineEPN5Audio5MixerEPN6Common5MutexE:
 _ZN5Scumm7SoundSE12stopAmbienceEv:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm7SoundSE13startAmbienceEi
-	.type _ZN5Scumm7SoundSE13startAmbienceEi, @function
-_ZN5Scumm7SoundSE13startAmbienceEi:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm7SoundSE16handleMISESpeechEPKcS2_ttt
 	.type _ZN5Scumm7SoundSE16handleMISESpeechEPKcS2_ttt, @function
 _ZN5Scumm7SoundSE16handleMISESpeechEPKcS2_ttt:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm7SoundSE23getAudioStreamFromIndexEiNS_11SoundSETypeE
-	.type _ZN5Scumm7SoundSE23getAudioStreamFromIndexEiNS_11SoundSETypeE, @function
-_ZN5Scumm7SoundSE23getAudioStreamFromIndexEiNS_11SoundSETypeE:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm7SoundSE24getAudioStreamFromOffsetEjNS_11SoundSETypeE
-	.type _ZN5Scumm7SoundSE24getAudioStreamFromOffsetEjNS_11SoundSETypeE, @function
-_ZN5Scumm7SoundSE24getAudioStreamFromOffsetEjNS_11SoundSETypeE:
 	li a0, 0
 	ret
 	.globl _ZN5Scumm7SoundSEC1EPNS_11ScummEngineEPN5Audio5MixerE
@@ -1006,6 +956,56 @@ _ZNK6Engine18dirMustBeGameAddOnERKN6Common11FSDirectoryE:
 _ZNK6Plugin7getNameEv:
 	li a0, 0
 	ret
+	.globl _ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEm
+	.type _ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEm, @function
+_ZN3GUI18TimedMessageDialogC1ERKN6Common9U32StringEm:
+	li a0, 0
+	ret
+	.globl _ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEmm
+	.type _ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEmm, @function
+_ZN3GUI6Dialog13handleCommandEPNS_13CommandSenderEmm:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm11ScummEngine18showBannerAndPauseEilPKcz
+	.type _ZN5Scumm11ScummEngine18showBannerAndPauseEilPKcz, @function
+_ZN5Scumm11ScummEngine18showBannerAndPauseEilPKcz:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm11ScummEngine20printMessageAndPauseEPKcilb
+	.type _ZN5Scumm11ScummEngine20printMessageAndPauseEPKcilb, @function
+_ZN5Scumm11ScummEngine20printMessageAndPauseEPKcilb:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcil
+	.type _ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcil, @function
+_ZN5Scumm11ScummEngine26showOldStyleBannerAndPauseEPKcil:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm6MacGui16getFontByScummIdEl
+	.type _ZN5Scumm6MacGui16getFontByScummIdEl, @function
+_ZN5Scumm6MacGui16getFontByScummIdEl:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm7SoundHE9playVoiceEmm
+	.type _ZN5Scumm7SoundHE9playVoiceEmm, @function
+_ZN5Scumm7SoundHE9playVoiceEmm:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm7SoundSE13startAmbienceEl
+	.type _ZN5Scumm7SoundSE13startAmbienceEl, @function
+_ZN5Scumm7SoundSE13startAmbienceEl:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm7SoundSE23getAudioStreamFromIndexElNS_11SoundSETypeE
+	.type _ZN5Scumm7SoundSE23getAudioStreamFromIndexElNS_11SoundSETypeE, @function
+_ZN5Scumm7SoundSE23getAudioStreamFromIndexElNS_11SoundSETypeE:
+	li a0, 0
+	ret
+	.globl _ZN5Scumm7SoundSE24getAudioStreamFromOffsetEmNS_11SoundSETypeE
+	.type _ZN5Scumm7SoundSE24getAudioStreamFromOffsetEmNS_11SoundSETypeE, @function
+_ZN5Scumm7SoundSE24getAudioStreamFromOffsetEmNS_11SoundSETypeE:
+	li a0, 0
+	ret
 	.data
 	.balign 16
 	.globl _ZN6Common9SingletonI12MusicManagerE10_singletonE
@@ -1053,3 +1053,19 @@ _ZTVN5Scumm22SubtitleSettingsDialogE:
 	.globl _ZTVN5Scumm25LoomTownsDifficultyDialogE
 _ZTVN5Scumm25LoomTownsDifficultyDialogE:
 	.zero 4096
+	.text
+	.globl _ZN5Scumm15Player_Towns_v14initEv
+	.type _ZN5Scumm15Player_Towns_v14initEv, @function
+_ZN5Scumm15Player_Towns_v14initEv:
+	li a0, 0
+	ret
+ 	.globl _ZN5Scumm15Player_Towns_v24initEv
+	.type _ZN5Scumm15Player_Towns_v24initEv, @function
+_ZN5Scumm15Player_Towns_v24initEv:
+	li a0, 0
+	ret
+	.data
+	.balign 16
+	.globl _ZTI6Engine
+_ZTI6Engine:
+	.zero 64
