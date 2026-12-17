@@ -18,7 +18,7 @@ Engine *g_engine = nullptr;
 void Engine::quitGame() { OtrSkyPort::g_quit = true; }
 
 namespace Common {
-bool inflateZlib(byte *, unsigned long *, const byte *, unsigned long) { error("zlib not available"); return false; }
+__attribute__((weak)) bool inflateZlib(byte *, unsigned long *, const byte *, unsigned long) { error("zlib not available"); return false; }
 }
 
 namespace Image {
