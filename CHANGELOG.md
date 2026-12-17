@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.158
+
+### Fixed
+- Normal mode: static internal RAM had grown by about 10 kB since v0.26.135 (map comparison: ScummVM string-encoding tables 4.7 kB, Loom UI 2.9 kB, plus smaller Loom pieces), which fits the drop of the largest DMA block from about 26 kB to 16 kB. The two largest are now placed in PSRAM. Whether this fixes the stalled web file download is unconfirmed. Not hardware-verified.
+
 ## v0.26.157
 
 ### Added

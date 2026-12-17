@@ -19,6 +19,11 @@
  *
  */
 
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#else
+#define EXT_RAM_BSS_ATTR
+#endif
 #include "common/str.h"
 #include "common/ustr.h"
 #include "common/util.h"
@@ -1044,7 +1049,7 @@ struct ReverseTablePrefixTreeLevel2 {
 	}
 };
 
-ReverseTablePrefixTreeLevel1 reverseTables[kLastEncoding + 1];
+EXT_RAM_BSS_ATTR ReverseTablePrefixTreeLevel1 reverseTables[kLastEncoding + 1];   // OTR: PSRAM, 4.7 kB of internal RAM otherwise
 
 static const ReverseTablePrefixTreeLevel1 *
 getReverseConversionTable(CodePage page) {
