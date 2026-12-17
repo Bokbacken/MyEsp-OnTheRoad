@@ -146,6 +146,8 @@ bool slotFile(int slot, char *out, size_t cap)
     return true;
 }
 
+const char *saveDir() { return s_saveDir; }
+
 bool takeRequest(int &kind, int &slot)
 {
     if (!s_reqKind) return false;

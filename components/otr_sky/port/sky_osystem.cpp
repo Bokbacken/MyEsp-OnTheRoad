@@ -33,6 +33,7 @@ OSystem *g_system = nullptr;
 Common::EventManager *g_otrEvents = nullptr;
 AudioCDManager *g_otrAudioCd = nullptr;
 Common::TimerManager *g_otrTimer = nullptr;
+Common::SaveFileManager *g_otrSaves = nullptr;
 
 // ---- OSystem base members (from common/system.cpp) ----
 OSystem::OSystem() {
@@ -278,7 +279,7 @@ public:
 	StubPalette _pal;
 	byte *_screen;
 	Graphics::Surface _surf;
-	EspSystem() : _mixer(OtrSkyPort::createMixer()), _dirty(false), _screen(nullptr) { _eventManager = g_otrEvents ? g_otrEvents : &_events; _audiocdManager = g_otrAudioCd; _timerManager = g_otrTimer; }
+	EspSystem() : _mixer(OtrSkyPort::createMixer()), _dirty(false), _screen(nullptr) { _eventManager = g_otrEvents ? g_otrEvents : &_events; _audiocdManager = g_otrAudioCd; _timerManager = g_otrTimer; _savefileManager = g_otrSaves; }
 	~EspSystem() override { OtrSkyPort::destroyMixer(_mixer); free(_screen); }
 	void initSize(uint w, uint h, const Graphics::PixelFormat *) override {
 		free(_screen); _screen = (byte *)calloc(w * h, 1);

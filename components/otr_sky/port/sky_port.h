@@ -31,6 +31,7 @@ void setCursorVisible(bool visible);
 bool takeRequest(int &kind, int &slot);                // kind 1 = save, 2 = load (slot -1 = new game); false when none
 void finishRequest(int result);
 bool slotFile(int slot, char *out, size_t cap);
+const char *saveDir();
 int takeKey();   // next queued ASCII key, 0 when none (paced ~120 ms apart)
 bool takeSkipLine();                                   // true once per skipLine() request
 bool fastMode();

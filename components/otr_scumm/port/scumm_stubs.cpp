@@ -15,7 +15,7 @@
 #include "sky_port.h"
 
 Engine::Engine(OSystem *s) : _system(s), _mixer(s->getMixer()), _timer(s->getTimerManager()), _eventMan(s->getEventManager()),
-	_saveFileMan(nullptr), _mainMenuDialog(nullptr), _targetName("loom"), _showHotspots(false), _hotspotForceRedraw(false),
+	_saveFileMan(s->getSavefileManager()), _mainMenuDialog(nullptr), _targetName("loom"), _showHotspots(false), _hotspotForceRedraw(false),
 	_hotspotPrevCursorVisible(false), _metaEngine(nullptr), _pauseLevel(0), _pauseStartTime(0), _pauseScreenChangeID(0),
 	_engineStartTime(0), _autosaveInterval(0), _lastAutosaveTime(0), _saveSlotToLoad(-1), _autoSaving(false), _debugger(nullptr) {}
 Engine::~Engine() {}

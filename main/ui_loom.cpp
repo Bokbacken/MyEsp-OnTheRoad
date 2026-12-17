@@ -3,10 +3,14 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 #include "app_config.h"
 #include "app_web.h"
 #include "board_audio.h"
 #include "board_display.h"
+#include "board_sd.h"
+#include "game_players.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_heap_caps.h"
@@ -22,12 +26,15 @@
 
 // Experimental: unverified on hardware. Loom runs on the SCUMM engine (components/otr_scumm) in the same engine
 // task, frame and input plumbing as Beneath a Steel Sky; this screen is the reduced version of ui_sky.cpp
-// (no saves, settings or sound yet).
+// (no sound yet): save slots, a notebook of draft sequences and a volume setting are added on top.
 namespace UiLoom {
 namespace {
 
 constexpr const char *TAG = "loom_ui";
 constexpr const char *DATA_DIR = "/sdcard/otr/loom";
+constexpr const char *SAVE_ROOT = "/sdcard/otr/loom/saves";
+constexpr int SAVE_SLOTS = 6;
+constexpr int MAX_BOOK = 16;
 constexpr int SIDE_W = 160;
 constexpr int VIEW_MAX_W = 640;
 
@@ -49,7 +56,25 @@ int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
+char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
+GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
+void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
+
+struct BookEntry {
+    char name[24];
+    char notes[5];
+};
+BookEntry s_book[MAX_BOOK];
+int s_bookN = 0;
+int s_volume = 70;
+lv_obj_t *s_dlg = nullptr;
+bool s_dlgOpen = false;
+bool s_resultPending = false;
+bool s_resultIsSave = false;
+uint32_t s_statusUntil = 0;
+char s_pendingNotes[5] = {0};
+lv_obj_t *s_nameInput = nullptr;
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
@@ -65,6 +90,8 @@ void freeBuffers()
     s_lut = nullptr;
     s_xmap = nullptr;
     s_canvas = s_status = nullptr;
+    s_dlg = nullptr;
+    s_nameInput = nullptr;
 }
 
 void stopGame()
@@ -209,8 +236,317 @@ void replayDraft(bool backwards)
     }
 }
 
+void notePath(char *out, size_t cap) { snprintf(out, cap, "%s/notebook.txt", s_saveDir); }
+
+void saveBook()
+{
+    char path[160];
+    notePath(path, sizeof(path));
+    BoardSd::Guard g;
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    for (int i = 0; i < s_bookN; ++i) fprintf(f, "%s %s\n", s_book[i].notes, s_book[i].name);
+    fclose(f);
+}
+
+void loadBook()
+{
+    s_bookN = 0;
+    char path[160];
+    notePath(path, sizeof(path));
+    BoardSd::Guard g;
+    FILE *f = fopen(path, "r");
+    if (!f) return;   // Drafts differ per game, so the notebook starts empty
+    char line[64];
+    while (s_bookN < MAX_BOOK && fgets(line, sizeof(line), f)) {
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+        if (n < 6 || line[4] != ' ') continue;
+        memcpy(s_book[s_bookN].notes, line, 4);
+        s_book[s_bookN].notes[4] = 0;
+        snprintf(s_book[s_bookN].name, sizeof(s_book[s_bookN].name), "%.23s", line + 5);
+        ++s_bookN;
+    }
+    fclose(f);
+}
+
+void settingsPath(char *out, size_t cap) { snprintf(out, cap, "%s/settings.cfg", s_saveDir); }
+
+void applyVolume() { OtrSky::setAudio(s_volume, s_volume, s_volume, true); }
+
+void loadSettings()
+{
+    char path[160];
+    settingsPath(path, sizeof(path));
+    BoardSd::Guard g;
+    if (FILE *f = fopen(path, "r")) {
+        int v = s_volume;
+        if (fscanf(f, "%d", &v) == 1) s_volume = LV_CLAMP(0, v, 100);
+        fclose(f);
+    }
+    applyVolume();
+}
+
+void saveSettings()
+{
+    char path[160];
+    settingsPath(path, sizeof(path));
+    BoardSd::Guard g;
+    if (FILE *f = fopen(path, "w")) {
+        fprintf(f, "%d\n", s_volume);
+        fclose(f);
+    }
+}
+
+void clearDlg()
+{
+    if (s_dlg) lv_obj_delete_async(s_dlg);
+    s_dlg = nullptr;
+    s_nameInput = nullptr;
+}
+
+void closeAll()
+{
+    clearDlg();
+    s_dlgOpen = false;
+    OtrSky::setPaused(s_pausedOn);
+}
+
+void showStatus(const char *text)
+{
+    if (!s_status) return;
+    lv_label_set_text(s_status, text);
+    s_statusUntil = nowMs() + 3000;
+}
+
+void openMenu();
+
+// Full-screen overlay with a title and a back button that returns to the menu (or closes it from the menu itself)
+void newDlg(const char *title, bool isMenu)
+{
+    clearDlg();
+    if (!s_dlgOpen) {
+        s_dlgOpen = true;
+        OtrSky::setPaused(true);
+    }
+    s_dlg = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(s_dlg);
+    lv_obj_set_size(s_dlg, UiMetrics::screenW(), UiMetrics::screenH());
+    lv_obj_set_style_bg_color(s_dlg, lv_color_hex(Theme::BG), 0);
+    lv_obj_set_style_bg_opa(s_dlg, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(s_dlg, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_dlg, LV_OBJ_FLAG_CLICKABLE);
+    auto *t = Theme::label(s_dlg, title, &my_font_18);
+    lv_obj_set_pos(t, 16, 14);
+    auto *back = Theme::button(s_dlg, tr(Str::BTN_BACK), 120, 40, Theme::MUTED);
+    lv_obj_align(back, LV_ALIGN_TOP_RIGHT, -12, 6);
+    lv_obj_add_event_cb(back, [](lv_event_t *e) {
+        if (lv_event_get_user_data(e)) closeAll(); else openMenu();
+    }, LV_EVENT_CLICKED, isMenu ? reinterpret_cast<void *>(1) : nullptr);
+}
+
+lv_obj_t *newList()
+{
+    auto *list = lv_obj_create(s_dlg);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, UiMetrics::screenW() - 24, UiMetrics::screenH() - 62);
+    lv_obj_set_pos(list, 12, 54);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 6, 0);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    return list;
+}
+
+void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/loom.s%02d", s_saveDir, slot); }
+
+bool slotInfo(int slot, char *out, size_t cap)
+{
+    char path[160];
+    slotPathOf(slot, path, sizeof(path));
+    BoardSd::Guard g;
+    struct stat st;
+    if (stat(path, &st) != 0 || st.st_size <= 0) return false;
+    struct tm tmv;
+    time_t t = st.st_mtime;
+    if (t > 1700000000 && localtime_r(&t, &tmv)) strftime(out, cap, "%Y-%m-%d %H:%M", &tmv);
+    else out[0] = 0;
+    return true;
+}
+
+void slotChosen(lv_event_t *e)
+{
+    const intptr_t v = reinterpret_cast<intptr_t>(lv_event_get_user_data(e));
+    const bool save = v < 0;
+    const int slot = int(save ? -v : v);
+    closeAll();
+    const bool ok = save ? OtrSky::requestSave(slot) : OtrSky::requestLoad(slot);
+    s_resultPending = ok;
+    s_resultIsSave = save;
+    if (!ok) showStatus(tr(save ? Str::SKY_SAVE_FAIL : Str::SKY_LOAD_ERR));
+}
+
+void openSlots(bool save)
+{
+    newDlg(tr(save ? Str::SKY_SAVE : Str::SKY_LOAD), false);
+    auto *list = newList();
+    const int rowW = UiMetrics::screenW() - 36;
+    char when[32], text[96];
+    for (int slot = 1; slot <= SAVE_SLOTS; ++slot) {
+        const bool has = slotInfo(slot, when, sizeof(when));
+        snprintf(text, sizeof(text), "%s %d - %s", tr(Str::SKY_SLOT), slot, has ? when : tr(Str::SKY_EMPTY));
+        auto *b = Theme::button(list, text, rowW, 46, Theme::BLUE);
+        if (!save && !has) lv_obj_add_state(b, LV_STATE_DISABLED);
+        lv_obj_add_event_cb(b, slotChosen, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(save ? -slot : slot)));
+    }
+}
+
+void openSettings()
+{
+    newDlg(tr(Str::SKY_SETTINGS), false);
+    auto *l = Theme::label(s_dlg, tr(Str::LOOM_VOLUME), &my_font_18);
+    lv_obj_set_pos(l, 24, 70);
+    auto *s = lv_slider_create(s_dlg);
+    lv_obj_set_size(s, UiMetrics::screenW() - 60, 14);
+    lv_obj_set_pos(s, 30, 110);
+    lv_obj_set_ext_click_area(s, 18);
+    lv_slider_set_range(s, 0, 100);
+    lv_slider_set_value(s, s_volume, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+    lv_obj_add_event_cb(s, [](lv_event_t *e) {
+        s_volume = lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(e)));
+        applyVolume();
+        saveSettings();
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    auto *note = Theme::label(s_dlg, tr(Str::LOOM_VOLUME_NOTE), &my_font_14, Theme::MUTED);
+    lv_obj_set_width(note, UiMetrics::screenW() - 48);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_pos(note, 24, 160);
+}
+
+void playEntry(int i, bool backwards)
+{
+    if (i < 0 || i >= s_bookN) return;
+    closeAll();
+    for (int k = 0; k < 4; ++k) playNote(s_book[i].notes[backwards ? 3 - k : k]);
+}
+
+void openNotebook();
+
+void addEntry(const char *name)
+{
+    if (s_bookN >= MAX_BOOK || !s_pendingNotes[0]) return;
+    memcpy(s_book[s_bookN].notes, s_pendingNotes, 5);
+    snprintf(s_book[s_bookN].name, sizeof(s_book[s_bookN].name), "%s", name && *name ? name : "?");
+    ++s_bookN;
+    saveBook();
+}
+
+void openNameEntry()
+{
+    newDlg(tr(Str::LOOM_NAME_HINT), false);
+    char head[24];
+    snprintf(head, sizeof(head), "%s", s_pendingNotes);
+    auto *notes = Theme::label(s_dlg, head, &my_font_18, Theme::ACCENT);
+    lv_obj_set_pos(notes, 16, 54);
+    s_nameInput = lv_textarea_create(s_dlg);
+    lv_obj_set_size(s_nameInput, UiMetrics::screenW() - 24, 44);
+    lv_obj_set_pos(s_nameInput, 12, 84);
+    lv_textarea_set_one_line(s_nameInput, true);
+    lv_textarea_set_max_length(s_nameInput, 23);
+    lv_obj_set_style_text_font(s_nameInput, &my_font_18, 0);
+    auto *kb = lv_keyboard_create(s_dlg);
+    lv_obj_set_align(kb, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(kb, 0, 140);
+    lv_obj_set_size(kb, UiMetrics::screenW(), UiMetrics::screenH() - 140);
+    lv_obj_set_style_text_font(kb, &my_font_18, 0);
+    lv_keyboard_set_textarea(kb, s_nameInput);
+    lv_obj_add_event_cb(kb, [](lv_event_t *) {
+        addEntry(s_nameInput ? lv_textarea_get_text(s_nameInput) : "");
+        openNotebook();
+    }, LV_EVENT_READY, nullptr);
+    lv_obj_add_event_cb(kb, [](lv_event_t *) { openNotebook(); }, LV_EVENT_CANCEL, nullptr);
+}
+
+void openNotebook()
+{
+    newDlg(tr(Str::LOOM_NOTEBOOK), false);
+    auto *list = newList();
+    const int rowW = UiMetrics::screenW() - 36;
+    const int smallW = 64;
+    for (int i = 0; i < s_bookN; ++i) {
+        auto *row = lv_obj_create(list);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, rowW, 46);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        char text[64];
+        snprintf(text, sizeof(text), "%.4s   %.23s", s_book[i].notes, s_book[i].name);
+        auto *play = Theme::button(row, text, rowW - 2 * (smallW + 6), 46, Theme::GREEN);
+        lv_obj_set_pos(play, 0, 0);
+        lv_obj_add_event_cb(play, [](lv_event_t *e) { playEntry(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))), false); },
+                            LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i)));
+        auto *rev = Theme::button(row, "<<", smallW, 46, Theme::BLUE);
+        lv_obj_set_pos(rev, rowW - 2 * smallW - 6, 0);
+        lv_obj_add_event_cb(rev, [](lv_event_t *e) { playEntry(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))), true); },
+                            LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i)));
+        auto *del = Theme::button(row, LV_SYMBOL_TRASH, smallW, 46, Theme::RED);
+        lv_obj_set_pos(del, rowW - smallW, 0);
+        lv_obj_add_event_cb(del, [](lv_event_t *e) {
+            const int k = int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)));
+            if (k < 0 || k >= s_bookN) return;
+            for (int j = k; j + 1 < s_bookN; ++j) s_book[j] = s_book[j + 1];
+            --s_bookN;
+            saveBook();
+            openNotebook();
+        }, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i)));
+    }
+    auto *add = Theme::button(list, tr(Str::LOOM_SAVE_LAST), rowW, 46, Theme::BLUE);
+    if (s_bookN >= MAX_BOOK) lv_obj_add_state(add, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(add, [](lv_event_t *) {
+        if (!s_draft[0]) {
+            showStatus(tr(Str::LOOM_NEED_NOTES));
+            closeAll();
+            return;
+        }
+        memcpy(s_pendingNotes, s_draft, 4);
+        s_pendingNotes[4] = 0;
+        openNameEntry();
+    }, LV_EVENT_CLICKED, nullptr);
+}
+
+void openMenu()
+{
+    newDlg(tr(Str::LOOM_MENU), true);
+    auto *list = newList();
+    const int rowW = UiMetrics::screenW() - 36;
+    auto add = [&](const char *text, uint32_t color, void (*fn)()) {
+        auto *b = Theme::button(list, text, rowW, 56, color);
+        lv_obj_add_event_cb(b, [](lv_event_t *e) { reinterpret_cast<void (*)()>(lv_event_get_user_data(e))(); },
+                            LV_EVENT_CLICKED, reinterpret_cast<void *>(fn));
+    };
+    add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
+    add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
+    add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
+    add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
+}
+
 void tick(lv_timer_t *)
 {
+    if (s_resultPending) {
+        const int r = OtrSky::takeResult();
+        if (r) {
+            s_resultPending = false;
+            showStatus(r == 1 ? tr(s_resultIsSave ? Str::SKY_SAVED : Str::SKY_LOADED)
+                       : r == -2 ? tr(Str::SKY_NOT_NOW)
+                                 : tr(s_resultIsSave ? Str::SKY_SAVE_FAIL : Str::SKY_LOAD_ERR));
+        }
+    }
+    if (s_statusUntil && int32_t(nowMs() - s_statusUntil) > 0 && !s_ended) {
+        s_statusUntil = 0;
+        if (s_status) lv_label_set_text(s_status, "");
+    }
     const bool frame = OtrSky::copyFrame(s_pix, s_pal, &s_seq);
     const bool cursor = OtrSky::copyCursor(s_cursor, &s_cursorSeq);
     if (frame || cursor || s_ptrDirty) {
@@ -230,7 +566,25 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
+namespace {
+void launch()
+{
     AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
+    snprintf(s_saveDir, sizeof(s_saveDir), "%s/%s%u", SAVE_ROOT, s_session.id ? "p" : "guest", s_session.id ? unsigned(s_session.id) : 0u);
+    {
+        BoardSd::Guard g;
+        BoardSd::ensureDir(s_saveDir);
+    }
+    OtrSky::setSaveDir(s_saveDir);
+    loadSettings();
+    loadBook();
+    s_dlgOpen = false;
+    s_resultPending = false;
+    s_statusUntil = 0;
     if (!OtrScumm::startLoom(DATA_DIR)) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
@@ -279,7 +633,7 @@ void show()
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     const int sideX = s_viewW + 6;
-    const int bw = SIDE_W - 12, bh = 56;
+    const int bw = SIDE_W - 12, bh = 46;
     auto *back = Theme::button(screen, LV_SYMBOL_LEFT, bw, bh, Theme::MUTED);
     lv_obj_set_pos(back, sideX, 4);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
@@ -297,7 +651,11 @@ void show()
                                   lv_color_hex(s_pausedOn ? Theme::GREEN : Theme::MUTED), 0);
     }, LV_EVENT_CLICKED, nullptr);
 
-    const int padY = 4 + 3 * (bh + 6);
+    auto *menu = Theme::button(screen, tr(Str::LOOM_MENU), bw, bh, Theme::BLUE);
+    lv_obj_set_pos(menu, sideX, 4 + 3 * (bh + 6));
+    lv_obj_add_event_cb(menu, [](lv_event_t *) { if (!s_dlgOpen) openMenu(); }, LV_EVENT_CLICKED, nullptr);
+
+    const int padY = 4 + 4 * (bh + 6);
     const int padH = LV_MAX(60, UiMetrics::screenH() - padY - bh - 10);
     auto *pad = lv_obj_create(screen);
     lv_obj_remove_style_all(pad);
@@ -357,5 +715,6 @@ void show()
 
     Theme::loadScreen(screen);
 }
+}  // namespace
 
 }  // namespace UiLoom

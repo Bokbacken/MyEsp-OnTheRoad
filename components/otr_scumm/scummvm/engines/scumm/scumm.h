@@ -964,6 +964,16 @@ protected:
 
 public:
 	void otrForceRedraw() { _fullRedraw = true; }
+	// Save/load requested from the UI; the engine loop performs it, and otrSaveResult() reports 1/-1 (0 while pending).
+	bool otrRequest(bool save, int slot) {
+		if (_saveLoadFlag) return false;
+		if (save && !canSaveGameStateCurrently()) return false;
+		_otrSaveResult = 0;
+		if (save) requestSave(slot, Common::String::format("Loom %d", slot)); else requestLoad(slot);
+		return true;
+	}
+	int otrSaveResult() const { return _saveLoadFlag ? 0 : _otrSaveResult; }
+	int _otrSaveResult = 0;
 	void otrDiag(char *buf, size_t n) {
 		int len = snprintf(buf, n, "room %d put %d cur %d msg %d talk %d scr", (int)_currentRoom, (int)_userPut, (int)_cursor.state, (int)_haveMsg, (int)_talkDelay);
 		for (int i = 0; i < NUM_SCRIPT_SLOT && len > 0 && len < (int)n - 8; ++i)

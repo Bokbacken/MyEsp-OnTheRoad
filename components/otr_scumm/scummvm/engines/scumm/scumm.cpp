@@ -3501,6 +3501,7 @@ void ScummEngine::scummLoop_handleSaveLoad() {
 		if (success && _saveLoadFlag != 1)
 			clearClickedStatus();
 
+		_otrSaveResult = success ? 1 : -1;
 		_saveLoadFlag = 0;
 	}
 }
