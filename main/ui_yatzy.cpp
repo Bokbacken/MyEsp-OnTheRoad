@@ -1,6 +1,7 @@
 // ui_yatzy.cpp - Yatzy / Maxi-Yatzy screens (see header).
 #include "ui_yatzy.h"
 #include "board_sd.h"
+#include "game_mode.h"
 #include "fw_update.h"
 
 #include "my_sys.h"
@@ -170,6 +171,10 @@ static void hookClickSound()
 
 void showMenu()
 {
+    if (GameMode::active()) {   // Leaving a game: reboot back into normal mode
+        GameMode::leaveToNormal();
+        return;
+    }
     Theme::setStatusShareAvailable(false);
     UiSettings::applyTextSize();   // Picks up a text size saved on the device or from the web
     hookClickSound();

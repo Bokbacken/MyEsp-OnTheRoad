@@ -10,6 +10,7 @@
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_sd.h"
+#include "game_mode.h"
 #include "game_players.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -566,6 +567,7 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    if (GameMode::enterFor("loom")) return;   // Reboots into the lean game mode first
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }

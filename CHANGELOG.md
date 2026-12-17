@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.152
+
+### Added
+- Game mode: starting Loom or Beneath a Steel Sky stores a one-shot boot flag in NVS and reboots. That boot skips Wi-Fi, the C6 host radio, the web server and the update check, so the engine gets the internal RAM and DMA memory the network stack normally uses; the clock comes from the RTC. Leaving the game (any path to the main menu) reboots back into normal mode, and a crash also returns to normal mode because the flag is consumed at boot. The serial log prints game mode '<id>': internal free ..., DMA largest ... for measuring the gain. Not hardware-verified.
+
 ## v0.26.151
 
 ### Fixed
