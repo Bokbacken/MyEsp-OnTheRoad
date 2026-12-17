@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.137
+
+### Fixed
+- Loom: link-time stand-in data for unused engine variants no longer takes about 60 kB of internal RAM (v0.26.136 left too little
+  DMA memory, causing SD remount loops).
+- Web file upload to SD writes in 8 kB slices so large files do not fail when the internal DMA heap is fragmented.
+- Not hardware-verified.
+
 ## v0.26.136
 
 ### Added
