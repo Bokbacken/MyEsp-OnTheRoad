@@ -10,6 +10,7 @@
 #include "common/mutex.h"
 #include "common/path.h"
 #include "common/fs.h"
+#include "backends/fs/fs-factory.h"
 #include "graphics/surface.h"
 #include "graphics/paletteman.h"
 #include "audio/mixer.h"
@@ -26,6 +27,11 @@
 
 OSystem *g_system = nullptr;
 
+// Other engines (otr_scumm) replace these before makeEspSystem().
+Common::EventManager *g_otrEvents = nullptr;
+AudioCDManager *g_otrAudioCd = nullptr;
+Common::TimerManager *g_otrTimer = nullptr;
+
 // ---- OSystem base members (from common/system.cpp) ----
 OSystem::OSystem() {
 	_audiocdManager = nullptr; _eventManager = nullptr; _timerManager = nullptr;
@@ -36,7 +42,15 @@ OSystem::~OSystem() {}
 void OSystem::initBackend() { _backendInitialized = true; }
 void OSystem::updateStartSettings(const Common::String &, Common::String &, Common::StringMap &, Common::StringArray &) {}
 void OSystem::fatalError() { OtrSkyPort::failTask("engine error"); }
-FilesystemFactory *OSystem::getFilesystemFactory() { return nullptr; }
+// Every node request is refused; engines open game data through Common::File (stdio), not FSNode.
+namespace {
+struct NullFsFactory : FilesystemFactory {
+	AbstractFSNode *makeCurrentDirectoryFileNode() const override { return nullptr; }
+	AbstractFSNode *makeFileNodePath(const Common::String &) const override { return nullptr; }
+	AbstractFSNode *makeRootFileNode() const override { return nullptr; }
+};
+}
+FilesystemFactory *OSystem::getFilesystemFactory() { static NullFsFactory f; return &f; }
 void OSystem::addSysArchivesToSearchSet(Common::SearchSet &, int) {}
 Common::SeekableReadStream *OSystem::createConfigReadStream() { return nullptr; }
 Common::WriteStream *OSystem::createConfigWriteStream() { return nullptr; }
@@ -134,7 +148,7 @@ bool File::open(const Path &fn) {
 	_name = fn.toString('/');
 	return true;
 }
-bool File::open(const Path &, Archive &) { return false; }
+bool File::open(const Path &fn, Archive &) { return open(fn); }
 bool File::open(const FSNode &) { return false; }
 bool File::open(SeekableReadStream *s, const String &n) { close(); _handle = s; _name = n; return s != nullptr; }
 bool File::exists(const Path &fn) {
@@ -234,7 +248,7 @@ public:
 	StubPalette _pal;
 	byte *_screen;
 	Graphics::Surface _surf;
-	EspSystem() : _mixer(OtrSkyPort::createMixer()), _dirty(false), _screen(nullptr) { _eventManager = &_events; }
+	EspSystem() : _mixer(OtrSkyPort::createMixer()), _dirty(false), _screen(nullptr) { _eventManager = g_otrEvents ? g_otrEvents : &_events; _audiocdManager = g_otrAudioCd; _timerManager = g_otrTimer; }
 	~EspSystem() override { OtrSkyPort::destroyMixer(_mixer); free(_screen); }
 	void initSize(uint w, uint h, const Graphics::PixelFormat *) override {
 		free(_screen); _screen = (byte *)calloc(w * h, 1);

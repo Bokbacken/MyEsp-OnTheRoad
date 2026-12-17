@@ -167,6 +167,9 @@
     X(ZCODE_ENTER) \
     X(ZCODE_ENDED) \
     X(ZCODE_LOAD_FAIL) \
+    X(LOOM_TITLE) \
+    X(LOOM_SUBTITLE) \
+    X(LOOM_NO_DATA) \
     X(SKY_TITLE) \
     X(SKY_SUBTITLE) \
     X(SKY_NO_DATA) \

@@ -45,6 +45,7 @@ volatile int s_result = 0;
 char s_reason[96] = "";
 volatile OtrSky::State s_state = OtrSky::State::Idle;
 volatile bool s_taskDone = true;
+void (*s_runner)() = nullptr;
 
 // The engine makes thousands of small malloc()/new calls. By default allocations up to
 // CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL bytes land in internal RAM and drained the DMA-capable memory the SD and
@@ -71,7 +72,8 @@ bool fileThere(const char *name)
 
 void taskMain(void *)
 {
-    OtrSkyPort::runEngine();
+    if (s_runner) s_runner();
+    else OtrSkyPort::runEngine();
     enginePsramFirst(false);
     if (s_state == OtrSky::State::Loading || s_state == OtrSky::State::Running) s_state = OtrSky::State::Ended;
     s_taskDone = true;
@@ -243,7 +245,7 @@ void markRunning()
 
 namespace OtrSky {
 
-bool start(const char *dataDir)
+bool startEngine(const char *dataDir, EngineRunner runner, const char *const *required)
 {
     if (!s_taskDone) {
         setReason("busy");
@@ -251,9 +253,14 @@ bool start(const char *dataDir)
     }
     OtrSkyPort::setBaseDir(dataDir);
     setReason("");
-    const char *missing = !fileThere("sky.dsk") ? "sky.dsk"
-                        : !fileThere("sky.dnr") ? "sky.dnr"
-                        : !fileThere("sky.cpt") ? "sky.cpt" : nullptr;
+    s_runner = runner;
+    const char *missing = nullptr;
+    for (; required && *required; ++required) {
+        if (!fileThere(*required)) {
+            missing = *required;
+            break;
+        }
+    }
     if (missing) {
         snprintf(s_reason, sizeof(s_reason), "missing %s", missing);
         s_state = State::Failed;
@@ -277,6 +284,12 @@ bool start(const char *dataDir)
         return false;
     }
     return true;
+}
+
+bool start(const char *dataDir)
+{
+    static const char *const files[] = {"sky.dsk", "sky.dnr", "sky.cpt", nullptr};
+    return startEngine(dataDir, nullptr, files);
 }
 
 void stop()

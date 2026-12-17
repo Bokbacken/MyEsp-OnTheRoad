@@ -1,0 +1,158 @@
+// Engine runner for the SCUMM port: builds a ScummEngine_v4 for Loom (Steam/CD layout) on the shared Sky-port
+// OSystem. Derived from the host prototype in docs/SCUMM_FEASIBILITY.md. The pointer, skip and pause buttons of the
+// UI become ScummVM events; sound is discarded for now.
+#include "common/scummsys.h"
+#include "common/system.h"
+#include "common/config-manager.h"
+#include "common/events.h"
+#include "common/queue.h"
+#include "common/textconsole.h"
+#include "common/timer.h"
+#include "backends/audiocd/audiocd.h"
+#include "engines/engine.h"
+#include "scumm/scumm.h"
+#include "scumm/detection.h"
+#include "scumm/scumm_v4.h"
+#include "otr_scumm.h"
+#include "otr_sky.h"
+#include "sky_port.h"
+
+OSystem *makeEspSystem();
+extern Common::EventManager *g_otrEvents;
+extern AudioCDManager *g_otrAudioCd;
+extern Common::TimerManager *g_otrTimer;
+extern Engine *g_engine;
+
+namespace {
+
+class ScummEvents : public Common::EventManager {
+	Common::Queue<Common::Event> _q;
+	Common::Point _pos;
+	bool _havePos = false;
+
+	void push(Common::EventType t, int x, int y) {
+		Common::Event e;
+		e.type = t;
+		e.mouse = Common::Point(x, y);
+		_q.push(e);
+	}
+	void key(int code, int ascii) {
+		for (int i = 0; i < 2; ++i) {
+			Common::Event e;
+			e.type = i == 0 ? Common::EVENT_KEYDOWN : Common::EVENT_KEYUP;
+			e.kbd.keycode = (Common::KeyCode)code;
+			e.kbd.ascii = ascii;
+			_q.push(e);
+		}
+	}
+
+public:
+	bool pollEvent(Common::Event &out) override {
+		while (OtrSkyPort::paused() && !OtrSkyPort::g_quit) OtrSkyPort::sleepMs(30);
+		if (_q.empty()) {
+			OtrSkyPort::Input in;
+			OtrSkyPort::takeInput(in);
+			if (!_havePos || in.x != _pos.x || in.y != _pos.y) {
+				_havePos = true;
+				_pos = Common::Point(in.x, in.y);
+				push(Common::EVENT_MOUSEMOVE, in.x, in.y);
+			}
+			if (in.clickCount > 0) {
+				const bool right = in.clicks[0] == 1;
+				push(right ? Common::EVENT_RBUTTONDOWN : Common::EVENT_LBUTTONDOWN, in.x, in.y);
+				push(right ? Common::EVENT_RBUTTONUP : Common::EVENT_LBUTTONUP, in.x, in.y);
+			}
+			if (OtrSkyPort::takeSkipLine()) key(Common::KEYCODE_ESCAPE, 27);
+		}
+		if (_q.empty()) return false;
+		out = _q.pop();
+		return true;
+	}
+	void pushEvent(const Common::Event &e) override { _q.push(e); }
+	void purgeMouseEvents() override {}
+	void purgeKeyboardEvents() override {}
+	Common::Point getMousePos() const override { return _pos; }
+	int getButtonState() const override { return OtrSkyPort::buttonState(); }
+	int getModifierState() const override { return 0; }
+	int shouldQuit() const override { return OtrSkyPort::g_quit; }
+	int shouldReturnToLauncher() const override { return 0; }
+	void resetReturnToLauncher() override {}
+	void resetQuit() override {}
+	Common::Keymapper *getKeymapper() override { return nullptr; }
+	Common::Keymap *getGlobalKeymap() override { return nullptr; }
+};
+
+class NullCd : public AudioCDManager {
+public:
+	bool open() override { return true; }
+	void close() override {}
+	bool play(int, int, int, int, bool = false, Audio::Mixer::SoundType = Audio::Mixer::kMusicSoundType) override { return true; }
+	bool playAbsolute(int, int, int, bool = false, Audio::Mixer::SoundType = Audio::Mixer::kMusicSoundType, const char * = "disc.cue") override { return true; }
+	bool isPlaying() const override { return false; }
+	void setVolume(byte) override {}
+	void setBalance(int8) override {}
+	void stop() override {}
+	void update() override {}
+	Status getStatus() const override { return Status(); }
+	bool existExtractedCDAudioFiles(uint) override { return true; }
+	bool isDataAndCDAudioReadFromSameCD() override { return false; }
+};
+
+class NullTimer : public Common::TimerManager {
+public:
+	bool installTimerProc(TimerProc, int32, void *, const Common::String &) override { return true; }
+	void removeTimerProc(TimerProc) override {}
+};
+
+ScummEvents s_events;
+NullCd s_cd;
+NullTimer s_timer;
+
+void runLoom() {
+	g_otrEvents = &s_events;
+	g_otrAudioCd = &s_cd;
+	g_otrTimer = &s_timer;
+	g_system = makeEspSystem();
+	g_system->initBackend();
+
+	ConfMan.addGameDomain("loom");
+	ConfMan.setActiveDomain("loom");
+	ConfMan.set("gameid", "loom");
+	ConfMan.set("path", OtrSkyPort::baseDir());
+
+	Scumm::DetectorResult dr;
+	memset((void *)&dr, 0, sizeof(dr));
+	dr.fp.pattern = "%03d.LFL";
+	dr.fp.genMethod = Scumm::kGenRoomNum;
+	dr.game.gameid = "loom";
+	dr.game.variant = "Steam";
+	dr.game.preferredTag = "steam";
+	dr.game.id = Scumm::GID_LOOM;
+	dr.game.version = 4;
+	dr.game.midi = 0;
+	dr.game.features = Scumm::GF_AUDIOTRACKS;
+	dr.game.platform = Common::kPlatformWindows;
+	dr.language = Common::EN_ANY;
+	dr.md5 = "00000000000000000000000000000000";
+
+	Scumm::ScummEngine *e = new Scumm::ScummEngine_v4(g_system, dr);
+	g_engine = e;
+	OtrSkyPort::markRunning();
+	Common::Error err = e->run();
+	if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "scumm: run() returned an error");
+	// The engine and the OSystem shim are not destroyed: their destructors reach parts that are stubbed out.
+	g_engine = nullptr;
+	g_system = nullptr;
+}
+
+}  // namespace
+
+namespace OtrScumm {
+
+bool startLoom(const char *dataDir)
+{
+	static const char *const files[] = {"000.LFL", "901.LFL", "DISK01.LEC", nullptr};
+	return OtrSky::startEngine(dataDir, runLoom, files);
+}
+
+}  // namespace OtrScumm

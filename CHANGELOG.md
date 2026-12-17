@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.136
+
+### Added
+- Loom (experimental, first stage of the SCUMM port): new `otr_scumm` component with the ScummVM SCUMM engine, run in the
+  existing Steel Sky engine task. Menu card "Loom"; game files (CD version: `000.LFL`, `901.LFL`..`904.LFL`, `DISK01.LEC`)
+  go in `/sdcard/otr/loom/`. Touch/pointer pad, skip (ESC), pause and back. No sound, saves or settings yet.
+- `otr_sky` gained a generic `startEngine` hook so other ScummVM engines can reuse its task, frame, input and audio plumbing.
+
+### Verification
+- Not hardware-verified. Host compile and symbol-closure checks only; the app size and heap use on the P4 are unmeasured.
+
 ## v0.26.135
 
 ### Added
