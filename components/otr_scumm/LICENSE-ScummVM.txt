@@ -1,0 +1,24 @@
+Vendored ScummVM sources (components/otr_sky/scummvm/)
+======================================================
+
+The files under scummvm/ are an unmodified subset of ScummVM
+(https://www.scummvm.org/, https://github.com/scummvm/scummvm), engines/sky
+(Beneath a Steel Sky) plus the minimal common/, graphics/, audio/ and backends/
+support files it links against. Each file keeps its original GPL header.
+
+Licence: GNU General Public License, version 2 or (at your option) any later
+version. Full text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+Copyright (C) the ScummVM Team and the Beneath a Steel Sky engine authors.
+
+Origin commit: a591c649908e3dcbb80e263e1df241620a7526ae
+
+Local modification (only one file):
+  scummvm/engines/sky/compact.cpp - removed the GUI includes/dialogs
+  (gui/message.h, GUIErrorMessage, GUI::MessageDialog); the error() calls remain.
+
+Not vendored / replaced by components/otr_sky/port/: engines/sky/sky.cpp,
+control.cpp, music/musicbase.cpp, common/system.cpp, common/file.cpp,
+common/random.cpp (platform shim written for this project).
+
+The game data (sky.dsk, sky.dnr, sky.cpt) is NOT included and is not freely
+redistributable; the user must supply it.

@@ -8,6 +8,59 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.143
+
+### Added
+- Loom: note keys c d e f g a b C under the picture, plus buttons that replay the last four notes played (the draft) forwards or backwards. Not hardware-verified.
+
+## v0.26.142
+
+### Fixed
+- Loom: force a full redraw every frame so moving actors no longer leave ghost trails. Not hardware-verified.
+
+## v0.26.141
+
+### Changed
+- Loom: log every mouse click and the current room, to find why the Practice menu entry does not react.
+- Not hardware-verified.
+
+## v0.26.140
+
+### Changed
+- Web server is stopped while Loom or Sky runs (frees internal RAM; no file transfer during a game) and restarted when the game is left. It is kept running if an upload, download or OTA is in progress.
+- Not hardware-verified.
+
+## v0.26.139
+
+### Fixed
+- Loom: the engine's file lookup (SearchMan) now serves the game directory, so `000.LFL` and the other room files are found.
+- Not hardware-verified.
+
+## v0.26.138
+
+### Fixed
+- Loom: game files are opened case-insensitively (ScummVM asks for `000.lfl`, the files are `000.LFL`); failed opens are logged with path and errno.
+- Not hardware-verified.
+
+## v0.26.137
+
+### Fixed
+- Loom: link-time stand-in data for unused engine variants no longer takes about 60 kB of internal RAM (v0.26.136 left too little
+  DMA memory, causing SD remount loops).
+- Web file upload to SD writes in 8 kB slices so large files do not fail when the internal DMA heap is fragmented.
+- Not hardware-verified.
+
+## v0.26.136
+
+### Added
+- Loom (experimental, first stage of the SCUMM port): new `otr_scumm` component with the ScummVM SCUMM engine, run in the
+  existing Steel Sky engine task. Menu card "Loom"; game files (CD version: `000.LFL`, `901.LFL`..`904.LFL`, `DISK01.LEC`)
+  go in `/sdcard/otr/loom/`. Touch/pointer pad, skip (ESC), pause and back. No sound, saves or settings yet.
+- `otr_sky` gained a generic `startEngine` hook so other ScummVM engines can reuse its task, frame, input and audio plumbing.
+
+### Verification
+- Not hardware-verified. Host compile and symbol-closure checks only; the app size and heap use on the P4 are unmeasured.
+
 ## v0.26.135
 
 ### Added

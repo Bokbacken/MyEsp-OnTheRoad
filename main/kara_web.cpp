@@ -306,9 +306,20 @@ esp_err_t wsHandler(httpd_req_t *r)
 
 }  // namespace
 
+static bool registerUri()
+{
+    httpd_uri_t u = {};
+    u.uri = "/ws/karaoke";
+    u.method = HTTP_GET;
+    u.handler = wsHandler;
+    u.is_websocket = true;
+    return httpd_register_uri_handler(MyWeb::handle(), &u) == ESP_OK;
+}
+
 bool begin()
 {
-    if (s_running) return true;
+    // A restarted server (AppWeb::resume) needs the route again; the sender task and stream survive
+    if (s_running) return registerUri();
     auto *pcm = (int16_t *)heap_caps_malloc(KaraStream::RING_SAMPLES * sizeof(int16_t),
                                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     auto *ev = (KaraStream::Event *)heap_caps_malloc(KaraStream::EVT_CAP * sizeof(KaraStream::Event),
@@ -327,12 +338,7 @@ bool begin()
         return false;
     }
 
-    httpd_uri_t u = {};
-    u.uri = "/ws/karaoke";
-    u.method = HTTP_GET;
-    u.handler = wsHandler;
-    u.is_websocket = true;
-    if (httpd_register_uri_handler(MyWeb::handle(), &u) != ESP_OK) return false;
+    if (!registerUri()) return false;
     if (createPsramStackTask(senderTask, "kara_web", 4096, nullptr, 4, 0) != pdPASS) return false;
     Audio::setTap(&tap, nullptr);
     s_running = true;

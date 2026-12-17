@@ -140,8 +140,14 @@ void uploadWriterTask(void *arg)
             pipeline->lockUs += esp_timer_get_time() - lockStart;
             const int64_t writeStart = esp_timer_get_time();
             const bool healthy = !pipeline->target->sd || BoardSd::transferHealthy();
-            const size_t written = healthy ?
-                fwrite(pipeline->buffers[chunk.index], 1, chunk.length, pipeline->file) : 0;
+            // Small slices keep the SDMMC driver's internal DMA bounce buffer within a fragmented heap.
+            size_t written = 0;
+            while (healthy && written < chunk.length) {
+                const size_t n = chunk.length - written < 8192 ? chunk.length - written : 8192;
+                const size_t w = fwrite(pipeline->buffers[chunk.index] + written, 1, n, pipeline->file);
+                written += w;
+                if (w != n) break;
+            }
             pipeline->writtenBytes += written;
             const bool wrote = healthy && written == chunk.length;
             pipeline->writeUs += esp_timer_get_time() - writeStart;

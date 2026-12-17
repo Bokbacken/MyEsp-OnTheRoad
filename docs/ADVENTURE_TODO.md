@@ -259,5 +259,8 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 ## Y. Loom och Day of the Tentacle (SCUMM, förstudie)
 
 - [ ] Förstudie klar (skrivbordsstudie, ingen kod): se `docs/SCUMM_FEASIBILITY.md`. Nästa steg: värdprototyp av beskuren `engines/scumm` (Loom CD först), mät kod, heap och rumsladdning.
+- [x] Värdprototyp klar: Loom CD kör i äkta SCUMM-motor på x86 och ritar svårighetsmenyn.
+- [ ] Etapp 1 (0.26.136): `components/otr_scumm` (v4-motorn), menykort "Loom", pekare/skip/paus. Tyst, inga sparningar. CI-kompilerad endast; **inte hårdvarutestad**, appstorlek och heap omätta.
+- [ ] Etapp 2: sparning/laddning och inställningar. Etapp 3: CD-ljud ur `Track1.ogg` (stb_vorbis). Etapp 4: DOTT (v6, tal ur `monster.sof`, MIDI via GM-synt).
 - [ ] Ägaren bekräftar filförteckning för Loom CD och DOTT CD (`*.LFL`, `*.000/001`, `monster.sou`).
 

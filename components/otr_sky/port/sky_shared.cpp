@@ -29,6 +29,10 @@ uint32_t s_seq = 0;
 OtrSkyPort::Input s_in;
 volatile int s_held = 0;
 volatile int s_skipLines = 0;
+constexpr int KEYQ = 16;
+volatile int s_keyQ[KEYQ];
+volatile int s_keyHead = 0, s_keyTail = 0;
+uint32_t s_keyLastMs = 0;
 volatile bool s_fast = false;
 volatile int s_sfxVol = 100;
 volatile int s_speechVol = 100;
@@ -45,6 +49,7 @@ volatile int s_result = 0;
 char s_reason[96] = "";
 volatile OtrSky::State s_state = OtrSky::State::Idle;
 volatile bool s_taskDone = true;
+void (*s_runner)() = nullptr;
 
 // The engine makes thousands of small malloc()/new calls. By default allocations up to
 // CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL bytes land in internal RAM and drained the DMA-capable memory the SD and
@@ -71,7 +76,8 @@ bool fileThere(const char *name)
 
 void taskMain(void *)
 {
-    OtrSkyPort::runEngine();
+    if (s_runner) s_runner();
+    else OtrSkyPort::runEngine();
     enginePsramFirst(false);
     if (s_state == OtrSky::State::Loading || s_state == OtrSky::State::Running) s_state = OtrSky::State::Ended;
     s_taskDone = true;
@@ -125,6 +131,7 @@ void resetShared()
     xSemaphoreGive(s_lock);
     s_held = 0;
     s_skipLines = 0;
+    s_keyHead = s_keyTail = 0;
     s_fast = false;
     s_paused = false;
     s_reqKind = 0;
@@ -149,6 +156,17 @@ bool takeRequest(int &kind, int &slot)
 }
 
 void finishRequest(int result) { s_result = result; }
+
+int takeKey()
+{
+    if (s_keyHead == s_keyTail) return 0;
+    const uint32_t now = nowMs();
+    if (now - s_keyLastMs < 120) return 0;
+    s_keyLastMs = now;
+    const int k = s_keyQ[s_keyTail];
+    s_keyTail = (s_keyTail + 1) % KEYQ;
+    return k;
+}
 
 bool takeSkipLine()
 {
@@ -243,7 +261,7 @@ void markRunning()
 
 namespace OtrSky {
 
-bool start(const char *dataDir)
+bool startEngine(const char *dataDir, EngineRunner runner, const char *const *required)
 {
     if (!s_taskDone) {
         setReason("busy");
@@ -251,9 +269,14 @@ bool start(const char *dataDir)
     }
     OtrSkyPort::setBaseDir(dataDir);
     setReason("");
-    const char *missing = !fileThere("sky.dsk") ? "sky.dsk"
-                        : !fileThere("sky.dnr") ? "sky.dnr"
-                        : !fileThere("sky.cpt") ? "sky.cpt" : nullptr;
+    s_runner = runner;
+    const char *missing = nullptr;
+    for (; required && *required; ++required) {
+        if (!fileThere(*required)) {
+            missing = *required;
+            break;
+        }
+    }
     if (missing) {
         snprintf(s_reason, sizeof(s_reason), "missing %s", missing);
         s_state = State::Failed;
@@ -279,6 +302,12 @@ bool start(const char *dataDir)
     return true;
 }
 
+bool start(const char *dataDir)
+{
+    static const char *const files[] = {"sky.dsk", "sky.dnr", "sky.cpt", nullptr};
+    return startEngine(dataDir, nullptr, files);
+}
+
 void stop()
 {
     OtrSkyPort::g_quit = true;
@@ -302,6 +331,14 @@ bool copyFrame(uint8_t *pixels, uint8_t *palette, uint32_t *seq)
 }
 
 void skipLine() { s_skipLines = 1; }
+
+void pressKey(int ascii)
+{
+    const int next = (s_keyHead + 1) % KEYQ;
+    if (next == s_keyTail) return;
+    s_keyQ[s_keyHead] = ascii;
+    s_keyHead = next;
+}
 
 void setSaveDir(const char *dir) { snprintf(s_saveDir, sizeof(s_saveDir), "%s", dir ? dir : ""); }
 

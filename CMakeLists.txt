@@ -1,6 +1,6 @@
 # MyEsp-OnTheRoad - ESP-IDF project. Board: Waveshare ESP32-P4 4.3" (esp32p4).
 cmake_minimum_required(VERSION 3.22)
-set(PROJECT_VER "0.26.135")
+set(PROJECT_VER "0.26.143")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # One lock file per target.
 if(NOT IDF_TARGET)

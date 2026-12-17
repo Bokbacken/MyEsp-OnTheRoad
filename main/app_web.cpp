@@ -1494,7 +1494,10 @@ static bool wsBegin()
     u.user_ctx = nullptr;
     u.is_websocket = true;
     if (httpd_register_uri_handler(MyWeb::handle(), &u) != ESP_OK) return false;
-    return xTaskCreatePinnedToCore(wsPollTask, "ws_poll", 3072, nullptr, 3, nullptr, 0) == pdPASS;
+    static bool s_pollTask = false;   // Survives a server restart
+    if (s_pollTask) return true;
+    s_pollTask = xTaskCreatePinnedToCore(wsPollTask, "ws_poll", 3072, nullptr, 3, nullptr, 0) == pdPASS;
+    return s_pollTask;
 }
 
 // ----------------------------------------------------------------------------------------
@@ -1584,6 +1587,8 @@ static esp_err_t handleReset(httpd_req_t *r)
     return MyWeb::sendOk(r);
 }
 
+static bool s_suspended = false;
+
 bool begin()
 {
     MyWeb::Config c;
@@ -1622,6 +1627,25 @@ bool begin()
     if (Config::get().karaWebStream) ok &= KaraWeb::begin();   // v0.13.5 web karaoke
     if (!ok) ESP_LOGE(TAG, "route registration failed");
     return ok;
+}
+
+bool suspend()
+{
+    if (s_suspended) return true;
+    if (!MyWeb::started() || MyOta::busy() || AppWebFiles::busy()) return false;
+    MyWeb::end();
+    for (WsClient &c : s_ws) c = WS_FREE;
+    s_wsCount = 0;
+    s_wsWorkQueued = false;
+    s_suspended = true;
+    return true;
+}
+
+void resume()
+{
+    if (!s_suspended) return;
+    s_suspended = false;
+    if (!begin()) ESP_LOGE(TAG, "web server restart failed");
 }
 
 }  // namespace AppWeb

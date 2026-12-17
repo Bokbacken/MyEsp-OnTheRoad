@@ -20,4 +20,8 @@ using ConfigChangedCallback = void (*)();
 void onConfigChanged(ConfigChangedCallback cb);   // After POST /api/config saved
 void registerDiag();                              // MyDiag providers (call once at boot)
 bool begin();
+// Stops the web server while a resource-heavy game runs (no file transfer then); false if it was kept
+// because an upload, download or OTA is in progress. resume() starts it again.
+bool suspend();
+void resume();
 }  // namespace AppWeb

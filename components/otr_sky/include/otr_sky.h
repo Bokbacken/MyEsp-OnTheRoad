@@ -15,6 +15,11 @@ enum class State : uint8_t { Idle, Loading, Running, Ended, Failed };
 // Starts the engine task with sky.dsk/sky.dnr/sky.cpt read from dataDir. False if it cannot start
 // (a task is already running, data files missing, no memory); failReason() then says why.
 bool start(const char *dataDir);
+// Same for another ScummVM engine: runner replaces the Sky engine body on the engine task, required lists the
+// file names that must exist in dataDir (null-terminated; may be null). The generic frame, pointer, audio and
+// save plumbing below then serves that engine.
+using EngineRunner = void (*)();
+bool startEngine(const char *dataDir, EngineRunner runner, const char *const *required);
 // Asks the engine to quit and waits (bounded) for the task to finish.
 void stop();
 // Adds the engine audio (mono, 22 050 Hz, 16-bit scale) to acc; meant as the board mixer's external
@@ -47,6 +52,7 @@ void pointerHold(bool down);
 // The engine's keyboard shortcuts as buttons: skip the current spoken/text line (the space-bar action), fast mode
 // (Ctrl-F) and pause (P). Escape (skip intro) is not needed because the intro is always skipped.
 void skipLine();
+void pressKey(int ascii);   // queue a keyboard key (SCUMM games: Loom's c d e f g a b C notes)
 void setFast(bool on);
 void setPaused(bool on);
 

@@ -460,6 +460,15 @@ bool begin(const Config &cfg)
     return true;
 }
 
+void end()
+{
+    if (!s_server) return;
+    httpd_handle_t h = s_server;
+    s_server = nullptr;
+    httpd_stop(h);
+    ESP_LOGI(TAG, "server stopped");
+}
+
 bool started() { return s_server != nullptr; }
 httpd_handle_t handle() { return s_server; }
 
