@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.156
+
+### Fixed
+- Normal mode: the update check's TLS handshake drained internal DMA RAM, after which every ESP-Hosted RPC failed (	x_bytes failed, 700+ log lines), the web UI stalled and log downloads were interrupted (v0.26.155 log). During the manifest check and firmware download small allocations now go to PSRAM (same mechanism as BASS). Not hardware-verified.
+
 ## v0.26.155
 
 ### Changed
