@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.154
+
+### Fixed
+- Loom: the per-frame full redraw added against actor trails (v0.26.142) also erased text printed once onto the screen, such as the level choice labels. It now only runs while an actor is visible in the room. Not hardware-verified.
+
 ## v0.26.153
 
 ### Fixed
