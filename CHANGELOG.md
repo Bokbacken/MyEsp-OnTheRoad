@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.149
+
+### Fixed
+- Loom CD music: one decoder task and one mixer stream now stay alive for the whole game; each note/track change is a seek instead of reopening the file, so quick distaff note sequences are no longer reduced to the last note. Not hardware-verified.
+
 ## v0.26.148
 
 ### Added
