@@ -14,6 +14,12 @@
 #include "freertos/task.h"
 #include "task_psram.h"
 #include "my_web.h"
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
 
 namespace KaraWeb {
 namespace {
@@ -47,7 +53,7 @@ KaraStream::LyricTracker s_tracker;   // Mixer task only
 // Sender task buffers (static: keeps the task stack small)
 int16_t s_pcm[KaraStream::FRAME_SAMPLES];
 KaraStream::Event s_ev;
-char s_json[KaraStream::JSON_CAP];
+EXT_RAM_BSS_ATTR char s_json[KaraStream::JSON_CAP];
 
 void tap(const int16_t *pcm, int n, void *)
 {

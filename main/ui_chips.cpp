@@ -165,7 +165,7 @@ bool loadSet(unsigned index)
 
 bool loadLevel(unsigned index)
 {
-    static Cc::Level level;
+    EXT_RAM_BSS_ATTR static Cc::Level level;
     if (!s_dat.level(index, level)) return false;
     s_index = index;
     s_game.load(level);
@@ -568,7 +568,7 @@ void pickLevel()
     lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-    static Cc::Level level;
+    EXT_RAM_BSS_ATTR static Cc::Level level;
     const unsigned last = s_progress.reached < s_dat.count() ? s_progress.reached : s_dat.count() - 1;
     for (unsigned i = 0; i <= last; ++i) {
         if (!s_dat.level(i, level)) continue;

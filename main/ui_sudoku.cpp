@@ -21,6 +21,12 @@
 #include "ui_metrics.h"
 #include "ui_settings.h"
 #include "ui_yatzy.h"
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
 
 LV_FONT_DECLARE(my_font_raw_12);
 LV_FONT_DECLARE(my_font_raw_24);
@@ -46,7 +52,7 @@ uint32_t s_vnext[Sudoku::VARIANT_COUNT - 1][4]{};
 uint8_t s_variant = 0;
 uint32_t s_sdGeneration = UINT32_MAX;
 std::atomic<bool> s_sdScanRunning{false}, s_sdScanReady{false};
-char s_sdBlock[Sudoku::BLOCK_SIZE][Sudoku::CELL_COUNT + 1]{};
+EXT_RAM_BSS_ATTR char s_sdBlock[Sudoku::BLOCK_SIZE][Sudoku::CELL_COUNT + 1]{};
 uint32_t s_sdBlockDifficulty = UINT32_MAX, s_sdBlockNumber = UINT32_MAX, s_sdBlockCount = 0;
 lv_obj_t *s_board = nullptr, *s_info = nullptr, *s_saveDialog = nullptr;
 lv_obj_t *s_gameScreen = nullptr, *s_listScreen = nullptr;

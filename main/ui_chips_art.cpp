@@ -8,6 +8,12 @@
 #include "cc_bmp.h"
 #include "esp_heap_caps.h"
 #include "my_theme.h"
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
 
 namespace ChipsArt {
 namespace {
@@ -20,7 +26,7 @@ struct Override {
     int size = 0;
     lv_image_dsc_t dsc{};
 };
-Override s_ov[TILE_CODES];
+EXT_RAM_BSS_ATTR Override s_ov[TILE_CODES];
 bool s_anyOverride = false;
 
 void freeOverrides()
