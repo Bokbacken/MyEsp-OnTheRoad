@@ -166,7 +166,7 @@ Separata framtida arbeten (ingår inte i uppsamlingen):
   över hela fältet, hörn/kanter, svep, release/press-lost och rotationsbyte.
   Anteckna om skeppet känns följsamt, om touchfel stör kursen och om
   portar/feedback tillräckligt tydligt visar hur styrningen beter sig.
-- [ ] Fortsatt Arcade: forma ett originellt sidscrollande rymdspel, inspirerat
+- [x] (Struket, Arcade borttaget i 0.26.160) Fortsatt Arcade: forma ett originellt sidscrollande rymdspel, inspirerat
   löst av TI-99 Parsec. Prova även Breakout/Pong eller labyrintjakt som senare
   titlar. Prioritera stora tydliga objekt, kontroller som inte skymmer
   spelplanen och stabil bild-/inmatningsrytm på S3. Egna namn, banor, grafik

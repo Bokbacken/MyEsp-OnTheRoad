@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.160
+
+- New: **Adventure** hub on the main menu with Chip's Challenge, Beneath a Steel Sky and Loom. All three run in game mode
+  (reboot without network, more internal/DMA RAM); the games are no longer under Pastimes. Chip's Challenge gets game mode.
+- Removed: Arcade (touch test), Z-machine text adventures (`otr_zcode`, `ui_zcode`) and the menu background music
+  (the dice theme no longer loops in menus). Pastimes now holds Sudoku, Hitori, Solitaire and Color Sort.
+- Migration: Z-machine story files in `/otr/zcode/` are ignored. The tile adventure engine is still present in this build
+  but has no menu entry; it is removed in a later version. Not hardware-verified.
+
 ## v0.26.159
 
 - Web file download: pace the transfer (4 KB chunks, 10 ms pause) and pause the SD log writer while it runs.

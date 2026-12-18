@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include "adv_game_geometry.h"
 #include "app_config.h"
+#include "game_mode.h"
 #include "board_audio.h"
 #include "board_sd.h"
 #include "cc_game.h"
@@ -660,6 +661,7 @@ void play()
 
 void show()
 {
+    if (GameMode::enterFor("chips")) return;   // Reboots into the lean game mode first
     Theme::setStatusShareAvailable(false);
     s_board = nullptr;
     {

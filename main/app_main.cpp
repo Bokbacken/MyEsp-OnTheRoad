@@ -47,6 +47,7 @@
 #include "ui_settings.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
+#include "ui_chips.h"
 #include "ui_loom.h"
 #include "ui_sky.h"
 #include "game_mode.h"
@@ -409,6 +410,7 @@ extern "C" void app_main(void)
         if (gameMode) {
             if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strcmp(gameId, "loom")) UiLoom::show();
+            else if (!strcmp(gameId, "chips")) UiChips::show();
             else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
         } else {
             if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);

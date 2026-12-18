@@ -51,15 +51,8 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   and the [authoring reference](docs/AUTHORING_ADVENTURES.md) for examples,
   supported mechanics and limits. The web map editor can place hidden treasures
   with item and amount/level selectors, repeated clicks and undo.
-- **Arcade prototype** – open **Arcade → Space flight - touch test** to try
-  two-thumb steering, automatic fire and scrolling gates. The left strip sets
-  target height; the ship glides there with inertia. The right strip controls
-  sideways speed: upper moves right, lower moves left, center brakes to a stop.
-  Releasing the right strip also brakes; releasing the left keeps its last
-  target height. Scrolling stays constant. Impacts blink and count without
-  ending the test; Reset starts a fresh course. Two-finger controls still
-  need hardware evaluation. The visible side rails are narrow; touch zones
-  remain wider for easier control, and the playfield extends beneath them.
+- **Adventure hub** - the **Adventure** card opens Chip's Challenge, Beneath a Steel Sky and Loom. Each game restarts the
+  device into [game mode](docs/GAME_MODE.md) (no Wi-Fi or web server, more free RAM) and returns to normal mode on exit.
 - **Play together** – host a Yatzy game and join from another OnTheRoad device
   or a browser, with personal player PINs and host-authoritative game state.
   ESP clients use the native Yatzy screen and wait while other players take
