@@ -42,6 +42,7 @@
 #include "kara_index.h"
 #include "lang.h"
 #include "my_log.h"
+#include "otr_log.h"
 #include "my_storage.h"
 #include "my_web.h"
 #include "upload_admission.h"
@@ -58,7 +59,7 @@ namespace AppWebFiles {
 
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
-static constexpr size_t DOWNLOAD_CHUNK = 8192;
+static constexpr size_t DOWNLOAD_CHUNK = 4096;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
 static std::atomic<int> s_activeUploads{0};
@@ -423,6 +424,9 @@ static esp_err_t handleDownload(httpd_req_t *r)
     httpd_resp_set_hdr(r, "Content-Disposition", disp);
     httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     esp_err_t e = ESP_OK;
+    // SD reads and the C6 link share the SDMMC controller; a sustained full-speed download starves the C6 RPC
+    // link, so the SD logger is paused and the transfer is paced.
+    if (t.sd) otr_log_sd_hold(true);
     for (;;) {
         size_t got;
         {
@@ -440,7 +444,9 @@ static esp_err_t handleDownload(httpd_req_t *r)
         }
         if (!got) break;
         if ((e = httpd_resp_send_chunk(r, buf, got)) != ESP_OK) break;
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
+    if (t.sd) otr_log_sd_hold(false);
     if (!closeFile()) e = ESP_FAIL;
     free(buf);
     logHeap("download end");

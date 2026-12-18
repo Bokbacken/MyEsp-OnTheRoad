@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.159
+
+- Web file download: pace the transfer (4 KB chunks, 10 ms pause) and pause the SD log writer while it runs.
+  v0.26.158 logs showed small files download fine but a long transfer (`DISK01.LEC`) kills the C6 RPC link
+  after ~7 s while internal memory is still healthy. Hypothesis (unconfirmed): sustained SD reads starve the
+  C6 on the shared SDMMC controller. Not hardware-verified.
+
 ## v0.26.158
 
 ### Fixed
