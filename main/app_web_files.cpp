@@ -58,7 +58,9 @@ static const char *TAG = "webfs";
 namespace AppWebFiles {
 
 static constexpr size_t PATH_CAP = 300;
-static constexpr size_t CHUNK = 32768;
+// Upload ring in PSRAM: each buffer is filled completely from the socket before the SD writer gets it.
+static constexpr size_t CHUNK = 65536;
+static constexpr int UPLOAD_BUFFERS = 6;
 // SD is read in one burst into PSRAM, then sent without touching the SD bus so the C6 link gets the controller.
 static constexpr size_t DOWNLOAD_BURST = 131072;
 static constexpr size_t DOWNLOAD_CHUNK = 8192;
@@ -120,7 +122,7 @@ struct UploadChunk {
 struct UploadPipeline {
     Target *target;
     FILE *file;
-    uint8_t *buffers[2];
+    uint8_t *buffers[UPLOAD_BUFFERS];
     QueueHandle_t ready;
     QueueHandle_t available;
     SemaphoreHandle_t finished;
@@ -567,8 +569,11 @@ static esp_err_t handleUploadRequest(httpd_req_t *r, UploadBody &body)
     UploadPipeline pipeline{};
     pipeline.target = &t;
     pipeline.file = f;
-    pipeline.buffers[0] = (uint8_t *)heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    pipeline.buffers[1] = (uint8_t *)heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    bool buffersOk = true;
+    for (auto &b : pipeline.buffers) {
+        b = (uint8_t *)heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        buffersOk = buffersOk && b;
+    }
     char *writeCache = t.sd && UploadAdmission::internalCache(heap_caps_get_free_size(MALLOC_CAP_INTERNAL), WRITE_CACHE)
                            ? (char *)heap_caps_malloc(WRITE_CACHE, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)
                            : nullptr;
@@ -579,17 +584,17 @@ static esp_err_t handleUploadRequest(httpd_req_t *r, UploadBody &body)
         free(writeCache);
         writeCache = nullptr;
     }
-    pipeline.ready = xQueueCreate(2, sizeof(UploadChunk));
-    pipeline.available = xQueueCreate(2, sizeof(uint8_t));
+    pipeline.ready = xQueueCreate(UPLOAD_BUFFERS, sizeof(UploadChunk));
+    pipeline.available = xQueueCreate(UPLOAD_BUFFERS, sizeof(uint8_t));
     pipeline.finished = xSemaphoreCreateBinary();
-    bool ok = pipeline.buffers[0] && pipeline.buffers[1] && pipeline.ready && pipeline.available &&
+    bool ok = buffersOk && pipeline.ready && pipeline.available &&
               pipeline.finished;
     err = ok ? 0 : ENOMEM;
     TaskHandle_t writer = nullptr;
     if (ok) {
-        const uint8_t first = 0, second = 1;
-        ok = xQueueSend(pipeline.available, &first, 0) == pdTRUE &&
-             xQueueSend(pipeline.available, &second, 0) == pdTRUE &&
+        ok = true;
+        for (uint8_t i = 0; i < UPLOAD_BUFFERS && ok; i++) ok = xQueueSend(pipeline.available, &i, 0) == pdTRUE;
+        ok = ok &&
              xTaskCreate(uploadWriterTask, "fs_upload_sd", 4096, &pipeline, 3, &writer) == pdPASS;
         if (!ok) err = ENOMEM;
     }
@@ -622,20 +627,28 @@ static esp_err_t handleUploadRequest(httpd_req_t *r, UploadBody &body)
         }
         pipeline.bufferWaitUs += esp_timer_get_time() - waitStart;
         const int64_t recvStart = esp_timer_get_time();
-        int n = body.receive((char *)pipeline.buffers[index], left < CHUNK ? left : CHUNK);
-        recvUs += esp_timer_get_time() - recvStart;
-        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) {
-            xQueueSend(pipeline.available, &index, portMAX_DELAY);
-            continue;
+        const size_t want = left < CHUNK ? left : CHUNK;
+        size_t filled = 0;
+        bool recvFailed = false;
+        while (filled < want) {
+            const int n = body.receive((char *)pipeline.buffers[index] + filled, want - filled);
+            if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+            if (n <= 0) {
+                recvFailed = true;
+                break;
+            }
+            timeouts = 0;
+            filled += (size_t)n;
         }
-        if (n <= 0) {
+        recvUs += esp_timer_get_time() - recvStart;
+        if (recvFailed) {
             body.failed = true;
             ok = false;
             err = EIO;
             xQueueSend(pipeline.available, &index, portMAX_DELAY);
             break;
         }
-        timeouts = 0;
+        const int n = (int)filled;
         receivedBytes += (size_t)n;
         const UploadChunk chunk{index, (size_t)n};
         if (xQueueSend(pipeline.ready, &chunk, portMAX_DELAY) != pdTRUE) {
@@ -701,8 +714,7 @@ static esp_err_t handleUploadRequest(httpd_req_t *r, UploadBody &body)
         }
         if (!ok || skipped) FsUpload::discard(tmp);
     }
-    free(pipeline.buffers[0]);
-    free(pipeline.buffers[1]);
+    for (auto *b : pipeline.buffers) free(b);
     free(writeCache);
     if (pipeline.ready) vQueueDelete(pipeline.ready);
     if (pipeline.available) vQueueDelete(pipeline.available);

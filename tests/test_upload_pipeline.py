@@ -20,7 +20,7 @@ struct Target { bool sd; };
 struct Queue { std::deque<std::vector<uint8_t>> items; };
 using QueueHandle_t=Queue *;
 using SemaphoreHandle_t=bool *;
-constexpr int portMAX_DELAY=-1, pdTRUE=1;
+constexpr int portMAX_DELAY=-1, pdTRUE=1, UPLOAD_BUFFERS=2;
 inline int64_t esp_timer_get_time() { return 1; }
 namespace BoardSd {
 bool healthy=true; int depth=0, recoveryCalls=0;
