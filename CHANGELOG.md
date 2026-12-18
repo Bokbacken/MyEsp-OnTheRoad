@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.168
+
+- Uppladdning: mottagningen fyller nu varje 64 KB-buffert helt innan SD-skrivaren f?r den (f?rut skickades varje mottaget TCP-segment som en egen liten bit), och ringen ?r 6 ? 64 KB i PSRAM i st?llet f?r 2 ? 32 KB. Mottagning och SD-skrivning ska d?rmed ?verlappa i st?llet f?r att turas om.
+- Ej h?rdvaruverifierad; j?mf?r mot 0.26.167 (51,6 s f?r 38,5 MB, ~750 KB/s). Loggraden `upload ...` visar recv-, buffer wait- och write-tid.
+
 ## 0.26.167
 
 - SD-burst vid nedladdning h?jd fr?n 64 KB till 128 KB (PSRAM).
