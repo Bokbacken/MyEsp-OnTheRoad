@@ -267,30 +267,32 @@ void showMenu()
         lv_refr_now(nullptr);
         auto *page = Theme::screen();
         Theme::header(page, tr(Str::MENU_PASTIMES));
-        auto *sudoku = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SUDOKU_TITLE),
+        const int32_t top = UiMetrics::headerH();
+        lv_obj_t *list = lv_obj_create(page);
+        lv_obj_remove_style_all(list);
+        lv_obj_set_pos(list, 10, top);
+        lv_obj_set_size(list, UiMetrics::screenW() - 20, UiMetrics::screenH() - top);
+        lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
+        lv_obj_set_style_pad_bottom(list, UiMetrics::cardSpacing(), 0);
+        lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+        lv_obj_set_scrollable(list, true);
+        lv_obj_set_scroll_dir(list, LV_DIR_VER);
+        lv_obj_set_scroll_elastic(list, false);
+        auto *sudoku = Theme::menuCard(list, LV_PCT(100), tr(Str::SUDOKU_TITLE),
                                       tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
                                       LV_SYMBOL_LIST, Theme::TEAL);
-        lv_obj_set_pos(sudoku, 10, UiMetrics::headerH());
         lv_obj_add_event_cb(sudoku, [](lv_event_t *) { UiSudoku::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *hitori = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::HITORI_TITLE),
+        auto *hitori = Theme::menuCard(list, LV_PCT(100), tr(Str::HITORI_TITLE),
                                       tr(Str::HITORI_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::GOLD);
-        lv_obj_update_layout(sudoku);
-        lv_obj_set_pos(hitori, 10, UiMetrics::headerH() + lv_obj_get_height(sudoku) + 8);
         lv_obj_add_event_cb(hitori, [](lv_event_t *) { UiHitori::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *solitaire = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SOLITAIRE_TITLE),
+        auto *solitaire = Theme::menuCard(list, LV_PCT(100), tr(Str::SOLITAIRE_TITLE),
                                           tr(Str::SOLITAIRE_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
-        lv_obj_update_layout(hitori);
-        lv_obj_set_pos(solitaire, 10, lv_obj_get_y(hitori) + lv_obj_get_height(hitori) + 8);
         lv_obj_add_event_cb(solitaire, [](lv_event_t *) { UiSolitaire::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *colorsort = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::COLORSORT_TITLE),
+        auto *colorsort = Theme::menuCard(list, LV_PCT(100), tr(Str::COLORSORT_TITLE),
                                           tr(Str::COLORSORT_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
-        lv_obj_update_layout(solitaire);
-        lv_obj_set_pos(colorsort, 10, lv_obj_get_y(solitaire) + lv_obj_get_height(solitaire) + 8);
         lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(colorsort) + lv_obj_get_height(colorsort) + 8);
-        lv_obj_set_scroll_dir(page, LV_DIR_VER);
-        lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
+        auto *back = Theme::button(list, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
         Theme::loadScreen(page);
         lv_obj_delete(wait);
