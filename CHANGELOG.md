@@ -8,41 +8,48 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.0
+
+Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och ScummVM-stöd (Loom, Beneath a Steel Sky) tillsammans med Chip's Challenge, plus snabbare filöverföring (nedladdning ~1 MB/s, uppladdning ~0,9 MB/s på Track1.ogg).
+
+- Ny engångslogg `meminv` ca 45 s efter boot: internt RAM, DMA och PSRAM (total/ledigt/största block/min) samt varje task med stackplacering (internt eller PSRAM) och högsta stackanvändning. Ändrar inget beteende.
+- Ej hårdvaruverifierad; skicka loggraderna med `meminv` för inventeringen.
+
 ## 0.26.168
 
-- Uppladdning: mottagningen fyller nu varje 64 KB-buffert helt innan SD-skrivaren f?r den (f?rut skickades varje mottaget TCP-segment som en egen liten bit), och ringen ?r 6 ? 64 KB i PSRAM i st?llet f?r 2 ? 32 KB. Mottagning och SD-skrivning ska d?rmed ?verlappa i st?llet f?r att turas om.
-- Ej h?rdvaruverifierad; j?mf?r mot 0.26.167 (51,6 s f?r 38,5 MB, ~750 KB/s). Loggraden `upload ...` visar recv-, buffer wait- och write-tid.
+- Uppladdning: mottagningen fyller nu varje 64 KB-buffert helt innan SD-skrivaren får den (förut skickades varje mottaget TCP-segment som en egen liten bit), och ringen är 6 × 64 KB i PSRAM i stället för 2 × 32 KB. Mottagning och SD-skrivning ska därmed överlappa i stället för att turas om.
+- Ägarmätt: 38,5 MB på 43,7 s (~880 KB/s, förut 51,6 s); mottagningen från Wi-Fi är nu flaskhalsen.
 
 ## 0.26.167
 
-- SD-burst vid nedladdning h?jd fr?n 64 KB till 128 KB (PSRAM).
-- Varje nedladdning loggar tid f?rdelad p? SD-l?sning, s?ndning och paus, f?r att visa var begr?nsningen ligger.
-- Ej h?rdvaruverifierad; j?mf?r mot 0.26.166 (~950 KB/s p? Track1.ogg).
+- SD-burst vid nedladdning höjd från 64 KB till 128 KB (PSRAM).
+- Varje nedladdning loggar tid fördelad på SD-läsning, sändning och paus, för att visa var begränsningen ligger.
+- Ägarmätt: ~1,05 MB/s på Track1.ogg (SD-läsning 26 %, sändning 66 %, paus 8 %).
 
 ## 0.26.166
 
-- Nedladdning fr?n SD skickar nu `Content-Length`, s? webbl?saren visar total storlek och f?rlopp i st?llet f?r "?terupptar". Svaret skickas r?tt (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen st?ngs efter?t.
-- SD-burst h?jd fr?n 32 KB till 64 KB och lwIP `TCP_SND_BUF` s?nkt fr?n 32 KB till 24 KB (internt RAM frig?rs).
-- Ej h?rdvaruverifierad; j?mf?r hastighet mot 0.26.165 (~640 KB/s p? Track1.ogg).
+- Nedladdning från SD skickar nu `Content-Length`, så webbläsaren visar total storlek och förlopp i stället för "återupptar". Svaret skickas rått (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen stängs efteråt.
+- SD-burst höjd från 32 KB till 64 KB och lwIP `TCP_SND_BUF` sänkt från 32 KB till 24 KB (internt RAM frigörs).
+- Ägarmätt: ~950 KB/s på Track1.ogg.
 
 ## 0.26.165
 
-- Filnedladdning fr?n SD l?ser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-?tkomst, med 10 ms paus per burst i st?llet f?r per 6 KB. Syftet ?r att SDMMC-kontrollern ska vara ledig f?r C6-l?nken under s?ndningen.
-- Ej h?rdvaruverifierad; testa hastighet och att RPC-l?nken h?ller p? Track1.ogg.
+- Filnedladdning från SD läser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-åtkomst, med 10 ms paus per burst i stället för per 6 KB. Syftet är att SDMMC-kontrollern ska vara ledig för C6-länken under sändningen.
+- Ägarmätt: ~640 KB/s på Track1.ogg.
 
 ## 0.26.164
 
-- Releasebygget kr?ver inte l?ngre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutn?ts?ventyren och var nu tomt, vilket fick f?rsta releasef?rs?ket att avbryta ("SD bundle is empty"). Releasen inneh?ller d?rf?r inte l?ngre den tillg?ngen. Samma version, ingen ny firmware.
-- Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge f?r att m?ta hastighet/stabilitet; max en nedladdning ?t g?ngen g?ller redan.
-- Inte h?rdvaruverifierad.
+- Releasebygget kräver inte längre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutnätsäventyren och var nu tomt, vilket fick första releaseförsöket att avbryta ("SD bundle is empty"). Releasen innehåller därför inte längre den tillgången. Samma version, ingen ny firmware.
+- Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge för att mäta hastighet/stabilitet; max en nedladdning åt gången gäller redan.
+- Ägarmätt: ~356 KB/s på Track1.ogg.
 
 ## 0.26.163
 
-- Det gamla rutn?ts?ventyret ?r borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
+- Det gamla rutnätsäventyret är borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
   `/adventure` och `/api/adventure`, SD-paketen `sdcard_bundle/otr/adventure/`, verktyg, tester och dokument.
-  Chip's Challenge, Beneath a Steel Sky och Loom p?verkas inte; `otr_joystick.h` ligger nu i `main/`.
-- Inst?llningen/NVS-nyckeln `adv_mode` finns kvar (oanv?nd av ?ventyren, ofarlig).
-- Inte h?rdvaruverifierad.
+  Chip's Challenge, Beneath a Steel Sky och Loom påverkas inte; `otr_joystick.h` ligger nu i `main/`.
+- Inställningen/NVS-nyckeln `adv_mode` finns kvar (oanvänd av äventyren, ofarlig).
+- Ägartestad: grön.
 
 ## v0.26.162
 
