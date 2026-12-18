@@ -59,7 +59,9 @@ namespace AppWebFiles {
 
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
-static constexpr size_t DOWNLOAD_CHUNK = 6144;
+// SD is read in one burst into PSRAM, then sent without touching the SD bus so the C6 link gets the controller.
+static constexpr size_t DOWNLOAD_BURST = 32768;
+static constexpr size_t DOWNLOAD_CHUNK = 8192;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
 static std::atomic<int> s_activeUploads{0};
@@ -413,7 +415,7 @@ static esp_err_t handleDownload(httpd_req_t *r)
         if (!closeFile()) return ioError(r, EIO);
         return MyWeb::sendError(r, 413, "Filen är större än max_size");
     }
-    char *buf = (char *)psAlloc(DOWNLOAD_CHUNK);
+    char *buf = (char *)psAlloc(DOWNLOAD_BURST);
     if (!buf) {
         closeFile();
         return MyWeb::sendError(r, 500, tr(Str::WEB_ERR_MEMORY));
@@ -435,7 +437,7 @@ static esp_err_t handleDownload(httpd_req_t *r)
                 e = ESP_FAIL;
                 break;
             }
-            got = fread(buf, 1, DOWNLOAD_CHUNK, f);
+            got = fread(buf, 1, DOWNLOAD_BURST, f);
             if (ferror(f)) {
                 e = ESP_FAIL;
                 if (t.sd) BoardSd::requestRecovery();
@@ -443,7 +445,9 @@ static esp_err_t handleDownload(httpd_req_t *r)
             }
         }
         if (!got) break;
-        if ((e = httpd_resp_send_chunk(r, buf, got)) != ESP_OK) break;
+        for (size_t off = 0; off < got && e == ESP_OK; off += DOWNLOAD_CHUNK)
+            e = httpd_resp_send_chunk(r, buf + off, got - off < DOWNLOAD_CHUNK ? got - off : DOWNLOAD_CHUNK);
+        if (e != ESP_OK) break;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     if (t.sd) otr_log_sd_hold(false);
