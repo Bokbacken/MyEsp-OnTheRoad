@@ -13,7 +13,6 @@
   function initialize() {
     const links = [
       ['/', 'Översikt', 'Overview'], ['/game', 'Live', 'Live'], ['/play', 'Spela', 'Play'],
-      ['/adventure', 'Äventyr', 'Adventure'], ['/adventure-editor', 'Editor', 'Editor'],
       ['/karaoke', 'Karaoke', 'Karaoke'], ['/karaoke/songs', 'Låtar', 'Songs'],
       ['/karaoke/playlists', 'Spellistor', 'Playlists'],
       ['/players', 'Spelare', 'Players'], ['/settings', 'Inställningar', 'Settings'],

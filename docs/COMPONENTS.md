@@ -21,10 +21,9 @@ skickas in som parametrar/callbacks.
 | `my_web` | `esp_http_server`-omslag: rutter, gzip-assets, JSON-hjälp, admin-PIN, logg/OTA/omstart-rutter | esp_http_server, cJSON, my_log, my_ota | – | webbsidor |
 | `my_lvgl` | LVGL 9: tick, task, rekursiv mutex, ritbuffertar (PSRAM eller intern RAM), pekdon via callback; v0.13.1: mjukvarurotation `setRotation()` (rotation i flush, extra buffert i PSRAM; används för liggande karaoke, ej HW-testad) | LVGL | – | all UI |
 | `my_ui` | Tema (färger, kort, knappar, msgbox-fonter), fonter med å/ä/ö + symboler, skrollhjulstangentbord (`my_charwheel`, `mypi_kbd_core.h`), textinmatning, **`Theme::debounce()`** (dubbeltryckskydd, ny) | LVGL | `mypi_kbd_core.h` (test_core) | all UI |
-| `otr_story` (v0.11.0) | Dialoger: `Script` (personer, noder, val, villkor, effekter, föremål, uppdrag), `StoryState` (flaggor/räknare/föremål/uppdrag + serialisering), `Dialog`-körare, `validate()`, `StoryHost` för världseffekter; demomanuset Byn (`otr_stories.h`) | ingen (ren C++17) | test_story | äventyret |
 | `otr_midi` (v0.13.0) | MIDI/KAR: SMF-parser, tempokarta, text/lyrics → stavelser och rader, kanalstatistik, melodispårsdetektering, `Player` (sekvenserare: sök, tempo, transponering, tysta kanal), register `karaoke.reg` (CRC32+storlek; v0.13.1: valfri `sf2=` per låt), artist/titel ur filnamn | ingen (ren C++17) | test_midi | karaoke |
 | `otr_synth` (v0.13.0) | SoundFont-synt: vendrad TinySoundFont (`tsf.h`, MIT) patchad för int16-sampel, float-filter, fixpunkt-mono, röststöld; `Sf::Synth` tar MIDI-händelser och renderar int16 mono; v0.13.1: `Sf::probe/probeFile` avvisar SF3 och icke-RIFF/sfbk; v0.13.2: `open()` läser bara hydran, `prepare(låt)` laddar bara låtens sampel (budget 6 MB, hastighetslager/en zon per tangent vid behov), `otr_fx` (Freeverb-reverb + chorus, mono-send via CC91/CC93), `setEffects()`; v0.13.3: 2:1-halvering av ≥ 44,1 kHz-sampel vid laddning; v0.13.4: halveringen ersatt av omsampling av allt > utfrekvensen (polyfas Kaiser-sinc, loopkompenserad float-`sample_rate`), `setResampling()`, exakta tangenter (ingen ±12-marginal), dynamisk budget (största PSRAM-block − 512 kB), `setMaxVoices()` | otr_midi; på enheten `heap` (allokering i PSRAM) | test_sfsynth | karaoke |
-| `otr_engine` | Äventyrsmotorn: `otr_world` (rutnät, terräng/objekt, regler, skatter, sparformat, A*-planerare Pro/Assist), `otr_maps` (inbyggda världar), `otr_joystick.h` (zoner, takt, diagonal) | ingen (ren C++17) | test_adventure, test_joystick | äventyret |
+| `otr_joystick.h` (i `main/`) | Joystickzoner, takt och 4-v?gsriktning f?r Chip's Challenge | ingen (ren C++17) | test_joystick | Chip's Challenge |
 
 ### RTC-synkronisering
 
@@ -76,7 +75,6 @@ Ordnat efter nytta. Inget av detta är gjort ännu.
 | 3 | `my_touch` (generisk del) | Släppfiltret + IRQ/poll-logiken i `board_touch.cpp` | Filtret som ren funktion (hosttestbar), kontrollerspecifik läsning som callback | Samma dubbeltrycksproblem kan uppstå på MyPi-Hotspot-skärmen |
 | 4 | `my_ui` utökning | `ui_numpad.*` (PIN-tangentbord), generell msgbox-/dialoghjälp | Ta bort `lang.h`-beroendet (texter in som parametrar) | PIN-inmatning finns även i syskonprojekten |
 | 5 | `my_i18n` | `lang/lang.h`-mekaniken (X-makro, `tr()`, `trp()`, reservspråk) | Strängtabellerna stannar i projektet; bara mekanismen flyttas | Samma språkstöd i alla projekt |
-| 6 | ~~`otr_story`~~ | – | **Klar i v0.11.0** (se tabellen ovan) | Se [BIBLE_ADVENTURE_PLAN.md](BIBLE_ADVENTURE_PLAN.md) |
 | 7 | `dice_engine` | `game_*.cpp`, `game_base.h`, `dice_cup.*`, `game_live.*` | Redan ren C++; behöver bara egen CMake-komponent | Återanvändning i ett annat tärningsprojekt; låg prio |
 
 ### Stannar i projektet

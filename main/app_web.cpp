@@ -29,8 +29,6 @@
 #include "kara_songs_web.h"
 #include "supernova_web.h"
 #include "kara_web.h"
-#include "adv_live.h"
-#include "app_web_adventure_editor.h"
 #include "hw_profile.h"
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
 #include "host_ota.h"
@@ -1038,36 +1036,6 @@ static esp_err_t handleGame(httpd_req_t *r)
 }
 
 // ----------------------------------------------------------------------------------------
-// /api/adventure - v0.11.1 live view of the adventure (page /adventure polls it, read only).
-//   ?v=<version>   answers {"same":true} while nothing changed
-//   ?mr=<map rev>  the map revision the page has cached: the map is only sent when it differs
-//   ?brief=1       only {"active":..,"version":..,"world":..} (the /game page checks this)
-// Format: see adv_live.h.
-// ----------------------------------------------------------------------------------------
-static esp_err_t handleAdventure(httpd_req_t *r)
-{
-    MyWeb::Req q(r);
-    long v = -1, mr = 0;
-    bool bad = false, brief = false;
-    q.getInt("v", 0, 0x7FFFFFFF, v, bad);
-    q.getInt("mr", 0, 0x7FFFFFFF, mr, bad);
-    q.getBool("brief", brief);
-    const uint32_t ver = AdvLive::version();
-    if (v >= 0 && (uint32_t)v == ver) return MyWeb::sendJsonStr(r, 200, "{\"same\":true}");
-    if (brief) {
-        char small[160];
-        if (!AdvLive::writeBriefJson(small, sizeof(small))) return MyWeb::sendError(r, 500, tr(Str::WEB_ERR_MEMORY));
-        return MyWeb::sendJsonStr(r, 200, small);
-    }
-    char *buf = (char *)psAlloc(AdvLive::JSON_CAP);
-    if (!buf) return MyWeb::sendError(r, 500, tr(Str::WEB_ERR_MEMORY));
-    const size_t n = AdvLive::writeJson((uint32_t)mr, buf, AdvLive::JSON_CAP);
-    const esp_err_t err = n ? MyWeb::sendJsonStr(r, 200, buf) : MyWeb::sendError(r, 500, tr(Str::WEB_ERR_MEMORY));
-    free(buf);
-    return err;
-}
-
-// ----------------------------------------------------------------------------------------
 // /ws/game - interactive web play (page /play).
 //
 // Client -> device (text frames, JSON):
@@ -1614,12 +1582,10 @@ bool begin()
     ok &= MyWeb::on("/api/players", HTTP_POST, handlePlayersPost);
     ok &= MyWeb::on("/api/reset", HTTP_POST, handleReset);
     ok &= MyWeb::on("/api/game", HTTP_GET, handleGame);
-    ok &= MyWeb::on("/api/adventure", HTTP_GET, handleAdventure);
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
     ok &= HostOta::registerRoute();
 #endif
     ok &= AppWebFiles::registerRoutes();
-    ok &= AppWebAdventureEditor::registerRoutes();
     ok &= KaraSongsWeb::registerRoutes();   // v0.13.7 song picker API
     ok &= SupernovaWeb::registerRoutes();   // Supernova song list + playlists
     ok &= otr_log_register_routes();        // v0.13.7 /api/log/stream + /api/log/download

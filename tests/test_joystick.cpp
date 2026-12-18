@@ -1,4 +1,4 @@
-// Host test for components/otr_engine/include/otr_joystick.h
+// Host test for main/otr_joystick.h
 #include "check.h"
 #include "otr_joystick.h"
 

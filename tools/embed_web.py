@@ -16,7 +16,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "main" / "web"
 OUT = ROOT / "main" / "web_assets.h"
-SPRITES = ROOT / "docs" / "adventures" / "sprites"
 
 HTML = "text/html; charset=utf-8"
 # (C name, file, mime, URIs that serve it)
@@ -28,9 +27,6 @@ ASSETS = [
     ("WEB_PLAYERS_HTML", "players.html", HTML, ["/players", "/players.html"]),
     ("WEB_GAME_HTML", "game.html", HTML, ["/game", "/game.html"]),
     ("WEB_PLAY_HTML", "play.html", HTML, ["/play", "/play.html"]),
-    ("WEB_ADVENTURE_HTML", "adventure.html", HTML, ["/adventure", "/adventure.html"]),
-    ("WEB_ADVENTURE_EDITOR_HTML", "adventure-editor.html", HTML, ["/adventure-editor", "/adventure-editor.html"]),
-    ("WEB_ADVENTURE_MODEL_JS", "adventure-model.js", "text/javascript; charset=utf-8", ["/adventure-model.js"]),
     ("WEB_FILES_HTML", "files.html", HTML, ["/files", "/files.html"]),
     ("WEB_KARAOKE_HTML", "karaoke.html", HTML, ["/karaoke", "/karaoke.html"]),
     ("WEB_SONGS_PICKER_HTML", "songs_picker.html", HTML, ["/karaoke/songs", "/songs_picker.html"]),
@@ -62,12 +58,7 @@ def render() -> str:
         "",
     ]
     table = []
-    sprite_assets = [
-        (f"WEB_ADVENTURE_SPRITE_{path.stem.upper()}", path, "image/png",
-         [f"/adventure-sprites/{path.name}"])
-        for path in sorted(SPRITES.glob("*.png"))
-    ]
-    for name, fname, mime, uris in ASSETS + sprite_assets:
+    for name, fname, mime, uris in ASSETS:
         raw = (fname if isinstance(fname, Path) else DATA / fname).read_bytes()
         packed = gz(raw)
         label = fname.relative_to(ROOT).as_posix() if isinstance(fname, Path) else fname

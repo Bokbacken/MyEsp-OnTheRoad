@@ -1,11 +1,11 @@
 # MyEsp-OnTheRoad
 
-A portable touch-screen console for dice games, Sudoku, tile-based adventures and
+A portable touch-screen console for dice games, Sudoku, adventures (Chip's Challenge, Beneath a Steel Sky, Loom) and
 SoundFont-powered Karaoke. It runs on the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** board using **ESP-IDF 6.1**
 and **LVGL 9.6**.
 
 Play locally, join a hosted Yatzy game from another device or a browser, or
-manage songs and adventures on the SD card through the built-in web interface.
+manage songs and files on the SD card through the built-in web interface.
 Games work without Wi-Fi; network features use station mode.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
@@ -14,9 +14,6 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 
 | Document | Purpose |
 |---|---|
-| [Adventure quick guide](docs/ADVENTURE_AUTHORING_QUICKSTART.md) | Create and install adventures |
-| [Adventure authoring reference](docs/AUTHORING_ADVENTURES.md) | Supported `.adv` syntax and mechanics |
-| [Motoräventyret campaign](sdcard_bundle/otr/adventure/motoraventyr/README.md) | Install and play the numbered SD chapters |
 | [File management](docs/FILE_MANAGEMENT.md) | SD uploads, folders, formatting and performance |
 | [P4 resource inventory](docs/P4_RESOURCE_INVENTORY.md) | Background tasks, RAM/PSRAM/CPU estimates and candidates for a dedicated Supernova mode |
 | [P4 SD/Wi-Fi investigation](docs/P4_SD_WIFI_INVESTIGATION.md) | Failure timeline, shared-controller clock findings and testing on other P4 boards |
@@ -26,7 +23,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [Hitori](docs/HITORI.md) | Rules, generator, controls and saved game |
 | [Sudoku](docs/SUDOKU.md) | Controls, saved progress, puzzle source and block import |
 | [Beneath a Steel Sky study](docs/SKY_FEASIBILITY.md) | ScummVM sky engine feasibility on P4 (study only) |
-| [Adventure work plan](docs/ADVENTURE_TODO.md) | Adventure/editor delivery status and remaining tests |
+| [Adventure work plan](docs/ADVENTURE_TODO.md) | Chip's Challenge, Beneath a Steel Sky and Loom status and remaining tests |
 | [Multi-board work plan](docs/MULTI_BOARD_TODO.md) | Board support, unresolved issues and hardware checks |
 | [Wishlist](docs/WISHLIST.md) | Unplanned ideas (handheld scoring microphones, more pastimes) |
 
@@ -44,13 +41,6 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   board. The Pastimes menu includes 100 built-in puzzles per difficulty and can
   load additional bank files from SD. X, Hyper (extra regions) and Anti-Knight
   variants have their own generated puzzle banks.
-- **Tile adventures** – SD-loaded `.adv` campaigns, internal maps and portals,
-  puzzles, story-driven terrain/object changes, resources, NPC dialogue,
-  checkpoints, saved progress, menu artwork, and optional 32×32 PNG
-  cover images on adventure cards. See the [Motoräventyret install guide](sdcard_bundle/otr/adventure/motoraventyr/README.md)
-  and the [authoring reference](docs/AUTHORING_ADVENTURES.md) for examples,
-  supported mechanics and limits. The web map editor can place hidden treasures
-  with item and amount/level selectors, repeated clicks and undo.
 - **Adventure hub** - the **Adventure** card opens Chip's Challenge, Beneath a Steel Sky and Loom. Each game restarts the
   device into [game mode](docs/GAME_MODE.md) (no Wi-Fi or web server, more free RAM) and returns to normal mode on exit.
 - **Play together** – host a Yatzy game and join from another OnTheRoad device
@@ -132,9 +122,6 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 /sdcard/otr/sounds/<name>.wav       effect override: click dice_shake dice_roll die_land score zero yatzy bust win
                                     step bump push hit break gem key potion heart life door locked mine splash hurt
                                     life_lost game_over checkpoint exit
-/sdcard/otr/music/adventure.wav     looping music (adventure); dice.wav = menus and dice games
-/sdcard/otr/adventure/saves/        adventure saves (fallback: internal flash)
-/sdcard/otr/adventure/maps/         reserved for future maps
 /sdcard/otr/karaoke/                karaoke songs (.mid / .kar, max 1 MB each); "Artist_Title.mid" gives artist + title
 /sdcard/otr/karaoke/<song>.lyr      optional UTF-8 lyric sheet or LRC timestamps beside matching .mid/.kar
 /sdcard/otr/karaoke/karaoke.reg     per-song settings (melody track, key, tempo) – created on a settings change, plain text
@@ -152,9 +139,6 @@ See the SoundFont memory section in the Karaoke reference.
 WAV: PCM 8 or 16 bit, mono or stereo, 8-44.1 kHz (mixed to 22 050 Hz mono). Effects are cached in PSRAM
 (max ~2 MB total); music is streamed. Missing file = built-in tone version.
 
-- **Adventure controls** – a reserved HUD strip keeps status separate from the
-  map. Touch navigation and action controls provide movement, interaction and
-  equipment actions; the menu includes zoom and Pro/Assist settings.
 - **Double-tap protection (v0.10.x)** – the touch driver only reports a release after the finger has been up
   60 ms (the controller can drop a held finger for a read or two, which made buttons fire twice; filtered gaps
   are counted on the diagnostics page), and every toggle has a 500 ms guard (`Theme::debounce`).
@@ -164,14 +148,6 @@ WAV: PCM 8 or 16 bit, mono or stereo, 8-44.1 kHz (mixed to 22 050 Hz mono). Effe
 - **File-manager cancellation** – stop folder upload batches and recursive
   deletion from the browser. Completed changes remain; partial results and
   errors stay in an acknowledgement dialog. See [file management](docs/FILE_MANAGEMENT.md).
-- **Adventure engine** – separate module (`components/otr_engine`
-  + `main/ui_adventure.cpp`): own tile renderer on a PSRAM canvas, smooth camera, 32/16 px zoom. Two worlds:
-  the 60 × 60 *Testvärlden* (rocks, keys/doors, boat, lava, plates/gates) and the minesweeper-style
-  *Minfältet* (fog, number hints, flood reveal, flags). Tap-to-walk with A* (Pro / Assistent mode, the
-  assistant stops before deadly lava, unknown ground or water without boat), arrow pad with STOP, energy
-  bar, potions/hearts, lives (finite or infinite), protective suit, hidden treasures under crates/bushes/
-  walls/rocks/doors, and per-player saves on FFat (Continue / New game). See
-  [docs/ENGINE_2D_BRIEF.md](docs/ENGINE_2D_BRIEF.md).
 - **Board support** - P4 has an ST7701 MIPI-DSI 480x800 display and GT911 touch,
   with LVGL PSRAM draw buffers. Text sizes use estimated physical pixel pitch, rather
   than identical pixel counts across panels. Independent **screen zoom**
@@ -254,10 +230,6 @@ WAV: PCM 8 or 16 bit, mono or stereo, 8-44.1 kHz (mixed to 22 050 Hz mono). Effe
 - **Live view** – `/game` shows the running game read-only (dice, kept dice, full score sheet, winner,
   "skakar bägaren..." while the cup is shaken),
   polling `/api/game` every 700 ms; handy on a phone or TV next to the device.
-- **Adventure live view** – `/adventure` shows the running adventure read-only: canvas map
-  (whole map scaled to fit, or follow the player), people, items, gates, the player with facing, a HUD and the
-  current dialogue (speaker, full text, reference, choices with locked hints). Polls `/api/adventure` ~4–5×/s;
-  the map is only resent when its revision changes. `/game` shows a hint while an adventure is running.
 - **OTA firmware update** – web page `/update` streams `MyEsp_OnTheRoad.bin` into the inactive app slot
   (app0/app1) with progress on the web page and on the display; the running firmware stays if anything fails.
 - **Admin PIN** – optional 4–8 digit PIN (Inställningar on the web) protecting OTA, factory reset,
@@ -417,7 +389,7 @@ python -m esptool --chip esp32p4 --port /dev/ttyUSB0 write-flash \
 
 Back up internal storage **and** SD before USB flashing. The merged image is an
 initial-install image, not a backup: it includes padding and initial OTA data and can
-overwrite NVS/settings; partition migrations may make FFat/player/adventure saves
+overwrite NVS/settings; partition migrations may make FFat/player saves
 inaccessible or require reformatting. It does not initialize FFat or copy SD content.
 Never blindly erase flash for a routine OTA update. Use the actual generated partition
 metadata, not old offsets, when diagnosing a device with a different layout.
@@ -492,7 +464,6 @@ ESP32 projects (MyPi-Companion, MyPi-Hotspot). Status, dependencies and the plan
 | `my_web` | `esp_http_server` wrapper: routes, gzip assets, JSON helpers, admin PIN, log/OTA/reboot routes |
 | `my_lvgl` | LVGL 9 tick/task/mutex setup and input devices |
 | `my_ui` | Theme, fonts (Swedish å/ä/ö), scroll wheel keyboard (`my_charwheel`, `mypi_kbd_core.h`), text input, `Theme::debounce` |
-| `otr_engine` | Adventure engine: world/rules/saves/A* (`otr_world`), built-in maps, joystick logic (`otr_joystick.h`); pure C++, host-tested |
 
 ### Web pages
 
@@ -505,84 +476,16 @@ python3 tools/embed_web.py --check  # CI: fails if web_assets.h is stale
 
 ### Tests (host)
 
-Adventure v0.21.3 multimap and UI checks (from the repository root):
-
-```sh
-mkdir -p build_host_multimap
-g++ -std=c++17 -Wall -Wextra -Werror -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_multimap.cpp main/adv_loader.cpp main/adv_sd_session.cpp main/adv_live.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o build_host_multimap/multimap
-build_host_multimap/multimap
-python3 tests/test_adv_s2_ui.py build_host_multimap
-python3 tests/test_adv_game_layout.py build_host_multimap/layout
-python3 tests/test_karaoke_layout.py build_host_multimap/karaoke
-```
-
-The UI action harness executes real internal-map portal travel, checks camera,
-animation, resource-image and live-map refresh, and prevents an immediate return
-portal bounce. The Karaoke harness inspects LVGL's actual knob draw rectangles
+The real-LVGL Karaoke harness (needs the pinned `managed_components/lvgl__lvgl`) inspects LVGL's actual knob draw rectangles
 at 0/50/100%, including pressed state, rather than unused knob size styles.
 It also checks battery percentage placement and colors, unknown readings and
 the retained touch area at both landscape sizes and both rotations.
 
-Adventure v0.21.2 resource checks (from the repository root):
-
 ```sh
-mkdir -p build_host_resources
-g++ -std=c++17 -Wall -Wextra -Werror -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_resources.cpp main/adv_loader.cpp main/adv_sd_session.cpp main/adv_live.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o build_host_resources/resources
-build_host_resources/resources
-python3 tests/test_adv_s2_ui.py build_host_resources
-python3 tests/test_adv_game_layout.py build_host_resources/layout
-node tests/test_adv_live_web.js
 python3 tools/embed_web.py --check
+python3 tests/test_karaoke_layout.py build_host/karaoke
 ```
 
-The real-LVGL layout harness requires the pinned `managed_components/lvgl__lvgl`.
-It also tests the production PNG decoder, repeated decoding, alpha and malformed files.
-The resource harness validates both shipped copies with the production loader,
-script and world, then exercises pickup/cap/dialogue, session save/restore,
-checkpoint/restart, name-based carry/reset, live JSON and invalid-restore rollback.
-The UI harness exercises resource PNG/fallback pixels at both zooms and the
-Swedish/English inventory menu. ESP-IDF firmware build and physical device
-checks remain open; see the demo README.
-
-Adventure v0.21.1 checks (run from the repository root; no ESP-IDF required):
-
-```sh
-g++ -std=c++17 -Wall -Wextra -Icomponents/otr_engine/include tests/test_adv_s4_engine.cpp components/otr_engine/otr_world.cpp -o /tmp/test_adv_s4_engine && /tmp/test_adv_s4_engine
-g++ -std=c++17 -Wall -Wextra -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_s4_loader.cpp main/adv_loader.cpp main/adv_sd_session.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_adv_s4_loader && /tmp/test_adv_s4_loader
-g++ -std=c++17 -Wall -Wextra -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_s4_demo.cpp main/adv_loader.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_s4_demo && /tmp/test_s4_demo
-python3 tests/test_adv_s2_ui.py /tmp
-node tests/test_adv_live_web.js
-g++ -std=c++17 -Wall -Wextra -Imain -Itests -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_advlive.cpp main/adv_live.cpp components/otr_engine/*.cpp components/otr_story/*.cpp -o /tmp/test_advlive && /tmp/test_advlive
-g++ -std=c++17 -Wall -Wextra -Imain -Itools -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_catalog.cpp main/adv_catalog.cpp main/adv_sd_session.cpp main/adv_loader.cpp tools/adv_parse.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_adv_catalog && /tmp/test_adv_catalog
-python3 tools/embed_web.py --check
-```
-
-The demo test reads the delivered `.adv` through the production loader and
-executes the README sequence; it also checks the SD-bundle copy. See
-[the demo checklist](docs/adventures/s4_demo/README.md) for physical checks.
-
-Verification for this change: S4 engine **658**, S4 loader **373**, legacy
-engine **1,826**, legacy loader **1,267**, catalog **226**, S3 **325**, live JSON **116** checks
-passed. Engine/loader/UI extraction also passed ASan/UBSan. S2 and S3 external
-demo regressions passed; the S4 solution finishes both delivered copies in
-**179 inputs / 175 steps**, with **58/64 energy** and no lives lost.
-The web canvas was checked in a browser at desktop/mobile sizes, and the
-production LVGL layout passed three screen sizes. Firmware is not
-locally build-tested here (no ESP-IDF); physical device verification remains open.
-CodeQL found no C++/Python alerts. Its `js/bad-tag-filter` alert in the local
-web test is a false positive: the regex extracts trusted, versioned JavaScript
-for tests; it does not sanitize HTML or process user input.
-
-Adventure v0.21.0 checks (run from the repository root; binaries stay in `/tmp`):
-
-```sh
-g++ -std=c++17 -Wall -Wextra -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_s3.cpp main/adv_loader.cpp main/adv_sd_session.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_adv_s3 && /tmp/test_adv_s3
-g++ -std=c++17 -Wall -Wextra -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_s3_demo.cpp main/adv_loader.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_s3_demo && /tmp/test_s3_demo
-python3 tests/test_adv_s2_ui.py /tmp
-```
-
-The demo test reads the delivered `.adv` files through the production loader and
-executes the solution in its README, including a save/restore checkpoint.
 These host checks do not replace an ESP-IDF firmware build or physical testing.
 
 ```sh
@@ -604,7 +507,6 @@ node tests/test_board_diagnostics_web.js   # S3/P4 overview, RTC waiting and sep
 node tests/test_settings_wifi_web.js && node tests/test_web_shell.js   # PIN-gated saved networks and shared navigation shell
 g++ -std=c++17 -Wall -Wextra -Imain tests/test_cup.cpp main/dice_cup.cpp -o tests/test_cup && ./tests/test_cup   # dice cup gesture/physics
 g++ -std=c++17 -Wall -Wextra -Imain tests/test_games.cpp main/game_pig.cpp main/game_farkle.cpp main/game_scc.cpp -o tests/test_games && ./tests/test_games   # Pig / Farkle / Ship-Captain-Crew
-g++ -std=c++17 -Wall -Wextra -Icomponents/otr_engine/include tests/test_adventure.cpp components/otr_engine/otr_world.cpp components/otr_engine/otr_maps.cpp -o tests/test_adventure && ./tests/test_adventure   # adventure engine
 g++ -std=c++17 -Wall -Wextra -Imain -Imain/lang tests/test_lang.cpp main/lang/lang.cpp main/lang/lang_sv.cpp main/lang/lang_en.cpp -o tests/test_lang && ./tests/test_lang   # string tables
 g++ -std=c++17 -Wall -Wextra -Imain tests/test_battery.cpp -o tests/test_battery && ./tests/test_battery   # battery scaling, estimated charge, alert timing/filter/gating
 g++ -std=c++17 -Wall -Wextra -Werror -Itests/battery_stubs -Imain -Icomponents/my_wifi/include -Imain/lang tests/test_battery_config.cpp main/app_config.cpp main/lang/lang.cpp main/lang/lang_sv.cpp main/lang/lang_en.cpp -o tests/test_battery_config && ./tests/test_battery_config   # battery and karaoke NVS defaults/sanitizing
@@ -615,9 +517,7 @@ g++ -std=c++17 -Wall -Wextra -Imain -Itests tests/test_audio.cpp main/audio_synt
 g++ -std=c++17 -Wall -Wextra -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o tests/test_fspath && ./tests/test_fspath   # file browser path safety
 g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fs_upload.cpp main/fs_upload.cpp -o /tmp/test_fs_upload && /tmp/test_fs_upload   # safe upload staging and replacement
 node tests/test_files_upload_web.js   # conflict defaults, directory depth, serialized SD/flash uploads
-g++ -std=c++17 -Wall -Wextra -Icomponents/otr_engine/include -Itests tests/test_joystick.cpp -o tests/test_joystick && ./tests/test_joystick   # joystick zones/rate/diagonal
-g++ -std=c++17 -Wall -Wextra -Icomponents/otr_story/include -Itests tests/test_story.cpp components/otr_story/*.cpp -o tests/test_story && ./tests/test_story   # dialogue engine + village script
-g++ -std=c++17 -Wall -Wextra -Imain -Itests -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_advlive.cpp main/adv_live.cpp components/otr_engine/*.cpp components/otr_story/*.cpp -o tests/test_advlive && ./tests/test_advlive   # adventure live snapshot + JSON
+g++ -std=c++17 -Wall -Wextra -Imain -Itests tests/test_joystick.cpp -o tests/test_joystick && ./tests/test_joystick   # joystick zones/rate/diagonal
 g++ -std=c++17 -Wall -Wextra -Icomponents/otr_midi/include -Itests tests/test_midi.cpp components/otr_midi/*.cpp -o tests/test_midi && ./tests/test_midi [file.mid ...]   # MIDI/KAR parser, lyrics, melody, registry
 g++ -std=c++17 -Wall -Wextra -O2 -Icomponents/otr_midi/include -Icomponents/otr_synth/include -Itests tests/test_sfsynth.cpp components/otr_synth/otr_synth.cpp components/otr_midi/*.cpp -o tests/test_sfsynth && ./tests/test_sfsynth font.sf2 song.mid [out.wav]   # SF2 synth render
 ```
@@ -673,7 +573,7 @@ Mini-game/result screens, theme redesign and P4 hardware support are outside thi
 
 - **To v0.12.0 (partition layout B1) – one time, over USB:** flash `MyEsp_OnTheRoad-v0.12.0-merged.bin` at
   offset `0x0` (esptool.js / esptool). OTA cannot change the partition table. The FFat partition moves and is
-  formatted on first boot (a few seconds), so `players.bin` and adventure saves on FFat are lost; the merged
+  formatted on first boot (a few seconds), so `players.bin` on FFat are lost; the merged
   image also resets NVS (settings, saved networks). Files on the microSD card are not touched.
 - **First time, and from Arduino builds (≤ v0.3.x) to v0.4.0:** flash `MyEsp_OnTheRoad-vX.Y.Z-merged.bin`
   at offset `0x0` over USB (esptool.js / esptool). This also installs the ESP-IDF bootloader needed for
@@ -688,10 +588,9 @@ Mini-game/result screens, theme redesign and P4 hardware support are outside thi
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/`, `/game`, `/adventure`, `/play`, `/players`, `/settings`, `/diag`, `/update` | Web pages |
+| GET | `/`, `/game`, `/play`, `/players`, `/settings`, `/diag`, `/update` | Web pages |
 | GET | `/api/info` | System, display, touch, Wi-Fi, clock, RTC, OTA slots, storage (JSON) |
 | GET | `/api/game` | Live game snapshot (read-only); `?v=<version>` answers `{"same":true}` when unchanged. Also `code`, `web_players` (`[{player,id,connected}]`), `lang` |
-| GET | `/api/adventure` | Adventure live snapshot (read-only). `?v=<version>` answers `{"same":true}` when unchanged, `?mr=<map_rev>` omits the map when the client already has it, `{"active":false}` when no adventure runs, `?brief=1` = only `active`/`version`/`world` |
 | WS | `/ws/game` | Web play. Client: `{"cmd":"join","code":1234,"player":n}` (no `player` = spectator), `{"cmd":"hold","die":n}`, `{"cmd":"roll"}`, `{"cmd":"choose","cat":id}`. Device: `joined`, `error` (`code/seat/join/full/cmd/turn`), `state` (= `/api/game` + `you`, `joined`) on every change |
 | GET / POST | `/api/config` | Read / update settings (NVS); `tz`, `lang` (`sv`/`en`, list in `langs`), `admin_pin_new` (+ `pin`) |
 | POST | `/api/wifi` | Connect to `ssid`/`pass` (added to the saved list on success) |
@@ -711,11 +610,9 @@ main/                 Application: app_main, app_config, app_players, app_web, b
 main/lang/            UI strings: lang.h (ids, tr), lang.cpp, lang_sv.cpp, lang_en.cpp
 main/web/             Web page sources (HTML/CSS)
 components/my_*/      Shared reusable components (see above)
-components/otr_engine/ OnTheRoad Engine: tile world logic + built-in test map (pure C++, host tested)
-docs/                 Hardware reference, game architecture, 2D engine brief, reusable components (COMPONENTS.md),
-                      Bible adventure plan (BIBLE_ADVENTURE_PLAN.md)
+docs/                 Hardware reference, game architecture, reusable components (COMPONENTS.md),
 tests/                Host unit tests (games, saved networks, scroll wheel, players, RTC, dice cup, strings, web seats,
-                      audio synth, file paths, adventure engine, joystick)
+                      audio synth, file paths, joystick)
 tools/embed_web.py    main/web/ -> main/web_assets.h generator
 tools/lvgl8to9.py     Helper used for the LVGL 8 -> 9 API rename
 partitions.csv        B1: nvs 20 kB, otadata, app0/app1 5 MB each, ffat 5.9 MB, coredump 64 kB

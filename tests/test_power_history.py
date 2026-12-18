@@ -90,7 +90,6 @@ inline void get(Snapshot &) {}
 inline bool started(const Snapshot &) { return true; }
 inline bool finished(const Snapshot &) { return false; }
 }
-namespace AdvLive { inline bool active() { return false; } }
 namespace Karaoke { inline bool playing() { return false; } }
 namespace Backlight {
 inline bool sleeping() { return nowMs>=101000; }

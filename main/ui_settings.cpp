@@ -798,7 +798,7 @@ static void showPage(Page page)
         s_edit.throwMode = (uint8_t)lv_dropdown_get_selected(lv_event_get_target_obj(e));
     }, LV_EVENT_VALUE_CHANGED, nullptr);
 
-    // Adventure joystick (components/otr_engine/include/otr_joystick.h)
+    // Chip's Challenge joystick (main/otr_joystick.h)
     lv_obj_t *joy = Theme::card(body, LV_PCT(100), LV_SIZE_CONTENT);
     s_joyCard = joy;
     lv_obj_set_flex_flow(joy, LV_FLEX_FLOW_COLUMN);
