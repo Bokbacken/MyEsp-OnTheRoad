@@ -27,7 +27,6 @@ class ReleaseTests(unittest.TestCase):
         self.write("README.md", "Flash instructions\n")
         self.write("partitions.csv", "# Source layout\n")
         self.write("partitions.esp32p4.csv", "# P4 source layout\n")
-        self.write("sdcard_bundle/otr/adventure/demo.adv", "Demo\n")
         self.board = "P4_43"
         self.make_build(self.board, "build")
         self.build = self.root / "build"
@@ -132,10 +131,8 @@ class ReleaseTests(unittest.TestCase):
         self.package()
         out = self.output / self.board
         assets = release.verify_assets(out, "1.2.3", SHA, self.board)
-        self.assertEqual(len(assets), 6)
+        self.assertEqual(len(assets), 5)
         stem = release.prefix("1.2.3", self.board)
-        with zipfile.ZipFile(out / f"{stem}-sdcard.zip") as archive:
-            self.assertEqual(archive.namelist(), ["otr/adventure/demo.adv"])
         with zipfile.ZipFile(out / f"{stem}-flash-metadata.zip") as archive:
             self.assertTrue(set(self.files.values()).issubset(archive.namelist()))
             self.assertIn("flasher_args.json", archive.namelist())

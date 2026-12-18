@@ -128,13 +128,6 @@ def package(build, output, board, root=ROOT):
         archive.write(root / "README.md", "FLASH-INSTRUCTIONS.md")
         for name in sorted(set(files.values())):
             archive.write(flash_file(build, name), name)
-    sd_files = sorted((root / "sdcard_bundle").rglob("*"))
-    require(any(path.is_file() for path in sd_files), "SD bundle is empty")
-    with zipfile.ZipFile(output / f"{stem}-sdcard.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sd_files:
-            require(not path.is_symlink(), "SD bundle must not contain symlinks")
-            if path.is_file():
-                archive.write(path, str(path.relative_to(root / "sdcard_bundle")))
     manifest = {"version": ver, "sha": sha, "board": board, "target": target,
                 "ota_bytes": len(app), "ota_partition_bytes": slots,
                 "initial_flash_offset": "0x0", "flash_settings": flasher["flash_settings"],
@@ -148,7 +141,7 @@ def package(build, output, board, root=ROOT):
 def verify_assets(directory, ver, sha, board):
     stem = prefix(ver, board)
     expected = {f"{stem}-ota.bin", f"{stem}-initial-flash-0x0.bin",
-                f"{stem}-flash-metadata.zip", f"{stem}-sdcard.zip", "manifest.json"}
+                f"{stem}-flash-metadata.zip", "manifest.json"}
     require({path.name for path in directory.iterdir()} == expected | {"SHA256SUMS"},
             "Release assets are missing or unexpected")
     checksums = {}

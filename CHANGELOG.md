@@ -10,6 +10,7 @@ a published GitHub Release.
 
 ## 0.26.164
 
+- Releasebygget kr?ver inte l?ngre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutn?ts?ventyren och var nu tomt, vilket fick f?rsta releasef?rs?ket att avbryta ("SD bundle is empty"). Releasen inneh?ller d?rf?r inte l?ngre den tillg?ngen. Samma version, ingen ny firmware.
 - Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge f?r att m?ta hastighet/stabilitet; max en nedladdning ?t g?ngen g?ller redan.
 - Inte h?rdvaruverifierad.
 

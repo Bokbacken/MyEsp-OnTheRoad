@@ -374,7 +374,6 @@ GitHub concurrency may replace an older pending run when multiple runs are queue
 | `-ota.bin` | App **only**; select this file on the device's `/update` web page. Requires compatible installed partitions (current B1). |
 | `-initial-flash-0x0.bin` | Bootloader, partition table, initial OTA data and app merged by IDF. USB initial install at **0x0**, never web OTA. |
 | `-flash-metadata.zip` | Individual flash files with build-relative paths, generated `flasher_args.json`, generated and source partition CSVs, and these instructions. Not an OTA upload. |
-| `-sdcard.zip` | Contents of `sdcard_bundle/`, with `otr/...` directly at ZIP root. Extract at SD root; back up existing content/saves first. Not a complete music/SF2 collection. |
 | `manifest-<BOARD>.json` | Exact source SHA, target, board, version, app/OTA sizes, flash offsets/settings. |
 | `update.json` | Release-wide index read by devices: version, source SHA and, per board, the OTA asset's URL, size and SHA256. |
 | `SHA256SUMS` | SHA256 for every other release asset, including ZIPs and manifests. |
