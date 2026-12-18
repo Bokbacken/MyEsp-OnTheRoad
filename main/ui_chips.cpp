@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include "adv_game_geometry.h"
 #include "app_config.h"
+#include "game_mode.h"
 #include "board_audio.h"
 #include "board_sd.h"
 #include "cc_game.h"
@@ -610,7 +611,11 @@ void play()
     const int bottomH = 40;
     auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
     lv_obj_set_pos(back, 6, 6);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { show(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(back, [](lv_event_t *) {
+        // In game mode the level list froze the display (watchdog in label drawing); leaving the game reboots instead
+        if (GameMode::active()) UiYatzy::showMenu();
+        else show();
+    }, LV_EVENT_CLICKED, nullptr);
     auto *levels = Theme::button(header, LV_SYMBOL_LIST, 32, 32, Theme::MUTED);
     lv_obj_set_pos(levels, 44, 6);
     lv_obj_add_event_cb(levels, [](lv_event_t *) { pickLevel(); }, LV_EVENT_CLICKED, nullptr);
@@ -660,6 +665,7 @@ void play()
 
 void show()
 {
+    if (GameMode::enterFor("chips")) return;   // Reboots into the lean game mode first
     Theme::setStatusShareAvailable(false);
     s_board = nullptr;
     {

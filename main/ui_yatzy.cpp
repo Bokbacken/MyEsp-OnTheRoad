@@ -25,14 +25,11 @@
 #include "game_yatzy.h"
 #include "my_charwheel.h"
 #include "my_wifi.h"
-#include "ui_adventure.h"
-#include "ui_arcade.h"
 #include "ui_karaoke.h"
 #include "ui_supernova.h"
 #include "ui_hitori.h"
 #include "ui_colorsort.h"
 #include "ui_chips.h"
-#include "ui_zcode.h"
 #include "ui_sky.h"
 #include "ui_loom.h"
 #include "ui_solitaire.h"
@@ -150,6 +147,7 @@ static lv_obj_t *menuListCard(lv_obj_t *list, const char *title, const char *sub
 }
 
 static void showVariants();
+static void showAdventures();
 static void showDiceGames();
 static lv_obj_t *selectionColumn(lv_obj_t *parent, int32_t height);
 static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail = nullptr);
@@ -169,6 +167,35 @@ static void hookClickSound()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
+static void showAdventures()
+{
+    Theme::setStatusShareAvailable(false);
+    auto *page = Theme::screen();
+    Theme::header(page, tr(Str::MENU_ADVENTURES));
+    // Each game reboots into the lean game mode (no network) before it starts.
+    auto *chips = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::CHIPS_TITLE),
+                                  tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
+    lv_obj_set_pos(chips, 10, UiMetrics::headerH());
+    lv_obj_add_event_cb(chips, [](lv_event_t *) { UiChips::show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *sky = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SKY_TITLE),
+                                tr(Str::SKY_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
+    lv_obj_update_layout(chips);
+    lv_obj_set_pos(sky, 10, lv_obj_get_y(chips) + lv_obj_get_height(chips) + 8);
+    lv_obj_add_event_cb(sky, [](lv_event_t *) { UiSky::show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *loom = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::LOOM_TITLE),
+                                 tr(Str::LOOM_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
+    lv_obj_update_layout(sky);
+    lv_obj_set_pos(loom, 10, lv_obj_get_y(sky) + lv_obj_get_height(sky) + 8);
+    lv_obj_add_event_cb(loom, [](lv_event_t *) { UiLoom::show(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_update_layout(loom);
+    auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
+    lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(loom) + lv_obj_get_height(loom) + 8);
+    lv_obj_set_scroll_dir(page, LV_DIR_VER);
+    lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    Theme::loadScreen(page);
+}
+
 void showMenu()
 {
     if (GameMode::active()) {   // Leaving a game: reboot back into normal mode
@@ -178,7 +205,7 @@ void showMenu()
     Theme::setStatusShareAvailable(false);
     UiSettings::applyTextSize();   // Picks up a text size saved on the device or from the web
     hookClickSound();
-    Audio::music(Sound::Music::DICE);   // Dice music loops in the menus and the dice games
+    Audio::music(Sound::Music::NONE);   // No background music in the menus
     lv_obj_t *scr = Theme::screen();
     lv_obj_t *header = Theme::header(scr, Config::hostname());
     lv_label_set_long_mode(lv_obj_get_child(header, 0), LV_LABEL_LONG_MODE_DOTS);
@@ -216,7 +243,7 @@ void showMenu()
     lv_obj_add_event_cb(dice, [](lv_event_t *) { showDiceGames(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *adv = Theme::menuCard(list, LV_PCT(100), tr(Str::MENU_ADVENTURES), tr(Str::MENU_SUB_GAME_ADV),
                                     MenuArt::image(MenuArt::Icon::ADVENTURE), LV_SYMBOL_IMAGE, Theme::GREEN);
-    lv_obj_add_event_cb(adv, [](lv_event_t *) { UiAdventure::show(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(adv, [](lv_event_t *) { showAdventures(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *kara = Theme::menuCard(list, LV_PCT(100), tr(Str::MENU_KARAOKE), tr(Str::MENU_SUB_KARAOKE),
                                      MenuArt::image(MenuArt::Icon::KARAOKE), LV_SYMBOL_AUDIO, Theme::GOLD);
     lv_obj_add_event_cb(kara, [](lv_event_t *) {
@@ -227,9 +254,6 @@ void showMenu()
                                           tr(Str::MENU_SUB_SUPERNOVA), nullptr,
                                           LV_SYMBOL_AUDIO, Theme::BLUE);
     lv_obj_add_event_cb(supernova, [](lv_event_t *) { UiSupernova::show(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t *arcade = Theme::menuCard(list, LV_PCT(100), tr(Str::MENU_ARCADE),
-                                       tr(Str::MENU_SUB_ARCADE), nullptr, LV_SYMBOL_PLAY, Theme::BLUE);
-    lv_obj_add_event_cb(arcade, [](lv_event_t *) { UiArcade::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *pastimes = Theme::menuCard(list, LV_PCT(100), tr(Str::MENU_PASTIMES),
                                         tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
                                         LV_SYMBOL_LIST, Theme::TEAL);
@@ -263,29 +287,8 @@ void showMenu()
         lv_obj_update_layout(solitaire);
         lv_obj_set_pos(colorsort, 10, lv_obj_get_y(solitaire) + lv_obj_get_height(solitaire) + 8);
         lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *chips = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::CHIPS_TITLE),
-                                      tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
-        lv_obj_update_layout(colorsort);
-        lv_obj_set_pos(chips, 10, lv_obj_get_y(colorsort) + lv_obj_get_height(colorsort) + 8);
-        lv_obj_add_event_cb(chips, [](lv_event_t *) { UiChips::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *zcode = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::ZCODE_TITLE),
-                                      tr(Str::ZCODE_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::GOLD);
-        lv_obj_update_layout(chips);
-        lv_obj_set_pos(zcode, 10, lv_obj_get_y(chips) + lv_obj_get_height(chips) + 8);
-        lv_obj_add_event_cb(zcode, [](lv_event_t *) { UiZcode::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *sky = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SKY_TITLE),
-                                    tr(Str::SKY_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-        lv_obj_update_layout(zcode);
-        lv_obj_set_pos(sky, 10, lv_obj_get_y(zcode) + lv_obj_get_height(zcode) + 8);
-        lv_obj_add_event_cb(sky, [](lv_event_t *) { UiSky::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *loom = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::LOOM_TITLE),
-                                     tr(Str::LOOM_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-        lv_obj_update_layout(sky);
-        lv_obj_set_pos(loom, 10, lv_obj_get_y(sky) + lv_obj_get_height(sky) + 8);
-        lv_obj_add_event_cb(loom, [](lv_event_t *) { UiLoom::show(); }, LV_EVENT_CLICKED, nullptr);
-        lv_obj_update_layout(loom);
         auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(loom) + lv_obj_get_height(loom) + 8);
+        lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(colorsort) + lv_obj_get_height(colorsort) + 8);
         lv_obj_set_scroll_dir(page, LV_DIR_VER);
         lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);

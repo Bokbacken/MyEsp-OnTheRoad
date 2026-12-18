@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_web_files.h"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
@@ -175,7 +176,7 @@ static void checkTask(void *)
     MySys::delayMs(20000);   // Let the boot settle (clock, web server) before opening a TLS connection
     for (int attempt = 0; attempt < 3 && s_phase == Phase::IDLE; attempt++) {
         const size_t freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-        if (MyOta::busy() || freeInternal < MIN_INTERNAL_FREE || !MyWifi::connected()) {
+        if (MyOta::busy() || AppWebFiles::busy() || freeInternal < MIN_INTERNAL_FREE || !MyWifi::connected()) {
             ESP_LOGI(TAG, "check postponed (attempt %d): ota busy %d, internal free %u B (need %u), largest %u B",
                      attempt + 1, MyOta::busy() ? 1 : 0, (unsigned)freeInternal, (unsigned)MIN_INTERNAL_FREE,
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));

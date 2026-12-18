@@ -13,6 +13,7 @@
 #include "app_config.h"
 #include "app_players.h"
 #include "app_web.h"
+#include "app_web_files.h"
 #include "board_audio.h"
 #include "board_usb_audio.h"
 #include "board_battery.h"
@@ -47,6 +48,7 @@
 #include "ui_settings.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
+#include "ui_chips.h"
 #include "ui_loom.h"
 #include "ui_sky.h"
 #include "game_mode.h"
@@ -96,7 +98,8 @@ static void colourTest(bool displayOk)
     if (displayOk) Display::fillScreen(0x10C5);   // Theme background (#101B2B) in RGB565
 }
 
-static bool otaBusy() { return MyOta::busy(); }
+// Background Wi-Fi roaming scans must not run during OTA or while files are being transferred
+static bool otaBusy() { return MyOta::busy() || AppWebFiles::busy(); }
 
 static Theme::BatteryIndicator batteryIndicator()
 {
@@ -409,6 +412,7 @@ extern "C" void app_main(void)
         if (gameMode) {
             if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strcmp(gameId, "loom")) UiLoom::show();
+            else if (!strcmp(gameId, "chips")) UiChips::show();
             else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
         } else {
             if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);

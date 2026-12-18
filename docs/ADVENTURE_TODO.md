@@ -235,7 +235,9 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 - [ ] Poäng per spelare (kräver spelarbegrepp i Chips; ej påbörjat).
 - [ ] Ingen enhetsverifiering gjord; endast värdtest.
 
-## IX. Z-machine (Infocom/Inform-textäventyr)
+## IX. Z-machine (Infocom/Inform-textäventyr) - BORTTAGEN i 0.26.160
+
+Beslut (ägaren, 2026-12-18): Z-machine och Arcade togs bort när Äventyr-hubben (Chip's, BASS, Loom i spelläge) infördes. Texten nedan är historik.
 
 Tredje spelmotor: Frotz-baserad tolk för fria textäventyr (.z3/.z5/.z8) på SD-kortet i `/otr/zcode/`. Spel medföljer inte i firmware; Lost Pig saknar tydlig omdistribueringslicens.
 

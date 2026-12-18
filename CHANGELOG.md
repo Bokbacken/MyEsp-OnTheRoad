@@ -8,6 +8,27 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.162
+
+- Fix (suspected cause of the web download link loss): background Wi-Fi roaming scans and the firmware-update manifest
+  check (TLS) no longer start while a web file transfer is running; they were seen retrying mid-download. Bisect shows the
+  loss is intermittent (0.26.126 failed once and passed once). Not hardware-verified.
+
+## v0.26.161
+
+- Fix: Chip's Challenge in game mode could not be left. Back from a level returned to the level list, where the display
+  froze (task watchdog inside label drawing, cause not yet found). In game mode Back from a level now leaves the game
+  (reboot to normal mode); the list is still shown on entry. Normal mode is unchanged. Not hardware-verified.
+
+## v0.26.160
+
+- New: **Adventure** hub on the main menu with Chip's Challenge, Beneath a Steel Sky and Loom. All three run in game mode
+  (reboot without network, more internal/DMA RAM); the games are no longer under Pastimes. Chip's Challenge gets game mode.
+- Removed: Arcade (touch test), Z-machine text adventures (`otr_zcode`, `ui_zcode`) and the menu background music
+  (the dice theme no longer loops in menus). Pastimes now holds Sudoku, Hitori, Solitaire and Color Sort.
+- Migration: Z-machine story files in `/otr/zcode/` are ignored. The tile adventure engine is still present in this build
+  but has no menu entry; it is removed in a later version. Not hardware-verified.
+
 ## v0.26.159
 
 - Web file download: pace the transfer (4 KB chunks, 10 ms pause) and pause the SD log writer while it runs.
