@@ -15,6 +15,7 @@
 #include "scumm/scumm.h"
 #include "scumm/detection.h"
 #include "scumm/scumm_v4.h"
+#include "scumm/scumm_v6.h"
 #include "otr_scumm.h"
 #include "otr_sky.h"
 #include "sky_port.h"
@@ -26,6 +27,7 @@ extern Common::TimerManager *g_otrTimer;
 extern Common::SaveFileManager *g_otrSaves;
 Common::SaveFileManager *otrScummSaves();
 extern Engine *g_engine;
+extern const char *g_otrTargetName;
 
 namespace OtrScumm { AudioCDManager *newOggCd(); void shutdownOggCd(); }
 
@@ -207,7 +209,9 @@ PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
-void runLoom() {
+bool s_tentacle = false;
+
+void runGame() {
 	g_otrEvents = &s_events;
 	g_otrAudioCd = OtrScumm::newOggCd();
 	s_timer.clear();
@@ -217,27 +221,43 @@ void runLoom() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	ConfMan.addGameDomain("loom");
-	ConfMan.setActiveDomain("loom");
-	ConfMan.set("gameid", "loom");
+	const char *target = s_tentacle ? "tentacle" : "loom";
+	g_otrTargetName = target;
+	ConfMan.addGameDomain(target);
+	ConfMan.setActiveDomain(target);
+	ConfMan.set("gameid", target);
 	ConfMan.set("path", OtrSkyPort::baseDir());
 
 	Scumm::DetectorResult dr;
 	memset((void *)&dr, 0, sizeof(dr));
-	dr.fp.pattern = "%03d.LFL";
-	dr.fp.genMethod = Scumm::kGenRoomNum;
-	dr.game.gameid = "loom";
-	dr.game.variant = "Steam";
-	dr.game.preferredTag = "steam";
-	dr.game.id = Scumm::GID_LOOM;
-	dr.game.version = 4;
-	dr.game.midi = 0;
-	dr.game.features = Scumm::GF_AUDIOTRACKS;
-	dr.game.platform = Common::kPlatformWindows;
 	dr.language = Common::EN_ANY;
 	dr.md5 = "00000000000000000000000000000000";
-
-	Scumm::ScummEngine *e = new Scumm::ScummEngine_v4(g_system, dr);
+	Scumm::ScummEngine *e;
+	if (s_tentacle) {
+		// Floppy-style entry: no speech file is read and the music engine stays off (setupMusic is bypassed).
+		dr.fp.pattern = "tentacle.%03d";
+		dr.fp.genMethod = Scumm::kGenDiskNum;
+		dr.game.gameid = "tentacle";
+		dr.game.variant = "";
+		dr.game.id = Scumm::GID_TENTACLE;
+		dr.game.version = 6;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_USE_KEY;
+		dr.game.platform = Common::kPlatformDOS;
+		e = new Scumm::ScummEngine_v6(g_system, dr);
+	} else {
+		dr.fp.pattern = "%03d.LFL";
+		dr.fp.genMethod = Scumm::kGenRoomNum;
+		dr.game.gameid = "loom";
+		dr.game.variant = "Steam";
+		dr.game.preferredTag = "steam";
+		dr.game.id = Scumm::GID_LOOM;
+		dr.game.version = 4;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_AUDIOTRACKS;
+		dr.game.platform = Common::kPlatformWindows;
+		e = new Scumm::ScummEngine_v4(g_system, dr);
+	}
 	g_engine = e;
 	s_eng = e;
 	OtrSkyPort::markRunning();
@@ -257,7 +277,15 @@ namespace OtrScumm {
 bool startLoom(const char *dataDir)
 {
 	static const char *const files[] = {"000.LFL", "901.LFL", "DISK01.LEC", nullptr};
-	return OtrSky::startEngine(dataDir, runLoom, files);
+	s_tentacle = false;
+	return OtrSky::startEngine(dataDir, runGame, files);
+}
+
+bool startTentacle(const char *dataDir)
+{
+	static const char *const files[] = {"TENTACLE.000", "TENTACLE.001", nullptr};
+	s_tentacle = true;
+	return OtrSky::startEngine(dataDir, runGame, files);
 }
 
 }  // namespace OtrScumm

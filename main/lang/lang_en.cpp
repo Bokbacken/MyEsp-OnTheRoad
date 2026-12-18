@@ -132,6 +132,9 @@ extern const Entry LANG_EN[] = {
     {Str::LOOM_VOLUME_NOTE, "Saved. Controls the CD music (Track1.ogg on the card)."},
     {Str::BOOT_GAME_MODE, "Game mode: network is off"},
     {Str::LOOM_NAME_HINT, "Name this draft (e.g. Open)"},
+    {Str::DOTT_TITLE, "Day of the Tentacle"},
+    {Str::DOTT_SUBTITLE, "Experimental, no sound yet: needs the game files on the SD card"},
+    {Str::DOTT_NO_DATA, "Put TENTACLE.000 and TENTACLE.001 from your own copy of the game on the SD card in /otr/tentacle/."},
     {Str::SKY_TITLE, "Beneath a Steel Sky"},
     {Str::SKY_SUBTITLE, "Experimental: needs the game files on the SD card"},
     {Str::SKY_NO_DATA, "Put sky.dsk, sky.dnr and sky.cpt from your own copy of the game on the SD card in /otr/bass/."},
@@ -537,7 +540,7 @@ extern const Entry LANG_EN[] = {
 
     // v0.7.0 adventure engine test
     {Str::GAME_NAME_ADV, "Adventure"},
-    {Str::MENU_SUB_GAME_ADV, "Chip's Challenge, Beneath a Steel Sky, Loom"},
+    {Str::MENU_SUB_GAME_ADV, "Chip's Challenge, Beneath a Steel Sky, Loom, Day of the Tentacle"},
     {Str::ADV_TITLE, "Test world"},
     {Str::ADV_HIT, "Hit"},
     {Str::ADV_JUMP, "Jump"},

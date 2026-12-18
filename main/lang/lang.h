@@ -170,6 +170,9 @@
     X(LOOM_VOLUME_NOTE) \
     X(BOOT_GAME_MODE) \
     X(LOOM_NAME_HINT) \
+    X(DOTT_TITLE) \
+    X(DOTT_SUBTITLE) \
+    X(DOTT_NO_DATA) \
     X(SKY_TITLE) \
     X(SKY_SUBTITLE) \
     X(SKY_NO_DATA) \
