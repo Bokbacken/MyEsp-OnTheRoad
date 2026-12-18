@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.167
+
+- SD-burst vid nedladdning h?jd fr?n 64 KB till 128 KB (PSRAM).
+- Varje nedladdning loggar tid f?rdelad p? SD-l?sning, s?ndning och paus, f?r att visa var begr?nsningen ligger.
+- Ej h?rdvaruverifierad; j?mf?r mot 0.26.166 (~950 KB/s p? Track1.ogg).
+
 ## 0.26.166
 
 - Nedladdning fr?n SD skickar nu `Content-Length`, s? webbl?saren visar total storlek och f?rlopp i st?llet f?r "?terupptar". Svaret skickas r?tt (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen st?ngs efter?t.
