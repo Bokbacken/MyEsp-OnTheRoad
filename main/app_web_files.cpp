@@ -60,7 +60,7 @@ namespace AppWebFiles {
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
 // SD is read in one burst into PSRAM, then sent without touching the SD bus so the C6 link gets the controller.
-static constexpr size_t DOWNLOAD_BURST = 65536;
+static constexpr size_t DOWNLOAD_BURST = 131072;
 static constexpr size_t DOWNLOAD_CHUNK = 8192;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
@@ -445,11 +445,14 @@ static esp_err_t handleDownload(httpd_req_t *r)
         return ESP_FAIL;
     }
     size_t sent = 0;
+    int64_t readUs = 0, sendUs = 0;
+    const int64_t startUs = esp_timer_get_time();
     // SD reads and the C6 link share the SDMMC controller; a sustained full-speed download starves the C6 RPC
     // link, so the SD logger is paused and the transfer is paced.
     if (t.sd) otr_log_sd_hold(true);
     for (;;) {
         size_t got;
+        const int64_t readStart = esp_timer_get_time();
         {
             Lock lk(t.sd);
             if (t.sd && !BoardSd::transferHealthy()) {
@@ -463,16 +466,23 @@ static esp_err_t handleDownload(httpd_req_t *r)
                 break;
             }
         }
+        readUs += esp_timer_get_time() - readStart;
         if (!got) break;
+        const int64_t sendStart = esp_timer_get_time();
         for (size_t off = 0; off < got && e == ESP_OK; off += DOWNLOAD_CHUNK)
             e = sendRaw(buf + off, got - off < DOWNLOAD_CHUNK ? got - off : DOWNLOAD_CHUNK);
         if (e != ESP_OK) break;
+        sendUs += esp_timer_get_time() - sendStart;
         sent += got;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     if (t.sd) otr_log_sd_hold(false);
     if (!closeFile()) e = ESP_FAIL;
     free(buf);
+    const int64_t totalUs = esp_timer_get_time() - startUs;
+    ESP_LOGI(TAG, "download %u B in %lld ms: SD read %lld ms, send %lld ms, pause %lld ms",
+             (unsigned)sent, (long long)(totalUs / 1000), (long long)(readUs / 1000), (long long)(sendUs / 1000),
+             (long long)((totalUs - readUs - sendUs) / 1000));
     logHeap("download end");
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "download %s interrupted", t.path);
