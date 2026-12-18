@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+﻿const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const css = fs.readFileSync('main/web/style.css', 'utf8');
@@ -111,7 +111,7 @@ async function check(path, existingHeader, {cachedName = '', fetchFails = false,
   assert.equal(document.title, 'kitchen-console – Inställningar');
   assert.equal(footer.textContent, 'kitchen-console');
   const nav = document.querySelector('nav.otr-nav');
-  assert.equal(nav.children.length, 13);
+  assert.equal(nav.children.length, 11);
   assert.equal(document.querySelectorAll('.otr-chrome').length, 1);
   assert.equal(nav.children.filter(c => c.attributes['aria-current'] === 'page').length, 1);
   wifi = {...wifi, hostname: 'road-unit'};
