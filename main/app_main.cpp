@@ -27,6 +27,9 @@
 #include "board_touch.h"
 #include "battery_math.h"
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "my_diag.h"
 #include "my_log.h"
@@ -99,6 +102,31 @@ static void colourTest(bool displayOk)
 }
 
 // Background Wi-Fi roaming scans must not run during OTA or while files are being transferred
+// One-off inventory of internal RAM vs PSRAM and of every task's stack placement, logged once after boot.
+static void logMemoryInventory()
+{
+    const struct { const char *name; uint32_t caps; } kinds[] = {
+        {"internal", MALLOC_CAP_INTERNAL}, {"DMA", MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL}, {"PSRAM", MALLOC_CAP_SPIRAM}};
+    for (const auto &k : kinds)
+        ESP_LOGI("meminv", "%s: total %u free %u largest %u min free %u", k.name,
+                 (unsigned)heap_caps_get_total_size(k.caps), (unsigned)heap_caps_get_free_size(k.caps),
+                 (unsigned)heap_caps_get_largest_free_block(k.caps), (unsigned)heap_caps_get_minimum_free_size(k.caps));
+    const UBaseType_t count = uxTaskGetNumberOfTasks();
+    auto *tasks = (TaskStatus_t *)heap_caps_malloc(count * sizeof(TaskStatus_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!tasks) return;
+    const UBaseType_t n = uxTaskGetSystemState(tasks, count, nullptr);
+    uint32_t internalStacks = 0;
+    for (UBaseType_t i = 0; i < n; i++) {
+        const bool internal = esp_ptr_internal(tasks[i].pxStackBase);
+        ESP_LOGI("meminv", "task %-16s prio %u stack %s, high-water free %u B", tasks[i].pcTaskName,
+                 (unsigned)tasks[i].uxCurrentPriority, internal ? "internal" : "PSRAM",
+                 (unsigned)tasks[i].usStackHighWaterMark);
+        if (internal) internalStacks++;
+    }
+    ESP_LOGI("meminv", "%u tasks, %u with internal stack", (unsigned)n, (unsigned)internalStacks);
+    free(tasks);
+}
+
 static bool otaBusy() { return MyOta::busy() || AppWebFiles::busy(); }
 
 static Theme::BatteryIndicator batteryIndicator()
@@ -430,7 +458,12 @@ extern "C" void app_main(void)
     uint32_t lastBatteryAlertCheck = lastRtcCheck;
     uint32_t lastBatteryLog = lastRtcCheck - BatteryMath::LOG_INTERVAL_MS;
     uint32_t lastHeapLog = lastRtcCheck;
+    bool inventoryLogged = false;
     for (;;) {
+        if (!inventoryLogged && MySys::millis() > 45000) {
+            inventoryLogged = true;
+            logMemoryInventory();
+        }
         if (MySys::millis() - lastHeapLog >= 30000) {   // Diagnostic: shows when internal/DMA RAM collapses before the C6 link stalls
             lastHeapLog = MySys::millis();
             ESP_LOGI("heap", "internal free %u largest %u, DMA largest %u, min free %u",
