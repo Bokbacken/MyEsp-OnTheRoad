@@ -13,6 +13,7 @@
 #include "app_config.h"
 #include "app_players.h"
 #include "app_web.h"
+#include "app_web_files.h"
 #include "board_audio.h"
 #include "board_usb_audio.h"
 #include "board_battery.h"
@@ -97,7 +98,8 @@ static void colourTest(bool displayOk)
     if (displayOk) Display::fillScreen(0x10C5);   // Theme background (#101B2B) in RGB565
 }
 
-static bool otaBusy() { return MyOta::busy(); }
+// Background Wi-Fi roaming scans must not run during OTA or while files are being transferred
+static bool otaBusy() { return MyOta::busy() || AppWebFiles::busy(); }
 
 static Theme::BatteryIndicator batteryIndicator()
 {

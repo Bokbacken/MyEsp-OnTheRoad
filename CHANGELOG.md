@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.162
+
+- Fix (suspected cause of the web download link loss): background Wi-Fi roaming scans and the firmware-update manifest
+  check (TLS) no longer start while a web file transfer is running; they were seen retrying mid-download. Bisect shows the
+  loss is intermittent (0.26.126 failed once and passed once). Not hardware-verified.
+
 ## v0.26.161
 
 - Fix: Chip's Challenge in game mode could not be left. Back from a level returned to the level list, where the display
