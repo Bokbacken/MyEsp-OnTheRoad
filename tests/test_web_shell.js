@@ -133,7 +133,7 @@ async function check(path, existingHeader, {cachedName = '', fetchFails = false,
 
 (async () => {
   const expected = await check('/settings', true);
-  for (const path of ['/', '/game', '/play', '/adventure', '/adventure-editor', '/karaoke',
+  for (const path of ['/', '/game', '/play', '/karaoke',
     '/karaoke/songs', '/karaoke/playlists', '/players', '/diag', '/files', '/update',
     '/songs_picker.html', '/playlists.html']) {
     assert.deepEqual(await check(path, !path.includes('karaoke')), expected);

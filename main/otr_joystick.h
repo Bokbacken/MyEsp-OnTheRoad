@@ -1,4 +1,4 @@
-// otr_joystick.h - pure joystick logic for the adventure (no LVGL, host-tested by
+// otr_joystick.h - pure joystick logic for Chip's Challenge (no LVGL, host-tested by
 // tests/test_joystick.cpp).
 //
 // Geometry: a round pad with outer radius R and a central stop zone of radius S. Inside S
@@ -23,7 +23,10 @@
 #include <math.h>
 #include <stdint.h>
 
-#include "otr_world.h"
+
+namespace Otr {
+enum class Dir : uint8_t { UP, RIGHT, DOWN, LEFT };
+}  // namespace Otr
 
 namespace Otr {
 

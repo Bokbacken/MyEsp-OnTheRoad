@@ -10,7 +10,6 @@
 #include <time.h>
 
 #include "app_config.h"
-#include "adv_live.h"
 #include "battery_math.h"
 #include "board_audio.h"
 #include "board_backlight.h"
@@ -293,7 +292,6 @@ void task(void *)
         GameLive::get(game);
         unsigned activity = PowerInterval::GAME_COUNT - 1;
         if (Karaoke::playing()) activity = 5;
-        else if (AdvLive::active()) activity = 4;
         else if (game.active && GameLive::started(game) && !GameLive::finished(game))
             activity = static_cast<unsigned>(game.gameType);
         const auto audio = Audio::status();

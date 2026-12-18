@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.163
+
+- Det gamla rutn?ts?ventyret ?r borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
+  `/adventure` och `/api/adventure`, SD-paketen `sdcard_bundle/otr/adventure/`, verktyg, tester och dokument.
+  Chip's Challenge, Beneath a Steel Sky och Loom p?verkas inte; `otr_joystick.h` ligger nu i `main/`.
+- Inst?llningen/NVS-nyckeln `adv_mode` finns kvar (oanv?nd av ?ventyren, ofarlig).
+- Inte h?rdvaruverifierad.
+
 ## v0.26.162
 
 - Fix (suspected cause of the web download link loss): background Wi-Fi roaming scans and the firmware-update manifest

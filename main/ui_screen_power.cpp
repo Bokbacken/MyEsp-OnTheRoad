@@ -12,7 +12,6 @@
 #include "screen_power_policy.h"
 #include "esp_log.h"
 #include "board_audio.h"
-#include "adv_live.h"
 #include "ui_hitori.h"
 #include "ui_colorsort.h"
 #include "ui_solitaire.h"
@@ -32,7 +31,7 @@ UiScreenPower::PowerMessageHandler s_powerMessageHandler = nullptr;
 bool ecoBlocked()
 {
     return MyOta::busy() || AppWebFiles::busy() || GameLive::running() ||
-           AdvLive::active() || UiSudoku::running() || UiHitori::running() || UiSolitaire::running() || UiColorSort::running() || Karaoke::playing();
+           UiSudoku::running() || UiHitori::running() || UiSolitaire::running() || UiColorSort::running() || Karaoke::playing();
 }
 
 void wake(uint32_t now)

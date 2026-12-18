@@ -39,7 +39,6 @@ namespace UiSudoku { inline bool gameRunning=false; inline bool running() { retu
 namespace UiHitori { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
 namespace UiColorSort { inline bool running() { return false; } }
 namespace UiSolitaire { inline bool gameRunning=false; inline bool running() { return gameRunning; } }
-namespace AdvLive { inline bool adventure=false; inline bool active() { return adventure; } }
 namespace AppWebFiles { inline bool transferring=false; inline bool busy() { return transferring; } }
 namespace Audio { inline bool idle=false, musicPaused=false; inline void setSleeping(bool enabled) { idle=enabled; }
 inline void setMusicPaused(bool paused) { musicPaused=paused; } }
@@ -210,10 +209,6 @@ int main() {
     UiScreenPower::sleepNow();
     assert(!UiScreenPower::ecoSleeping()); // Sudoku uses the same active-game protection.
     UiSudoku::gameRunning=false;
-    AdvLive::adventure=true;
-    UiScreenPower::sleepNow();
-    assert(!UiScreenPower::ecoSleeping());
-    AdvLive::adventure=false;
     AppWebFiles::transferring=true;
     UiScreenPower::sleepNow();
     assert(!UiScreenPower::ecoSleeping());
@@ -263,7 +258,7 @@ with tempfile.TemporaryDirectory(prefix="otr-screen-power-") as directory:
     work = pathlib.Path(directory)
     (work / "stubs.h").write_text(STUB)
     for name in ["my_sys.h", "my_ota.h", "my_lvgl.h", "esp_log.h",
-                 "driver/gpio.h", "driver/ledc.h", "sdkconfig.h", "adv_live.h",
+                 "driver/gpio.h", "driver/ledc.h", "sdkconfig.h",
                  "board_audio.h", "app_web_files.h", "board_display.h"]:
         header = work / name
         header.parent.mkdir(parents=True, exist_ok=True)

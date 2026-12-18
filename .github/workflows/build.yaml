@@ -170,8 +170,6 @@ jobs:
           node tests/test_web_shell.js
           g++ -std=c++17 -Wall -Wextra -Werror -Imain tests/test_time_zones.cpp -o /tmp/test_time_zones
           /tmp/test_time_zones
-          node tests/test_adventure_editor_web.js
-          ADV_SAMPLE_DIR=/tmp/newadv node tests/test_adventure_model.js
           trap 'rm -f tests/.test_kara_lyrics' EXIT
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_kara_lyrics.cpp main/kara_lyrics.cpp -o tests/.test_kara_lyrics
           tests/.test_kara_lyrics
@@ -206,9 +204,6 @@ jobs:
           /tmp/test_fs_upload
           node tests/test_files_upload_web.js
           node tests/test_files_delete_web.js
-          g++ -std=c++17 -Wall -Wextra -Werror -Imain -Icomponents/otr_engine/include -Icomponents/otr_story/include tests/test_adv_validator.cpp main/adv_validator.cpp main/adv_loader.cpp components/otr_engine/otr_world.cpp components/otr_story/otr_story.cpp -o /tmp/test_adv_validator
-          /tmp/test_adv_validator
-          /tmp/test_adv_validator /tmp/newadv/*.adv
 
       - name: Read firmware version
         id: firmware
@@ -245,7 +240,6 @@ jobs:
           /tmp/test_touch_test_math
           g++ -std=c++17 -Wall -Wextra -Werror -Imain tests/test_sky_touch.cpp -o /tmp/test_sky_touch
           /tmp/test_sky_touch          python3 tests/test_sudoku_ui.py /tmp/sudoku-ui
-          python3 tests/test_adv_game_layout.py /tmp/adventure-layout
           python3 tests/test_yatzy_layout.py /tmp/menu-layout
           python3 tests/test_touch_contacts.py
           python3 tests/test_karaoke_layout.py /tmp/karaoke-layout
