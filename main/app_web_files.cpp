@@ -59,7 +59,7 @@ namespace AppWebFiles {
 
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
-static constexpr size_t DOWNLOAD_CHUNK = 4096;
+static constexpr size_t DOWNLOAD_CHUNK = 6144;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
 static std::atomic<int> s_activeUploads{0};
