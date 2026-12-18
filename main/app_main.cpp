@@ -425,7 +425,16 @@ extern "C" void app_main(void)
     uint32_t lastRtcCheck = MySys::millis();
     uint32_t lastBatteryAlertCheck = lastRtcCheck;
     uint32_t lastBatteryLog = lastRtcCheck - BatteryMath::LOG_INTERVAL_MS;
+    uint32_t lastHeapLog = lastRtcCheck;
     for (;;) {
+        if (MySys::millis() - lastHeapLog >= 30000) {   // Diagnostic: shows when internal/DMA RAM collapses before the C6 link stalls
+            lastHeapLog = MySys::millis();
+            ESP_LOGI("heap", "internal free %u largest %u, DMA largest %u, min free %u",
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+                     (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+        }
         if (!gameMode) MyWifi::loop();
         MyTime::loop();
         const uint32_t now = MySys::millis();

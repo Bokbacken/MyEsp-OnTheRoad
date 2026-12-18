@@ -8,6 +8,23 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.159
+
+- Web file download: pace the transfer (4 KB chunks, 10 ms pause) and pause the SD log writer while it runs.
+  v0.26.158 logs showed small files download fine but a long transfer (`DISK01.LEC`) kills the C6 RPC link
+  after ~7 s while internal memory is still healthy. Hypothesis (unconfirmed): sustained SD reads starve the
+  C6 on the shared SDMMC controller. Not hardware-verified.
+
+## v0.26.158
+
+### Fixed
+- Normal mode: static internal RAM had grown by about 10 kB since v0.26.135 (map comparison: ScummVM string-encoding tables 4.7 kB, Loom UI 2.9 kB, plus smaller Loom pieces), which fits the drop of the largest DMA block from about 26 kB to 16 kB. The two largest are now placed in PSRAM. Whether this fixes the stalled web file download is unconfirmed. Not hardware-verified.
+
+## v0.26.157
+
+### Added
+- Diagnostics for the web file download failure (the C6 link stops answering when the Files tab/download is used, even though the update check now passes): internal/DMA heap is logged every 30 s and at file list and download start/end. No behaviour change. Not hardware-verified.
+
 ## v0.26.156
 
 ### Fixed

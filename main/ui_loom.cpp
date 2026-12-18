@@ -8,6 +8,7 @@
 #include "app_config.h"
 #include "app_web.h"
 #include "board_audio.h"
+#include "esp_attr.h"
 #include "board_display.h"
 #include "board_sd.h"
 #include "game_mode.h"
@@ -51,7 +52,7 @@ bool s_ended = false;
 lv_obj_t *s_canvas = nullptr;
 lv_obj_t *s_status = nullptr;
 SkyTouch::Gesture s_gesture;
-OtrSky::Cursor s_cursor;
+EXT_RAM_BSS_ATTR OtrSky::Cursor s_cursor;   // PSRAM: keeps internal DMA RAM free for the C6 link
 uint32_t s_cursorSeq = 0;
 int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
@@ -66,7 +67,7 @@ struct BookEntry {
     char name[24];
     char notes[5];
 };
-BookEntry s_book[MAX_BOOK];
+EXT_RAM_BSS_ATTR BookEntry s_book[MAX_BOOK];
 int s_bookN = 0;
 int s_volume = 70;
 lv_obj_t *s_dlg = nullptr;

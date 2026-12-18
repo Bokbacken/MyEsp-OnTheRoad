@@ -42,6 +42,7 @@
 #include "kara_index.h"
 #include "lang.h"
 #include "my_log.h"
+#include "otr_log.h"
 #include "my_storage.h"
 #include "my_web.h"
 #include "upload_admission.h"
@@ -58,7 +59,7 @@ namespace AppWebFiles {
 
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
-static constexpr size_t DOWNLOAD_CHUNK = 8192;
+static constexpr size_t DOWNLOAD_CHUNK = 4096;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
 static std::atomic<int> s_activeUploads{0};
@@ -291,8 +292,17 @@ esp_err_t sendUploadSkipped(httpd_req_t *r)
 }  // namespace
 
 // ----------------------------------------------------------------------------------------
+static void logHeap(const char *what)
+{
+    ESP_LOGI(TAG, "heap %s: internal free %u largest %u, DMA largest %u", what,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+}
+
 static esp_err_t handleList(httpd_req_t *r)
 {
+    logHeap("file list");
     MyWeb::Req q(r);
     char root[8] = "sd";
     if (q.has("root")) q.get("root", root, sizeof(root));
@@ -363,6 +373,7 @@ static esp_err_t handleList(httpd_req_t *r)
 
 static esp_err_t handleDownload(httpd_req_t *r)
 {
+    logHeap("download start");
     MyWeb::Req q(r);
     long maxSize = 0;
     bool badLimit = false;
@@ -413,6 +424,9 @@ static esp_err_t handleDownload(httpd_req_t *r)
     httpd_resp_set_hdr(r, "Content-Disposition", disp);
     httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     esp_err_t e = ESP_OK;
+    // SD reads and the C6 link share the SDMMC controller; a sustained full-speed download starves the C6 RPC
+    // link, so the SD logger is paused and the transfer is paced.
+    if (t.sd) otr_log_sd_hold(true);
     for (;;) {
         size_t got;
         {
@@ -430,9 +444,12 @@ static esp_err_t handleDownload(httpd_req_t *r)
         }
         if (!got) break;
         if ((e = httpd_resp_send_chunk(r, buf, got)) != ESP_OK) break;
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
+    if (t.sd) otr_log_sd_hold(false);
     if (!closeFile()) e = ESP_FAIL;
     free(buf);
+    logHeap("download end");
     if (e != ESP_OK) {
         ESP_LOGW(TAG, "download %s interrupted", t.path);
         return e;
