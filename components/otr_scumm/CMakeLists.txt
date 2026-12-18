@@ -7,6 +7,7 @@ idf_component_register(
         port/scumm_saves.cpp
         port/scumm_cd.cpp
         port/stb_vorbis.c
+        port/scumm_flac.cpp
         port/scumm_traps.S
         ${OTR_SCUMM_SCUMMVM_SRCS}
     INCLUDE_DIRS include
@@ -29,4 +30,5 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     SCUMM_NEED_ALIGNMENT=0
     NO_TRANSLATION
     ENABLE_SCUMM
+    USE_FLAC
     FORBIDDEN_SYMBOL_ALLOW_ALL)

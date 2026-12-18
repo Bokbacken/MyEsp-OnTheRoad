@@ -404,7 +404,11 @@ MidiDriver::DeviceHandle MidiDriver::detectDevice(int flags) {
 	return 0;
 }
 
+MidiDriver *otrCreateMidiDriver();   // port/scumm_runner.cpp: the one synthesiser this port has
+
 MidiDriver *MidiDriver::createMidi(MidiDriver::DeviceHandle handle) {
+	if (MidiDriver *own = otrCreateMidiDriver())
+		return own;
 	MidiDriver *driver = nullptr;
 	const PluginList p = MusicMan.getPlugins();
 	for (const auto &m : p) {
