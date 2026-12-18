@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.166
+
+- Nedladdning fr?n SD skickar nu `Content-Length`, s? webbl?saren visar total storlek och f?rlopp i st?llet f?r "?terupptar". Svaret skickas r?tt (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen st?ngs efter?t.
+- SD-burst h?jd fr?n 32 KB till 64 KB och lwIP `TCP_SND_BUF` s?nkt fr?n 32 KB till 24 KB (internt RAM frig?rs).
+- Ej h?rdvaruverifierad; j?mf?r hastighet mot 0.26.165 (~640 KB/s p? Track1.ogg).
+
 ## 0.26.165
 
 - Filnedladdning fr?n SD l?ser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-?tkomst, med 10 ms paus per burst i st?llet f?r per 6 KB. Syftet ?r att SDMMC-kontrollern ska vara ledig f?r C6-l?nken under s?ndningen.
