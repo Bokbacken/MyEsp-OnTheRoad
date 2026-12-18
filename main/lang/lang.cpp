@@ -3,6 +3,12 @@
 
 #include <stdio.h>
 #include <string.h>
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
 
 namespace Lang {
 
@@ -18,7 +24,7 @@ static constexpr int N = (int)Str::COUNT;
 
 // Resolved tables: one per language, built on first use (pointer stores only, so a reader on
 // another task - the web server - always sees either the old or the new pointer).
-static const char *s_resolved[LANG_COUNT][N];
+EXT_RAM_BSS_ATTR static const char *s_resolved[LANG_COUNT][N];
 static bool s_built = false;
 static int s_cur = 0;
 

@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.1
+
+Mer internt RAM i normalläget. Kartläggning av `.map` visade ~370 KB statiskt internt RAM (IRAM 167 KB, `.bss` 157 KB, `.data` 45 KB).
+
+- Stora globala buffertar flyttade till PSRAM med `EXT_RAM_BSS_ATTR` (~42 KB): Sudoku-SD-block, multiplayer-WebSocket-ram, `kara_web`-JSON, Chips banbuffrar och bildtabell samt språktabellen. Ljudkedjan (Supernova-ljudring, karaoke-synt, USB-audio) lämnas internt.
+- Programvaru-H.264-avkodaren (`CONFIG_VIDEO_DECODER_SW_H264_SUPPORT`) avstängd; all lokal video är MJPEG i AVI via hårdvaruavkodaren (~21 KB IRAM).
+- Ej hårdvaruverifierad; jämför `meminv` (normalläge: internt ledigt/min free och DMA min free) mot 0.27.0 och testa Sudoku, Chips, karaoke-webb, multiplayer och Supernova-video.
+
 ## 0.27.0
 
 Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och ScummVM-stöd (Loom, Beneath a Steel Sky) tillsammans med Chip's Challenge, plus snabbare filöverföring (nedladdning ~1 MB/s, uppladdning ~0,9 MB/s på Track1.ogg).

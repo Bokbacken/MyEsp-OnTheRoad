@@ -25,6 +25,12 @@
 #include "ui_metrics.h"
 #include "ui_numpad.h"
 #include "ui_yatzy.h"
+#if __has_include("esp_attr.h")
+#include "esp_attr.h"
+#endif
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR
+#endif
 
 namespace UiMultiplayer {
 namespace {
@@ -154,7 +160,7 @@ static int s_remoteSeat = -1;
 static char s_remoteSession[17] = {};
 static char s_remotePin[5] = {};
 static char s_remoteUri[96] = {};
-static char s_wsFrame[REMOTE_FRAME_CAP + 1] = {};
+EXT_RAM_BSS_ATTR static char s_wsFrame[REMOTE_FRAME_CAP + 1] = {};
 static size_t s_wsFrameUsed = 0;
 static size_t s_wsFrameExpected = 0;
 static lv_obj_t *s_remotePlayPanel = nullptr;
