@@ -60,7 +60,7 @@ namespace AppWebFiles {
 static constexpr size_t PATH_CAP = 300;
 static constexpr size_t CHUNK = 32768;
 // SD is read in one burst into PSRAM, then sent without touching the SD bus so the C6 link gets the controller.
-static constexpr size_t DOWNLOAD_BURST = 32768;
+static constexpr size_t DOWNLOAD_BURST = 65536;
 static constexpr size_t DOWNLOAD_CHUNK = 8192;
 static constexpr size_t WRITE_CACHE = 32768;
 static constexpr int MAX_ENTRIES = 400;
@@ -422,10 +422,29 @@ static esp_err_t handleDownload(httpd_req_t *r)
     }
     char disp[300];
     snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", baseName(t.path));
-    httpd_resp_set_type(r, "application/octet-stream");
-    httpd_resp_set_hdr(r, "Content-Disposition", disp);
-    httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+    // httpd's chunked encoding cannot carry Content-Length, which browsers need for progress and resume, so the
+    // header is written by hand and the body is sent raw.
+    char head[512];
+    int hl = snprintf(head, sizeof(head),
+                      "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: %lld\r\n"
+                      "Content-Disposition: %s\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+                      (long long)st.st_size, disp);
     esp_err_t e = ESP_OK;
+    const auto sendRaw = [&](const char *p, size_t n) {
+        while (n) {
+            int w = httpd_send(r, p, n);
+            if (w <= 0) return (esp_err_t)ESP_FAIL;
+            p += w;
+            n -= (size_t)w;
+        }
+        return (esp_err_t)ESP_OK;
+    };
+    if (hl <= 0 || hl >= (int)sizeof(head) || sendRaw(head, (size_t)hl) != ESP_OK) {
+        closeFile();
+        free(buf);
+        return ESP_FAIL;
+    }
+    size_t sent = 0;
     // SD reads and the C6 link share the SDMMC controller; a sustained full-speed download starves the C6 RPC
     // link, so the SD logger is paused and the transfer is paced.
     if (t.sd) otr_log_sd_hold(true);
@@ -446,8 +465,9 @@ static esp_err_t handleDownload(httpd_req_t *r)
         }
         if (!got) break;
         for (size_t off = 0; off < got && e == ESP_OK; off += DOWNLOAD_CHUNK)
-            e = httpd_resp_send_chunk(r, buf + off, got - off < DOWNLOAD_CHUNK ? got - off : DOWNLOAD_CHUNK);
+            e = sendRaw(buf + off, got - off < DOWNLOAD_CHUNK ? got - off : DOWNLOAD_CHUNK);
         if (e != ESP_OK) break;
+        sent += got;
         vTaskDelay(pdMS_TO_TICKS(10));
     }
     if (t.sd) otr_log_sd_hold(false);
@@ -458,7 +478,8 @@ static esp_err_t handleDownload(httpd_req_t *r)
         ESP_LOGW(TAG, "download %s interrupted", t.path);
         return e;
     }
-    return httpd_resp_send_chunk(r, nullptr, 0);
+    if (sent != (size_t)st.st_size) return ESP_FAIL;
+    return ESP_OK;
 }
 
 static esp_err_t handleUploadRequest(httpd_req_t *r, UploadBody &body)
