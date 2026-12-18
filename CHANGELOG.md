@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.3
+
+- **Day of the Tentacle (första steget):** nytt kort i Äventyr-hubben. Spelet körs i samma motorspår som Loom (ScummVM-motorn, v6-skript, 320×200) i spelläge med `TENTACLE.000` och `TENTACLE.001` från `/otr/tentacle/` på SD-kortet; sparfiler ligger i `/otr/tentacle/saves/`. Peksteg: tryck = vänsterklick, håll = högerklick, plattan för finmotorik, som i Loom. Distaff och anteckningsbok visas bara i Loom.
+- Inget ljud och inget tal ännu (text visas som undertext): musiken (iMUSE via GM-synten) och `monster.sof` kommer senare. `.sof` är FLAC i ScummVM (inte Ogg), så talet kräver en FLAC-avkodare; `docs/SCUMM_FEASIBILITY.md` rättad.
+- Ej hårdvaruverifierad: bygget har inte körts på kortet, och v6-koden har inte körts ens på host. Det är okänt om OTA-partitionen och minnet räcker.
+
 ## 0.27.2
 
 - Tidsfördriv-menyn: korten och Tillbaka-knappen ligger nu i en flex-kolumn (som startmenyn) i stället för handräknade positioner, så Tillbaka hamnar alltid sist och inte över Sudoku-kortet.

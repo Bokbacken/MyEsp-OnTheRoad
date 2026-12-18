@@ -12,9 +12,12 @@ until a host run exists, as was done for BASS (`docs/SKY_FEASIBILITY.md`).
   Ogg track(s). ScummVM plays such tracks through CD-audio emulation; it needs an Ogg Vorbis
   decoder and we do not know yet which part of the game uses `Track1.ogg` (music or audio drama).
 - **Day of the Tentacle** (CD): `TENTACLE.000` (7.9 KB), `TENTACLE.001` (11.4 MB), `monster.sof` (95 MB),
-  `MT32_CONTROL.ROM`, `MT32_PCM.ROM`. SCUMM v6. `monster.sof` is the Ogg-compressed speech
-  file produced by ScummVM Tools (instead of `monster.sou`), so an Ogg Vorbis decoder is required
-  for speech. The MT-32 ROMs are only for MT-32 emulation and are not needed; music would use
+  `MT32_CONTROL.ROM`, `MT32_PCM.ROM`. SCUMM v6.   `monster.sof` is the compressed speech
+    file produced by ScummVM Tools (instead of `monster.sou`). In ScummVM the extension `.sof` means
+    **FLAC** (`.sog` is Vorbis, `.so3` MP3), so speech needs a FLAC decoder, not the Vorbis one used
+    for Loom; to be confirmed against the file header.
+    **0.27.3:** DOTT starts as a v6 engine without sound and speech (subtitles only); music (iMUSE through
+    the GM synth) and the FLAC speech are the next steps. The MT-32 ROMs are only for MT-32 emulation and are not needed; music would use
   the General MIDI synth, as in BASS.
 
 ## Host compile survey (2026-12-17)

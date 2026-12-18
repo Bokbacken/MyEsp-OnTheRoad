@@ -33,8 +33,6 @@ namespace UiLoom {
 namespace {
 
 constexpr const char *TAG = "loom_ui";
-constexpr const char *DATA_DIR = "/sdcard/otr/loom";
-constexpr const char *SAVE_ROOT = "/sdcard/otr/loom/saves";
 constexpr int SAVE_SLOTS = 6;
 constexpr int MAX_BOOK = 16;
 constexpr int SIDE_W = 160;
@@ -60,6 +58,10 @@ bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
+bool s_tentacle = false;   // Day of the Tentacle shares this screen: no distaff, notebook or notes
+const char *dataDir() { return s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
+const char *saveRoot() { return s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
+const char *gameName() { return s_tentacle ? "tentacle" : "loom"; }
 void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
@@ -114,7 +116,7 @@ void messageScreen(const char *text)
 {
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    Theme::header(screen, tr(Str::LOOM_TITLE));
+    Theme::header(screen, tr(s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE));
     auto *msg = Theme::label(screen, text, &my_font_14);
     lv_obj_set_width(msg, UiMetrics::screenW() - 24);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_MODE_WRAP);
@@ -359,7 +361,7 @@ lv_obj_t *newList()
     return list;
 }
 
-void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/loom.s%02d", s_saveDir, slot); }
+void slotPathOf(int slot, char *out, size_t cap) { snprintf(out, cap, "%s/%s.s%02d", s_saveDir, gameName(), slot); }
 
 bool slotInfo(int slot, char *out, size_t cap)
 {
@@ -530,7 +532,7 @@ void openMenu()
     };
     add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
     add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
-    add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
+    if (!s_tentacle) add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
     add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
 }
 
@@ -568,7 +570,20 @@ void tick(lv_timer_t *)
 
 void show()
 {
+    s_tentacle = false;
+    s_session.file = "/loom_stats.bin";
+    s_session.tag = "loom";
     if (GameMode::enterFor("loom")) return;   // Reboots into the lean game mode first
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
+void showTentacle()
+{
+    s_tentacle = true;
+    s_session.file = "/tentacle_stats.bin";
+    s_session.tag = "tentacle";
+    if (GameMode::enterFor("tentacle")) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -577,7 +592,7 @@ namespace {
 void launch()
 {
     AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
-    snprintf(s_saveDir, sizeof(s_saveDir), "%s/%s%u", SAVE_ROOT, s_session.id ? "p" : "guest", s_session.id ? unsigned(s_session.id) : 0u);
+    snprintf(s_saveDir, sizeof(s_saveDir), "%s/%s%u", saveRoot(), s_session.id ? "p" : "guest", s_session.id ? unsigned(s_session.id) : 0u);
     {
         BoardSd::Guard g;
         BoardSd::ensureDir(s_saveDir);
@@ -588,11 +603,11 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!OtrScumm::startLoom(DATA_DIR)) {
+    if (!(s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
-        messageScreen(tr(Str::LOOM_NO_DATA));
+        messageScreen(tr(s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA));
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
@@ -695,19 +710,21 @@ void launch()
     const int keyH = LV_MAX(32, UiMetrics::screenH() - keyY - 4);
     const int kw = (s_viewW - 9 * 4) / 10;
     static const char NOTES[8] = {'c', 'd', 'e', 'f', 'g', 'a', 'b', 'C'};
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < (s_tentacle ? 0 : 8); ++i) {
         const char label[2] = {NOTES[i], 0};
         auto *kb = Theme::button(screen, label, kw, keyH, Theme::BLUE);
         lv_obj_set_pos(kb, i * (kw + 4), keyY);
         lv_obj_add_event_cb(kb, [](lv_event_t *e) { playNote(char(reinterpret_cast<intptr_t>(lv_event_get_user_data(e)))); },
                             LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(NOTES[i])));
     }
-    auto *fwd = Theme::button(screen, ">>", kw, keyH, Theme::GREEN);
-    lv_obj_set_pos(fwd, 8 * (kw + 4), keyY);
-    lv_obj_add_event_cb(fwd, [](lv_event_t *) { replayDraft(false); }, LV_EVENT_CLICKED, nullptr);
-    auto *rev = Theme::button(screen, "<<", kw, keyH, Theme::GREEN);
-    lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
-    lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
+    if (!s_tentacle) {
+        auto *fwd = Theme::button(screen, ">>", kw, keyH, Theme::GREEN);
+        lv_obj_set_pos(fwd, 8 * (kw + 4), keyY);
+        lv_obj_add_event_cb(fwd, [](lv_event_t *) { replayDraft(false); }, LV_EVENT_CLICKED, nullptr);
+        auto *rev = Theme::button(screen, "<<", kw, keyH, Theme::GREEN);
+        lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
+        lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
+    }
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
