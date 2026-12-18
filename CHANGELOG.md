@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.164
+
+- Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge f?r att m?ta hastighet/stabilitet; max en nedladdning ?t g?ngen g?ller redan.
+- Inte h?rdvaruverifierad.
+
 ## 0.26.163
 
 - Det gamla rutn?ts?ventyret ?r borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
