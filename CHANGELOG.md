@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.160
+
+- Web file download: 8 KB chunks with the same 10 ms pause (was 4 KB) to test a higher rate. v0.26.159 held the
+  link at ~220 KB/s. If the C6 link drops again, go back to 4 KB. Not hardware-verified.
+
 ## v0.26.159
 
 - Web file download: pace the transfer (4 KB chunks, 10 ms pause) and pause the SD log writer while it runs.
