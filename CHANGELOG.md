@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## v0.26.161
+
+- Fix: Chip's Challenge in game mode could not be left. Back from a level returned to the level list, where the display
+  froze (task watchdog inside label drawing, cause not yet found). In game mode Back from a level now leaves the game
+  (reboot to normal mode); the list is still shown on entry. Normal mode is unchanged. Not hardware-verified.
+
 ## v0.26.160
 
 - New: **Adventure** hub on the main menu with Chip's Challenge, Beneath a Steel Sky and Loom. All three run in game mode
