@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.2
+
+- Tidsfördriv-menyn: korten och Tillbaka-knappen ligger nu i en flex-kolumn (som startmenyn) i stället för handräknade positioner, så Tillbaka hamnar alltid sist och inte över Sudoku-kortet.
+- Uppladdning: TCP-fönstret höjt 32 → 48 KB (`CONFIG_LWIP_TCP_WND_DEFAULT=49152`, mottagarbrevlåda 32 → 48) för att testa om Wi-Fi-mottagningen (~0,88 MB/s) kan snabbas upp nu när internt RAM räcker. Återställ till 32768/32 om hastigheten inte ökar eller något blir instabilt.
+- Ej hårdvaruverifierad; mät uppladdning av Track1.ogg (förut 43,7 s) och kontrollera `meminv`.
+
 ## 0.27.1
 
 Mer internt RAM i normalläget. Kartläggning av `.map` visade ~370 KB statiskt internt RAM (IRAM 167 KB, `.bss` 157 KB, `.data` 45 KB).
