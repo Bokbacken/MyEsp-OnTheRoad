@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.26.165
+
+- Filnedladdning fr?n SD l?ser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-?tkomst, med 10 ms paus per burst i st?llet f?r per 6 KB. Syftet ?r att SDMMC-kontrollern ska vara ledig f?r C6-l?nken under s?ndningen.
+- Ej h?rdvaruverifierad; testa hastighet och att RPC-l?nken h?ller p? Track1.ogg.
+
 ## 0.26.164
 
 - Releasebygget kr?ver inte l?ngre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutn?ts?ventyren och var nu tomt, vilket fick f?rsta releasef?rs?ket att avbryta ("SD bundle is empty"). Releasen inneh?ller d?rf?r inte l?ngre den tillg?ngen. Samma version, ingen ny firmware.
