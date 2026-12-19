@@ -3,6 +3,7 @@ file(GLOB_RECURSE OTR_SCUMM_SCUMMVM_SRCS "${CMAKE_CURRENT_LIST_DIR}/scummvm/*.cp
 idf_component_register(
     SRCS
         port/scumm_runner.cpp
+        port/agi_glue.cpp
         port/scumm_stubs.cpp
         port/scumm_saves.cpp
         port/scumm_cd.cpp
@@ -33,5 +34,6 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     SCUMM_NEED_ALIGNMENT=0
     NO_TRANSLATION
     ENABLE_SCUMM
+    ENABLE_AGI
     USE_FLAC
     FORBIDDEN_SYMBOL_ALLOW_ALL)

@@ -17,6 +17,8 @@
 #include "scumm/scumm_v3.h"
 #include "scumm/scumm_v4.h"
 #include "scumm/scumm_v6.h"
+#include "agi/agi.h"
+#include "agi/detection.h"
 #include "audio/mididrv.h"
 #include "audio/mpu401.h"
 #include "otr_scumm.h"
@@ -37,6 +39,8 @@ namespace OtrScumm { AudioCDManager *newOggCd(); void shutdownOggCd(); }
 namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1 };
+Game s_game = Game::Loom;
 
 void pollTimers();
 
@@ -128,6 +132,17 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
+				if (s_game == Game::Sq1) {
+					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
+					if (k >= 17 && k <= 20) {
+						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
+						key(arrows[k - 17], 0);
+					} else if (k == 13) key(Common::KEYCODE_RETURN, 13);
+					else if (k == 8) key(Common::KEYCODE_BACKSPACE, 8);
+					else if (k == 27) key(Common::KEYCODE_ESCAPE, 27);
+					else if (k >= 32 && k < 127) key(k >= 'A' && k <= 'Z' ? Common::KEYCODE_a + (k - 'A') : k, k);
+					return pollEvent(out);
+				}
 				const int lower = (k >= 'A' && k <= 'Z') ? k + 32 : k;
 				if (k >= '0' && k <= '9') key(Common::KEYCODE_0 + (k - '0'), k);   // Code screen of Monkey Island 2
 				else if (k == 13) key(Common::KEYCODE_RETURN, 13);
@@ -215,8 +230,6 @@ PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak };
-Game s_game = Game::Loom;
 
 // General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
 // 100 Hz timer is polled from the engine thread, so nothing in iMUSE runs concurrently with the scripts.
@@ -268,7 +281,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -280,6 +293,35 @@ void runGame() {
 		ConfMan.setInt("sfx_volume", 255);
 		ConfMan.setInt("speech_volume", 255);
 		ConfMan.setBool("subtitles", true);
+	}
+
+	if (s_game == Game::Sq1) {
+		// AGI v2 (LOGDIR/VOL.x layout, interpreter 2.440): PCjr sound, the game's own save screens, no ScummVM dialogs.
+		ConfMan.setBool("originalsaveload", true);
+		ConfMan.setBool("mousesupport", true);
+		ConfMan.setBool("herculesfont", false);
+		ConfMan.setBool("predictivedlgonmouseclick", false);
+		ConfMan.set("platform", "pc");
+		ConfMan.set("render_mode", "ega");
+		static Agi::AGIGameDescription desc;
+		memset((void *)&desc, 0, sizeof(desc));
+		desc.desc.gameId = "sq1";
+		desc.desc.extra = "";
+		desc.desc.language = Common::EN_ANY;
+		desc.desc.platform = Common::kPlatformDOS;
+		desc.gameID = Agi::GID_SQ1;
+		desc.gameType = Agi::GType_V2;
+		desc.features = 0;
+		desc.version = 0x2440;
+		Agi::AgiEngine *a = new Agi::AgiEngine(g_system, &desc);
+		g_engine = a;
+		OtrSkyPort::markRunning();
+		Common::Error err = static_cast<Engine *>(a)->run();
+		if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "agi: run() returned an error");
+		OtrScumm::shutdownOggCd();
+		g_engine = nullptr;
+		g_system = nullptr;
+		return;
 	}
 
 	Scumm::DetectorResult dr;
@@ -411,6 +453,13 @@ bool startIndy(int episode, const char *dataDir)
 	static const char *const files4[] = {"ATLANTIS.000", "ATLANTIS.001", nullptr};
 	s_game = episode == 3 ? Game::Indy3 : Game::Indy4;
 	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
+}
+
+bool startAgi(const char *dataDir)
+{
+	static const char *const files[] = {"LOGDIR", "PICDIR", "VIEWDIR", "SNDDIR", "OBJECT", "VOL.0", nullptr};
+	s_game = Game::Sq1;
+	return OtrSky::startEngine(dataDir, runGame, files);
 }
 
 bool startZak(const char *dataDir)

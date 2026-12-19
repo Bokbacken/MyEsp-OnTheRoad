@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.19
+
+- Space Quest I (experimental, first compile): ScummVM AGI engine added to `otr_scumm` (v2 layout: LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.x in `/otr/sq1/`). PCjr-style sound, the game's own save/load screens, parser input through a keyboard button plus arrow/backspace/Enter keys. Not run on hardware yet; the launcher card is new. ScummVM dialogs, debugger and predictive input are stubbed out.
+
 ## 0.29.18
 
 - Zak: diagnostic build. The Towns player logs every sound it starts (id and type: 0 PCM, 1 FM/Euphony, 2 CD) so we can see whether FM music is requested at all. No audio behavior change.

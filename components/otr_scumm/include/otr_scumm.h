@@ -13,6 +13,7 @@ bool startTentacle(const char *dataDir);
 // Starts The Secret of Monkey Island (episode 1, MONKEY.000/.001 with CD tracks) or LeChuck's Revenge (episode 2, MONKEY2.000/.001).
 // Both are SCUMM v5; episode 2 plays iMUSE music through the SoundFont synth.
 bool startMonkey(int episode, const char *dataDir);
+bool startAgi(const char *dataDir);                  // Space Quest I (AGI v2: LOGDIR, VOL.0, ...); keys 17..20 are the arrows
 bool startZak(const char *dataDir);                  // Zak McKracken, FM Towns data (experimental)
 bool startIndy(int episode, const char *dataDir);   // 3 = Last Crusade (VGA), 4 = Fate of Atlantis
 
