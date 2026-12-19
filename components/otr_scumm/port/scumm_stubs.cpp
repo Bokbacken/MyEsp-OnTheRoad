@@ -23,8 +23,8 @@ Engine::Engine(OSystem *s) : _system(s), _mixer(s->getMixer()), _timer(s->getTim
 Engine::~Engine() {}
 bool Engine::shouldQuit() { return OtrSkyPort::g_quit; }
 bool Engine::enhancementEnabled(int32) const { return false; }
-uint32 Engine::getTotalPlayTime() const { return 0; }
-void Engine::setTotalPlayTime(uint32) {}
+uint32 Engine::getTotalPlayTime() const { return _system->getMillis() - _engineStartTime; }
+void Engine::setTotalPlayTime(uint32 t) { _engineStartTime = _system->getMillis() - t; }
 PauseToken Engine::pauseEngine() { return PauseToken(); }
 PauseToken::~PauseToken() {}
 void PauseToken::clear() {}

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.22
+
+- Space Quest I: fixed the black screen. The engine base returned a play time of 0, so the AGI game timer never advanced and the interpreter never ran a cycle. The base now counts real elapsed time.
+
 ## 0.29.21
 
 - Space Quest I: diagnostic build for the black screen. Logs `agi: room N lit L screen WxH` every 3 s (current room variable and how many sampled pixels are non-black). No behavior change.
