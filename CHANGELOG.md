@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.3
+
+- Last Crusade: the Steam folder has no `00.LFL` (the index lives in the exe), so only `01.LFL`...`99.LFL` and the exe are required. A stub `00.LFL` copied from elsewhere is ignored.
+
 ## 0.29.2
 
 - Fate of Atlantis: saved games now show up in the load list (the UI looked for `indy4.sNN` while the engine writes `atlantis.sNN`).

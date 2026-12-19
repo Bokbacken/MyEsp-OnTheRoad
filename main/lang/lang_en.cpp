@@ -142,7 +142,7 @@ extern const Entry LANG_EN[] = {
     {Str::MI2_SUBTITLE, "Experimental: needs the game files and a SoundFont on the SD card"},
     {Str::INDY3_TITLE, "Indiana Jones and the Last Crusade"},
     {Str::INDY3_SUBTITLE, "Experimental: needs the game files on the SD card (no music yet)"},
-    {Str::INDY3_NO_DATA, "Put 00.LFL ... 99.LFL and \"Indiana Jones and the Last Crusade.exe\" from your own (Steam) copy of the game on the SD card in /otr/indy3/."},
+    {Str::INDY3_NO_DATA, "Put 01.LFL ... 99.LFL and \"Indiana Jones and the Last Crusade.exe\" from your own (Steam) copy of the game on the SD card in /otr/indy3/."},
     {Str::INDY4_TITLE, "Indiana Jones and the Fate of Atlantis"},
     {Str::INDY4_SUBTITLE, "Experimental: needs the game files and a SoundFont on the SD card"},
     {Str::INDY4_NO_DATA, "Put ATLANTIS.000, ATLANTIS.001 and monster.so3 from your own copy of the game on the SD card in /otr/indy4/."},

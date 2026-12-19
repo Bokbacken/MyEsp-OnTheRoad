@@ -142,7 +142,7 @@ extern const Entry LANG_SV[] = {
     {Str::MI2_SUBTITLE, "Experimentellt: kräver spelfilerna och en SoundFont på SD-kortet"},
     {Str::INDY3_TITLE, "Indiana Jones and the Last Crusade"},
     {Str::INDY3_SUBTITLE, "Experimentellt: kräver spelfilerna på SD-kortet (ingen musik ännu)"},
-    {Str::INDY3_NO_DATA, "Lägg 00.LFL ... 99.LFL och \"Indiana Jones and the Last Crusade.exe\" från din egen kopia av spelet på SD-kortet i /otr/indy3/."},
+    {Str::INDY3_NO_DATA, "Lägg 01.LFL ... 99.LFL och \"Indiana Jones and the Last Crusade.exe\" från din egen kopia av spelet på SD-kortet i /otr/indy3/."},
     {Str::INDY4_TITLE, "Indiana Jones and the Fate of Atlantis"},
     {Str::INDY4_SUBTITLE, "Experimentellt: kräver spelfilerna och en SoundFont på SD-kortet"},
     {Str::INDY4_NO_DATA, "Lägg ATLANTIS.000, ATLANTIS.001 och monster.so3 från din egen kopia av spelet på SD-kortet i /otr/indy4/."},

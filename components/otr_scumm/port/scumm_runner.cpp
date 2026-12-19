@@ -392,7 +392,7 @@ bool startMonkey(int episode, const char *dataDir)
 
 bool startIndy(int episode, const char *dataDir)
 {
-	static const char *const files3[] = {"00.LFL", "01.LFL", "Indiana Jones and the Last Crusade.exe", nullptr};
+	static const char *const files3[] = {"01.LFL", "Indiana Jones and the Last Crusade.exe", nullptr};
 	static const char *const files4[] = {"ATLANTIS.000", "ATLANTIS.001", nullptr};
 	s_game = episode == 3 ? Game::Indy3 : Game::Indy4;
 	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
