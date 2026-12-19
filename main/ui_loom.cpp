@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -66,12 +67,12 @@ int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
-int s_mi = 0;              // 1/2 = Monkey Island episode (with s_tentacle set)
-const char *dataDir() { return s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
-const char *saveRoot() { return s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
-const char *gameName() { return s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
-Str gameTitle() { return s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
-Str gameNoData() { return s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
+int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones (with s_tentacle set)
+const char *dataDir() { return s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
+const char *saveRoot() { return s_mi == 3 ? "/sdcard/otr/indy3/saves" : s_mi == 4 ? "/sdcard/otr/indy4/saves" : s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
+const char *gameName() { return s_mi == 3 ? "indy3" : s_mi == 4 ? "atlantis" : s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
+Str gameTitle() { return s_mi == 3 ? Str::INDY3_TITLE : s_mi == 4 ? Str::INDY4_TITLE : s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
+Str gameNoData() { return s_mi == 3 ? Str::INDY3_NO_DATA : s_mi == 4 ? Str::INDY4_NO_DATA : s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
 void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
@@ -82,6 +83,7 @@ struct BookEntry {
 EXT_RAM_BSS_ATTR BookEntry s_book[MAX_BOOK];
 int s_bookN = 0;
 int s_volume = 70;
+int s_master = -1;   // DAC master volume; -1 keeps the device setting
 lv_obj_t *s_dlg = nullptr;
 bool s_dlgOpen = false;
 bool s_resultPending = false;
@@ -374,10 +376,14 @@ void loadSettings()
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "r")) {
         int v = s_volume;
-        if (fscanf(f, "%d", &v) == 1) s_volume = LV_CLAMP(0, v, 100);
+        int m = -1;
+        const int n = fscanf(f, "%d %d", &v, &m);
+        if (n >= 1) s_volume = LV_CLAMP(0, v, 100);
+        if (n >= 2) s_master = LV_CLAMP(0, m, 100);
         fclose(f);
     }
     applyVolume();
+    if (s_master >= 0) Audio::setMasterVolume(static_cast<uint8_t>(s_master));
 }
 
 void saveSettings()
@@ -386,7 +392,7 @@ void saveSettings()
     settingsPath(path, sizeof(path));
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "w")) {
-        fprintf(f, "%d\n", s_volume);
+        fprintf(f, "%d %d\n", s_volume, s_master);
         fclose(f);
     }
 }
@@ -496,18 +502,30 @@ void openSlots(bool save)
 void openSettings()
 {
     newDlg(tr(Str::SKY_SETTINGS), false);
+    auto styleSlider = [](lv_obj_t *s, int y, int value) {
+        lv_obj_set_size(s, UiMetrics::screenW() - 60, 14);
+        lv_obj_set_pos(s, 30, y);
+        lv_obj_set_ext_click_area(s, 18);
+        lv_slider_set_range(s, 0, 100);
+        lv_slider_set_value(s, value, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+        lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+    };
+    auto *ml = Theme::label(s_dlg, tr(Str::SET_MASTER_VOL), &my_font_18);
+    lv_obj_set_pos(ml, 24, 70);
+    auto *ms = lv_slider_create(s_dlg);
+    styleSlider(ms, 110, s_master >= 0 ? s_master : Config::get().masterVol);
+    lv_obj_add_event_cb(ms, [](lv_event_t *e) {
+        s_master = lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(e)));
+        Audio::setMasterVolume(static_cast<uint8_t>(s_master));
+        saveSettings();
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
     auto *l = Theme::label(s_dlg, tr(Str::LOOM_VOLUME), &my_font_18);
-    lv_obj_set_pos(l, 24, 70);
+    lv_obj_set_pos(l, 24, 150);
     auto *s = lv_slider_create(s_dlg);
-    lv_obj_set_size(s, UiMetrics::screenW() - 60, 14);
-    lv_obj_set_pos(s, 30, 110);
-    lv_obj_set_ext_click_area(s, 18);
-    lv_slider_set_range(s, 0, 100);
-    lv_slider_set_value(s, s_volume, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+    styleSlider(s, 190, s_volume);
     lv_obj_add_event_cb(s, [](lv_event_t *e) {
         s_volume = lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(e)));
         applyVolume();
@@ -516,7 +534,7 @@ void openSettings()
     auto *note = Theme::label(s_dlg, tr(Str::LOOM_VOLUME_NOTE), &my_font_14, Theme::MUTED);
     lv_obj_set_width(note, UiMetrics::screenW() - 48);
     lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(note, 24, 160);
+    lv_obj_set_pos(note, 24, 230);
 }
 
 void playEntry(int i, bool backwards)
@@ -609,6 +627,84 @@ void openNotebook()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
+// Hints: hints.txt in the game folder, one line per room: "room|hint 1|hint 2|hint 3" (# starts a comment).
+// The player reveals them one by one.
+constexpr int HINT_MAX = 6;
+char s_hintBuf[1400];
+const char *s_hintTier[HINT_MAX];
+int s_hintCount = 0;
+int s_hintShown = 0;
+int s_hintRoom = -1;
+lv_obj_t *s_hintText = nullptr;
+lv_obj_t *s_hintBtn = nullptr;
+
+void loadHints(int room)
+{
+    s_hintCount = 0;
+    char path[160];
+    snprintf(path, sizeof(path), "%s/hints.txt", dataDir());
+    BoardSd::Guard g;
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[sizeof(s_hintBuf)];
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '#') continue;
+        char *end = nullptr;
+        const long r = strtol(line, &end, 10);
+        if (end == line || *end != '|' || r != room) continue;
+        memcpy(s_hintBuf, end + 1, strlen(end + 1) + 1);
+        s_hintBuf[strcspn(s_hintBuf, "\r\n")] = 0;
+        char *p = s_hintBuf;
+        while (s_hintCount < HINT_MAX) {
+            s_hintTier[s_hintCount++] = p;
+            char *bar = strchr(p, '|');
+            if (!bar) break;
+            *bar = 0;
+            p = bar + 1;
+        }
+        break;
+    }
+    fclose(f);
+}
+
+void refreshHint()
+{
+    char room[48];
+    snprintf(room, sizeof(room), "%s %d", tr(Str::HINT_ROOM), s_hintRoom);
+    if (s_hintCount == 0) {
+        char text[200];
+        snprintf(text, sizeof(text), "%s\n\n%s", room, tr(Str::HINT_NONE));
+        lv_label_set_text(s_hintText, text);
+        lv_obj_add_flag(s_hintBtn, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    static char text[1700];
+    int n = snprintf(text, sizeof(text), "%s", room);
+    for (int i = 0; i < s_hintShown && i < s_hintCount && n < int(sizeof(text)) - 4; ++i)
+        n += snprintf(text + n, sizeof(text) - n, "\n\n%d. %s", i + 1, s_hintTier[i]);
+    lv_label_set_text(s_hintText, text);
+    if (s_hintShown >= s_hintCount) lv_obj_add_flag(s_hintBtn, LV_OBJ_FLAG_HIDDEN);
+}
+
+void openHint()
+{
+    newDlg(tr(Str::HINT_MENU), false);
+    s_hintRoom = OtrScumm::currentRoom();
+    s_hintShown = 0;
+    loadHints(s_hintRoom);
+    s_hintText = Theme::label(s_dlg, "", &my_font_18);
+    lv_obj_set_width(s_hintText, UiMetrics::screenW() - 32);
+    lv_label_set_long_mode(s_hintText, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_pos(s_hintText, 16, 64);
+    s_hintBtn = Theme::button(s_dlg, tr(Str::HINT_NEXT), UiMetrics::screenW() - 32, 52, Theme::GREEN);
+    lv_obj_align(s_hintBtn, LV_ALIGN_BOTTOM_MID, 0, -10);
+    lv_obj_add_event_cb(s_hintBtn, [](lv_event_t *) {
+        if (s_hintShown < s_hintCount) ++s_hintShown;
+        refreshHint();
+    }, LV_EVENT_CLICKED, nullptr);
+    refreshHint();
+}
+
 void openMenu()
 {
     newDlg(tr(Str::LOOM_MENU), true);
@@ -622,6 +718,7 @@ void openMenu()
     add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
     add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
     if (!s_tentacle) add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
+    add(tr(Str::HINT_MENU), Theme::GREEN, [] { openHint(); });
     add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
 }
 
@@ -690,6 +787,17 @@ void showMonkey(int episode)
     GamePlayers::pick(s_session, launch);
 }
 
+void showIndy(int episode)
+{
+    s_tentacle = true;
+    s_mi = episode == 3 ? 3 : 4;
+    s_session.file = s_mi == 3 ? "/indy3_stats.bin" : "/indy4_stats.bin";
+    s_session.tag = s_mi == 3 ? "indy3" : "indy4";
+    if (GameMode::enterFor(s_session.tag)) return;
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
 namespace {
 void launch()
 {
@@ -705,7 +813,7 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!(s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
+    if (!(s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -713,7 +821,7 @@ void launch()
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
-    if (s_tentacle && s_mi != 1) startSynth();
+    if (s_tentacle && s_mi != 1 && s_mi != 3) startSynth();
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopGame();
@@ -828,11 +936,12 @@ void launch()
         lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
         lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
     }
-    if (s_mi == 2) {
-        // Code-wheel screen: digits, backspace and Enter under the picture
+    if (s_mi == 2 || s_mi == 3) {
+        // MI2 code-wheel screen: digits, backspace and Enter. Indy3 fist fights: keys 1-9 only.
         static const char *KEYS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, LV_SYMBOL_NEW_LINE};
-        const int mw = (s_viewW - 11 * 3) / 12;
-        for (int i = 0; i < 12; ++i) {
+        const int nKeys = s_mi == 3 ? 9 : 12;
+        const int mw = (s_viewW - (nKeys - 1) * 3) / nKeys;
+        for (int i = 0; i < nKeys; ++i) {
             auto *kb = Theme::button(screen, KEYS[i], mw, keyH, i < 10 ? Theme::BLUE : Theme::GREEN);
             lv_obj_set_pos(kb, i * (mw + 3), keyY);
             lv_obj_add_event_cb(kb, [](lv_event_t *e) {

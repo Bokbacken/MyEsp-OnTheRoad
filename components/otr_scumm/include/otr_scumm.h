@@ -13,5 +13,8 @@ bool startTentacle(const char *dataDir);
 // Starts The Secret of Monkey Island (episode 1, MONKEY.000/.001 with CD tracks) or LeChuck's Revenge (episode 2, MONKEY2.000/.001).
 // Both are SCUMM v5; episode 2 plays iMUSE music through the SoundFont synth.
 bool startMonkey(int episode, const char *dataDir);
+bool startIndy(int episode, const char *dataDir);   // 3 = Last Crusade (VGA), 4 = Fate of Atlantis
+
+int currentRoom();   // Room number of the running game, -1 when none
 
 }  // namespace OtrScumm
