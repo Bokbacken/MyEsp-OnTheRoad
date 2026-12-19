@@ -297,6 +297,7 @@ void runGame() {
 
 	if (s_game == Game::Sq1) {
 		// AGI v2 (LOGDIR/VOL.x layout, interpreter 2.440): PCjr sound, the game's own save screens, no ScummVM dialogs.
+		ConfMan.set("music_driver", "auto");   // "auto" selects the PCjr emulation; anything else would query MIDI device plugins
 		ConfMan.setBool("originalsaveload", true);
 		ConfMan.setBool("mousesupport", true);
 		ConfMan.setBool("herculesfont", false);
