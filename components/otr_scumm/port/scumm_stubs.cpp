@@ -41,6 +41,8 @@ void Engine::pauseEngineIntern(bool) {}
 void Engine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &) {}
 Graphics::HotspotRenderer *Engine::createHotspotRenderer() { return nullptr; }
 HotspotKeyMode Engine::effectiveHotspotKeyMode() const { return kHotspotKeyModeToggle; }
+Common::Error Engine::loadGameState(int) { return Common::kReadingFailed; }
+Common::Error Engine::saveGameState(int, const Common::String &, bool) { return Common::kWritingFailed; }
 void Engine::flipMute() {}
 Common::Error Engine::loadGameStream(Common::SeekableReadStream *) { return Common::kReadingFailed; }
 Common::Error Engine::saveGameStream(Common::WriteStream *, bool) { return Common::kWritingFailed; }
