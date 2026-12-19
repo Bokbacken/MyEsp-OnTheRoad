@@ -470,6 +470,11 @@ int SoundGenPCJr::chanGen(int chan, int16 *stream, int len) {
 		len -= fillSize;
 	}
 
+	// Upstream only reports "active" when a new 60 Hz tick began inside this call, which assumes large
+	// mixer buffers. The port pulls 64 samples at a time, so report any channel that still has data.
+	if (tpcm->avail)
+		retVal = 0;
+
 	return retVal;
 }
 

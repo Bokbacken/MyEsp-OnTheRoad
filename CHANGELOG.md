@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.23
+
+- Space Quest I: fixed the sound that came out as a repeated growl. The PCjr sound generator only mixed a voice into the output when a new 60 Hz note tick started inside the same buffer; with the port's 64-sample mixer reads most buffers were silent. Voices with remaining data are now always mixed.
+
 ## 0.29.22
 
 - Space Quest I: fixed the black screen. The engine base returned a play time of 0, so the AGI game timer never advanced and the interpreter never ran a cycle. The base now counts real elapsed time.
