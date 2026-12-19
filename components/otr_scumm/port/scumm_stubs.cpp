@@ -36,6 +36,11 @@ void Engine::drawHotspots() {}
 bool Engine::hotspotDirty() const { return false; }
 void Engine::suspendHotspots() {}
 void Engine::showHotspots(bool) {}
+void Engine::errorString(const char *b, char *o, int n) { snprintf(o, n, "%s", b); }
+void Engine::pauseEngineIntern(bool) {}
+void Engine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &) {}
+Graphics::HotspotRenderer *Engine::createHotspotRenderer() { return nullptr; }
+HotspotKeyMode Engine::effectiveHotspotKeyMode() const { return kHotspotKeyModeToggle; }
 void Engine::flipMute() {}
 Common::Error Engine::loadGameStream(Common::SeekableReadStream *) { return Common::kReadingFailed; }
 Common::Error Engine::saveGameStream(Common::WriteStream *, bool) { return Common::kWritingFailed; }
