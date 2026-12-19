@@ -232,6 +232,7 @@ void Player_Towns_v1::startSound(int sound) {
 		ptr += 2;
 
 	int type = ptr[13];
+	warning("towns: start sound %d type %d", sound, type);
 
 	if (type == 0) {
 		uint8 velocity = 0;
@@ -492,6 +493,7 @@ void Player_Towns_v1::stopSoundSuspendLooping(int sound) {
 }
 
 void Player_Towns_v1::playEuphonyTrack(int sound, const uint8 *data) {
+	warning("towns: euphony track %d instruments %d tempo-src", sound, data[14]);
 	const uint8 *pos = data + 16;
 	const uint8 *src = pos + data[14] * 48;
 	const uint8 *trackData = src + 150;
