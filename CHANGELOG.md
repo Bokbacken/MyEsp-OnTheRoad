@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.8
+
+- Zak (experimental): accept the Towns resource-routine opcodes (fixes "engine error" when skipping the intro dialog). The intro itself ran on v0.29.7.
+
 ## 0.29.7
 
 - Experimental Zak McKracken (FM Towns data, `/otr/zak/enhanced/`) running on the SCUMM v3 256-colour path with a non-Towns platform id. Not hardware-verified; no CD music yet (tracks are mp3).
