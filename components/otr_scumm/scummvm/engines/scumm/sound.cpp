@@ -206,7 +206,6 @@ void Sound::triggerSound(int soundID) {
 			_vm->ensureResourceLoaded(rtSound, soundID);
 			ptr = _vm->getResourceAddress(rtSound, soundID);
 		}
-		warning("zak trigger %d: resource %s", soundID, ptr ? "loaded" : "missing");
 	}
 
 	if (!ptr)

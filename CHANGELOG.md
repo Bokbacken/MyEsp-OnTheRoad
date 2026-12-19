@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.17
+
+- Zak (experimental): the upstream FM Towns audio module (PCM sampler, YM2612-style FM synth, Euphony sequencer) is now part of the build and handles all Zak sound resources (CD, PCM effects, FM music/jingles) through ScummVM's Towns player, replacing the earlier hand-written PCM/CD path. If the player cannot start, the old path is used. Not hardware-verified; watch for memory/CPU load and stutter.
+
 ## 0.29.16
 
 - Zak (experimental): a looping Towns PCM effect that is re-triggered while still playing is no longer restarted or stacked; non-looping effects restart cleanly instead of overlapping themselves. Per-effect log line removed. Unverified on hardware.

@@ -2511,6 +2511,16 @@ void ScummEngine::setupMusic(int midi) {
 	// Init iMuse
 	if (_game.version >= 7) {
 		// Setup for digital iMuse is performed in another place
+	} else if (_game.id == GID_ZAK && _game.version == 3) {
+		// Zak runs FM Towns data on the plain DOS platform: use the Towns player for PCM, FM (Euphony) and CD sounds.
+		_townsPlayer = new Player_Towns_v1(this, _mixer);
+		if (_townsPlayer->init()) {
+			_musicEngine = _townsPlayer;
+		} else {
+			warning("Zak: FM-Towns audio driver failed to initialize, using the built-in fallback");
+			delete _townsPlayer;
+			_townsPlayer = nullptr;
+		}
 	} else if (_game.platform == Common::kPlatformApple2GS && _game.version == 0){
 		_musicEngine = new Player_AppleII(this, _mixer);
 	} else if (_game.platform == Common::kPlatformC64 && _game.version <= 1) {
