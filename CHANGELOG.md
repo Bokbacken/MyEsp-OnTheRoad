@@ -10,6 +10,7 @@ a published GitHub Release.
 
 ## 0.29.1
 
+- Fate of Atlantis: fixed a stack overflow crash (0.29.0 crashed in the first room). The MP3 decoder now runs in a short-lived task with a larger PSRAM stack.
 - Last Crusade: the Steam data keeps its index inside `Indiana Jones and the Last Crusade.exe`, so that exe must now be copied to `/otr/indy3/` along with the LFL files (0.29.0 failed to start without it).
 
 ## 0.29.0
