@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.6
+
+- The Adventures menu now lists only games whose folder exists under `/sdcard/otr/` (`bass`, `loom`, `tentacle`, `monkey`, `monkey2`, `indy3`, `indy4`); Chips is always shown. New `docs/ADVENTURE_SD_FILES.md` lists the folders and files each game needs. Not verified on hardware.
+
 ## 0.29.5
 
 - Indiana Jones 3: number keys 1-9 are shown under the picture so the fist fights can be played by touch (the engine only reads digit keys; touching the picture does not work for fights). Which key is which punch/block follows the original game's keypad layout. Not verified on hardware.

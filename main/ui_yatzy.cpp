@@ -11,6 +11,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "app_config.h"
 #include "app_players.h"
@@ -177,42 +178,31 @@ static void showAdventures()
                                   tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
     lv_obj_set_pos(chips, 10, UiMetrics::headerH());
     lv_obj_add_event_cb(chips, [](lv_event_t *) { UiChips::show(); }, LV_EVENT_CLICKED, nullptr);
-    auto *sky = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::SKY_TITLE),
-                                tr(Str::SKY_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_update_layout(chips);
-    lv_obj_set_pos(sky, 10, lv_obj_get_y(chips) + lv_obj_get_height(chips) + 8);
-    lv_obj_add_event_cb(sky, [](lv_event_t *) { UiSky::show(); }, LV_EVENT_CLICKED, nullptr);
-    auto *loom = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::LOOM_TITLE),
-                                 tr(Str::LOOM_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_update_layout(sky);
-    lv_obj_set_pos(loom, 10, lv_obj_get_y(sky) + lv_obj_get_height(sky) + 8);
-    lv_obj_add_event_cb(loom, [](lv_event_t *) { UiLoom::show(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(loom);
-    auto *dott = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::DOTT_TITLE),
-                                 tr(Str::DOTT_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_set_pos(dott, 10, lv_obj_get_y(loom) + lv_obj_get_height(loom) + 8);
-    lv_obj_add_event_cb(dott, [](lv_event_t *) { UiLoom::showTentacle(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(dott);
-    auto *mi1 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::MI1_TITLE),
-                                tr(Str::MI1_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_set_pos(mi1, 10, lv_obj_get_y(dott) + lv_obj_get_height(dott) + 8);
-    lv_obj_add_event_cb(mi1, [](lv_event_t *) { UiLoom::showMonkey(1); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(mi1);
-    auto *mi2 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::MI2_TITLE),
-                                tr(Str::MI2_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_set_pos(mi2, 10, lv_obj_get_y(mi1) + lv_obj_get_height(mi1) + 8);
-    lv_obj_add_event_cb(mi2, [](lv_event_t *) { UiLoom::showMonkey(2); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(mi2);
-    auto *in3 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::INDY3_TITLE),
-                                tr(Str::INDY3_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_set_pos(in3, 10, lv_obj_get_y(mi2) + lv_obj_get_height(mi2) + 8);
-    lv_obj_add_event_cb(in3, [](lv_event_t *) { UiLoom::showIndy(3); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(in3);
-    auto *in4 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::INDY4_TITLE),
-                                tr(Str::INDY4_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-    lv_obj_set_pos(in4, 10, lv_obj_get_y(in3) + lv_obj_get_height(in3) + 8);
-    lv_obj_add_event_cb(in4, [](lv_event_t *) { UiLoom::showIndy(4); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_update_layout(in4);
+    // Only games whose data folder exists on the SD card are listed.
+    struct Entry { const char *dir; Str title; Str sub; void (*open)(); };
+    static const Entry entries[] = {
+        {"/sdcard/otr/bass", Str::SKY_TITLE, Str::SKY_SUBTITLE, [] { UiSky::show(); }},
+        {"/sdcard/otr/loom", Str::LOOM_TITLE, Str::LOOM_SUBTITLE, [] { UiLoom::show(); }},
+        {"/sdcard/otr/tentacle", Str::DOTT_TITLE, Str::DOTT_SUBTITLE, [] { UiLoom::showTentacle(); }},
+        {"/sdcard/otr/monkey", Str::MI1_TITLE, Str::MI1_SUBTITLE, [] { UiLoom::showMonkey(1); }},
+        {"/sdcard/otr/monkey2", Str::MI2_TITLE, Str::MI2_SUBTITLE, [] { UiLoom::showMonkey(2); }},
+        {"/sdcard/otr/indy3", Str::INDY3_TITLE, Str::INDY3_SUBTITLE, [] { UiLoom::showIndy(3); }},
+        {"/sdcard/otr/indy4", Str::INDY4_TITLE, Str::INDY4_SUBTITLE, [] { UiLoom::showIndy(4); }},
+    };
+    lv_obj_t *in4 = chips;
+    for (const Entry &e : entries) {
+        struct stat st;
+        if (stat(e.dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+        lv_obj_t *card = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(e.title), tr(e.sub),
+                                         nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
+        lv_obj_update_layout(in4);
+        lv_obj_set_pos(card, 10, lv_obj_get_y(in4) + lv_obj_get_height(in4) + 8);
+        lv_obj_add_event_cb(card, [](lv_event_t *ev) {
+            reinterpret_cast<void (*)()>(lv_event_get_user_data(ev))();
+        }, LV_EVENT_CLICKED, reinterpret_cast<void *>(e.open));
+        lv_obj_update_layout(card);
+        in4 = card;
+    }
     auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
     lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(in4) + lv_obj_get_height(in4) + 8);
     lv_obj_set_scroll_dir(page, LV_DIR_VER);
