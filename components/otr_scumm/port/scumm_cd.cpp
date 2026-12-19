@@ -74,7 +74,14 @@ class OggStream : public Audio::AudioStream {
 
 	static size_t flacRead(void *u, void *buf, size_t n) { return fread(buf, 1, n, static_cast<FILE *>(u)); }
 	static drflac_bool32 flacSeek(void *u, int off, drflac_seek_origin o) {
-		return fseek(static_cast<FILE *>(u), off, o == drflac_seek_origin_start ? SEEK_SET : SEEK_CUR) == 0;
+		return fseek(static_cast<FILE *>(u), off, o == DRFLAC_SEEK_SET ? SEEK_SET : o == DRFLAC_SEEK_CUR ? SEEK_CUR : SEEK_END) == 0;
+	}
+
+	static drflac_bool32 flacTell(void *u, drflac_int64 *pos) {
+		const long t = ftell(static_cast<FILE *>(u));
+		if (t < 0) return 0;
+		*pos = t;
+		return 1;
 	}
 
 	bool openFlac(int track) {
@@ -88,7 +95,7 @@ class OggStream : public Audio::AudioStream {
 		if (!f) return false;
 		if (!_iobuf) _iobuf = static_cast<char *>(heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		if (_iobuf) setvbuf(f, _iobuf, _IOFBF, 16384);
-		_fl = drflac_open(flacRead, flacSeek, f, nullptr);
+		_fl = drflac_open(flacRead, flacSeek, flacTell, f, nullptr);
 		if (!_fl) { fclose(f); return false; }
 		_flFile = f;
 		_rate = int(_fl->sampleRate);
