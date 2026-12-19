@@ -22,13 +22,20 @@
 #include "my_theme.h"
 #include "otr_scumm.h"
 #include "otr_sky.h"
+#include "otr_synth.h"
+#include "hw_profile.h"
+#include <dirent.h>
+#include <strings.h>
+#include <string>
+#include <vector>
+#include <algorithm>
 #include "sky_touch.h"
 #include "ui_metrics.h"
 #include "ui_yatzy.h"
 
 // Experimental: unverified on hardware. Loom runs on the SCUMM engine (components/otr_scumm) in the same engine
 // task, frame and input plumbing as Beneath a Steel Sky; this screen is the reduced version of ui_sky.cpp
-// (no sound yet): save slots, a notebook of draft sequences and a volume setting are added on top.
+// (sound: Day of the Tentacle only): save slots, a notebook of draft sequences and a volume setting are added on top.
 namespace UiLoom {
 namespace {
 
@@ -82,6 +89,81 @@ lv_obj_t *s_nameInput = nullptr;
 
 uint32_t nowMs() { return uint32_t(esp_timer_get_time() / 1000); }
 
+// Day of the Tentacle plays General MIDI through the karaoke SoundFont synth, loaded whole in a task while the game starts.
+constexpr const char *DIR_SF2 = "/sdcard/otr/sf2";
+class SynthOut : public OtrSky::MidiOut {
+public:
+    Sf::Synth syn;
+    void send(uint8_t st, uint8_t d1, uint8_t d2) override { syn.midi(st, d1, d2); }
+    void reset() override { syn.reset(); }
+    void render(int32_t *acc, int n, int gainQ8) override { syn.render(acc, n, gainQ8); }
+};
+SynthOut *s_synth = nullptr;
+volatile bool s_synthLoading = false;
+
+bool pickFont(char *path, size_t cap)
+{
+    auto tryName = [&](const char *n) {
+        if (!n || !*n || strchr(n, '/') || strlen(DIR_SF2) + strlen(n) + 2 > cap) return false;
+        snprintf(path, cap, "%s/%s", DIR_SF2, n);
+        struct stat st;
+        return stat(path, &st) == 0 && Sf::probeFile(path) == Sf::LoadErr::OK;
+    };
+    if (tryName(Config::get().karaFont) || tryName("default.sf2")) return true;
+    DIR *d = opendir(DIR_SF2);
+    if (!d) return false;
+    std::vector<std::string> names;
+    while (dirent *e = readdir(d)) {
+        const size_t l = strlen(e->d_name);
+        if (e->d_name[0] != '.' && l > 4 && strcasecmp(e->d_name + l - 4, ".sf2") == 0) names.emplace_back(e->d_name);
+    }
+    closedir(d);
+    std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+    for (const std::string &n : names)
+        if (tryName(n.c_str())) return true;
+    return false;
+}
+
+void synthTask(void *)
+{
+    char path[160];
+    bool found;
+    {
+        BoardSd::Guard g;
+        found = pickFont(path, sizeof(path));
+    }
+    if (found) {
+        Audio::releaseClips();   // Cached effect clips give their PSRAM to the SoundFont
+        const HwProfile::Info &hw = HwProfile::active();
+        SynthOut *out = new SynthOut();
+        out->syn.setMemoryLimits(hw.soundFontMaxBytes, hw.psramReserveBytes);
+        out->syn.setVoiceCapacity(hw.maxKaraokeVoices < 32 ? hw.maxKaraokeVoices : 32);
+        out->syn.setMaxVoices(out->syn.voiceCapacity());
+        Sf::LoadErr le;
+        {
+            BoardSd::Guard g;
+            le = out->syn.load(path, 22050);
+        }
+        ESP_LOGI(TAG, "music font %s: %s", path, Sf::loadErrName(le));
+        if (le == Sf::LoadErr::OK) {
+            s_synth = out;
+            OtrSky::setMidiOut(out);
+        } else {
+            delete out;
+        }
+    } else {
+        ESP_LOGW(TAG, "music: no SoundFont in %s", DIR_SF2);
+    }
+    s_synthLoading = false;
+    vTaskDelete(nullptr);
+}
+
+void startSynth()
+{
+    s_synthLoading = true;
+    if (xTaskCreate(synthTask, "scumm_sf2", 8192, nullptr, 4, nullptr) != pdPASS) s_synthLoading = false;
+}
+
 void freeBuffers()
 {
     heap_caps_free(s_pix);
@@ -102,6 +184,10 @@ void stopGame()
 {
     Audio::setExternal(nullptr, nullptr);
     OtrSky::stop();
+    while (s_synthLoading) vTaskDelay(pdMS_TO_TICKS(50));
+    OtrSky::setMidiOut(nullptr);
+    delete s_synth;
+    s_synth = nullptr;
     AppWeb::resume();
 }
 
@@ -611,6 +697,7 @@ void launch()
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
+    if (s_tentacle) startSynth();
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopGame();

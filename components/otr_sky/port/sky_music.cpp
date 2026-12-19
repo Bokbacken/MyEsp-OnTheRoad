@@ -292,6 +292,16 @@ void setMidiOut(MidiOut *out) {
 
 namespace OtrSkyPort {
 
+void midiSend(uint8_t st, uint8_t d1, uint8_t d2) {
+	Sky::Lock l;
+	if (Sky::s_out) Sky::s_out->send(st, d1, d2);
+}
+
+void midiReset() {
+	Sky::Lock l;
+	if (Sky::s_out) Sky::s_out->reset();
+}
+
 void musicRender(int32_t *acc, int n, int gainQ8) {
 	if (!Sky::s_mx || xSemaphoreTakeRecursive(Sky::s_mx, 0) != pdTRUE) return;
 	if (Sky::s_out) {

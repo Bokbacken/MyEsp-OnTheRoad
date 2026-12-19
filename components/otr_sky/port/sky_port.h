@@ -39,6 +39,8 @@ int sfxVolume();                                     // 0..100
 int speechVolume();                                  // 0..100
 int musicVolume();                                   // 0..100
 void musicRender(int32_t *acc, int n, int gainQ8);   // sky_music.cpp: runs the 50 Hz music poll and renders the synth
+void midiSend(uint8_t st, uint8_t d1, uint8_t d2);    // sky_music.cpp: raw MIDI to the attached synth (takes the music lock)
+void midiReset();
 bool subtitles();
 bool paused();
 int buttonState();                                   // bit 0 left, bit 1 right (finger down / long press)

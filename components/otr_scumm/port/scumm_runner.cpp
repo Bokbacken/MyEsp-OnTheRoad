@@ -16,6 +16,8 @@
 #include "scumm/detection.h"
 #include "scumm/scumm_v4.h"
 #include "scumm/scumm_v6.h"
+#include "audio/mididrv.h"
+#include "audio/mpu401.h"
 #include "otr_scumm.h"
 #include "otr_sky.h"
 #include "sky_port.h"
@@ -211,6 +213,46 @@ void pollTimers() { s_timer.poll(); }
 
 bool s_tentacle = false;
 
+// General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
+// 100 Hz timer is polled from the engine thread, so nothing in iMUSE runs concurrently with the scripts.
+class OtrMidiDriver : public MidiDriver_MPU401 {
+	Common::TimerManager::TimerProc _proc = nullptr;
+	void *_ref = nullptr;
+	bool _open = false;
+
+	static void tick(void *self) {
+		OtrMidiDriver *d = static_cast<OtrMidiDriver *>(self);
+		if (d->_proc) d->_proc(d->_ref);
+	}
+
+public:
+	~OtrMidiDriver() override { close(); }
+	int open() override {
+		_open = true;
+		return 0;
+	}
+	bool isOpen() const override { return _open; }
+	void close() override {
+		if (!_open) return;
+		_open = false;
+		if (g_otrTimer) g_otrTimer->removeTimerProc(&OtrMidiDriver::tick);
+		OtrSkyPort::midiReset();
+	}
+	void send(uint32 b) override {
+		const uint8_t st = uint8_t(b & 0xFF);
+		if (st >= 0xF0) return;
+		OtrSkyPort::midiSend(st, uint8_t((b >> 8) & 0x7F), uint8_t((b >> 16) & 0x7F));
+	}
+	void setTimerCallback(void *ref, Common::TimerManager::TimerProc proc) override {
+		_ref = ref;
+		_proc = proc;
+		if (g_otrTimer) {
+			g_otrTimer->removeTimerProc(&OtrMidiDriver::tick);
+			if (proc) g_otrTimer->installTimerProc(&OtrMidiDriver::tick, int32(10000), this, "otrmidi");
+		}
+	}
+};
+
 void runGame() {
 	g_otrEvents = &s_events;
 	g_otrAudioCd = OtrScumm::newOggCd();
@@ -227,6 +269,13 @@ void runGame() {
 	ConfMan.setActiveDomain(target);
 	ConfMan.set("gameid", target);
 	ConfMan.set("path", OtrSkyPort::baseDir());
+	if (s_tentacle) {
+		// Volume keys default to 0 when absent; the port scales the levels itself.
+		ConfMan.setInt("music_volume", 255);
+		ConfMan.setInt("sfx_volume", 255);
+		ConfMan.setInt("speech_volume", 255);
+		ConfMan.setBool("subtitles", true);
+	}
 
 	Scumm::DetectorResult dr;
 	memset((void *)&dr, 0, sizeof(dr));
@@ -234,7 +283,7 @@ void runGame() {
 	dr.md5 = "00000000000000000000000000000000";
 	Scumm::ScummEngine *e;
 	if (s_tentacle) {
-		// Floppy-style entry: no speech file is read and the music engine stays off (setupMusic is bypassed).
+		// Floppy-style entry: no speech file is read and the music engine is only enabled for Day of the Tentacle (setupMusic).
 		dr.fp.pattern = "tentacle.%03d";
 		dr.fp.genMethod = Scumm::kGenDiskNum;
 		dr.game.gameid = "tentacle";
@@ -271,6 +320,8 @@ void runGame() {
 }
 
 }  // namespace
+
+MidiDriver *otrCreateMidiDriver() { return s_tentacle ? new OtrMidiDriver : nullptr; }
 
 namespace OtrScumm {
 

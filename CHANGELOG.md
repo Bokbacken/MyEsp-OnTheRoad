@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.5
+
+- **DOTT-ljud, MIDI-kanaler:** i 0.27.4 saknade MIDI-drivrutinen kanalobjekt (llocateChannel gav null), vilket gav tyst musik och en krasch (heap-assert) vid inlsning av sparat spel. Drivrutinen rver nu MidiDriver_MPU401 och har 16 riktiga kanaler. Ej hrdvaruverifierad.
+
+## 0.27.4
+
+- **Day of the Tentacle med ljud:** musiken (iMUSE, General MIDI) spelas via SoundFont-synten, talet läses ur monster.sof (FLAC, avkodas till PCM i PSRAM med dr_flac) och ljudeffekterna ur TENTACLE.001. Kräver en SF2 i /otr/sf2/ (samma val som karaoke: vald font, annars default.sf2, annars första fungerande); Yamaha eller GeneralUser-GS rekommenderas.
+- Begränsningar: mono-utgång; iMUSE:s 100 Hz-timer drivs från motortråden och kan därför hacka under tunga laddningar; SF2 laddas i bakgrunden så de allra första musikkommandona kan gå förlorade. Ej hårdvaruverifierad.
+
 ## 0.27.3
 
 - **Day of the Tentacle (första steget):** nytt kort i Äventyr-hubben. Spelet körs i samma motorspår som Loom (ScummVM-motorn, v6-skript, 320×200) i spelläge med `TENTACLE.000` och `TENTACLE.001` från `/otr/tentacle/` på SD-kortet; sparfiler ligger i `/otr/tentacle/saves/`. Peksteg: tryck = vänsterklick, håll = högerklick, plattan för finmotorik, som i Loom. Distaff och anteckningsbok visas bara i Loom.
