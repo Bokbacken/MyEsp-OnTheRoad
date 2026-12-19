@@ -17,6 +17,7 @@
 #include "scumm/scumm_v4.h"
 #include "scumm/scumm_v6.h"
 #include "audio/mididrv.h"
+#include "audio/mpu401.h"
 #include "otr_scumm.h"
 #include "otr_sky.h"
 #include "sky_port.h"
@@ -214,7 +215,7 @@ bool s_tentacle = false;
 
 // General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
 // 100 Hz timer is polled from the engine thread, so nothing in iMUSE runs concurrently with the scripts.
-class OtrMidiDriver : public MidiDriver {
+class OtrMidiDriver : public MidiDriver_MPU401 {
 	Common::TimerManager::TimerProc _proc = nullptr;
 	void *_ref = nullptr;
 	bool _open = false;
@@ -247,12 +248,9 @@ public:
 		_proc = proc;
 		if (g_otrTimer) {
 			g_otrTimer->removeTimerProc(&OtrMidiDriver::tick);
-			if (proc) g_otrTimer->installTimerProc(&OtrMidiDriver::tick, int32(getBaseTempo()), this, "otrmidi");
+			if (proc) g_otrTimer->installTimerProc(&OtrMidiDriver::tick, int32(10000), this, "otrmidi");
 		}
 	}
-	uint32 getBaseTempo() override { return 10000; }
-	MidiChannel *allocateChannel() override { return nullptr; }
-	MidiChannel *getPercussionChannel() override { return nullptr; }
 };
 
 void runGame() {

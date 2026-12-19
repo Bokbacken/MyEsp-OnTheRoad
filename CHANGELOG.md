@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.27.5
+
+- **DOTT-ljud, MIDI-kanaler:** i 0.27.4 saknade MIDI-drivrutinen kanalobjekt (llocateChannel gav null), vilket gav tyst musik och en krasch (heap-assert) vid inlsning av sparat spel. Drivrutinen rver nu MidiDriver_MPU401 och har 16 riktiga kanaler. Ej hrdvaruverifierad.
+
 ## 0.27.4
 
 - **Day of the Tentacle med ljud:** musiken (iMUSE, General MIDI) spelas via SoundFont-synten, talet läses ur monster.sof (FLAC, avkodas till PCM i PSRAM med dr_flac) och ljudeffekterna ur TENTACLE.001. Kräver en SF2 i /otr/sf2/ (samma val som karaoke: vald font, annars default.sf2, annars första fungerande); Yamaha eller GeneralUser-GS rekommenderas.
