@@ -371,7 +371,12 @@ void Sound::triggerSound(int soundID) {
 			if (step > 2048)
 				step = 2048;
 			const int rate = (int)(19300ULL * step / 2048);
-			if (len > 0 && len < 0x20000 && rate > 1000) {
+			if (_soundsPaused || !_mixer->isReady()) {
+				// nothing to play
+			} else if (loopLen && _mixer->isSoundIDActive(soundID)) {
+				// already looping: re-triggering must not restart or stack it
+			} else if (len > 0 && len < 0x20000 && rate > 1000) {
+				_mixer->stopID(soundID);
 				byte *buf = (byte *)malloc(len);
 				if (buf) {
 					const byte *src = w + 32;
@@ -383,7 +388,6 @@ void Sound::triggerSound(int soundID) {
 						out = Audio::makeLoopingAudioStream(pcm, 0);
 					const int vol = CLIP<int>((ptr[14] >> 1) * 2, 40, 255);
 					_mixer->playStream(Audio::Mixer::kSFXSoundType, nullptr, out, soundID, vol);
-					warning("zak snd %d: PCM %u bytes @%d Hz%s", soundID, len, rate, loopLen ? " loop" : "");
 				}
 			}
 		}
