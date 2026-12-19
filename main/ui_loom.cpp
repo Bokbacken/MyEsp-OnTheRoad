@@ -609,22 +609,6 @@ void openNotebook()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
-void openKeypad()
-{
-    newDlg("123", false);
-    static const char *map[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", LV_SYMBOL_BACKSPACE, "0", LV_SYMBOL_NEW_LINE, ""};
-    auto *m = lv_buttonmatrix_create(s_dlg);
-    lv_buttonmatrix_set_map(m, map);
-    lv_obj_set_size(m, UiMetrics::screenW() - 24, UiMetrics::screenH() - 70);
-    lv_obj_set_pos(m, 12, 58);
-    lv_obj_add_event_cb(m, [](lv_event_t *e) {
-        auto *o = static_cast<lv_obj_t *>(lv_event_get_target(e));
-        const char *t = lv_buttonmatrix_get_button_text(o, lv_buttonmatrix_get_selected_button(o));
-        if (!t) return;
-        OtrSky::pressKey(t[0] >= '0' && t[0] <= '9' ? t[0] : !strcmp(t, LV_SYMBOL_BACKSPACE) ? 8 : 13);
-    }, LV_EVENT_VALUE_CHANGED, nullptr);
-}
-
 void openMenu()
 {
     newDlg(tr(Str::LOOM_MENU), true);
@@ -638,7 +622,6 @@ void openMenu()
     add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
     add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
     if (!s_tentacle) add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
-    if (s_mi == 2) add("123 + Enter", Theme::GREEN, [] { openKeypad(); });
     add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
 }
 
@@ -844,6 +827,18 @@ void launch()
         auto *rev = Theme::button(screen, "<<", kw, keyH, Theme::GREEN);
         lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
         lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
+    }
+    if (s_mi == 2) {
+        // Code-wheel screen: digits, backspace and Enter under the picture
+        static const char *KEYS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, LV_SYMBOL_NEW_LINE};
+        const int mw = (s_viewW - 11 * 3) / 12;
+        for (int i = 0; i < 12; ++i) {
+            auto *kb = Theme::button(screen, KEYS[i], mw, keyH, i < 10 ? Theme::BLUE : Theme::GREEN);
+            lv_obj_set_pos(kb, i * (mw + 3), keyY);
+            lv_obj_add_event_cb(kb, [](lv_event_t *e) {
+                OtrSky::pressKey(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
+            }, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i < 9 ? '1' + i : i == 9 ? '0' : i == 10 ? 8 : 13)));
+        }
     }
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
