@@ -39,6 +39,7 @@ namespace OtrScumm { AudioCDManager *newOggCd(); void shutdownOggCd(); }
 namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
+Agi::AgiEngine *s_agi = nullptr;
 enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1 };
 Game s_game = Game::Loom;
 
@@ -100,6 +101,20 @@ public:
 		serviceSaves();
 		if (_q.empty()) {
 			// Actor trails stay on screen otherwise; redraw background and actors each frame.
+			if (s_agi) {
+				const uint32_t now = OtrSkyPort::nowMs();
+				if (now - _diagMs >= 3000) {
+					_diagMs = now;
+					Graphics::Surface *surf = g_system->lockScreen();
+					int lit = 0;
+					const byte *px = static_cast<const byte *>(surf->getPixels());
+					for (int i = 0; i < surf->w * surf->h; i += 7) lit += px[i] != 0;
+					g_system->unlockScreen();
+					char d[120];
+					snprintf(d, sizeof(d), "agi: room %d lit %d screen %dx%d", s_agi->getVar(0), lit, surf->w, surf->h);
+					OtrSkyPort::logLine(0, d);
+				}
+			}
 			if (s_eng) {
 				s_eng->otrForceRedraw();
 				const uint32_t now = OtrSkyPort::nowMs();
@@ -316,10 +331,12 @@ void runGame() {
 		desc.version = 0x2440;
 		Agi::AgiEngine *a = new Agi::AgiEngine(g_system, &desc);
 		g_engine = a;
+		s_agi = a;
 		OtrSkyPort::markRunning();
 		Common::Error err = static_cast<Engine *>(a)->run();
 		if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "agi: run() returned an error");
 		OtrScumm::shutdownOggCd();
+		s_agi = nullptr;
 		g_engine = nullptr;
 		g_system = nullptr;
 		return;

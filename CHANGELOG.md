@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.21
+
+- Space Quest I: diagnostic build for the black screen. Logs `agi: room N lit L screen WxH` every 3 s (current room variable and how many sampled pixels are non-black). No behavior change.
+
 ## 0.29.20
 
 - Space Quest I: fixes the start-up error (`MidiDriver::getDeviceHandle`) by forcing the PCjr sound emulation. Still untested beyond start-up.
