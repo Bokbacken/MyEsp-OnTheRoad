@@ -211,7 +211,8 @@ PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
-bool s_tentacle = false;
+enum class Game { Loom, Tentacle, Monkey1, Monkey2 };
+Game s_game = Game::Loom;
 
 // General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
 // 100 Hz timer is polled from the engine thread, so nothing in iMUSE runs concurrently with the scripts.
@@ -263,13 +264,13 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_tentacle ? "tentacle" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
 	ConfMan.set("gameid", target);
 	ConfMan.set("path", OtrSkyPort::baseDir());
-	if (s_tentacle) {
+	if (s_game != Game::Loom) {
 		// Volume keys default to 0 when absent; the port scales the levels itself.
 		ConfMan.setInt("music_volume", 255);
 		ConfMan.setInt("sfx_volume", 255);
@@ -282,7 +283,20 @@ void runGame() {
 	dr.language = Common::EN_ANY;
 	dr.md5 = "00000000000000000000000000000000";
 	Scumm::ScummEngine *e;
-	if (s_tentacle) {
+	if (s_game == Game::Monkey1 || s_game == Game::Monkey2) {
+		// v5 DOS layout; the CD version of Monkey Island 1 plays its music from the ripped CD tracks.
+		const bool mi1 = s_game == Game::Monkey1;
+		dr.fp.pattern = mi1 ? "monkey.%03d" : "monkey2.%03d";
+		dr.fp.genMethod = Scumm::kGenDiskNum;
+		dr.game.gameid = mi1 ? "monkey" : "monkey2";
+		dr.game.variant = "";
+		dr.game.id = mi1 ? Scumm::GID_MONKEY : Scumm::GID_MONKEY2;
+		dr.game.version = 5;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_USE_KEY | (mi1 ? Scumm::GF_AUDIOTRACKS : 0);
+		dr.game.platform = Common::kPlatformDOS;
+		e = new Scumm::ScummEngine_v5(g_system, dr);
+	} else if (s_game == Game::Tentacle) {
 		// Floppy-style entry: no speech file is read and the music engine is only enabled for Day of the Tentacle (setupMusic).
 		dr.fp.pattern = "tentacle.%03d";
 		dr.fp.genMethod = Scumm::kGenDiskNum;
@@ -321,22 +335,30 @@ void runGame() {
 
 }  // namespace
 
-MidiDriver *otrCreateMidiDriver() { return s_tentacle ? new OtrMidiDriver : nullptr; }
+MidiDriver *otrCreateMidiDriver() { return s_game == Game::Tentacle || s_game == Game::Monkey2 ? new OtrMidiDriver : nullptr; }
 
 namespace OtrScumm {
 
 bool startLoom(const char *dataDir)
 {
 	static const char *const files[] = {"000.LFL", "901.LFL", "DISK01.LEC", nullptr};
-	s_tentacle = false;
+	s_game = Game::Loom;
 	return OtrSky::startEngine(dataDir, runGame, files);
 }
 
 bool startTentacle(const char *dataDir)
 {
 	static const char *const files[] = {"TENTACLE.000", "TENTACLE.001", nullptr};
-	s_tentacle = true;
+	s_game = Game::Tentacle;
 	return OtrSky::startEngine(dataDir, runGame, files);
+}
+
+bool startMonkey(int episode, const char *dataDir)
+{
+	static const char *const files1[] = {"MONKEY.000", "MONKEY.001", nullptr};
+	static const char *const files2[] = {"MONKEY2.000", "MONKEY2.001", nullptr};
+	s_game = episode == 2 ? Game::Monkey2 : Game::Monkey1;
+	return OtrSky::startEngine(dataDir, runGame, episode == 2 ? files2 : files1);
 }
 
 }  // namespace OtrScumm

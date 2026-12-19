@@ -20,6 +20,11 @@
 #define STB_VORBIS_HEADER_ONLY
 #include "stb_vorbis.c"
 
+#define DR_FLAC_NO_STDIO
+#define DR_FLAC_NO_OGG
+#define DR_FLAC_NO_CRC
+#include "dr_flac.h"
+
 namespace {
 
 constexpr uint32_t RING = 32768;               // mono samples
@@ -33,6 +38,8 @@ class OggStream : public Audio::AudioStream {
 	char *_iobuf = nullptr;  // stdio buffer in PSRAM: keeps the SD/FATFS reads out of scarce internal RAM
 	volatile bool _quit = false;
 	stb_vorbis *_v = nullptr;
+	drflac *_fl = nullptr;     // FLAC rip (TrackN.fla / TrackN.flac) instead of Ogg
+	FILE *_flFile = nullptr;
 	int _openTrack = -1;
 	int _rate = 44100;
 	int _ch = 2;
@@ -52,20 +59,62 @@ class OggStream : public Audio::AudioStream {
 	}
 
 	void release() {
-		if (_v) { stb_vorbis_close(_v); _v = nullptr; }
+		closeDecoder();
 		if (_iobuf) { heap_caps_free(_iobuf); _iobuf = nullptr; }
 		if (_mem) { heap_caps_free(_mem); _mem = nullptr; }
 		if (_ring) { heap_caps_free(_ring); _ring = nullptr; }
 		if (_lock) { vSemaphoreDelete(_lock); _lock = nullptr; }
 	}
 
-	bool openTrack(int track) {
+	void closeDecoder() {
 		if (_v) { stb_vorbis_close(_v); _v = nullptr; }
+		if (_fl) { drflac_close(_fl); _fl = nullptr; }
+		if (_flFile) { fclose(_flFile); _flFile = nullptr; }
+	}
+
+	static size_t flacRead(void *u, void *buf, size_t n) { return fread(buf, 1, n, static_cast<FILE *>(u)); }
+	static drflac_bool32 flacSeek(void *u, int off, drflac_seek_origin o) {
+		return fseek(static_cast<FILE *>(u), off, o == drflac_seek_origin_start ? SEEK_SET : SEEK_CUR) == 0;
+	}
+
+	bool openFlac(int track) {
+		char path[200];
+		FILE *f = nullptr;
+		static const char *const exts[] = {"fla", "flac"};
+		for (const char *e : exts) {
+			snprintf(path, sizeof(path), "%.150s/Track%d.%s", OtrSkyPort::baseDir(), track, e);
+			if ((f = fopen(path, "rb"))) break;
+		}
+		if (!f) return false;
+		if (!_iobuf) _iobuf = static_cast<char *>(heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+		if (_iobuf) setvbuf(f, _iobuf, _IOFBF, 16384);
+		_fl = drflac_open(flacRead, flacSeek, f, nullptr);
+		if (!_fl) { fclose(f); return false; }
+		_flFile = f;
+		_rate = int(_fl->sampleRate);
+		_ch = _fl->channels > 0 && _fl->channels <= 2 ? int(_fl->channels) : 2;
+		_openTrack = track;
+		return true;
+	}
+
+	bool seekTo(int64 frame) {
+		if (_fl) return drflac_seek_to_pcm_frame(_fl, (drflac_uint64)frame) != 0;
+		if (!stb_vorbis_seek(_v, (unsigned)frame)) stb_vorbis_seek_start(_v);
+		return true;
+	}
+
+	int readSamples(int16 *dst, int frames) {
+		if (_fl) return int(drflac_read_pcm_frames_s16(_fl, (drflac_uint64)frames, dst));
+		return stb_vorbis_get_samples_short_interleaved(_v, _ch, dst, frames * _ch);
+	}
+
+	bool openTrack(int track) {
+		closeDecoder();
 		_openTrack = -1;
 		char path[200];
 		snprintf(path, sizeof(path), "%.150s/Track%d.ogg", OtrSkyPort::baseDir(), track);
 		FILE *f = fopen(path, "rb");
-		if (!f) return false;
+		if (!f) return openFlac(track);
 		if (!_iobuf) _iobuf = static_cast<char *>(heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		if (_iobuf) setvbuf(f, _iobuf, _IOFBF, 16384);
 		stb_vorbis_alloc a;
@@ -113,16 +162,16 @@ class OggStream : public Audio::AudioStream {
 				loops = rl < 0 ? -1 : (rl == 0 ? 1 : rl);
 				needSeek = true;
 			}
-			if (!_active || !_v || !room) { vTaskDelay(2); continue; }
+			if (!_active || !(_v || _fl) || !room) { vTaskDelay(2); continue; }
 
 			if (needSeek) {
-				if (!stb_vorbis_seek(_v, (unsigned)start)) stb_vorbis_seek_start(_v);
+				seekTo(start);
 				pos = start;
 				needSeek = false;
 			}
 			int want = 256;
 			if (end > 0 && pos + want > end) want = int(end - pos);
-			const int n = want > 0 ? stb_vorbis_get_samples_short_interleaved(_v, _ch, tmp, want * _ch) : 0;
+			const int n = want > 0 ? readSamples(tmp, want) : 0;
 			for (int i = 0; i < n; i++) {
 				int32 sum = 0;
 				for (int c = 0; c < _ch; c++) sum += tmp[i * _ch + c];
