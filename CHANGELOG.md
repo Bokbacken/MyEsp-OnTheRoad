@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.16
+
+- Zak (experimental): a looping Towns PCM effect that is re-triggered while still playing is no longer restarted or stacked; non-looping effects restart cleanly instead of overlapping themselves. Per-effect log line removed. Unverified on hardware.
+
 ## 0.29.15
 
 - Zak (experimental): FM Towns PCM sound effects (type 0 resources) are decoded and played through the mixer. Mono, no envelopes/pan/pitch shifts; Euphony/FM sounds are still silent. Unverified on hardware.
