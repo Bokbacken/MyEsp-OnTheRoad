@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.2
+
+- Fate of Atlantis: saved games now show up in the load list (the UI looked for `indy4.sNN` while the engine writes `atlantis.sNN`).
+
 ## 0.29.1
 
 - Fate of Atlantis: fixed a stack overflow crash (0.29.0 crashed in the first room). The MP3 decoder now runs in a short-lived task with a larger PSRAM stack.
