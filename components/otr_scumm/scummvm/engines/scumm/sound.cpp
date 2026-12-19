@@ -353,8 +353,15 @@ void Sound::triggerSound(int soundID) {
 		if (ptr[0x0D] == 2) {
 			if (soundID == _soundCD->_currentCDSound && _soundCD->pollCD() == 1)
 				return;
-			const int track = _soundCD->playCDTrackFromSoundID(soundID);
-			warning("zak snd %d: CD track %d", soundID, track);
+			// Towns layout: 6 byte resource header, then track, loops, start mm:ss:ff, end mm:ss:ff at +16
+			const byte *t = ptr + 22;
+			const int track = t[0];
+			const int loops = t[1];
+			const int start = (t[2] * 60 + t[3]) * 75 + t[4];
+			const int end = (t[5] * 60 + t[6]) * 75 + t[7];
+			_soundCD->playCDTrack(track, loops == 0xff ? -1 : loops, start, end <= start ? 0 : end - start);
+			_soundCD->_currentCDSound = soundID;
+			warning("zak snd %d: CD track %d loops %d", soundID, track, loops);
 		}
 	} else {
 		if (_vm->_game.id == GID_MONKEY_VGA || _vm->_game.id == GID_MONKEY_EGA) {

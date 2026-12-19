@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.14
+
+- Zak (experimental): CD music track is now read from the FM Towns sound header (track info at +22; the owner log showed track 5 for sound 93). Unverified on hardware.
+
 ## 0.29.13
 
 - Zak (experimental): sound resources are read raw like the FM Towns version instead of through the PC small-header reader, which discarded them. Unverified on hardware.
