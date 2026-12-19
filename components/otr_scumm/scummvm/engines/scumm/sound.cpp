@@ -200,8 +200,14 @@ void Sound::triggerSound(int soundID) {
 
 	ptr = _vm->getResourceAddress(rtSound, soundID);
 
-	if (_vm->_game.id == GID_ZAK)
+	if (_vm->_game.id == GID_ZAK) {
+		// The Towns scripts never preload sounds, so load on demand
+		if (!ptr) {
+			_vm->ensureResourceLoaded(rtSound, soundID);
+			ptr = _vm->getResourceAddress(rtSound, soundID);
+		}
 		warning("zak trigger %d: resource %s", soundID, ptr ? "loaded" : "missing");
+	}
 
 	if (!ptr)
 		return;

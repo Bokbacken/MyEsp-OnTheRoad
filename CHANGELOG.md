@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.12
+
+- Zak (experimental): sound resources are now loaded on demand (the log showed every trigger found its resource missing), so the sound/CD-track routing can finally run. Still unverified on hardware.
+
 ## 0.29.11
 
 - Zak (experimental): diagnostic logging of sound triggers and CD play requests; no behaviour change. v0.29.10 logged nothing, so the sound path is still unknown.
