@@ -2221,7 +2221,8 @@ void ScummEngine_v5::o5_resourceRoutines() {
 	_opcode = fetchScriptByte();
 	if (_opcode != 17)
 		resid = getVarOrDirectByte(PARAM_1);
-	if (!(_game.platform == Common::kPlatformFMTowns)) {
+	// Zak runs the Towns data on a non-Towns platform id, so it uses the Towns opcode bits too
+	if (!(_game.platform == Common::kPlatformFMTowns) && _game.id != GID_ZAK) {
 		// FIXME - this probably can be removed eventually, I don't think the following
 		// check will ever be triggered, but then I could be wrong and it's better
 		// to play it safe.

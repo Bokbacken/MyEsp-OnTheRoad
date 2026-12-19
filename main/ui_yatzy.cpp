@@ -188,6 +188,7 @@ static void showAdventures()
         {"/sdcard/otr/monkey2", Str::MI2_TITLE, Str::MI2_SUBTITLE, [] { UiLoom::showMonkey(2); }},
         {"/sdcard/otr/indy3", Str::INDY3_TITLE, Str::INDY3_SUBTITLE, [] { UiLoom::showIndy(3); }},
         {"/sdcard/otr/indy4", Str::INDY4_TITLE, Str::INDY4_SUBTITLE, [] { UiLoom::showIndy(4); }},
+        {"/sdcard/otr/zak", Str::ZAK_TITLE, Str::ZAK_SUBTITLE, [] { UiLoom::showZak(); }},
     };
     lv_obj_t *in4 = chips;
     for (const Entry &e : entries) {
