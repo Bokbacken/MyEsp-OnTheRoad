@@ -183,6 +183,9 @@
     X(MI2_TITLE) \
     X(MI2_SUBTITLE) \
     X(MI2_NO_DATA) \
+    X(ZAK_TITLE) \
+    X(ZAK_SUBTITLE) \
+    X(ZAK_NO_DATA) \
     X(INDY3_TITLE) \
     X(INDY3_SUBTITLE) \
     X(INDY3_NO_DATA) \

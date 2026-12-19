@@ -3,6 +3,7 @@
 namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
+void showZak();                  // Zak McKracken, FM Towns data in /otr/zak/enhanced (experimental)
 void showIndy(int episode);     // 3 = Last Crusade, 4 = Fate of Atlantis (experimental)
 void showMonkey(int episode);   // 1 = The Secret of Monkey Island, 2 = LeChucks Revenge (experimental)
 // Starts Day of the Tentacle from /sdcard/otr/tentacle/ (experimental).

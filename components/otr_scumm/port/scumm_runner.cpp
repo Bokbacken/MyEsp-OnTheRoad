@@ -215,7 +215,7 @@ PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak };
 Game s_game = Game::Loom;
 
 // General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
@@ -268,7 +268,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -312,6 +312,19 @@ void runGame() {
 		dr.game.midi = 0;
 		dr.game.features = Scumm::GF_OLD256 | Scumm::GF_FEW_LOCALS;
 		dr.game.platform = Common::kPlatformWindows;
+		e = new Scumm::ScummEngine_v3(g_system, dr);
+	} else if (s_game == Game::Zak) {
+		// Experimental: the FM Towns data of Zak McKracken (Steam "enhanced" folder) on the plain SCUMM v3 256-colour path;
+		// the platform is not FM Towns, so none of the unported Towns screen/audio code is reached.
+		dr.fp.pattern = "%02d.LFL";
+		dr.fp.genMethod = Scumm::kGenRoomNum;
+		dr.game.gameid = "zak";
+		dr.game.variant = "FM-TOWNS";
+		dr.game.id = Scumm::GID_ZAK;
+		dr.game.version = 3;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_OLD256 | Scumm::GF_FEW_LOCALS | Scumm::GF_AUDIOTRACKS;
+		dr.game.platform = Common::kPlatformDOS;
 		e = new Scumm::ScummEngine_v3(g_system, dr);
 	} else if (s_game == Game::Indy4) {
 		// CD talkie layout: ATLANTIS.000/.001 with speech in monster.so3 (MP3)
@@ -398,6 +411,13 @@ bool startIndy(int episode, const char *dataDir)
 	static const char *const files4[] = {"ATLANTIS.000", "ATLANTIS.001", nullptr};
 	s_game = episode == 3 ? Game::Indy3 : Game::Indy4;
 	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
+}
+
+bool startZak(const char *dataDir)
+{
+	static const char *const files[] = {"00.LFL", "01.LFL", nullptr};
+	s_game = Game::Zak;
+	return OtrSky::startEngine(dataDir, runGame, files);
 }
 
 }  // namespace OtrScumm

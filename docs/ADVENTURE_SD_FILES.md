@@ -17,6 +17,7 @@ written to `saves/` inside each game folder and are not part of the game data.
 | Monkey Island 2: LeChuck's Revenge | `monkey2` | `MONKEY2.000`, `MONKEY2.001` | – |
 | Indiana Jones and the Last Crusade (Steam/DOS) | `indy3` | `01.LFL` … (the `NN.LFL` files) and `Indiana Jones and the Last Crusade.exe` (the Steam build keeps the index in the exe, so `00.LFL` is not needed) | – |
 | Indiana Jones and the Fate of Atlantis (CD) | `indy4` | `ATLANTIS.000`, `ATLANTIS.001` | `monster.so3` (MP3 speech) |
+| Zak McKracken (FM Towns, experimental) | `zak/enhanced` | `00.LFL` ... `59.LFL` (+ `98.LFL`, `99.LFL` if present) |
 
 ## Shared
 
