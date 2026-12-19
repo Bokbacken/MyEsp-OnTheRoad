@@ -82,6 +82,7 @@ struct BookEntry {
 EXT_RAM_BSS_ATTR BookEntry s_book[MAX_BOOK];
 int s_bookN = 0;
 int s_volume = 70;
+int s_master = -1;   // DAC master volume; -1 keeps the device setting
 lv_obj_t *s_dlg = nullptr;
 bool s_dlgOpen = false;
 bool s_resultPending = false;
@@ -374,10 +375,14 @@ void loadSettings()
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "r")) {
         int v = s_volume;
-        if (fscanf(f, "%d", &v) == 1) s_volume = LV_CLAMP(0, v, 100);
+        int m = -1;
+        const int n = fscanf(f, "%d %d", &v, &m);
+        if (n >= 1) s_volume = LV_CLAMP(0, v, 100);
+        if (n >= 2) s_master = LV_CLAMP(0, m, 100);
         fclose(f);
     }
     applyVolume();
+    if (s_master >= 0) Audio::setMasterVolume(static_cast<uint8_t>(s_master));
 }
 
 void saveSettings()
@@ -386,7 +391,7 @@ void saveSettings()
     settingsPath(path, sizeof(path));
     BoardSd::Guard g;
     if (FILE *f = fopen(path, "w")) {
-        fprintf(f, "%d\n", s_volume);
+        fprintf(f, "%d %d\n", s_volume, s_master);
         fclose(f);
     }
 }
@@ -496,18 +501,30 @@ void openSlots(bool save)
 void openSettings()
 {
     newDlg(tr(Str::SKY_SETTINGS), false);
+    auto styleSlider = [](lv_obj_t *s, int y, int value) {
+        lv_obj_set_size(s, UiMetrics::screenW() - 60, 14);
+        lv_obj_set_pos(s, 30, y);
+        lv_obj_set_ext_click_area(s, 18);
+        lv_slider_set_range(s, 0, 100);
+        lv_slider_set_value(s, value, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+        lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+    };
+    auto *ml = Theme::label(s_dlg, tr(Str::SET_MASTER_VOL), &my_font_18);
+    lv_obj_set_pos(ml, 24, 70);
+    auto *ms = lv_slider_create(s_dlg);
+    styleSlider(ms, 110, s_master >= 0 ? s_master : Config::get().masterVol);
+    lv_obj_add_event_cb(ms, [](lv_event_t *e) {
+        s_master = lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(e)));
+        Audio::setMasterVolume(static_cast<uint8_t>(s_master));
+        saveSettings();
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
     auto *l = Theme::label(s_dlg, tr(Str::LOOM_VOLUME), &my_font_18);
-    lv_obj_set_pos(l, 24, 70);
+    lv_obj_set_pos(l, 24, 150);
     auto *s = lv_slider_create(s_dlg);
-    lv_obj_set_size(s, UiMetrics::screenW() - 60, 14);
-    lv_obj_set_pos(s, 30, 110);
-    lv_obj_set_ext_click_area(s, 18);
-    lv_slider_set_range(s, 0, 100);
-    lv_slider_set_value(s, s_volume, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(s, lv_color_hex(0x404040), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s, Theme::c(Theme::ACCENT), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(s, 8, LV_PART_KNOB);
+    styleSlider(s, 190, s_volume);
     lv_obj_add_event_cb(s, [](lv_event_t *e) {
         s_volume = lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(e)));
         applyVolume();
@@ -516,7 +533,7 @@ void openSettings()
     auto *note = Theme::label(s_dlg, tr(Str::LOOM_VOLUME_NOTE), &my_font_14, Theme::MUTED);
     lv_obj_set_width(note, UiMetrics::screenW() - 48);
     lv_label_set_long_mode(note, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(note, 24, 160);
+    lv_obj_set_pos(note, 24, 230);
 }
 
 void playEntry(int i, bool backwards)
