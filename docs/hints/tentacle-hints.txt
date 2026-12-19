@@ -1,0 +1,22 @@
+# Day of the Tentacle - DRAFT hints (own wording), copy to /sdcard/otr/tentacle/hints.txt
+# Format: room|hint 1|hint 2|hint 3  (see docs/ADVENTURE_HINTS.md)
+#
+# The room numbers are NOT known yet: lines starting with "?" are ignored by the firmware.
+# To fill them in: stand in each scene, open Menu > Hint and note the "Room N" shown,
+# then replace the "?" with N. Scenes are listed in story order. The content is written
+# from memory and is UNVERIFIED: check each hint in the game and correct what is wrong.
+
+# SCENE 1: Motel lobby (Bernard, start of the game)
+?|You start as Bernard, alone. Look around this room before going anywhere.|Examine the desk and everything on it; some items can be picked up and will be needed later.|The tall clock is not just decoration - interact with it.
+
+# SCENE 2: Motel office
+?|The office is part of the lobby area; search it thoroughly.|Open the drawers and look at the papers on the desk.|Pick up anything small and portable.
+
+# SCENE 3: Secret lab (behind the clock)
+?|Dr. Fred's lab has a notice board; read what is pinned on it.|You need the instructions for the super battery.|One number in them has to be checked against the game manual (copy protection).
+
+# SCENE 4: After the time machine landing - first scene in the new era
+?|You now switch between the three heroes; use the character portraits to change who you control.|Each hero lives in a different era, but items can be passed between them through the Chron-O-John toilet.|Think about what a person in the past could change so that it helps the people in the future.
+
+# SCENE 5: Next scenes - when a hero cannot move yet
+?|If one hero is stuck, another hero has to free them first.|Do not waste time here; explore with the heroes who can move.|Come back once the others have made progress.
