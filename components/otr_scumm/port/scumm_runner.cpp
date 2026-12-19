@@ -128,7 +128,10 @@ public:
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
 				const int lower = (k >= 'A' && k <= 'Z') ? k + 32 : k;
-				key(Common::KEYCODE_a + (lower - 'a'), k);
+				if (k >= '0' && k <= '9') key(Common::KEYCODE_0 + (k - '0'), k);   // Code screen of Monkey Island 2
+				else if (k == 13) key(Common::KEYCODE_RETURN, 13);
+				else if (k == 8) key(Common::KEYCODE_BACKSPACE, 8);
+				else key(Common::KEYCODE_a + (lower - 'a'), k);
 			}
 			if (OtrSkyPort::takeSkipLine()) key(Common::KEYCODE_ESCAPE, 27);
 		}
@@ -270,7 +273,6 @@ void runGame() {
 	ConfMan.setActiveDomain(target);
 	ConfMan.set("gameid", target);
 	ConfMan.set("path", OtrSkyPort::baseDir());
-	ConfMan.setBool("copy_protection", false);   // Skips the Monkey Island 2 "Mix dead cats" code screen
 	if (s_game != Game::Loom) {
 		// Volume keys default to 0 when absent; the port scales the levels itself.
 		ConfMan.setInt("music_volume", 255);

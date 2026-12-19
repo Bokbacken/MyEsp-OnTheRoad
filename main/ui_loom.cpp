@@ -609,6 +609,22 @@ void openNotebook()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
+void openKeypad()
+{
+    newDlg("123", false);
+    static const char *map[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", LV_SYMBOL_BACKSPACE, "0", LV_SYMBOL_NEW_LINE, ""};
+    auto *m = lv_buttonmatrix_create(s_dlg);
+    lv_buttonmatrix_set_map(m, map);
+    lv_obj_set_size(m, UiMetrics::screenW() - 24, UiMetrics::screenH() - 70);
+    lv_obj_set_pos(m, 12, 58);
+    lv_obj_add_event_cb(m, [](lv_event_t *e) {
+        auto *o = static_cast<lv_obj_t *>(lv_event_get_target(e));
+        const char *t = lv_buttonmatrix_get_button_text(o, lv_buttonmatrix_get_selected_button(o));
+        if (!t) return;
+        OtrSky::pressKey(t[0] >= '0' && t[0] <= '9' ? t[0] : !strcmp(t, LV_SYMBOL_BACKSPACE) ? 8 : 13);
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+}
+
 void openMenu()
 {
     newDlg(tr(Str::LOOM_MENU), true);
@@ -622,6 +638,7 @@ void openMenu()
     add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
     add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
     if (!s_tentacle) add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
+    if (s_mi == 2) add("123 + Enter", Theme::GREEN, [] { openKeypad(); });
     add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
 }
 

@@ -8,9 +8,9 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
-## 0.28.1
+## 0.28.2
 
-- **MI2:** kopieringsskyddet ("Mix dead cats...") hoppas över (copy_protection av). MI1 härdvaruverifierad av ägaren. Ej härdvaruverifierad för MI2.
+- **MI2:** kodskärmen ("Mix dead cats...") accepterar vilka siffror som helst, men behöver tangenter. Nytt: menyvalet "123 + Enter" (sifferknappar, Enter, backsteg) skickar tangenter till spelet. MI1 härdvaruverifierad av ägaren; MI2 ej härdvaruverifierad.
 
 ## 0.28.0
 
