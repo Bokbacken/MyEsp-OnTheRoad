@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.10
+
+- Zak (experimental): CD music resources are routed to the CD layer and their header bytes are logged (the Towns music player is not ported, so v0.29.9 stayed silent). Diagnostic; layout unverified.
+
 ## 0.29.9
 
 - SCUMM CD music can now be `TrackN.mp3` (used by the FM Towns Zak tracks); ogg/flac are still tried first. Not hardware-verified.
