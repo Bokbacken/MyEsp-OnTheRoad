@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.0
+
+- Added Indiana Jones and the Last Crusade (VGA, `/otr/indy3/` with `00.LFL` ...) and Indiana Jones and the Fate of Atlantis (`/otr/indy4/` with `ATLANTIS.000/.001` and `monster.so3`) to the Adventure menu. Experimental; not hardware-verified.
+- Fate of Atlantis speech is MP3 (`monster.so3`): new `scumm_mp3.cpp` decodes each line to PCM in PSRAM with dr_mp3 (MIT-0). Its music uses the same SoundFont synth as Monkey Island 2.
+- Last Crusade has no music: the AdLib driver is not ported and the CD tracks are not used by this data set.
+
 ## 0.28.3
 
 - **MI2:** sifferknapparna (0-9, backsteg, Enter) ligger nu som en permanent rad under bilden i stället fär i menyn.

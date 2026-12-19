@@ -14,6 +14,7 @@
 #include "engines/engine.h"
 #include "scumm/scumm.h"
 #include "scumm/detection.h"
+#include "scumm/scumm_v3.h"
 #include "scumm/scumm_v4.h"
 #include "scumm/scumm_v6.h"
 #include "audio/mididrv.h"
@@ -214,7 +215,7 @@ PolledTimer s_timer;
 
 void pollTimers() { s_timer.poll(); }
 
-enum class Game { Loom, Tentacle, Monkey1, Monkey2 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4 };
 Game s_game = Game::Loom;
 
 // General MIDI out for iMUSE: the events go to the SoundFont synthesiser behind OtrSkyPort::midiSend. iMUSE's
@@ -267,7 +268,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -297,6 +298,30 @@ void runGame() {
 		dr.game.version = 5;
 		dr.game.midi = 0;
 		dr.game.features = Scumm::GF_USE_KEY | (mi1 ? Scumm::GF_AUDIOTRACKS : 0);
+		dr.game.platform = Common::kPlatformDOS;
+		e = new Scumm::ScummEngine_v5(g_system, dr);
+	} else if (s_game == Game::Indy3) {
+		// 256-colour v3 data (00.LFL ...); no music engine, like Loom
+		dr.fp.pattern = "%02d.LFL";
+		dr.fp.genMethod = Scumm::kGenRoomNum;
+		dr.game.gameid = "indy3";
+		dr.game.variant = "VGA";
+		dr.game.id = Scumm::GID_INDY3;
+		dr.game.version = 3;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_OLD256 | Scumm::GF_FEW_LOCALS;
+		dr.game.platform = Common::kPlatformDOS;
+		e = new Scumm::ScummEngine_v3(g_system, dr);
+	} else if (s_game == Game::Indy4) {
+		// CD talkie layout: ATLANTIS.000/.001 with speech in monster.so3 (MP3)
+		dr.fp.pattern = "atlantis.%03d";
+		dr.fp.genMethod = Scumm::kGenDiskNum;
+		dr.game.gameid = "atlantis";
+		dr.game.variant = "";
+		dr.game.id = Scumm::GID_INDY4;
+		dr.game.version = 5;
+		dr.game.midi = 0;
+		dr.game.features = Scumm::GF_USE_KEY;
 		dr.game.platform = Common::kPlatformDOS;
 		e = new Scumm::ScummEngine_v5(g_system, dr);
 	} else if (s_game == Game::Tentacle) {
@@ -338,7 +363,7 @@ void runGame() {
 
 }  // namespace
 
-MidiDriver *otrCreateMidiDriver() { return s_game == Game::Tentacle || s_game == Game::Monkey2 ? new OtrMidiDriver : nullptr; }
+MidiDriver *otrCreateMidiDriver() { return s_game == Game::Tentacle || s_game == Game::Monkey2 || s_game == Game::Indy4 ? new OtrMidiDriver : nullptr; }
 
 namespace OtrScumm {
 
@@ -362,6 +387,14 @@ bool startMonkey(int episode, const char *dataDir)
 	static const char *const files2[] = {"MONKEY2.000", "MONKEY2.001", nullptr};
 	s_game = episode == 2 ? Game::Monkey2 : Game::Monkey1;
 	return OtrSky::startEngine(dataDir, runGame, episode == 2 ? files2 : files1);
+}
+
+bool startIndy(int episode, const char *dataDir)
+{
+	static const char *const files3[] = {"00.LFL", "01.LFL", nullptr};
+	static const char *const files4[] = {"ATLANTIS.000", "ATLANTIS.001", nullptr};
+	s_game = episode == 3 ? Game::Indy3 : Game::Indy4;
+	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
 }
 
 }  // namespace OtrScumm
