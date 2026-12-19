@@ -8,6 +8,7 @@ idf_component_register(
         port/scumm_cd.cpp
         port/stb_vorbis.c
         port/scumm_flac.cpp
+        port/scumm_mp3.cpp
         port/scumm_traps.S
         ${OTR_SCUMM_SCUMMVM_SRCS}
     INCLUDE_DIRS include
@@ -15,6 +16,8 @@ idf_component_register(
     PRIV_REQUIRES otr_sky esp_timer heap freertos
 )
 
+# Only the SCUMM speech loader (monster.so3) takes the MP3 path; other engine files keep USE_MAD undefined.
+set_source_files_properties(scummvm/engines/scumm/sound.cpp PROPERTIES COMPILE_DEFINITIONS USE_MAD)
 set_source_files_properties(port/stb_vorbis.c PROPERTIES COMPILE_FLAGS "-w -Os -DSTB_VORBIS_NO_PUSHDATA_API")
 
 # Same flags as otr_sky: ScummVM is C++11 without exceptions, RTTI stays on. The SCUMM engine headers come first

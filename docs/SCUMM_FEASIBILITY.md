@@ -167,6 +167,12 @@ What the port must provide (stubs in the prototype):
 - Loom Steam has no speech and no MIDI; music is CD audio from `Track1.ogg`, so an Ogg Vorbis decoder (stb_vorbis) is required in the CD manager.
 
 Still unmeasured: peak heap, real RISC-V code size (CI only), room-load time on the P4, input to get past the intro.
+## Indiana Jones 3 and 4
+
+- Indy 3 is SCUMM v3 (ScummEngine_v3, Steam data: `%02d.LFL` plus `Indiana Jones and the Last Crusade.exe`, which holds the index; no music engine) in `/otr/indy3/`. Indy 4 is v5 with iMUSE via the SoundFont synth, in `/otr/indy4/`.
+- Indy 4 speech (`monster.so3`) is MP3, decoded per line to PSRAM by `port/scumm_mp3.cpp` (dr_mp3). `USE_MAD` is defined for `sound.cpp` only.
+- Status: built by CI, not yet verified on hardware (see `docs/ADVENTURE_TODO.md` if tracked there).
+
 ## Monkey Island 1 and 2 (v5)
 
 - Both are SCUMM v5 (ScummEngine_v5, DOS detection fields in scumm_runner.cpp). Files: /otr/monkey/ (MONKEY.000/.001, CD music as Track*.fla or .ogg) and /otr/monkey2/ (MONKEY2.000/.001).

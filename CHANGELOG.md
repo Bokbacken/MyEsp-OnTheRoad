@@ -8,6 +8,25 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.3
+
+- Last Crusade: the Steam folder has no `00.LFL` (the index lives in the exe), so only `01.LFL`...`99.LFL` and the exe are required. A stub `00.LFL` copied from elsewhere is ignored.
+
+## 0.29.2
+
+- Fate of Atlantis: saved games now show up in the load list (the UI looked for `indy4.sNN` while the engine writes `atlantis.sNN`).
+
+## 0.29.1
+
+- Fate of Atlantis: fixed a stack overflow crash (0.29.0 crashed in the first room). The MP3 decoder now runs in a short-lived task with a larger PSRAM stack.
+- Last Crusade: the Steam data keeps its index inside `Indiana Jones and the Last Crusade.exe`, so that exe must now be copied to `/otr/indy3/` along with the LFL files (0.29.0 failed to start without it).
+
+## 0.29.0
+
+- Added Indiana Jones and the Last Crusade (VGA, `/otr/indy3/` with `00.LFL` ...) and Indiana Jones and the Fate of Atlantis (`/otr/indy4/` with `ATLANTIS.000/.001` and `monster.so3`) to the Adventure menu. Experimental; not hardware-verified.
+- Fate of Atlantis speech is MP3 (`monster.so3`): new `scumm_mp3.cpp` decodes each line to PCM in PSRAM with dr_mp3 (MIT-0). Its music uses the same SoundFont synth as Monkey Island 2.
+- Last Crusade has no music: the AdLib driver is not ported and the CD tracks are not used by this data set.
+
 ## 0.28.3
 
 - **MI2:** sifferknapparna (0-9, backsteg, Enter) ligger nu som en permanent rad under bilden i stället fär i menyn.

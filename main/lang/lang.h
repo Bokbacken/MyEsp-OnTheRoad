@@ -179,6 +179,12 @@
     X(MI2_TITLE) \
     X(MI2_SUBTITLE) \
     X(MI2_NO_DATA) \
+    X(INDY3_TITLE) \
+    X(INDY3_SUBTITLE) \
+    X(INDY3_NO_DATA) \
+    X(INDY4_TITLE) \
+    X(INDY4_SUBTITLE) \
+    X(INDY4_NO_DATA) \
     X(SKY_TITLE) \
     X(SKY_SUBTITLE) \
     X(SKY_NO_DATA) \
