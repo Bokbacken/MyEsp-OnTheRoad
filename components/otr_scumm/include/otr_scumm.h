@@ -15,4 +15,6 @@ bool startTentacle(const char *dataDir);
 bool startMonkey(int episode, const char *dataDir);
 bool startIndy(int episode, const char *dataDir);   // 3 = Last Crusade (VGA), 4 = Fate of Atlantis
 
+int currentRoom();   // Room number of the running game, -1 when none
+
 }  // namespace OtrScumm

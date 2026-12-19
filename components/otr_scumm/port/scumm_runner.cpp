@@ -368,6 +368,8 @@ MidiDriver *otrCreateMidiDriver() { return s_game == Game::Tentacle || s_game ==
 
 namespace OtrScumm {
 
+int currentRoom() { return s_eng ? static_cast<int>(s_eng->_currentRoom) : -1; }
+
 bool startLoom(const char *dataDir)
 {
 	static const char *const files[] = {"000.LFL", "901.LFL", "DISK01.LEC", nullptr};

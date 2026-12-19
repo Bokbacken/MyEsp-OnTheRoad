@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.29.6
 
-- The Adventures menu now lists only games whose folder exists under `/sdcard/otr/` (`bass`, `loom`, `tentacle`, `monkey`, `monkey2`, `indy3`, `indy4`); Chips is always shown. New `docs/ADVENTURE_SD_FILES.md` lists the folders and files each game needs. The in-game settings dialog of the SCUMM games has a master volume slider (DAC volume, saved per game in `settings.cfg`), so the speaker level no longer needs a reboot to adjust. Indy 3 AdLib now logs each started sound (`adlib: start sound ...`) to diagnose missing in-game sound. Not verified on hardware.
+- The Adventures menu now lists only games whose folder exists under `/sdcard/otr/` (`bass`, `loom`, `tentacle`, `monkey`, `monkey2`, `indy3`, `indy4`); Chips is always shown. New `docs/ADVENTURE_SD_FILES.md` lists the folders and files each game needs. The in-game settings dialog of the SCUMM games has a master volume slider (DAC volume, saved per game in `settings.cfg`), so the speaker level no longer needs a reboot to adjust. In-game Menu ? Hint shows room-based hints from `hints.txt` in the game folder, revealed one at a time (see `docs/ADVENTURE_HINTS.md`; no hint texts are shipped). Indy 3 AdLib now logs each started sound (`adlib: start sound ...`) to diagnose missing in-game sound. Not verified on hardware.
 
 ## 0.29.5
 

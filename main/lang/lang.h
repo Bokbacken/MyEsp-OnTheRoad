@@ -168,6 +168,10 @@
     X(LOOM_NEED_NOTES) \
     X(LOOM_VOLUME) \
     X(LOOM_VOLUME_NOTE) \
+    X(HINT_MENU) \
+    X(HINT_ROOM) \
+    X(HINT_NONE) \
+    X(HINT_NEXT) \
     X(BOOT_GAME_MODE) \
     X(LOOM_NAME_HINT) \
     X(DOTT_TITLE) \

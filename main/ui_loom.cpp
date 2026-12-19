@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -626,6 +627,84 @@ void openNotebook()
     }, LV_EVENT_CLICKED, nullptr);
 }
 
+// Hints: hints.txt in the game folder, one line per room: "room|hint 1|hint 2|hint 3" (# starts a comment).
+// The player reveals them one by one.
+constexpr int HINT_MAX = 6;
+char s_hintBuf[1400];
+const char *s_hintTier[HINT_MAX];
+int s_hintCount = 0;
+int s_hintShown = 0;
+int s_hintRoom = -1;
+lv_obj_t *s_hintText = nullptr;
+lv_obj_t *s_hintBtn = nullptr;
+
+void loadHints(int room)
+{
+    s_hintCount = 0;
+    char path[160];
+    snprintf(path, sizeof(path), "%s/hints.txt", dataDir());
+    BoardSd::Guard g;
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[sizeof(s_hintBuf)];
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '#') continue;
+        char *end = nullptr;
+        const long r = strtol(line, &end, 10);
+        if (end == line || *end != '|' || r != room) continue;
+        memcpy(s_hintBuf, end + 1, strlen(end + 1) + 1);
+        s_hintBuf[strcspn(s_hintBuf, "\r\n")] = 0;
+        char *p = s_hintBuf;
+        while (s_hintCount < HINT_MAX) {
+            s_hintTier[s_hintCount++] = p;
+            char *bar = strchr(p, '|');
+            if (!bar) break;
+            *bar = 0;
+            p = bar + 1;
+        }
+        break;
+    }
+    fclose(f);
+}
+
+void refreshHint()
+{
+    char room[48];
+    snprintf(room, sizeof(room), "%s %d", tr(Str::HINT_ROOM), s_hintRoom);
+    if (s_hintCount == 0) {
+        char text[200];
+        snprintf(text, sizeof(text), "%s\n\n%s", room, tr(Str::HINT_NONE));
+        lv_label_set_text(s_hintText, text);
+        lv_obj_add_flag(s_hintBtn, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    static char text[1700];
+    int n = snprintf(text, sizeof(text), "%s", room);
+    for (int i = 0; i < s_hintShown && i < s_hintCount && n < int(sizeof(text)) - 4; ++i)
+        n += snprintf(text + n, sizeof(text) - n, "\n\n%d. %s", i + 1, s_hintTier[i]);
+    lv_label_set_text(s_hintText, text);
+    if (s_hintShown >= s_hintCount) lv_obj_add_flag(s_hintBtn, LV_OBJ_FLAG_HIDDEN);
+}
+
+void openHint()
+{
+    newDlg(tr(Str::HINT_MENU), false);
+    s_hintRoom = OtrScumm::currentRoom();
+    s_hintShown = 0;
+    loadHints(s_hintRoom);
+    s_hintText = Theme::label(s_dlg, "", &my_font_18);
+    lv_obj_set_width(s_hintText, UiMetrics::screenW() - 32);
+    lv_label_set_long_mode(s_hintText, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_pos(s_hintText, 16, 64);
+    s_hintBtn = Theme::button(s_dlg, tr(Str::HINT_NEXT), UiMetrics::screenW() - 32, 52, Theme::GREEN);
+    lv_obj_align(s_hintBtn, LV_ALIGN_BOTTOM_MID, 0, -10);
+    lv_obj_add_event_cb(s_hintBtn, [](lv_event_t *) {
+        if (s_hintShown < s_hintCount) ++s_hintShown;
+        refreshHint();
+    }, LV_EVENT_CLICKED, nullptr);
+    refreshHint();
+}
+
 void openMenu()
 {
     newDlg(tr(Str::LOOM_MENU), true);
@@ -639,6 +718,7 @@ void openMenu()
     add(tr(Str::SKY_SAVE), Theme::BLUE, [] { openSlots(true); });
     add(tr(Str::SKY_LOAD), Theme::BLUE, [] { openSlots(false); });
     if (!s_tentacle) add(tr(Str::LOOM_NOTEBOOK), Theme::GREEN, [] { openNotebook(); });
+    add(tr(Str::HINT_MENU), Theme::GREEN, [] { openHint(); });
     add(tr(Str::SKY_SETTINGS), Theme::MUTED, [] { openSettings(); });
 }
 
