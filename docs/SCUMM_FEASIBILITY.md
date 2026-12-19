@@ -169,7 +169,7 @@ What the port must provide (stubs in the prototype):
 Still unmeasured: peak heap, real RISC-V code size (CI only), room-load time on the P4, input to get past the intro.
 ## Indiana Jones 3 and 4
 
-- Indy 3 is SCUMM v3 (ScummEngine_v3, 256-colour VGA `%02d.LFL` data, no music engine) in `/otr/indy3/`. Indy 4 is v5 with iMUSE via the SoundFont synth, in `/otr/indy4/`.
+- Indy 3 is SCUMM v3 (ScummEngine_v3, Steam data: `%02d.LFL` plus `Indiana Jones and the Last Crusade.exe`, which holds the index; no music engine) in `/otr/indy3/`. Indy 4 is v5 with iMUSE via the SoundFont synth, in `/otr/indy4/`.
 - Indy 4 speech (`monster.so3`) is MP3, decoded per line to PSRAM by `port/scumm_mp3.cpp` (dr_mp3). `USE_MAD` is defined for `sound.cpp` only.
 - Status: built by CI, not yet verified on hardware (see `docs/ADVENTURE_TODO.md` if tracked there).
 
