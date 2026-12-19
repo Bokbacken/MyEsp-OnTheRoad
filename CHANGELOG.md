@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.15
+
+- Zak (experimental): FM Towns PCM sound effects (type 0 resources) are decoded and played through the mixer. Mono, no envelopes/pan/pitch shifts; Euphony/FM sounds are still silent. Unverified on hardware.
+
 ## 0.29.14
 
 - Zak (experimental): CD music track is now read from the FM Towns sound header (track info at +22; the owner log showed track 5 for sound 93). Unverified on hardware.

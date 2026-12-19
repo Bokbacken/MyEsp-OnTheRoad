@@ -362,6 +362,30 @@ void Sound::triggerSound(int soundID) {
 			_soundCD->playCDTrack(track, loops == 0xff ? -1 : loops, start, end <= start ? 0 : end - start);
 			_soundCD->_currentCDSound = soundID;
 			warning("zak snd %d: CD track %d loops %d", soundID, track, loops);
+		} else if (ptr[0x0D] == 0) {
+			// Towns PCM effect: 6 byte resource header, 16 byte sound header, 32 byte wave header, then sign-magnitude 8 bit samples
+			const byte *w = ptr + 22;
+			const uint32 len = READ_LE_UINT32(w + 12);
+			const uint32 loopLen = READ_LE_UINT32(w + 20);
+			uint32 step = (uint32)READ_LE_UINT16(w + 24) + READ_LE_UINT16(w + 26);
+			if (step > 2048)
+				step = 2048;
+			const int rate = (int)(19300ULL * step / 2048);
+			if (len > 0 && len < 0x20000 && rate > 1000) {
+				byte *buf = (byte *)malloc(len);
+				if (buf) {
+					const byte *src = w + 32;
+					for (uint32 i = 0; i < len; i++)
+						buf[i] = (src[i] & 0x80) ? (byte)((src[i] & 0x7f) + 128) : (byte)(128 - src[i]);
+					Audio::SeekableAudioStream *pcm = Audio::makeRawStream(buf, len, rate, Audio::FLAG_UNSIGNED);
+					Audio::AudioStream *out = pcm;
+					if (loopLen)
+						out = Audio::makeLoopingAudioStream(pcm, 0);
+					const int vol = CLIP<int>((ptr[14] >> 1) * 2, 40, 255);
+					_mixer->playStream(Audio::Mixer::kSFXSoundType, nullptr, out, soundID, vol);
+					warning("zak snd %d: PCM %u bytes @%d Hz%s", soundID, len, rate, loopLen ? " loop" : "");
+				}
+			}
 		}
 	} else {
 		if (_vm->_game.id == GID_MONKEY_VGA || _vm->_game.id == GID_MONKEY_EGA) {
