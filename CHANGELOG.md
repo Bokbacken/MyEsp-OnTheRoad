@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.1
+
+- Last Crusade: the Steam data keeps its index inside `Indiana Jones and the Last Crusade.exe`, so that exe must now be copied to `/otr/indy3/` along with the LFL files (0.29.0 failed to start without it).
+
 ## 0.29.0
 
 - Added Indiana Jones and the Last Crusade (VGA, `/otr/indy3/` with `00.LFL` ...) and Indiana Jones and the Fate of Atlantis (`/otr/indy4/` with `ATLANTIS.000/.001` and `monster.so3`) to the Adventure menu. Experimental; not hardware-verified.

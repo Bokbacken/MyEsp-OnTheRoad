@@ -301,16 +301,17 @@ void runGame() {
 		dr.game.platform = Common::kPlatformDOS;
 		e = new Scumm::ScummEngine_v5(g_system, dr);
 	} else if (s_game == Game::Indy3) {
-		// 256-colour v3 data (00.LFL ...); no music engine, like Loom
+		// Steam release: the index is embedded in the Windows exe; no music engine, like Loom
 		dr.fp.pattern = "%02d.LFL";
-		dr.fp.genMethod = Scumm::kGenRoomNum;
+		dr.fp.genMethod = Scumm::kGenRoomNumSteam;
 		dr.game.gameid = "indy3";
-		dr.game.variant = "VGA";
+		dr.game.variant = "Steam";
+		dr.game.preferredTag = "steam";
 		dr.game.id = Scumm::GID_INDY3;
 		dr.game.version = 3;
 		dr.game.midi = 0;
 		dr.game.features = Scumm::GF_OLD256 | Scumm::GF_FEW_LOCALS;
-		dr.game.platform = Common::kPlatformDOS;
+		dr.game.platform = Common::kPlatformWindows;
 		e = new Scumm::ScummEngine_v3(g_system, dr);
 	} else if (s_game == Game::Indy4) {
 		// CD talkie layout: ATLANTIS.000/.001 with speech in monster.so3 (MP3)
@@ -391,7 +392,7 @@ bool startMonkey(int episode, const char *dataDir)
 
 bool startIndy(int episode, const char *dataDir)
 {
-	static const char *const files3[] = {"00.LFL", "01.LFL", nullptr};
+	static const char *const files3[] = {"00.LFL", "01.LFL", "Indiana Jones and the Last Crusade.exe", nullptr};
 	static const char *const files4[] = {"ATLANTIS.000", "ATLANTIS.001", nullptr};
 	s_game = episode == 3 ? Game::Indy3 : Game::Indy4;
 	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
