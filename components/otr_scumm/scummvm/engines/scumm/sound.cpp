@@ -200,6 +200,15 @@ void Sound::triggerSound(int soundID) {
 
 	ptr = _vm->getResourceAddress(rtSound, soundID);
 
+	if (_vm->_game.id == GID_ZAK) {
+		// The Towns scripts never preload sounds, so load on demand
+		if (!ptr) {
+			_vm->ensureResourceLoaded(rtSound, soundID);
+			ptr = _vm->getResourceAddress(rtSound, soundID);
+		}
+		warning("zak trigger %d: resource %s", soundID, ptr ? "loaded" : "missing");
+	}
+
 	if (!ptr)
 		return;
 
@@ -325,6 +334,8 @@ void Sound::triggerSound(int soundID) {
 				return;
 
 			int track = _soundCD->playCDTrackFromSoundID(soundID);
+			if (_vm->_game.id == GID_ZAK)
+				warning("zak snd %d: SOUN CD track %d", soundID, track);
 
 			if (_vm->_game.id == GID_MONKEY && _enableAmbienceSounds) {
 				_soundSE->startAmbience(track);
@@ -332,6 +343,25 @@ void Sound::triggerSound(int soundID) {
 		} else {
 			// All other sound types are ignored
 			warning("Scumm::Sound::triggerSound: encountered audio resource with chunk type 'SOUN' and sound type %d", type);
+		}
+	} else if (_vm->_game.id == GID_ZAK && !_vm->_musicEngine) {
+		// FM Towns Zak data on the plain v3 path: there is no Towns player, so CD music resources go to the CD layer.
+		// The header bytes are logged to confirm the layout on hardware.
+		warning("zak snd %d: %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x | %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x",
+		        soundID, ptr[0], ptr[1], ptr[2], ptr[3], ptr[4], ptr[5], ptr[6], ptr[7], ptr[8], ptr[9], ptr[10], ptr[11], ptr[12], ptr[13], ptr[14], ptr[15],
+		        ptr[16], ptr[17], ptr[18], ptr[19], ptr[20], ptr[21], ptr[22], ptr[23], ptr[24], ptr[25], ptr[26], ptr[27], ptr[28], ptr[29], ptr[30], ptr[31]);
+		if (ptr[0x0D] == 2) {
+			if (soundID == _soundCD->_currentCDSound && _soundCD->pollCD() == 1)
+				return;
+			// Towns layout: 6 byte resource header, then track, loops, start mm:ss:ff, end mm:ss:ff at +16
+			const byte *t = ptr + 22;
+			const int track = t[0];
+			const int loops = t[1];
+			const int start = (t[2] * 60 + t[3]) * 75 + t[4];
+			const int end = (t[5] * 60 + t[6]) * 75 + t[7];
+			_soundCD->playCDTrack(track, loops == 0xff ? -1 : loops, start, end <= start ? 0 : end - start);
+			_soundCD->_currentCDSound = soundID;
+			warning("zak snd %d: CD track %d loops %d", soundID, track, loops);
 		}
 	} else {
 		if (_vm->_game.id == GID_MONKEY_VGA || _vm->_game.id == GID_MONKEY_EGA) {

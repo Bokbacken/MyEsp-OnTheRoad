@@ -8,6 +8,30 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.14
+
+- Zak (experimental): CD music track is now read from the FM Towns sound header (track info at +22; the owner log showed track 5 for sound 93). Unverified on hardware.
+
+## 0.29.13
+
+- Zak (experimental): sound resources are read raw like the FM Towns version instead of through the PC small-header reader, which discarded them. Unverified on hardware.
+
+## 0.29.12
+
+- Zak (experimental): sound resources are now loaded on demand (the log showed every trigger found its resource missing), so the sound/CD-track routing can finally run. Still unverified on hardware.
+
+## 0.29.11
+
+- Zak (experimental): diagnostic logging of sound triggers and CD play requests; no behaviour change. v0.29.10 logged nothing, so the sound path is still unknown.
+
+## 0.29.10
+
+- Zak (experimental): CD music resources are routed to the CD layer and their header bytes are logged (the Towns music player is not ported, so v0.29.9 stayed silent). Diagnostic; layout unverified.
+
+## 0.29.9
+
+- SCUMM CD music can now be `TrackN.mp3` (used by the FM Towns Zak tracks); ogg/flac are still tried first. Not hardware-verified.
+
 ## 0.29.8
 
 - Zak (experimental): accept the Towns resource-routine opcodes (fixes "engine error" when skipping the intro dialog). The intro itself ran on v0.29.7.

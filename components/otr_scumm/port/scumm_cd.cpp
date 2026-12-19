@@ -25,6 +25,9 @@
 #define DR_FLAC_NO_CRC
 #include "dr_flac.h"
 
+#define DR_MP3_NO_STDIO
+#include "dr_mp3.h"  // implementation lives in scumm_mp3.cpp
+
 namespace {
 
 constexpr uint32_t RING = 32768;               // mono samples
@@ -40,6 +43,8 @@ class OggStream : public Audio::AudioStream {
 	stb_vorbis *_v = nullptr;
 	drflac *_fl = nullptr;     // FLAC rip (TrackN.fla / TrackN.flac) instead of Ogg
 	FILE *_flFile = nullptr;
+	drmp3 *_mp = nullptr;      // MP3 rip (TrackN.mp3, e.g. the FM Towns Zak tracks); needs a big stack, see init()
+	FILE *_mpFile = nullptr;
 	int _openTrack = -1;
 	int _rate = 44100;
 	int _ch = 2;
@@ -70,6 +75,54 @@ class OggStream : public Audio::AudioStream {
 		if (_v) { stb_vorbis_close(_v); _v = nullptr; }
 		if (_fl) { drflac_close(_fl); _fl = nullptr; }
 		if (_flFile) { fclose(_flFile); _flFile = nullptr; }
+		if (_mp) { drmp3_uninit(_mp); heap_caps_free(_mp); _mp = nullptr; }
+		if (_mpFile) { fclose(_mpFile); _mpFile = nullptr; }
+	}
+
+	static size_t mp3Read(void *u, void *buf, size_t n) { return fread(buf, 1, n, static_cast<FILE *>(u)); }
+	static drmp3_bool32 mp3Seek(void *u, int off, drmp3_seek_origin o) {
+		return fseek(static_cast<FILE *>(u), off, o == DRMP3_SEEK_SET ? SEEK_SET : o == DRMP3_SEEK_CUR ? SEEK_CUR : SEEK_END) == 0;
+	}
+	static drmp3_bool32 mp3Tell(void *u, drmp3_int64 *pos) {
+		const long t = ftell(static_cast<FILE *>(u));
+		if (t < 0) return 0;
+		*pos = t;
+		return 1;
+	}
+
+	bool _mp3Task = false;
+
+	static bool hasFile(int track, const char *ext) {
+		char path[200];
+		snprintf(path, sizeof(path), "%.150s/Track%d.%s", OtrSkyPort::baseDir(), track, ext);
+		FILE *f = fopen(path, "rb");
+		if (f) fclose(f);
+		return f != nullptr;
+	}
+
+	static bool onlyMp3(int track) {
+		return !hasFile(track, "ogg") && !hasFile(track, "fla") && !hasFile(track, "flac") && hasFile(track, "mp3");
+	}
+
+	bool openMp3(int track) {
+		char path[200];
+		snprintf(path, sizeof(path), "%.150s/Track%d.mp3", OtrSkyPort::baseDir(), track);
+		FILE *f = fopen(path, "rb");
+		if (!f) return false;
+		if (!_iobuf) _iobuf = static_cast<char *>(heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+		if (_iobuf) setvbuf(f, _iobuf, _IOFBF, 16384);
+		_mp = static_cast<drmp3 *>(heap_caps_calloc(1, sizeof(drmp3), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+		if (!_mp || !drmp3_init(_mp, mp3Read, mp3Seek, mp3Tell, nullptr, f, nullptr)) {
+			heap_caps_free(_mp);
+			_mp = nullptr;
+			fclose(f);
+			return false;
+		}
+		_mpFile = f;
+		_rate = int(_mp->sampleRate);
+		_ch = _mp->channels > 0 && _mp->channels <= 2 ? int(_mp->channels) : 2;
+		_openTrack = track;
+		return true;
 	}
 
 	static size_t flacRead(void *u, void *buf, size_t n) { return fread(buf, 1, n, static_cast<FILE *>(u)); }
@@ -106,12 +159,14 @@ class OggStream : public Audio::AudioStream {
 
 	bool seekTo(int64 frame) {
 		if (_fl) return drflac_seek_to_pcm_frame(_fl, (drflac_uint64)frame) != 0;
+		if (_mp) return drmp3_seek_to_pcm_frame(_mp, (drmp3_uint64)frame) != 0;
 		if (!stb_vorbis_seek(_v, (unsigned)frame)) stb_vorbis_seek_start(_v);
 		return true;
 	}
 
 	int readSamples(int16 *dst, int frames) {
 		if (_fl) return int(drflac_read_pcm_frames_s16(_fl, (drflac_uint64)frames, dst));
+		if (_mp) return int(drmp3_read_pcm_frames_s16(_mp, (drmp3_uint64)frames, dst));
 		return stb_vorbis_get_samples_short_interleaved(_v, _ch, dst, frames * _ch);
 	}
 
@@ -121,7 +176,7 @@ class OggStream : public Audio::AudioStream {
 		char path[200];
 		snprintf(path, sizeof(path), "%.150s/Track%d.ogg", OtrSkyPort::baseDir(), track);
 		FILE *f = fopen(path, "rb");
-		if (!f) return openFlac(track);
+		if (!f) return openFlac(track) || openMp3(track);
 		if (!_iobuf) _iobuf = static_cast<char *>(heap_caps_malloc(16384, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		if (_iobuf) setvbuf(f, _iobuf, _IOFBF, 16384);
 		stb_vorbis_alloc a;
@@ -158,7 +213,7 @@ class OggStream : public Audio::AudioStream {
 
 			if (play) {
 				if (track != _openTrack && !openTrack(track)) {
-					OtrSkyPort::logLine(1, "scumm: CD track unavailable");
+					OtrSkyPort::logLine(1, "scumm: CD track unavailable (cannot open TrackN.ogg/fla/flac/mp3)");
 					xSemaphoreTake(_lock, portMAX_DELAY);
 					if (_gen == seen) _active = false;
 					xSemaphoreGive(_lock);
@@ -169,7 +224,7 @@ class OggStream : public Audio::AudioStream {
 				loops = rl < 0 ? -1 : (rl == 0 ? 1 : rl);
 				needSeek = true;
 			}
-			if (!_active || !(_v || _fl) || !room) { vTaskDelay(2); continue; }
+			if (!_active || !(_v || _fl || _mp) || !room) { vTaskDelay(2); continue; }
 
 			if (needSeek) {
 				seekTo(start);
@@ -204,7 +259,12 @@ public:
 		_lock = xSemaphoreCreateMutex();
 		_ring = static_cast<int16 *>(heap_caps_malloc(RING * sizeof(int16), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 		_mem = heap_caps_malloc(ALLOC_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-		if (!_lock || !_ring || !_mem || !openTrack(track)) return false;
+		if (!_lock || !_ring || !_mem) return false;
+		// MP3 probing decodes a frame, which needs more stack than the engine task has: the decoder task opens it instead.
+		if (onlyMp3(track)) _mp3Task = true;
+		else if (!openTrack(track)) return false;
+		// dr_mp3 needs about 32 KB of stack, which internal RAM cannot spare: only MP3 games get a PSRAM stack.
+		if (_mp3Task) return xTaskCreatePinnedToCoreWithCaps(taskEntry, "oggdec", 49152, this, 2, nullptr, 0, MALLOC_CAP_SPIRAM) == pdPASS;
 		return xTaskCreatePinnedToCore(taskEntry, "oggdec", 16384, this, 2, nullptr, 0) == pdPASS;
 	}
 
@@ -275,6 +335,7 @@ public:
 	}
 	bool play(int track, int numLoops, int startFrame, int duration, bool onlyEmulate = false,
 	          Audio::Mixer::SoundType type = Audio::Mixer::kMusicSoundType) override {
+		OtrSkyPort::logLine(0, "scumm: CD play request");
 		_st.track = track;
 		_st.numLoops = numLoops;
 		_st.start = startFrame;
