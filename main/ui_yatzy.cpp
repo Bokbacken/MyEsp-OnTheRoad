@@ -193,8 +193,18 @@ static void showAdventures()
     lv_obj_set_pos(dott, 10, lv_obj_get_y(loom) + lv_obj_get_height(loom) + 8);
     lv_obj_add_event_cb(dott, [](lv_event_t *) { UiLoom::showTentacle(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_update_layout(dott);
+    auto *mi1 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::MI1_TITLE),
+                                tr(Str::MI1_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
+    lv_obj_set_pos(mi1, 10, lv_obj_get_y(dott) + lv_obj_get_height(dott) + 8);
+    lv_obj_add_event_cb(mi1, [](lv_event_t *) { UiLoom::showMonkey(1); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_update_layout(mi1);
+    auto *mi2 = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::MI2_TITLE),
+                                tr(Str::MI2_SUBTITLE), nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
+    lv_obj_set_pos(mi2, 10, lv_obj_get_y(mi1) + lv_obj_get_height(mi1) + 8);
+    lv_obj_add_event_cb(mi2, [](lv_event_t *) { UiLoom::showMonkey(2); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_update_layout(mi2);
     auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-    lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(dott) + lv_obj_get_height(dott) + 8);
+    lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(mi2) + lv_obj_get_height(mi2) + 8);
     lv_obj_set_scroll_dir(page, LV_DIR_VER);
     lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);

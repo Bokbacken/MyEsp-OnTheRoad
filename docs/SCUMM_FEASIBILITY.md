@@ -167,3 +167,9 @@ What the port must provide (stubs in the prototype):
 - Loom Steam has no speech and no MIDI; music is CD audio from `Track1.ogg`, so an Ogg Vorbis decoder (stb_vorbis) is required in the CD manager.
 
 Still unmeasured: peak heap, real RISC-V code size (CI only), room-load time on the P4, input to get past the intro.
+## Monkey Island 1 and 2 (v5)
+
+- Both are SCUMM v5 (ScummEngine_v5, DOS detection fields in scumm_runner.cpp). Files: /otr/monkey/ (MONKEY.000/.001, CD music as Track*.fla or .ogg) and /otr/monkey2/ (MONKEY2.000/.001).
+- MI1 CD music: scumm_cd.cpp streams FLAC with dr_flac in the same decoder task as Ogg.
+- MI2: iMUSE MIDI through the same OtrMidiDriver/SoundFont synth as DOTT (MT_GM in setupMusic).
+- Status: not hardware-verified.

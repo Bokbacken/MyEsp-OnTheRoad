@@ -7,7 +7,11 @@ namespace OtrScumm {
 // Starts Loom (v4 CD layout: 000.LFL, 901..904.LFL, DISK01.LEC) from dataDir. False when files are missing.
 bool startLoom(const char *dataDir);
 
-// Starts Day of the Tentacle (v6: TENTACLE.000/.001) from dataDir. Without sound; the speech file is not read yet.
+// Starts Day of the Tentacle (v6: TENTACLE.000/.001) from dataDir. Music needs a SoundFont, speech is monster.sof.
 bool startTentacle(const char *dataDir);
+
+// Starts The Secret of Monkey Island (episode 1, MONKEY.000/.001 with CD tracks) or LeChuck's Revenge (episode 2, MONKEY2.000/.001).
+// Both are SCUMM v5; episode 2 plays iMUSE music through the SoundFont synth.
+bool startMonkey(int episode, const char *dataDir);
 
 }  // namespace OtrScumm

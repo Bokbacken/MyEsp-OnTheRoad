@@ -173,6 +173,12 @@
     X(DOTT_TITLE) \
     X(DOTT_SUBTITLE) \
     X(DOTT_NO_DATA) \
+    X(MI1_TITLE) \
+    X(MI1_SUBTITLE) \
+    X(MI1_NO_DATA) \
+    X(MI2_TITLE) \
+    X(MI2_SUBTITLE) \
+    X(MI2_NO_DATA) \
     X(SKY_TITLE) \
     X(SKY_SUBTITLE) \
     X(SKY_NO_DATA) \

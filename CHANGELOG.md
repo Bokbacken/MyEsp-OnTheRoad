@@ -8,6 +8,18 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.28.3
+
+- **MI2:** sifferknapparna (0-9, backsteg, Enter) ligger nu som en permanent rad under bilden i stället fär i menyn.
+
+## 0.28.2
+
+- **MI2:** kodskärmen ("Mix dead cats...") accepterar vilka siffror som helst, men behöver tangenter. Nytt: menyvalet "123 + Enter" (sifferknappar, Enter, backsteg) skickar tangenter till spelet. MI1 härdvaruverifierad av ägaren; MI2 ej härdvaruverifierad.
+
+## 0.28.0
+
+- **Monkey Island 1 och 2 (SCUMM v5):** nya kort under Spel. MI1 (CD-versionen, /otr/monkey/) spelar CD-musiken från Track*.fla (nytt FLAC-strömmande via dr_flac, bredvid .ogg). MI2 (/otr/monkey2/) spelar iMUSE-musik via SoundFont-synten, samma väg som DOTT. Sparfiler i respektive mapp. Ej härdvaruverifierad.
+
 ## 0.27.5
 
 - **DOTT-ljud, MIDI-kanaler:** i 0.27.4 saknade MIDI-drivrutinen kanalobjekt (llocateChannel gav null), vilket gav tyst musik och en krasch (heap-assert) vid inlsning av sparat spel. Drivrutinen rver nu MidiDriver_MPU401 och har 16 riktiga kanaler. Ej hrdvaruverifierad.

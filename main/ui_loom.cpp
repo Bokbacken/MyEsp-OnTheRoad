@@ -65,10 +65,13 @@ bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
-bool s_tentacle = false;   // Day of the Tentacle shares this screen: no distaff, notebook or notes
-const char *dataDir() { return s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
-const char *saveRoot() { return s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
-const char *gameName() { return s_tentacle ? "tentacle" : "loom"; }
+bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
+int s_mi = 0;              // 1/2 = Monkey Island episode (with s_tentacle set)
+const char *dataDir() { return s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
+const char *saveRoot() { return s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
+const char *gameName() { return s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
+Str gameTitle() { return s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
+Str gameNoData() { return s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
 void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
@@ -202,7 +205,7 @@ void messageScreen(const char *text)
 {
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    Theme::header(screen, tr(s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE));
+    Theme::header(screen, tr(gameTitle()));
     auto *msg = Theme::label(screen, text, &my_font_14);
     lv_obj_set_width(msg, UiMetrics::screenW() - 24);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_MODE_WRAP);
@@ -657,6 +660,7 @@ void tick(lv_timer_t *)
 void show()
 {
     s_tentacle = false;
+    s_mi = 0;
     s_session.file = "/loom_stats.bin";
     s_session.tag = "loom";
     if (GameMode::enterFor("loom")) return;   // Reboots into the lean game mode first
@@ -667,9 +671,21 @@ void show()
 void showTentacle()
 {
     s_tentacle = true;
+    s_mi = 0;
     s_session.file = "/tentacle_stats.bin";
     s_session.tag = "tentacle";
     if (GameMode::enterFor("tentacle")) return;
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
+void showMonkey(int episode)
+{
+    s_tentacle = true;
+    s_mi = episode == 2 ? 2 : 1;
+    s_session.file = s_mi == 2 ? "/monkey2_stats.bin" : "/monkey_stats.bin";
+    s_session.tag = s_mi == 2 ? "monkey2" : "monkey";
+    if (GameMode::enterFor(s_session.tag)) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -689,15 +705,15 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!(s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
+    if (!(s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
-        messageScreen(tr(s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA));
+        messageScreen(tr(gameNoData()));
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
-    if (s_tentacle) startSynth();
+    if (s_tentacle && s_mi != 1) startSynth();
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopGame();
@@ -811,6 +827,18 @@ void launch()
         auto *rev = Theme::button(screen, "<<", kw, keyH, Theme::GREEN);
         lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
         lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
+    }
+    if (s_mi == 2) {
+        // Code-wheel screen: digits, backspace and Enter under the picture
+        static const char *KEYS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, LV_SYMBOL_NEW_LINE};
+        const int mw = (s_viewW - 11 * 3) / 12;
+        for (int i = 0; i < 12; ++i) {
+            auto *kb = Theme::button(screen, KEYS[i], mw, keyH, i < 10 ? Theme::BLUE : Theme::GREEN);
+            lv_obj_set_pos(kb, i * (mw + 3), keyY);
+            lv_obj_add_event_cb(kb, [](lv_event_t *e) {
+                OtrSky::pressKey(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
+            }, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i < 9 ? '1' + i : i == 9 ? '0' : i == 10 ? 8 : 13)));
+        }
     }
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {

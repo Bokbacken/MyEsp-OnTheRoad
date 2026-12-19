@@ -2381,7 +2381,7 @@ void ScummEngine_v100he::resetScumm() {
 
 void ScummEngine::setupMusic(int midi) {
 	MidiDriver::DeviceHandle dev = 0; _native_mt32 = false;
-	switch (_game.id == GID_TENTACLE ? MT_GM : MT_NULL) {
+	switch (_game.id == GID_TENTACLE || _game.id == GID_MONKEY2 ? MT_GM : MT_NULL) {
 	case MT_NULL:
 		_sound->_musicType = MDT_NONE;
 		break;
