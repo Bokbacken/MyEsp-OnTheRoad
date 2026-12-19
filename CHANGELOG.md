@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.9
+
+- SCUMM CD music can now be `TrackN.mp3` (used by the FM Towns Zak tracks); ogg/flac are still tried first. Not hardware-verified.
+
 ## 0.29.8
 
 - Zak (experimental): accept the Towns resource-routine opcodes (fixes "engine error" when skipping the intro dialog). The intro itself ran on v0.29.7.
