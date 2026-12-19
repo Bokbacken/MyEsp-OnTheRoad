@@ -2381,7 +2381,7 @@ void ScummEngine_v100he::resetScumm() {
 
 void ScummEngine::setupMusic(int midi) {
 	MidiDriver::DeviceHandle dev = 0; _native_mt32 = false;
-	switch (_game.id == GID_TENTACLE || _game.id == GID_MONKEY2 || _game.id == GID_INDY4 ? MT_GM : MT_NULL) {
+	switch (_game.id == GID_TENTACLE || _game.id == GID_MONKEY2 || _game.id == GID_INDY4 ? MT_GM : (_game.id == GID_INDY3 ? MT_ADLIB : MT_NULL)) {
 	case MT_NULL:
 		_sound->_musicType = MDT_NONE;
 		break;
@@ -2554,7 +2554,7 @@ void ScummEngine::setupMusic(int midi) {
 		_musicEngine = _townsPlayer = new Player_Towns_v1(this, _mixer);
 		if (!_townsPlayer->init())
 			error("Failed to initialize FM-Towns audio driver");
-	} else if (_game.platform == Common::kPlatformDOS && (_sound->_musicType == MDT_ADLIB) && (_game.id == GID_LOOM || _game.id == GID_INDY3)) {
+	} else if ((_game.platform == Common::kPlatformDOS || _game.platform == Common::kPlatformWindows) && (_sound->_musicType == MDT_ADLIB) && (_game.id == GID_LOOM || _game.id == GID_INDY3)) {
 		// For Indy3 DOS and Loom DOS we use an implementation of the original
 		// AD player when AdLib is selected. This fixes sound effects in those
 		// games (see for example bug #3830 "INDY3: Non-Looping Sound

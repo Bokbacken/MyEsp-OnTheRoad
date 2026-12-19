@@ -846,11 +846,6 @@ _ZN5Scumm7SoundSEC1EPNS_11ScummEngineEPN5Audio5MixerE:
 _ZN5Scumm8MacSound12createPlayerEPNS_11ScummEngineE:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm9Player_ADC1EPNS_11ScummEngineERN6Common5MutexE
-	.type _ZN5Scumm9Player_ADC1EPNS_11ScummEngineERN6Common5MutexE, @function
-_ZN5Scumm9Player_ADC1EPNS_11ScummEngineERN6Common5MutexE:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm9Player_HEC1EPNS_11ScummEngineE
 	.type _ZN5Scumm9Player_HEC1EPNS_11ScummEngineE, @function
 _ZN5Scumm9Player_HEC1EPNS_11ScummEngineE:

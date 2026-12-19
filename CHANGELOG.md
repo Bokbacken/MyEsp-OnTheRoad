@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.4
+
+- Indiana Jones 3 now has sound: the ScummVM AdLib player (`Player_AD`) and the DOSBox OPL2 emulator are vendored into `otr_scumm` (`audio/fmopl`, `audio/chip.cpp`, `audio/softsynth/opl`) and enabled for Indy3, including the Steam (Windows) data. Music and effects come from the game's own AdLib data, so no SoundFont is used. The OPL layer is reusable for other AdLib-only classics.
+- Not verified on hardware: built by CI only; owner testing of Indy3 sound is pending.
+
 ## 0.29.3
 
 - Last Crusade: the Steam folder has no `00.LFL` (the index lives in the exe), so only `01.LFL`...`99.LFL` and the exe are required. A stub `00.LFL` copied from elsewhere is ignored.
