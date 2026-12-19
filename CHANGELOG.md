@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.28.1
+
+- **MI2:** kopieringsskyddet ("Mix dead cats...") hoppas över (copy_protection av). MI1 härdvaruverifierad av ägaren. Ej härdvaruverifierad för MI2.
+
 ## 0.28.0
 
 - **Monkey Island 1 och 2 (SCUMM v5):** nya kort under Spel. MI1 (CD-versionen, /otr/monkey/) spelar CD-musiken från Track*.fla (nytt FLAC-strömmande via dr_flac, bredvid .ogg). MI2 (/otr/monkey2/) spelar iMUSE-musik via SoundFont-synten, samma väg som DOTT. Sparfiler i respektive mapp. Ej härdvaruverifierad.

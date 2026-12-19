@@ -270,6 +270,7 @@ void runGame() {
 	ConfMan.setActiveDomain(target);
 	ConfMan.set("gameid", target);
 	ConfMan.set("path", OtrSkyPort::baseDir());
+	ConfMan.setBool("copy_protection", false);   // Skips the Monkey Island 2 "Mix dead cats" code screen
 	if (s_game != Game::Loom) {
 		// Volume keys default to 0 when absent; the port scales the levels itself.
 		ConfMan.setInt("music_volume", 255);
