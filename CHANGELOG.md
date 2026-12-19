@@ -8,6 +8,26 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.23
+
+- Space Quest I: fixed the sound that came out as a repeated growl. The PCjr sound generator only mixed a voice into the output when a new 60 Hz note tick started inside the same buffer; with the port's 64-sample mixer reads most buffers were silent. Voices with remaining data are now always mixed.
+
+## 0.29.22
+
+- Space Quest I: fixed the black screen. The engine base returned a play time of 0, so the AGI game timer never advanced and the interpreter never ran a cycle. The base now counts real elapsed time.
+
+## 0.29.21
+
+- Space Quest I: diagnostic build for the black screen. Logs `agi: room N lit L screen WxH` every 3 s (current room variable and how many sampled pixels are non-black). No behavior change.
+
+## 0.29.20
+
+- Space Quest I: fixes the start-up error (`MidiDriver::getDeviceHandle`) by forcing the PCjr sound emulation. Still untested beyond start-up.
+
+## 0.29.19
+
+- Space Quest I (experimental, first compile): ScummVM AGI engine added to `otr_scumm` (v2 layout: LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.x in `/otr/sq1/`). PCjr-style sound, the game's own save/load screens, parser input through a keyboard button plus arrow/backspace/Enter keys. Not run on hardware yet; the launcher card is new. ScummVM dialogs, debugger and predictive input are stubbed out.
+
 ## 0.29.18
 
 - Zak: diagnostic build. The Towns player logs every sound it starts (id and type: 0 PCM, 1 FM/Euphony, 2 CD) so we can see whether FM music is requested at all. No audio behavior change.

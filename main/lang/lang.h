@@ -186,6 +186,10 @@
     X(ZAK_TITLE) \
     X(ZAK_SUBTITLE) \
     X(ZAK_NO_DATA) \
+    X(SQ1_TITLE) \
+    X(SQ1_SUBTITLE) \
+    X(SQ1_NO_DATA) \
+    X(AGI_TYPE) \
     X(INDY3_TITLE) \
     X(INDY3_SUBTITLE) \
     X(INDY3_NO_DATA) \

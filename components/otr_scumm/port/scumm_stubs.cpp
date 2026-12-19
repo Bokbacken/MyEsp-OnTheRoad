@@ -23,8 +23,8 @@ Engine::Engine(OSystem *s) : _system(s), _mixer(s->getMixer()), _timer(s->getTim
 Engine::~Engine() {}
 bool Engine::shouldQuit() { return OtrSkyPort::g_quit; }
 bool Engine::enhancementEnabled(int32) const { return false; }
-uint32 Engine::getTotalPlayTime() const { return 0; }
-void Engine::setTotalPlayTime(uint32) {}
+uint32 Engine::getTotalPlayTime() const { return _system->getMillis() - _engineStartTime; }
+void Engine::setTotalPlayTime(uint32 t) { _engineStartTime = _system->getMillis() - t; }
 PauseToken Engine::pauseEngine() { return PauseToken(); }
 PauseToken::~PauseToken() {}
 void PauseToken::clear() {}
@@ -36,6 +36,13 @@ void Engine::drawHotspots() {}
 bool Engine::hotspotDirty() const { return false; }
 void Engine::suspendHotspots() {}
 void Engine::showHotspots(bool) {}
+void Engine::errorString(const char *b, char *o, int n) { snprintf(o, n, "%s", b); }
+void Engine::pauseEngineIntern(bool) {}
+void Engine::getHotspotPositions(Common::Array<Graphics::HotspotInfo> &) {}
+Graphics::HotspotRenderer *Engine::createHotspotRenderer() { return nullptr; }
+HotspotKeyMode Engine::effectiveHotspotKeyMode() const { return kHotspotKeyModeToggle; }
+Common::Error Engine::loadGameState(int) { return Common::kReadingFailed; }
+Common::Error Engine::saveGameState(int, const Common::String &, bool) { return Common::kWritingFailed; }
 void Engine::flipMute() {}
 Common::Error Engine::loadGameStream(Common::SeekableReadStream *) { return Common::kReadingFailed; }
 Common::Error Engine::saveGameStream(Common::WriteStream *, bool) { return Common::kWritingFailed; }
