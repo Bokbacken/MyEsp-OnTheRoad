@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.5
+
+- Indiana Jones 3: number keys 1-9 are shown under the picture so the fist fights can be played by touch (the engine only reads digit keys; touching the picture does not work for fights). Which key is which punch/block follows the original game's keypad layout. Not verified on hardware.
+
 ## 0.29.4
 
 - Indiana Jones 3 now has sound: the ScummVM AdLib player (`Player_AD`) and the DOSBox OPL2 emulator are vendored into `otr_scumm` (`audio/fmopl`, `audio/chip.cpp`, `audio/softsynth/opl`) and enabled for Indy3, including the Steam (Windows) data. Music and effects come from the game's own AdLib data, so no SoundFont is used. The OPL layer is reusable for other AdLib-only classics.

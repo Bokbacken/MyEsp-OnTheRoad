@@ -839,11 +839,12 @@ void launch()
         lv_obj_set_pos(rev, 9 * (kw + 4), keyY);
         lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
     }
-    if (s_mi == 2) {
-        // Code-wheel screen: digits, backspace and Enter under the picture
+    if (s_mi == 2 || s_mi == 3) {
+        // MI2 code-wheel screen: digits, backspace and Enter. Indy3 fist fights: keys 1-9 only.
         static const char *KEYS[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, LV_SYMBOL_NEW_LINE};
-        const int mw = (s_viewW - 11 * 3) / 12;
-        for (int i = 0; i < 12; ++i) {
+        const int nKeys = s_mi == 3 ? 9 : 12;
+        const int mw = (s_viewW - (nKeys - 1) * 3) / nKeys;
+        for (int i = 0; i < nKeys; ++i) {
             auto *kb = Theme::button(screen, KEYS[i], mw, keyH, i < 10 ? Theme::BLUE : Theme::GREEN);
             lv_obj_set_pos(kb, i * (mw + 3), keyY);
             lv_obj_add_event_cb(kb, [](lv_event_t *e) {
