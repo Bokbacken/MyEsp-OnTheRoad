@@ -23,6 +23,7 @@
 #include "scumm/imuse/imuse.h"
 #include "scumm/scumm.h"
 #include "scumm/resource.h"
+#include "sky_port.h"
 
 #include "audio/fmopl.h"
 #include "audio/mixer.h"
@@ -97,6 +98,11 @@ void Player_AD::startSound(int sound) {
 	// Query the sound resource
 	const byte *res = _vm->getResourceAddress(rtSound, sound);
 	assert(res);
+	{
+		char m[64];
+		snprintf(m, sizeof(m), "adlib: start sound %d type %02x pri %d", sound, res[2], res[0]);
+		OtrSkyPort::logLine(0, m);
+	}
 
 	if (res[2] == 0x80) {
 		// Stop the current sounds
@@ -120,7 +126,7 @@ void Player_AD::startSound(int sound) {
 		// Try to allocate a sfx slot for playback.
 		SfxSlot *sfx = allocateSfxSlot(priority);
 		if (!sfx) {
-			::debugC(3, DEBUG_SOUND, "AdLib: No free sfx slot for sound %d", sound);
+			OtrSkyPort::logLine(1, "adlib: no free sfx slot");
 			return;
 		}
 
@@ -161,6 +167,7 @@ void Player_AD::stopSound(int sound) {
 }
 
 void Player_AD::stopAllSounds() {
+	OtrSkyPort::logLine(0, "adlib: stop all sounds");
 	Common::StackLock lock(_mutex);
 
 	// Stop the music

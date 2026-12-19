@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.29.6
 
-- The Adventures menu now lists only games whose folder exists under `/sdcard/otr/` (`bass`, `loom`, `tentacle`, `monkey`, `monkey2`, `indy3`, `indy4`); Chips is always shown. New `docs/ADVENTURE_SD_FILES.md` lists the folders and files each game needs. Not verified on hardware.
+- The Adventures menu now lists only games whose folder exists under `/sdcard/otr/` (`bass`, `loom`, `tentacle`, `monkey`, `monkey2`, `indy3`, `indy4`); Chips is always shown. New `docs/ADVENTURE_SD_FILES.md` lists the folders and files each game needs. Indy 3 AdLib now logs each started sound (`adlib: start sound ...`) to diagnose missing in-game sound. Not verified on hardware.
 
 ## 0.29.5
 
