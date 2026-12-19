@@ -611,16 +611,6 @@ _ZN5Scumm14ScummEngine_v621setUpMainMenuControlsEv:
 _ZN5Scumm15MacResExtractorC1EPNS_17ScummEngine_v70heE:
 	li a0, 0
 	ret
-	.globl _ZN5Scumm15Player_Towns_v1C1EPNS_11ScummEngineEPN5Audio5MixerE
-	.type _ZN5Scumm15Player_Towns_v1C1EPNS_11ScummEngineEPN5Audio5MixerE, @function
-_ZN5Scumm15Player_Towns_v1C1EPNS_11ScummEngineEPN5Audio5MixerE:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm15Player_Towns_v2C1EPNS_11ScummEngineEPN5Audio5MixerEPNS_5IMuseEb
-	.type _ZN5Scumm15Player_Towns_v2C1EPNS_11ScummEngineEPN5Audio5MixerEPNS_5IMuseEb, @function
-_ZN5Scumm15Player_Towns_v2C1EPNS_11ScummEngineEPN5Audio5MixerEPNS_5IMuseEb:
-	li a0, 0
-	ret
 	.globl _ZN5Scumm15ScummMenuDialogC1EPNS_11ScummEngineE
 	.type _ZN5Scumm15ScummMenuDialogC1EPNS_11ScummEngineE, @function
 _ZN5Scumm15ScummMenuDialogC1EPNS_11ScummEngineE:
@@ -679,11 +669,6 @@ _ZN5Scumm17Win32ResExtractorC1EPNS_17ScummEngine_v70heE:
 	.globl _ZN5Scumm18ValueDisplayDialogC1ERKN6Common9U32StringEiiitt
 	.type _ZN5Scumm18ValueDisplayDialogC1ERKN6Common9U32StringEiiitt, @function
 _ZN5Scumm18ValueDisplayDialogC1ERKN6Common9U32StringEiiitt:
-	li a0, 0
-	ret
-	.globl _ZN5Scumm19IMuseDriver_FMTownsC1EPN5Audio5MixerE
-	.type _ZN5Scumm19IMuseDriver_FMTownsC1EPN5Audio5MixerE, @function
-_ZN5Scumm19IMuseDriver_FMTownsC1EPN5Audio5MixerE:
 	li a0, 0
 	ret
 	.globl _ZN5Scumm19Indy3IQPointsDialogC1EPNS_11ScummEngineEPc
@@ -1049,16 +1034,6 @@ _ZTVN5Scumm22SubtitleSettingsDialogE:
 _ZTVN5Scumm25LoomTownsDifficultyDialogE:
 	.zero 64
 	.text
-	.globl _ZN5Scumm15Player_Towns_v14initEv
-	.type _ZN5Scumm15Player_Towns_v14initEv, @function
-_ZN5Scumm15Player_Towns_v14initEv:
-	li a0, 0
-	ret
- 	.globl _ZN5Scumm15Player_Towns_v24initEv
-	.type _ZN5Scumm15Player_Towns_v24initEv, @function
-_ZN5Scumm15Player_Towns_v24initEv:
-	li a0, 0
-	ret
 	.data
 	.balign 16
 	.globl _ZTI6Engine
