@@ -200,6 +200,9 @@ void Sound::triggerSound(int soundID) {
 
 	ptr = _vm->getResourceAddress(rtSound, soundID);
 
+	if (_vm->_game.id == GID_ZAK)
+		warning("zak trigger %d: resource %s", soundID, ptr ? "loaded" : "missing");
+
 	if (!ptr)
 		return;
 
@@ -325,6 +328,8 @@ void Sound::triggerSound(int soundID) {
 				return;
 
 			int track = _soundCD->playCDTrackFromSoundID(soundID);
+			if (_vm->_game.id == GID_ZAK)
+				warning("zak snd %d: SOUN CD track %d", soundID, track);
 
 			if (_vm->_game.id == GID_MONKEY && _enableAmbienceSounds) {
 				_soundSE->startAmbience(track);

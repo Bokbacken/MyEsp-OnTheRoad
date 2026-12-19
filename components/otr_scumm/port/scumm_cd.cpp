@@ -213,7 +213,7 @@ class OggStream : public Audio::AudioStream {
 
 			if (play) {
 				if (track != _openTrack && !openTrack(track)) {
-					OtrSkyPort::logLine(1, "scumm: CD track unavailable");
+					OtrSkyPort::logLine(1, "scumm: CD track unavailable (cannot open TrackN.ogg/fla/flac/mp3)");
 					xSemaphoreTake(_lock, portMAX_DELAY);
 					if (_gen == seen) _active = false;
 					xSemaphoreGive(_lock);
@@ -335,6 +335,7 @@ public:
 	}
 	bool play(int track, int numLoops, int startFrame, int duration, bool onlyEmulate = false,
 	          Audio::Mixer::SoundType type = Audio::Mixer::kMusicSoundType) override {
+		OtrSkyPort::logLine(0, "scumm: CD play request");
 		_st.track = track;
 		_st.numLoops = numLoops;
 		_st.start = startFrame;
