@@ -37,8 +37,6 @@ namespace Audio {
 
 RewindableAudioStream *makeAIFFStream(Common::SeekableReadStream *, DisposeAfterUse::Flag) { return nullptr; }
 SeekableAudioStream *makeMacSndStream(Common::SeekableReadStream *, DisposeAfterUse::Flag) { return nullptr; }
-SeekableAudioStream *makeRawStream(const byte *, uint32, int, byte, DisposeAfterUse::Flag) { return nullptr; }
-SeekableAudioStream *makeRawStream(Common::SeekableReadStream *, int, byte, DisposeAfterUse::Flag) { return nullptr; }
 
 } // namespace Audio
 
