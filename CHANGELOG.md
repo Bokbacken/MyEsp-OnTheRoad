@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.38
+
+- Faster reboots: after a software restart (entering or leaving a game, saving settings, updating) the red/green/blue/white panel colour test is skipped and the final pause is shortened to 0.3 s. Power-on and crash reboots still run the full test. Not hardware-verified yet.
+
 ## 0.29.37
 
 - Added Laura Bow 1 (SCI0, `/otr/lb1`), Laura Bow 2 (SCI1, `/otr/lb2`), The Castle of Dr. Brain (SCI1, `/otr/drbrain`), Manhunter: New York (AGI v3, `/otr/mh1`) and Manhunter 2: San Francisco (AGI v3, `/otr/mh2`). They reuse the existing SCI and AGI runners; none is hardware-verified yet. The AGI version codes for Manhunter (0x3107 / 0x3149) are taken from memory of ScummVM's tables and may need adjusting.

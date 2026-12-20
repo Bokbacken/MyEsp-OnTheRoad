@@ -6,6 +6,7 @@
 //   core 1  "lvgl"   LVGL timer handler + all UI code (Display::startTask)
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
+#include "esp_system.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -241,7 +242,10 @@ extern "C" void app_main(void)
         Display::fillScreen(0x0000);
         Backlight::set(cfg.brightness < 40 ? 40 : cfg.brightness);
     }
-    colourTest(panelOk);
+    // A software restart (entering or leaving a game, settings, update) skips the ~1 s colour test.
+    const bool softReboot = esp_reset_reason() == ESP_RST_SW;
+    if (!softReboot) colourTest(panelOk);
+    else if (panelOk) Display::fillScreen(0x10C5);
     if (panelOk) Backlight::set(cfg.brightness);
     if (!displayOk) {
         // No usable display: blink a fault code on the LED (3 x red = panel, 3 x magenta = LVGL),
@@ -431,7 +435,7 @@ extern "C" void app_main(void)
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     }
-    MySys::delayMs(gameMode ? 300 : fails ? 5000 : 1500);
+    MySys::delayMs(fails ? 5000 : (gameMode || softReboot) ? 300 : 1500);
 
     if (displayOk) {
         // Saved network -> connect screen (auto-connect already running), otherwise the network list.
