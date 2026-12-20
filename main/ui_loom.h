@@ -3,6 +3,7 @@
 namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
+void showSq2();                  // Space Quest II (AGI) from /otr/sq2 (experimental)
 void showSq1();                  // Space Quest I (AGI) from /otr/sq1 (experimental)
 void showZak();                  // Zak McKracken, FM Towns data in /otr/zak/enhanced (experimental)
 void showIndy(int episode);     // 3 = Last Crusade, 4 = Fate of Atlantis (experimental)

@@ -149,6 +149,8 @@ extern const Entry LANG_EN[] = {
     {Str::ZAK_NO_DATA, "Put the contents of the Steam \"enhanced\" folder (00.LFL ... 61.LFL) from your own copy of the game on the SD card in /otr/zak/enhanced/."},
     {Str::SQ1_TITLE, "Space Quest I"},
     {Str::SQ1_SUBTITLE, "Test build: AGI engine, type commands with the keyboard button"},
+    {Str::SQ2_TITLE, "Space Quest II"},
+    {Str::SQ2_NO_DATA, "Put the Space Quest II files (LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.0 ...) from your own copy of the game on the SD card in /otr/sq2/."},
     {Str::SQ1_NO_DATA, "Put the Space Quest I files (LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.0 ...) from your own copy of the game on the SD card in /otr/sq1/."},
     {Str::AGI_TYPE, "Type"},
     {Str::INDY3_TITLE, "Indiana Jones and the Last Crusade"},
