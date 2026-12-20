@@ -40,7 +40,7 @@ namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2 };
 Game s_game = Game::Loom;
 
 void pollTimers();
@@ -147,7 +147,7 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
-				if (s_game == Game::Sq1) {
+				if ((s_game == Game::Sq1 || s_game == Game::Sq2)) {
 					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
@@ -296,7 +296,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -310,7 +310,7 @@ void runGame() {
 		ConfMan.setBool("subtitles", true);
 	}
 
-	if (s_game == Game::Sq1) {
+	if ((s_game == Game::Sq1 || s_game == Game::Sq2)) {
 		// AGI v2 (LOGDIR/VOL.x layout, interpreter 2.440): PCjr sound, the game's own save screens, no ScummVM dialogs.
 		ConfMan.set("music_driver", "auto");   // "auto" selects the PCjr emulation; anything else would query MIDI device plugins
 		ConfMan.setBool("originalsaveload", true);
@@ -321,14 +321,15 @@ void runGame() {
 		ConfMan.set("render_mode", "ega");
 		static Agi::AGIGameDescription desc;
 		memset((void *)&desc, 0, sizeof(desc));
-		desc.desc.gameId = "sq1";
+		const bool sq2 = s_game == Game::Sq2;
+		desc.desc.gameId = sq2 ? "sq2" : "sq1";
 		desc.desc.extra = "";
 		desc.desc.language = Common::EN_ANY;
 		desc.desc.platform = Common::kPlatformDOS;
-		desc.gameID = Agi::GID_SQ1;
+		desc.gameID = sq2 ? Agi::GID_SQ2 : Agi::GID_SQ1;
 		desc.gameType = Agi::GType_V2;
 		desc.features = 0;
-		desc.version = 0x2440;
+		desc.version = sq2 ? 0x2936 : 0x2440;
 		Agi::AgiEngine *a = new Agi::AgiEngine(g_system, &desc);
 		g_engine = a;
 		s_agi = a;
@@ -473,10 +474,10 @@ bool startIndy(int episode, const char *dataDir)
 	return OtrSky::startEngine(dataDir, runGame, episode == 3 ? files3 : files4);
 }
 
-bool startAgi(const char *dataDir)
+bool startAgi(int game, const char *dataDir)
 {
 	static const char *const files[] = {"LOGDIR", "PICDIR", "VIEWDIR", "SNDDIR", "OBJECT", "VOL.0", nullptr};
-	s_game = Game::Sq1;
+	s_game = game == 2 ? Game::Sq2 : Game::Sq1;
 	return OtrSky::startEngine(dataDir, runGame, files);
 }
 

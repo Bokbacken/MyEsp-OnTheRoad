@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.24
+
+- Space Quest II (AGI, interpreter 2.936) added as a test build next to SQ1: same engine and UI, data in `/otr/sq2/`. Untested on hardware; the game version is assumed to be 2.0F (Steam/GOG copy).
+
 ## 0.29.23
 
 - Space Quest I: fixed the sound that came out as a repeated growl. The PCjr sound generator only mixed a voice into the output when a new 60 Hz note tick started inside the same buffer; with the port's 64-sample mixer reads most buffers were silent. Voices with remaining data are now always mixed.
