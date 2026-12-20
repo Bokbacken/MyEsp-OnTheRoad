@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.25
+
+- Police Quest I (original EGA/AGI version, interpreter 2.917) added as a test build: same AGI engine and UI as SQ1/SQ2, data in `/otr/pq1/`. Use the files from the `EGA` subfolder of the Steam collection (it has `VOL.0-2`); the VGA remake in the parent folder (`RESOURCE.000`) is SCI and not supported yet. Untested on hardware.
+
 ## 0.29.24
 
 - Space Quest II (AGI, interpreter 2.936) added as a test build next to SQ1: same engine and UI, data in `/otr/sq2/`. Untested on hardware; the game version is assumed to be 2.0F (Steam/GOG copy).

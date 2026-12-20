@@ -151,6 +151,8 @@ extern const Entry LANG_SV[] = {
     {Str::SQ1_SUBTITLE, "Testbygge: AGI-motor, skriv kommandon med tangentbordsknappen"},
     {Str::SQ2_TITLE, "Space Quest II"},
     {Str::SQ2_NO_DATA, "L?gg Space Quest II-filerna (LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.0 ...) fr?n din egen kopia av spelet p? SD-kortet i /otr/sq2/."},
+    {Str::PQ1_TITLE, "Police Quest I"},
+    {Str::PQ1_NO_DATA, "L?gg Police Quest I-filerna (LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.0 ...) fr?n din egen kopia av spelet p? SD-kortet i /otr/pq1/."},
     {Str::SQ1_NO_DATA, "Lägg Space Quest I-filerna (LOGDIR, PICDIR, VIEWDIR, SNDDIR, OBJECT, WORDS.TOK, VOL.0 ...) från din egen kopia av spelet på SD-kortet i /otr/sq1/."},
     {Str::AGI_TYPE, "Skriv"},
     {Str::INDY3_TITLE, "Indiana Jones and the Last Crusade"},

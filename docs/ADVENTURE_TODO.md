@@ -268,3 +268,11 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Etapp 2: sparning/laddning och inställningar. Etapp 3: CD-ljud ur `Track1.ogg` (stb_vorbis). Etapp 4: DOTT (v6, tal ur `monster.sof`, MIDI via GM-synt).
 - [ ] Ägaren bekräftar filförteckning för Loom CD och DOTT CD (`*.LFL`, `*.000/001`, `monster.sou`).
 
+## Z. Space Quest I och II (AGI, via otr_scumm)
+
+- [x] SQ1 (0.29.19-0.29.23, PR #173): AGI-motorn i `components/otr_scumm`, data i `/otr/sq1/`. ?garen har bekr?ftat bild, tangentbordsinmatning och ljud (PCjr-emulering) p? enheten. Inte rapporterat: piltangenter, spara/ladda, tangentraden och l?nga sessioner.
+- [x] SQ2 (0.29.24, PR #174): samma v?g, data i `/otr/sq2/`. ?garen har meddelat att bygget fungerar ("gr?n"). Tolkversion 2.936 (2.0F) antagen; om n?got beter sig fel ?r det f?rsta misst?nkta.
+- [ ] Verifiera piltangenter, spara/ladda och tangentraden i SQ1/SQ2.
+- [ ] Ta bort diagnosraden `agi: room N lit L` n?r den inte beh?vs l?ngre.
+- [ ] Zak (FM/Euphony-ljud, 0.29.15-0.29.18) ?r fortfarande inte bekr?ftat p? enheten; ta bort kvarvarande Zak-diagnostik (`zak snd`, `towns: start sound`).
+- [ ] N?sta: SCI-spel (PQ1 EGA f?rst, d?refter SQ3+/SQ4-SQ6/PQ2-PQ4), sedan MegaZeux.

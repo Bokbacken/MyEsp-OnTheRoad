@@ -18,6 +18,7 @@ written to `saves/` inside each game folder and are not part of the game data.
 | Indiana Jones and the Last Crusade (Steam/DOS) | `indy3` | `01.LFL` … (the `NN.LFL` files) and `Indiana Jones and the Last Crusade.exe` (the Steam build keeps the index in the exe, so `00.LFL` is not needed) | – |
 | Indiana Jones and the Fate of Atlantis (CD) | `indy4` | `ATLANTIS.000`, `ATLANTIS.001` | `monster.so3` (MP3 speech) |
 | Zak McKracken (FM Towns, experimental) | `zak/enhanced` | `00.LFL` ... `59.LFL` (+ `98.LFL`, `99.LFL` if present) |
+| Police Quest I (AGI, experimental; copy the contents of the `EGA` folder of the Steam collection, not the VGA remake in the parent folder) | `pq1` | `LOGDIR`, `PICDIR`, `VIEWDIR`, `SNDDIR`, `OBJECT`, `WORDS.TOK`, `AGIDATA.OVL`, `VOL.0`, `VOL.1`, `VOL.2` |
 | Space Quest II (AGI, experimental; same files as SQ1) | `sq2` | `LOGDIR`, `PICDIR`, `VIEWDIR`, `SNDDIR`, `OBJECT`, `WORDS.TOK`, `AGIDATA.OVL`, `VOL.0` (+ `VOL.1`, `VOL.2`) |
 | Space Quest I (AGI, experimental) | `sq1` | `LOGDIR`, `PICDIR`, `VIEWDIR`, `SNDDIR`, `OBJECT`, `WORDS.TOK`, `AGIDATA.OVL`, `VOL.0` (+ `VOL.1`) |
 
