@@ -1016,11 +1016,11 @@ void launch()
         lv_obj_add_event_cb(rev, [](lv_event_t *) { replayDraft(true); }, LV_EVENT_CLICKED, nullptr);
     }
     if (s_mi >= 6) {
-        // AGI parser: keyboard dialog, arrows (17..20), backspace and Enter
+        // AGI parser: keyboard dialog, arrows (17..20), stop (21, keypad 5), backspace and Enter
         static const struct { const char *label; int key; } AK[] = {
-            {nullptr, 0}, {LV_SYMBOL_UP, 17}, {LV_SYMBOL_DOWN, 18}, {LV_SYMBOL_LEFT, 20}, {LV_SYMBOL_RIGHT, 19}, {LV_SYMBOL_BACKSPACE, 8}, {LV_SYMBOL_NEW_LINE, 13}};
-        const int aw = (s_viewW - 6 * 4) / 7;
-        for (int i = 0; i < 7; ++i) {
+            {nullptr, 0}, {LV_SYMBOL_UP, 17}, {LV_SYMBOL_DOWN, 18}, {LV_SYMBOL_LEFT, 20}, {LV_SYMBOL_RIGHT, 19}, {LV_SYMBOL_STOP, 21}, {LV_SYMBOL_BACKSPACE, 8}, {LV_SYMBOL_NEW_LINE, 13}};
+        const int aw = (s_viewW - 7 * 4) / 8;
+        for (int i = 0; i < 8; ++i) {
             auto *kb = Theme::button(screen, i ? AK[i].label : tr(Str::AGI_TYPE), aw, keyH, i ? Theme::BLUE : Theme::GREEN);
             lv_obj_set_pos(kb, i * (aw + 4), keyY);
             lv_obj_add_event_cb(kb, [](lv_event_t *e) {
