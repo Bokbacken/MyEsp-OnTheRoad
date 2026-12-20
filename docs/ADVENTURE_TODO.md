@@ -276,3 +276,4 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Ta bort diagnosraden `agi: room N lit L` n?r den inte beh?vs l?ngre.
 - [ ] Zak (FM/Euphony-ljud, 0.29.15-0.29.18) ?r fortfarande inte bekr?ftat p? enheten; ta bort kvarvarande Zak-diagnostik (`zak snd`, `towns: start sound`).
 - [ ] N?sta: SCI-spel (PQ1 EGA f?rst, d?refter SQ3+/SQ4-SQ6/PQ2-PQ4), sedan MegaZeux.
+- [ ] Onskelista: Gold Rush (Steam, RPG Maker MV, 2D point-and-click) kan inte koras av ScummVM-motorn. Layouten liknar MegaZeux; utred en egen/RPG Maker-liknande runtime tillsammans med MegaZeux-stodet. (Sierras AGI-Gold Rush! gar att lagga till som PQ1 om DOS-filerna finns.)
