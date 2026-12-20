@@ -34,9 +34,9 @@ void AgiLoader_v3::init() {
 	// Find the game's name by locating a file that ends in "dir".
 	// Amiga games don't use the game's name as a prefix.
 	_name.clear();
-	if (_vm->getGameID() == GID_GOLDRUSH) {
-		// The port has no directory listing; Gold Rush files are GRDIR/GRVOL.n
-		_name = "gr";
+	if (_vm->getGameID() == GID_GOLDRUSH || _vm->getGameID() == GID_MH1 || _vm->getGameID() == GID_MH2) {
+		// The port has no directory listing; the files are GRDIR/GRVOL.n, MHDIR/MHVOL.n and MH2DIR/MH2VOL.n
+		_name = _vm->getGameID() == GID_GOLDRUSH ? "gr" : _vm->getGameID() == GID_MH1 ? "mh" : "mh2";
 		return;
 	}
 	Common::FSList fslist;

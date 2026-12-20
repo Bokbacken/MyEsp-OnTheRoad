@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.37
+
+- Added Laura Bow 1 (SCI0, `/otr/lb1`), Laura Bow 2 (SCI1, `/otr/lb2`), The Castle of Dr. Brain (SCI1, `/otr/drbrain`), Manhunter: New York (AGI v3, `/otr/mh1`) and Manhunter 2: San Francisco (AGI v3, `/otr/mh2`). They reuse the existing SCI and AGI runners; none is hardware-verified yet. The AGI version codes for Manhunter (0x3107 / 0x3149) are taken from memory of ScummVM's tables and may need adjusting.
+
 ## 0.29.36
 
 - SQ5 failed with "font resource 0 not found": its fonts and graphics live in patch files (`0.FON`, `*.V56`, ...) that were never listed. The game directory is now scanned for SQ5 patches. SQ4 confirmed working (sound and speech); not yet verified for SQ5.

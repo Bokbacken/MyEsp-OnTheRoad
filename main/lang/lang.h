@@ -197,6 +197,16 @@
     X(PQ2_NO_DATA) \
     X(SQ3_TITLE) \
     X(SQ3_NO_DATA) \
+  X(LB1_TITLE) \
+  X(LB1_NO_DATA) \
+  X(LB2_TITLE) \
+  X(LB2_NO_DATA) \
+  X(DRB_TITLE) \
+  X(DRB_NO_DATA) \
+  X(MH1_TITLE) \
+  X(MH1_NO_DATA) \
+  X(MH2_TITLE) \
+  X(MH2_NO_DATA) \
   X(PQ3_TITLE) \
   X(PQ3_NO_DATA) \
   X(GR_TITLE) \
