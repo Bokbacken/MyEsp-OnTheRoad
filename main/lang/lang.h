@@ -197,6 +197,14 @@
     X(PQ2_NO_DATA) \
     X(SQ3_TITLE) \
     X(SQ3_NO_DATA) \
+  X(PQ3_TITLE) \
+  X(PQ3_NO_DATA) \
+  X(GR_TITLE) \
+  X(GR_NO_DATA) \
+  X(SQ5_TITLE) \
+  X(SQ5_NO_DATA) \
+  X(SQ4_TITLE) \
+  X(SQ4_NO_DATA) \
   X(SQ1VGA_TITLE) \
   X(SQ1VGA_NO_DATA) \
     X(AGI_TYPE) \

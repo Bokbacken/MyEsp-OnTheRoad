@@ -20,6 +20,10 @@ written to `saves/` inside each game folder and are not part of the game data.
 | Zak McKracken (FM Towns, experimental) | `zak/enhanced` | `00.LFL` ... `59.LFL` (+ `98.LFL`, `99.LFL` if present) |
 | Space Quest III (SCI0, experimental) | `sq3` | `RESOURCE.MAP`, `RESOURCE.001` and the other `RESOURCE.00x` files, plus any `PATCH.*` files (the `.EXE`, `.DRV` and `DOSBOX` files are not needed) |
 | Space Quest I VGA remake (SCI1.1, experimental) | `sq1vga` | `RESOURCE.MAP`, `RESOURCE.000` and the other `RESOURCE.00x` files, plus any `PATCH.*` files (the `.EXE`, `.DRV` and `DOSBOX` files are not needed). The original AGI Space Quest I stays in `sq1` |
+| Space Quest IV (SCI1.1 CD, experimental) | `sq4` | `RESOURCE.MAP`, `RESOURCE.000`, `RESOURCE.AUD` and any `PATCH.*` files |
+| Space Quest V (SCI1.1, experimental) | `sq5` | `RESOURCE.MAP`, `RESOURCE.000`, `RESOURCE.AUD`, `RESOURCE.MSG`, `MESSAGE.MAP`, plus `*.V56`/`*.P56`/`*.SCR`/`*.HEP`/`*.FON` patch files |
+| Police Quest III (SCI1 EGA, experimental) | `pq3` | `RESOURCE.MAP`, `RESOURCE.000` - `RESOURCE.004`, plus `*.SCR`/`*.TEX`/`*.V56` patch files |
+| Gold Rush! (AGI v3, experimental) | goldrush | GRDIR, GRVOL.0 - GRVOL.2, OBJECT, WORDS.TOK |
 | Police Quest II (SCI0, experimental; Steam collection `pq2` folder) | `pq2` | `RESOURCE.MAP`, `RESOURCE.001`, `RESOURCE.002`, `RESOURCE.003`, `PATCH.000`, `PATCH.101` (the `.EXE`, `.DRV` and `DOSBOX` files are not needed) |
 | Police Quest I (AGI, experimental; copy the contents of the `EGA` folder of the Steam collection, not the VGA remake in the parent folder) | `pq1` | `LOGDIR`, `PICDIR`, `VIEWDIR`, `SNDDIR`, `OBJECT`, `WORDS.TOK`, `AGIDATA.OVL`, `VOL.0`, `VOL.1`, `VOL.2` |
 | Space Quest II (AGI, experimental; same files as SQ1) | `sq2` | `LOGDIR`, `PICDIR`, `VIEWDIR`, `SNDDIR`, `OBJECT`, `WORDS.TOK`, `AGIDATA.OVL`, `VOL.0` (+ `VOL.1`, `VOL.2`) |

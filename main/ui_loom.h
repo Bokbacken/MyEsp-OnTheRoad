@@ -4,6 +4,10 @@ namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
 void showSq1Vga();                // Space Quest I VGA remake (SCI1.1) from /otr/sq1vga (experimental)
+    void showSq4();                // Space Quest IV (SCI, experimental) from /otr/sq4
+    void showSq5();                // Space Quest V (SCI, experimental) from /otr/sq5
+    void showGoldRush();           // Gold Rush! (AGI v3) from /otr/goldrush
+    void showPq3();                // Police Quest III (SCI, experimental) from /otr/pq3
     void showSq3();                  // Space Quest III (SCI0) from /otr/sq3 (experimental)
 void showPq2();                  // Police Quest II (SCI0) from /otr/pq2 (experimental)
 void showPq1();                  // Police Quest I (AGI) from /otr/pq1 (experimental)

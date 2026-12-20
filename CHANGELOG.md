@@ -8,6 +8,22 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.36
+
+- SQ5 failed with "font resource 0 not found": its fonts and graphics live in patch files (`0.FON`, `*.V56`, ...) that were never listed. The game directory is now scanned for SQ5 patches. SQ4 confirmed working (sound and speech); not yet verified for SQ5.
+
+## 0.29.35
+
+- SQ4/SQ5 failed to start with "Failed to initialize sound driver": CD SCI1 games ship no PCjr patch (101). SCI1+ games without it now use the AdLib driver. Not hardware-verified.
+
+## 0.29.34
+
+- Gold Rush! (Sierra AGI v3, 1988) added as an experimental game from `/otr/goldrush` (`GRDIR`, `GRVOL.0`-`.2`, `OBJECT`, `WORDS.TOK`; the "Gold Rush! Classic" Steam release works). The AGI v3 loader uses the fixed `GR` file prefix because the port cannot list directories. The game asks a manual-based copy-protection question; not hardware-verified.
+
+## 0.29.33
+
+- Space Quest IV, Space Quest V and Police Quest III added as experimental SCI games (`/otr/sq4`, `/otr/sq5`, `/otr/pq3`). SQ6 and PQ4 need the SCI32 engine and are not supported. SQ4/SQ5 CD speech (`RESOURCE.AUD`) and sound use only the AdLib/PCjr drivers; none of this is hardware-verified.
+
 ## 0.29.32
 
 - Space Quest I VGA remake (SCI1.1, 256 colours) added as an experimental game from `/otr/sq1vga`; the original AGI Space Quest I stays in `/otr/sq1`. Runs through the same SCI engine as PQ2/SQ3 with menu save/load. Not hardware-verified; sound uses the AdLib/PCjr drivers only.
