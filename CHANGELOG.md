@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.26
+
+- AGI games (SQ1, SQ2, PQ1): new stop button on the key strip (sends keypad 5, "stationary") so the hero can be halted after an arrow press. Untested on hardware.
+
 ## 0.29.25
 
 - Police Quest I (original EGA/AGI version, interpreter 2.917) added as a test build: same AGI engine and UI as SQ1/SQ2, data in `/otr/pq1/`. Use the files from the `EGA` subfolder of the Steam collection (it has `VOL.0-2`); the VGA remake in the parent folder (`RESOURCE.000`) is SCI and not supported yet. Untested on hardware.

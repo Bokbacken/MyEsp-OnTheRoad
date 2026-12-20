@@ -152,7 +152,8 @@ public:
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
 						key(arrows[k - 17], 0);
-					} else if (k == 13) key(Common::KEYCODE_RETURN, 13);
+					} else if (k == 21) key(Common::KEYCODE_KP5, 0);
+					else if (k == 13) key(Common::KEYCODE_RETURN, 13);
 					else if (k == 8) key(Common::KEYCODE_BACKSPACE, 8);
 					else if (k == 27) key(Common::KEYCODE_ESCAPE, 27);
 					else if (k >= 32 && k < 127) key(k >= 'A' && k <= 'Z' ? Common::KEYCODE_a + (k - 'A') : k, k);
