@@ -22,6 +22,11 @@ written to `saves/` inside each game folder and are not part of the game data.
 | Space Quest I VGA remake (SCI1.1, experimental) | `sq1vga` | `RESOURCE.MAP`, `RESOURCE.000` and the other `RESOURCE.00x` files, plus any `PATCH.*` files (the `.EXE`, `.DRV` and `DOSBOX` files are not needed). The original AGI Space Quest I stays in `sq1` |
 | Space Quest IV (SCI1.1 CD, experimental) | `sq4` | `RESOURCE.MAP`, `RESOURCE.000`, `RESOURCE.AUD` and any `PATCH.*` files |
 | Space Quest V (SCI1.1, experimental) | `sq5` | `RESOURCE.MAP`, `RESOURCE.000`, `RESOURCE.AUD`, `RESOURCE.MSG`, `MESSAGE.MAP`, plus `*.V56`/`*.P56`/`*.SCR`/`*.HEP`/`*.FON` patch files |
+| Laura Bow: The Colonel's Bequest (SCI0, experimental) | `lb1` | `RESOURCE.MAP`, `RESOURCE.001` - `RESOURCE.010` |
+| Laura Bow 2: The Dagger of Amon Ra (SCI1, experimental) | `lb2` | `RESOURCE.MAP`, `RESOURCE.000`, `RESOURCE.MSG`, `MESSAGE.MAP`, `*.MSG` |
+| The Castle of Dr. Brain (SCI1, experimental) | `drbrain` | `RESOURCE.MAP`, `RESOURCE.000` - `RESOURCE.002` |
+| Manhunter: New York (AGI v3, experimental) | `mh1` | `MHDIR`, `MHVOL.0` - `MHVOL.12`, `OBJECT`, `WORDS.TOK` |
+| Manhunter 2: San Francisco (AGI v3, experimental) | `mh2` | `MH2DIR`, `MH2VOL.0` - `MH2VOL.15`, `OBJECT`, `WORDS.TOK` |
 | Police Quest III (SCI1 EGA, experimental) | `pq3` | `RESOURCE.MAP`, `RESOURCE.000` - `RESOURCE.004`, plus `*.SCR`/`*.TEX`/`*.V56` patch files |
 | Gold Rush! (AGI v3, experimental) | goldrush | GRDIR, GRVOL.0 - GRVOL.2, OBJECT, WORDS.TOK |
 | Police Quest II (SCI0, experimental; Steam collection `pq2` folder) | `pq2` | `RESOURCE.MAP`, `RESOURCE.001`, `RESOURCE.002`, `RESOURCE.003`, `PATCH.000`, `PATCH.101` (the `.EXE`, `.DRV` and `DOSBOX` files are not needed) |
