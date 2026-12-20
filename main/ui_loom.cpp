@@ -71,11 +71,11 @@ int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak,
 char s_typed[40] = {0};    // AGI parser line waiting to be fed to the engine, key by key
 int s_typedPos = 0;
 uint32_t s_typedNext = 0;
-const char *dataDir() { return s_mi == 8 ? "/sdcard/otr/pq1" : s_mi == 7 ? "/sdcard/otr/sq2" : s_mi == 6 ? "/sdcard/otr/sq1" : s_mi == 5 ? "/sdcard/otr/zak/enhanced" : s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
-const char *saveRoot() { return s_mi == 8 ? "/sdcard/otr/pq1/saves" : s_mi == 7 ? "/sdcard/otr/sq2/saves" : s_mi == 6 ? "/sdcard/otr/sq1/saves" : s_mi == 5 ? "/sdcard/otr/zak/enhanced/saves" : s_mi == 3 ? "/sdcard/otr/indy3/saves" : s_mi == 4 ? "/sdcard/otr/indy4/saves" : s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
-const char *gameName() { return s_mi == 8 ? "pq1" : s_mi == 7 ? "sq2" : s_mi == 6 ? "sq1" : s_mi == 5 ? "zak" : s_mi == 3 ? "indy3" : s_mi == 4 ? "atlantis" : s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
-Str gameTitle() { return s_mi == 8 ? Str::PQ1_TITLE : s_mi == 7 ? Str::SQ2_TITLE : s_mi == 6 ? Str::SQ1_TITLE : s_mi == 5 ? Str::ZAK_TITLE : s_mi == 3 ? Str::INDY3_TITLE : s_mi == 4 ? Str::INDY4_TITLE : s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
-Str gameNoData() { return s_mi == 8 ? Str::PQ1_NO_DATA : s_mi == 7 ? Str::SQ2_NO_DATA : s_mi == 6 ? Str::SQ1_NO_DATA : s_mi == 5 ? Str::ZAK_NO_DATA : s_mi == 3 ? Str::INDY3_NO_DATA : s_mi == 4 ? Str::INDY4_NO_DATA : s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
+const char *dataDir() { return s_mi == 9 ? "/sdcard/otr/pq2" : s_mi == 8 ? "/sdcard/otr/pq1" : s_mi == 7 ? "/sdcard/otr/sq2" : s_mi == 6 ? "/sdcard/otr/sq1" : s_mi == 5 ? "/sdcard/otr/zak/enhanced" : s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
+const char *saveRoot() { return s_mi == 9 ? "/sdcard/otr/pq2/saves" : s_mi == 8 ? "/sdcard/otr/pq1/saves" : s_mi == 7 ? "/sdcard/otr/sq2/saves" : s_mi == 6 ? "/sdcard/otr/sq1/saves" : s_mi == 5 ? "/sdcard/otr/zak/enhanced/saves" : s_mi == 3 ? "/sdcard/otr/indy3/saves" : s_mi == 4 ? "/sdcard/otr/indy4/saves" : s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
+const char *gameName() { return s_mi == 9 ? "pq2" : s_mi == 8 ? "pq1" : s_mi == 7 ? "sq2" : s_mi == 6 ? "sq1" : s_mi == 5 ? "zak" : s_mi == 3 ? "indy3" : s_mi == 4 ? "atlantis" : s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
+Str gameTitle() { return s_mi == 9 ? Str::PQ2_TITLE : s_mi == 8 ? Str::PQ1_TITLE : s_mi == 7 ? Str::SQ2_TITLE : s_mi == 6 ? Str::SQ1_TITLE : s_mi == 5 ? Str::ZAK_TITLE : s_mi == 3 ? Str::INDY3_TITLE : s_mi == 4 ? Str::INDY4_TITLE : s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
+Str gameNoData() { return s_mi == 9 ? Str::PQ2_NO_DATA : s_mi == 8 ? Str::PQ1_NO_DATA : s_mi == 7 ? Str::SQ2_NO_DATA : s_mi == 6 ? Str::SQ1_NO_DATA : s_mi == 5 ? Str::ZAK_NO_DATA : s_mi == 3 ? Str::INDY3_NO_DATA : s_mi == 4 ? Str::INDY4_NO_DATA : s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
 void launch();
 char s_draft[4] = {0, 0, 0, 0};   // the last four notes played; every Loom draft is four notes
 
@@ -855,6 +855,17 @@ void showPq1()
     GamePlayers::pick(s_session, launch);
 }
 
+void showPq2()
+{
+    s_tentacle = true;
+    s_mi = 9;
+    s_session.file = "/pq2_stats.bin";
+    s_session.tag = "pq2";
+    if (GameMode::enterFor(s_session.tag)) return;
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+}
+
 void showSq2()
 {
     s_tentacle = true;
@@ -892,7 +903,7 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!(s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
+    if (!(s_mi == 9 ? OtrScumm::startSci(1, dataDir()) : s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");

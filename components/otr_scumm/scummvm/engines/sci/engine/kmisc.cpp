@@ -291,7 +291,6 @@ reg_t kSetDebug(EngineState *s, int argc, reg_t *argv) {
 	if (g_sci->getGameId() != GID_GK1) {
 		debug("Debug mode activated");
 
-		g_sci->getDebugger()->attach();
 	}
 
 	return s->r_acc;

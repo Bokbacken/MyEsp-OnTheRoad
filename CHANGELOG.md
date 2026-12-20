@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.29
+
+- Police Quest II: fixed the start failure "Music plugins must be loaded" (SCI sound setup queried the missing MIDI plugin list); it now selects the PCjr driver directly. Not hardware-verified.
+
+## 0.29.28
+
+- Police Quest II (SCI0, experimental): first runnable SCI game, started from a new launcher card reading `/sdcard/otr/pq2` (`RESOURCE.MAP`, `RESOURCE.00x`, `PATCH.*`). Parser keys, arrows and Stop as in the AGI games. Sound uses the PC speaker/PCjr class drivers. Game script patches and ScummVM save/load are not included (the game's own save screens are used). Not hardware-verified; CI build only.
+
 ## 0.29.27
 
 - SCI engine groundwork (Police Quest 2, SQ3 and later SCI0/SCI1 games): the ScummVM SCI0/SCI1 sources are vendored into `otr_scumm` with shim headers. It is compiled but not yet referenced or runnable, so there is no behavior change; no game can start yet.

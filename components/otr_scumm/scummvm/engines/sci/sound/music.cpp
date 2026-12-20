@@ -103,8 +103,9 @@ void SciMusic::init() {
 	if (platform == Common::kPlatformPC98)
 		deviceFlags |= MDT_PC98;
 
-	uint32 dev = MidiDriver::detectDevice(deviceFlags);
-	_musicType = MidiDriver::getMusicType(dev);
+	// The port has no music plugin list to query; the PCjr emulation is selected directly.
+	(void)deviceFlags;
+	_musicType = MT_PCJR;
 
 	if (g_sci->_features->useAltWinGMSound() && _musicType != MT_GM) {
 		warning("A Windows CD version with an alternate MIDI soundtrack has been chosen, "
@@ -182,7 +183,7 @@ void SciMusic::init() {
 					"separately but only as content of (patched) resource bundles.\n"
 					"In that case you may need to apply the original Sierra patch.\n\n"
 				);
-				::GUI::displayErrorDialog(message);
+				::warning("sci: audio driver files missing");
 			}
 			error("Failed to initialize sound driver");
 		}
@@ -660,9 +661,9 @@ void SciMusic::soundPlay(MusicEntry *pSnd, bool restoring) {
 		//  At least freddy pharkas/CD has a script bug that sets volume to 0
 		//  when playing the "score" sample
 		if (pSnd->loop > 1) {
-			pSnd->pLoopStream = new Audio::LoopingAudioStream(pSnd->pStreamAud,	pSnd->loop, DisposeAfterUse::NO);
+			pSnd->pLoopStream = nullptr;
 			_pMixer->playStream(pSnd->soundType, &pSnd->hCurrentAud,
-									pSnd->pLoopStream, -1, _pMixer->kMaxChannelVolume, 0,
+									pSnd->pStreamAud, -1, _pMixer->kMaxChannelVolume, 0,
 									DisposeAfterUse::NO);
 		} else {
 			// Rewind in case we play the same sample multiple times

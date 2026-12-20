@@ -641,16 +641,11 @@ void ResourceManager::addAppropriateSources() {
 		// SCI0-SCI2 file naming scheme
 		ResourceSource *map = addExternalMap("resource.map");
 
-		Common::ArchiveMemberList files;
-		SearchMan.listMatchingMembers(files, "resource.0##");
-
-		Common::sort(files.begin(), files.end(), Common::ArchiveMemberListComparator());
-		for (Common::ArchiveMemberList::const_iterator x = files.begin(); x != files.end(); ++x) {
-			const Common::String name = (*x)->getFileName();
-			const char *dot = strrchr(name.c_str(), '.');
-			int number = atoi(dot + 1);
-
-			addSource(new VolumeResourceSource((*x)->getPathInArchive(), map, number));
+		// The port's search archive cannot enumerate files, so the volumes are probed by name.
+		for (int number = 0; number < 100; ++number) {
+			const Common::String name = Common::String::format("resource.%03d", number);
+			if (Common::File::exists(Common::Path(name)))
+				addSource(new VolumeResourceSource(Common::Path(name), map, number));
 		}
 #ifdef ENABLE_SCI32
 		// GK1CD hires content

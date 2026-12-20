@@ -142,79 +142,7 @@ SciEngine::SciEngine(OSystem *syst, const ADGameDescription *desc, SciGameId gam
 	assert(g_sci == nullptr);
 	g_sci = this;
 
-	const Common::FSNode gameDataDir(ConfMan.getPath("path"));
-
-	SearchMan.addSubDirectoryMatching(gameDataDir, "actors");	// KQ6 hi-res portraits
-	SearchMan.addSubDirectoryMatching(gameDataDir, "aud");	// resource.aud and audio files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "audio");// resource.aud and audio files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "audiosfx");// resource.aud and audio files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "wav");	// speech files in WAV format
-	SearchMan.addSubDirectoryMatching(gameDataDir, "sfx");	// music/sound files in WAV format
-	SearchMan.addSubDirectoryMatching(gameDataDir, "avi");	// AVI movie files for Windows versions
-	SearchMan.addSubDirectoryMatching(gameDataDir, "seq");	// SEQ movie files for DOS versions
-	SearchMan.addSubDirectoryMatching(gameDataDir, "robot");	// robot movie files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "robots");	// robot movie files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "movie");	// VMD movie files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "movies");	// VMD movie files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "music");	// LSL7 music files (GOG version)
-	SearchMan.addSubDirectoryMatching(gameDataDir, "music/22s16");	// LSL7 music files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "data");	// LSL7 Polish patch files (Trac #10066)
-	SearchMan.addSubDirectoryMatching(gameDataDir, "vmd");	// VMD movie files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "duk");	// Duck movie files in Phantasmagoria 2
-	SearchMan.addSubDirectoryMatching(gameDataDir, "Robot Folder"); // Mac robot files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "Sound Folder"); // Mac audio files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "Voices Folder", 0, 2, true); // Mac audio36 files (recursive for Torin)
-	SearchMan.addSubDirectoryMatching(gameDataDir, "Voices"); // Mac audio36 files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "Voices/AUD#"); // LSL6 Mac audio36 files
-	SearchMan.addSubDirectoryMatching(gameDataDir, "VMD Folder"); // Mac VMD files
-
-	// Add the patches directory, except for KQ6CD; The patches folder in some versions of KQ6CD
-	// (e.g. KQ Collection 1997) is for the demo of Phantasmagoria, included in the disk
-	if (_gameId != GID_KQ6) {
-		// Patch files in the root directory of Phantasmagoria 2 are higher
-		// priority than patch files in the patches directory (the SSCI
-		// installer copies these patches to HDD and gives the HDD directory
-		// top priority)
-		const int priority = _gameId == GID_PHANTASMAGORIA2 ? -1 : 0;
-		SearchMan.addSubDirectoryMatching(gameDataDir, "patches", priority);	// resource patches
-	}
-
-	// Some releases (e.g. Pointsoft Torin) use a different patch directory name
-	SearchMan.addSubDirectoryMatching(gameDataDir, "patch");	// resource patches
-
-	// LSL5 uses the name "bonus" for the patch directory on disk 1.
-	// The installer would copy these patches to the root game directory.
-	if (_gameId == GID_LSL5) {
-		SearchMan.addSubDirectoryMatching(gameDataDir, "bonus"); // resource patches
-	}
-
-	// Behind the Developer's Shield is an alternate set of articles and
-	// artwork bundled with Inside the Chest.
-	if (_gameId == GID_SHIELD) {
-		SearchMan.addSubDirectoryMatching(gameDataDir, "shield", -1);
-	}
-
-	switch (desc->language) {
-	case Common::DE_DEU:
-		SearchMan.addSubDirectoryMatching(gameDataDir, "german/msg");
-		break;
-	case Common::EN_ANY:
-	case Common::EN_GRB:
-	case Common::EN_USA:
-		SearchMan.addSubDirectoryMatching(gameDataDir, "english/msg");
-		break;
-	case Common::ES_ESP:
-		SearchMan.addSubDirectoryMatching(gameDataDir, "spanish/msg");
-		break;
-	case Common::FR_FRA:
-		SearchMan.addSubDirectoryMatching(gameDataDir, "french/msg");
-		break;
-	case Common::IT_ITA:
-		SearchMan.addSubDirectoryMatching(gameDataDir, "italian/msg");
-		break;
-	default:
-		break;
-	}
+	// The port's search archive serves the game folder directly; there are no sub-directories to add.
 }
 
 SciEngine::~SciEngine() {
@@ -253,7 +181,7 @@ SciEngine::~SciEngine() {
 	delete _soundCmd;
 	delete _kernel;
 	delete _vocabulary;
-	//_console deleted by Engine
+	delete _console;
 	delete _guestAdditions;
 	delete _features;
 	delete _gfxMacFontManager;
@@ -361,7 +289,6 @@ Common::Error SciEngine::run() {
 
 	// Create debugger console. It requires GFX and _gamestate to be initialized
 	_console = new Console(this);
-	setDebugger(_console);
 
 	// The game needs to be initialized before the graphics system is initialized, as
 	// the graphics code checks parts of the seg manager upon initialization (e.g. for

@@ -4,6 +4,7 @@ idf_component_register(
     SRCS
         port/scumm_runner.cpp
         port/agi_glue.cpp
+        port/sci_stubs.cpp
         port/scumm_stubs.cpp
         port/scumm_saves.cpp
         port/scumm_cd.cpp
@@ -35,5 +36,6 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     NO_TRANSLATION
     ENABLE_SCUMM
     ENABLE_AGI
+    ENABLE_SCI
     USE_FLAC
     FORBIDDEN_SYMBOL_ALLOW_ALL)

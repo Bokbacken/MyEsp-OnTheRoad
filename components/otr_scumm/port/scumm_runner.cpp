@@ -19,6 +19,8 @@
 #include "scumm/scumm_v6.h"
 #include "agi/agi.h"
 #include "agi/detection.h"
+#include "engines/advancedDetector.h"
+#include "sci/sci.h"
 #include "audio/mididrv.h"
 #include "audio/mpu401.h"
 #include "otr_scumm.h"
@@ -40,7 +42,7 @@ namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2 };
 Game s_game = Game::Loom;
 
 void pollTimers();
@@ -147,7 +149,7 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
-				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1)) {
+				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2)) {
 					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
@@ -297,7 +299,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -309,6 +311,46 @@ void runGame() {
 		ConfMan.setInt("sfx_volume", 255);
 		ConfMan.setInt("speech_volume", 255);
 		ConfMan.setBool("subtitles", true);
+	}
+
+	if (s_game == Game::Pq2) {
+		// SCI0 (resource.map/resource.00x): PC speaker/PCjr class sound, EGA, the game's own save screens.
+		ConfMan.set("music_driver", "auto");
+		ConfMan.set("platform", "pc");
+		ConfMan.set("render_mode", "ega");
+		ConfMan.set("language", "en");
+		ConfMan.set("guioptions", "");
+		ConfMan.setBool("disable_dithering", false);
+		ConfMan.setBool("enable_high_resolution_graphics", false);
+		ConfMan.setBool("audio_popfix_enabled", false);
+		ConfMan.setBool("enable_bearded_musicians", false);
+		ConfMan.setBool("enable_censoring", false);
+		ConfMan.setBool("enable_video_upscale", false);
+		ConfMan.setBool("enable_hq_video", false);
+		ConfMan.setBool("gmm_save_enabled", false);
+		ConfMan.setBool("mute", false);
+		ConfMan.setBool("native_mt32", false);
+		ConfMan.setBool("prefer_digitalsfx", false);
+		ConfMan.setBool("silver_cursors", false);
+		ConfMan.setBool("use_cdaudio", false);
+		ConfMan.setBool("windows_cursors", false);
+		ConfMan.setInt("midi_mode", 0);
+		ConfMan.setInt("save_slot", -1);
+		static ADGameDescription desc;
+		memset((void *)&desc, 0, sizeof(desc));
+		desc.gameId = "pq2";
+		desc.extra = "";
+		desc.language = Common::EN_ANY;
+		desc.platform = Common::kPlatformDOS;
+		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, Sci::GID_PQ2);
+		g_engine = a;
+		OtrSkyPort::markRunning();
+		Common::Error err = static_cast<Engine *>(a)->run();
+		if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "sci: run() returned an error");
+		OtrScumm::shutdownOggCd();
+		g_engine = nullptr;
+		g_system = nullptr;
+		return;
 	}
 
 	if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1)) {
@@ -480,6 +522,14 @@ bool startAgi(int game, const char *dataDir)
 {
 	static const char *const files[] = {"LOGDIR", "PICDIR", "VIEWDIR", "SNDDIR", "OBJECT", "VOL.0", nullptr};
 	s_game = game == 3 ? Game::Pq1 : game == 2 ? Game::Sq2 : Game::Sq1;
+	return OtrSky::startEngine(dataDir, runGame, files);
+}
+
+bool startSci(int game, const char *dataDir)
+{
+	static const char *const files[] = {"RESOURCE.MAP", "RESOURCE.001", nullptr};
+	(void)game;
+	s_game = Game::Pq2;
 	return OtrSky::startEngine(dataDir, runGame, files);
 }
 

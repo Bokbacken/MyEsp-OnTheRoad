@@ -176,7 +176,7 @@ void AudioPlayer::handleFanmadeSciAudio(reg_t sciAudioObject, SegManager *segMan
 
 		// We only support one audio handle
 		_mixer->playStream(soundType, &_audioHandle,
-							Audio::makeLoopingAudioStream((Audio::RewindableAudioStream *)audioStream, loopCount));
+							audioStream);
 	} else if (sciAudioCommand == kFanmadeSciAudioCommandStop) {
 		_mixer->stopHandle(_audioHandle);
 	} else {

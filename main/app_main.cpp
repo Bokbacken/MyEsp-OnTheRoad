@@ -449,6 +449,7 @@ extern "C" void app_main(void)
             else if (!strcmp(gameId, "sq1")) UiLoom::showSq1();
             else if (!strcmp(gameId, "sq2")) UiLoom::showSq2();
             else if (!strcmp(gameId, "pq1")) UiLoom::showPq1();
+            else if (!strcmp(gameId, "pq2")) UiLoom::showPq2();
             else if (!strcmp(gameId, "chips")) UiChips::show();
             else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
         } else {
