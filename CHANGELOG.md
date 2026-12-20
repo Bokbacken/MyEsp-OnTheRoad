@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.33
+
+- Space Quest IV, Space Quest V and Police Quest III added as experimental SCI games (`/otr/sq4`, `/otr/sq5`, `/otr/pq3`). SQ6 and PQ4 need the SCI32 engine and are not supported. SQ4/SQ5 CD speech (`RESOURCE.AUD`) and sound use only the AdLib/PCjr drivers; none of this is hardware-verified.
+
 ## 0.29.32
 
 - Space Quest I VGA remake (SCI1.1, 256 colours) added as an experimental game from `/otr/sq1vga`; the original AGI Space Quest I stays in `/otr/sq1`. Runs through the same SCI engine as PQ2/SQ3 with menu save/load. Not hardware-verified; sound uses the AdLib/PCjr drivers only.
