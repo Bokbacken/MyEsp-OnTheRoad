@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.35
+
+- SQ4/SQ5 failed to start with "Failed to initialize sound driver": CD SCI1 games ship no PCjr patch (101). SCI1+ games without it now use the AdLib driver. Not hardware-verified.
+
 ## 0.29.34
 
 - Gold Rush! (Sierra AGI v3, 1988) added as an experimental game from `/otr/goldrush` (`GRDIR`, `GRVOL.0`-`.2`, `OBJECT`, `WORDS.TOK`; the "Gold Rush! Classic" Steam release works). The AGI v3 loader uses the fixed `GR` file prefix because the port cannot list directories. The game asks a manual-based copy-protection question; not hardware-verified.

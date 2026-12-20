@@ -106,6 +106,9 @@ void SciMusic::init() {
 	// The port has no music plugin list to query; the PCjr emulation is selected directly.
 	(void)deviceFlags;
 	_musicType = MT_PCJR;
+	// Later (CD) SCI1 games ship no PCjr patch (101); use AdLib for them.
+	if (_soundVersion > SCI_VERSION_0_LATE && !g_sci->getResMan()->testResource(ResourceId(kResourceTypePatch, 101)))
+		_musicType = MT_ADLIB;
 
 	if (g_sci->_features->useAltWinGMSound() && _musicType != MT_GM) {
 		warning("A Windows CD version with an alternate MIDI soundtrack has been chosen, "
