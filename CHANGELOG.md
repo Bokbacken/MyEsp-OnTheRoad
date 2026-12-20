@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.27
+
+- SCI engine groundwork (Police Quest 2, SQ3 and later SCI0/SCI1 games): the ScummVM SCI0/SCI1 sources are vendored into `otr_scumm` with shim headers. It is compiled but not yet referenced or runnable, so there is no behavior change; no game can start yet.
+
 ## 0.29.26
 
 - AGI games (SQ1, SQ2, PQ1): new stop button on the key strip (sends keypad 5, "stationary") so the hero can be halted after an arrow press. Untested on hardware.
