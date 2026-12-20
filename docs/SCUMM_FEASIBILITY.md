@@ -179,3 +179,17 @@ Still unmeasured: peak heap, real RISC-V code size (CI only), room-load time on 
 - MI1 CD music: scumm_cd.cpp streams FLAC with dr_flac in the same decoder task as Ogg.
 - MI2: iMUSE MIDI through the same OtrMidiDriver/SoundFont synth as DOTT (MT_GM in setupMusic).
 - Status: not hardware-verified.
+
+## Space Quest I and II (AGI)
+
+- Both use ScummVM's AGI engine inside `otr_scumm` (`startAgi(game, dir)`), data in `/otr/sq1/` and `/otr/sq2/` (VOL.*, LOGDIR/PICDIR/SNDDIR/VIEWDIR, OBJECT, WORDS.TOK). SQ1 is interpreter 2.440, SQ2 is assumed 2.936.
+- Input is the on-screen key strip plus a typing dialog (printable ASCII, arrows 17..20, Enter, Esc). Audio is the PCjr three-voice emulation (`music_driver` must be "auto").
+- Port requirements found the hard way: `Engine::getTotalPlayTime()` must advance (otherwise the interpreter never runs a cycle: black screen), and the PCjr generator must mix active voices when the mixer pulls small buffers (otherwise repeated growl).
+- Status: SQ1 owner-verified for picture, typing and sound; SQ2 owner-confirmed working. Arrows and save/load not yet reported.
+
+## SCI (Police Quest 1 EGA and later) - groundwork findings (2026-12-20)
+
+- ScummVM's `engines/sci` (origin commit a591c649, same as the vendored tree) is about 190 files / 5 MB of source without SCI32. Needed beyond the engine: `common/span.h`, `common/compression/dcl.*` (script/resource decompression), and AdLib/PCjr sound drivers (OPL emulation already exists for Zak).
+- Must be stubbed or removed: `console.*` (GUI debugger, AVI/Coktel video), `dialogs.*`, `kvideo.cpp` and `video/` (SEQ/AVI), Mac code (`macfont`, `maciconbar`, `graphics/maccursor.h`, `common/macresman.h` uses in `kfile.cpp`, `cursor.cpp`, `sci.cpp`), SJIS/Korean fonts, PC-98 graphics and sound drivers, `gui/saveload.h` and `gui/error.h` uses (save/load chooser in `kfile.cpp` and `guest_additions.cpp`; SCI games should use their own in-game save dialog), `engines/advancedDetector.h` in `sci.cpp` (the runner supplies the game id and platform instead of detection).
+- Plan: vendor into `components/otr_scumm/scummvm/engines/sci`, host `-fsyntax-only` check of every file (as for AGI), then CI. Start with SCI0 EGA (PQ1 EGA, SQ3) with AdLib/PCjr sound; PQ1 VGA remake and SCI1+ games follow.
+- Status: not started in code; the import attempt was reverted because the tree does not compile until the stubs above exist.
