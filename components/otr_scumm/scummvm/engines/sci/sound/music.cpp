@@ -660,9 +660,9 @@ void SciMusic::soundPlay(MusicEntry *pSnd, bool restoring) {
 		//  At least freddy pharkas/CD has a script bug that sets volume to 0
 		//  when playing the "score" sample
 		if (pSnd->loop > 1) {
-			pSnd->pLoopStream = new Audio::LoopingAudioStream(pSnd->pStreamAud,	pSnd->loop, DisposeAfterUse::NO);
+			pSnd->pLoopStream = nullptr;
 			_pMixer->playStream(pSnd->soundType, &pSnd->hCurrentAud,
-									pSnd->pLoopStream, -1, _pMixer->kMaxChannelVolume, 0,
+									pSnd->pStreamAud, -1, _pMixer->kMaxChannelVolume, 0,
 									DisposeAfterUse::NO);
 		} else {
 			// Rewind in case we play the same sample multiple times
