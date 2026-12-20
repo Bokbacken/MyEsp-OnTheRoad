@@ -103,8 +103,9 @@ void SciMusic::init() {
 	if (platform == Common::kPlatformPC98)
 		deviceFlags |= MDT_PC98;
 
-	uint32 dev = MidiDriver::detectDevice(deviceFlags);
-	_musicType = MidiDriver::getMusicType(dev);
+	// The port has no music plugin list to query; the PCjr emulation is selected directly.
+	(void)deviceFlags;
+	_musicType = MT_PCJR;
 
 	if (g_sci->_features->useAltWinGMSound() && _musicType != MT_GM) {
 		warning("A Windows CD version with an alternate MIDI soundtrack has been chosen, "
