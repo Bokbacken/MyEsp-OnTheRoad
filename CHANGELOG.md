@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.36
+
+- SQ5 failed with "font resource 0 not found": its fonts and graphics live in patch files (`0.FON`, `*.V56`, ...) that were never listed. The game directory is now scanned for SQ5 patches. SQ4 confirmed working (sound and speech); not yet verified for SQ5.
+
 ## 0.29.35
 
 - SQ4/SQ5 failed to start with "Failed to initialize sound driver": CD SCI1 games ship no PCjr patch (101). SCI1+ games without it now use the AdLib driver. Not hardware-verified.

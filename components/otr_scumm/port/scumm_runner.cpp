@@ -26,6 +26,7 @@
 #include "otr_scumm.h"
 #include "otr_sky.h"
 #include "sky_port.h"
+#include <dirent.h>
 
 OSystem *makeEspSystem();
 extern Common::EventManager *g_otrEvents;
@@ -247,7 +248,24 @@ public:
 class DirArchive : public Common::Archive {
 public:
 	bool hasFile(const Common::Path &p) const override { return Common::File::exists(p); }
-	int listMembers(Common::ArchiveMemberList &) const override { return 0; }
+	int listMembers(Common::ArchiveMemberList &list) const override { return listMatchingMembers(list, Common::Path("*")); }
+	// SCI loads its patch files (e.g. 0.FON, 100.V56) by pattern; scan the game directory.
+	int listMatchingMembers(Common::ArchiveMemberList &list, const Common::Path &pattern, bool = false) const override {
+		const Common::String pat = pattern.toString('/');
+		int n = 0;
+		if (s_game != Game::Sq5) return 0;   // only SQ5 needs its patch files so far; other games are verified without listing
+		DIR *d = opendir(OtrSkyPort::baseDir());
+		if (!d) return 0;
+		while (struct dirent *e = readdir(d)) {
+			if (e->d_name[0] == '.') continue;
+			Common::String name(e->d_name);
+			if (!name.matchString(pat, true)) continue;
+			list.push_back(Common::ArchiveMemberPtr(new Common::GenericArchiveMember(Common::Path(name, '/'), *this)));
+			n++;
+		}
+		closedir(d);
+		return n;
+	}
 	const Common::ArchiveMemberPtr getMember(const Common::Path &p) const override {
 		return hasFile(p) ? Common::ArchiveMemberPtr(new Common::GenericArchiveMember(p, *this)) : Common::ArchiveMemberPtr();
 	}
