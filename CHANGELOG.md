@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.31
+
+- Police Quest II / Space Quest III: the menu Save/Load now works for the SCI games (slots 1-6, files `pq2.001` ...), using the engine's own save format; the games' own save screens use the same files. Not hardware-verified.
+
 ## 0.29.30
 
 - Space Quest III (SCI0, experimental): new launcher card reading `/sdcard/otr/sq3` (same SCI runner as Police Quest II). Not hardware-verified; CI build only.

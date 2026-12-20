@@ -14,6 +14,7 @@
 #include "sci/engine/features.h"
 #include "sci/engine/guest_additions.h"
 #include "sci/engine/state.h"
+#include "sci/engine/savegame.h"
 #include "sci/engine/kernel.h"
 #include "sci/engine/object.h"
 #include "sci/engine/script.h"
@@ -111,12 +112,21 @@ GfxDriver *SCI1_PC98Gfx8ColorsDriver_create(int, ...) { return nullptr; }
 bool SCI0_PC98Gfx8ColorsDriver_validateMode(Common::Platform) { return false; }
 bool SCI1_PC98Gfx8ColorsDriver_validateMode(Common::Platform) { return false; }
 
-// Metaengine-side members; saving and loading go through the game's own save screens.
+// Metaengine-side members. The UI menu saves and loads directly from the engine loop (slots 1..99, file name.NNN);
+// the game's own save screens (kSaveGame/kRestoreGame) use the same files.
 bool SciEngine::hasFeature(EngineFeature) const { return false; }
-Common::Error SciEngine::loadGameState(int) { return Common::kReadingFailed; }
-Common::Error SciEngine::saveGameState(int, const Common::String &, bool) { return Common::kWritingFailed; }
-bool SciEngine::canLoadGameStateCurrently(Common::U32String *) { return false; }
-bool SciEngine::canSaveGameStateCurrently(Common::U32String *) { return false; }
+Common::Error SciEngine::loadGameState(int slot) {
+	return gamestate_restore(_gamestate, slot) ? Common::kNoError : Common::kReadingFailed;
+}
+Common::Error SciEngine::saveGameState(int slot, const Common::String &desc, bool) {
+	return gamestate_save(_gamestate, slot, desc, "") ? Common::kNoError : Common::kWritingFailed;
+}
+bool SciEngine::canLoadGameStateCurrently(Common::U32String *) {
+	return _gamestate && _gamestate->executionStackBase == 0 && _gamestate->abortScriptProcessing == kAbortNone;
+}
+bool SciEngine::canSaveGameStateCurrently(Common::U32String *) {
+	return _gamestate && _gamestate->executionStackBase == 0 && _gamestate->abortScriptProcessing == kAbortNone;
+}
 void SciEngine::scriptDebug() {}
 bool SciEngine::checkExportBreakpoint(uint16, uint16) { return false; }
 bool SciEngine::checkAddressBreakpoint(const reg_t &) { return false; }
