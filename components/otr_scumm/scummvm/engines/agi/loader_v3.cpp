@@ -34,6 +34,11 @@ void AgiLoader_v3::init() {
 	// Find the game's name by locating a file that ends in "dir".
 	// Amiga games don't use the game's name as a prefix.
 	_name.clear();
+	if (_vm->getGameID() == GID_GOLDRUSH) {
+		// The port has no directory listing; Gold Rush files are GRDIR/GRVOL.n
+		_name = "gr";
+		return;
+	}
 	Common::FSList fslist;
 	Common::FSNode dir(ConfMan.getPath("path"));
 

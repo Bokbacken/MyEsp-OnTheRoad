@@ -452,6 +452,7 @@ extern "C" void app_main(void)
             else if (!strcmp(gameId, "pq2")) UiLoom::showPq2();
         else if (!strcmp(gameId, "sq3")) UiLoom::showSq3();
     else if (!strcmp(gameId, "pq3")) UiLoom::showPq3();
+     else if (!strcmp(gameId, "goldrush")) UiLoom::showGoldRush();
     else if (!strcmp(gameId, "sq5")) UiLoom::showSq5();
     else if (!strcmp(gameId, "sq4")) UiLoom::showSq4();
     else if (!strcmp(gameId, "sq1vga")) UiLoom::showSq1Vga();

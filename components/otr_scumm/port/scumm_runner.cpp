@@ -43,7 +43,7 @@ namespace {
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
 Sci::SciEngine *s_sci = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3, Sq1Vga, Sq4, Sq5, Pq3 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3, Sq1Vga, Sq4, Sq5, Pq3, Gr };
 Game s_game = Game::Loom;
 
 void pollTimers();
@@ -165,7 +165,7 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
-				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2 || s_game == Game::Sq3 || s_game == Game::Sq1Vga || s_game == Game::Sq4 || s_game == Game::Sq5 || s_game == Game::Pq3)) {
+				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2 || s_game == Game::Sq3 || s_game == Game::Sq1Vga || s_game == Game::Sq4 || s_game == Game::Sq5 || s_game == Game::Pq3 || s_game == Game::Gr)) {
 					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
@@ -315,7 +315,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : s_game == Game::Sq1Vga ? "sq1vga" : s_game == Game::Sq4 ? "sq4" : s_game == Game::Sq5 ? "sq5" : s_game == Game::Pq3 ? "pq3" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : s_game == Game::Sq1Vga ? "sq1vga" : s_game == Game::Sq4 ? "sq4" : s_game == Game::Sq5 ? "sq5" : s_game == Game::Pq3 ? "pq3" : s_game == Game::Gr ? "gr" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -371,7 +371,7 @@ void runGame() {
 		return;
 	}
 
-	if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1)) {
+	if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Gr)) {
 		// AGI v2 (LOGDIR/VOL.x layout, interpreter 2.440): PCjr sound, the game's own save screens, no ScummVM dialogs.
 		ConfMan.set("music_driver", "auto");   // "auto" selects the PCjr emulation; anything else would query MIDI device plugins
 		ConfMan.setBool("originalsaveload", true);
@@ -384,14 +384,15 @@ void runGame() {
 		memset((void *)&desc, 0, sizeof(desc));
 		const bool sq2 = s_game == Game::Sq2;
 		const bool pq1 = s_game == Game::Pq1;
-		desc.desc.gameId = pq1 ? "pq1" : sq2 ? "sq2" : "sq1";
+		const bool gr = s_game == Game::Gr;
+		desc.desc.gameId = gr ? "goldrush" : pq1 ? "pq1" : sq2 ? "sq2" : "sq1";
 		desc.desc.extra = "";
 		desc.desc.language = Common::EN_ANY;
 		desc.desc.platform = Common::kPlatformDOS;
-		desc.gameID = pq1 ? Agi::GID_PQ1 : sq2 ? Agi::GID_SQ2 : Agi::GID_SQ1;
-		desc.gameType = Agi::GType_V2;
+		desc.gameID = gr ? Agi::GID_GOLDRUSH : pq1 ? Agi::GID_PQ1 : sq2 ? Agi::GID_SQ2 : Agi::GID_SQ1;
+		desc.gameType = gr ? Agi::GType_V3 : Agi::GType_V2;
 		desc.features = 0;
-		desc.version = pq1 ? 0x2917 : sq2 ? 0x2936 : 0x2440;
+		desc.version = gr ? 0x3149 : pq1 ? 0x2917 : sq2 ? 0x2936 : 0x2440;
 		Agi::AgiEngine *a = new Agi::AgiEngine(g_system, &desc);
 		g_engine = a;
 		s_agi = a;
@@ -539,8 +540,9 @@ bool startIndy(int episode, const char *dataDir)
 bool startAgi(int game, const char *dataDir)
 {
 	static const char *const files[] = {"LOGDIR", "PICDIR", "VIEWDIR", "SNDDIR", "OBJECT", "VOL.0", nullptr};
-	s_game = game == 3 ? Game::Pq1 : game == 2 ? Game::Sq2 : Game::Sq1;
-	return OtrSky::startEngine(dataDir, runGame, files);
+	static const char *const filesGr[] = {"GRDIR", "GRVOL.0", "OBJECT", "WORDS.TOK", nullptr};
+	s_game = game == 4 ? Game::Gr : game == 3 ? Game::Pq1 : game == 2 ? Game::Sq2 : Game::Sq1;
+	return OtrSky::startEngine(dataDir, runGame, game == 4 ? filesGr : files);
 }
 
 bool startSci(int game, const char *dataDir)

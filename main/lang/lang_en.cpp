@@ -157,6 +157,8 @@ extern const Entry LANG_EN[] = {
 {Str::SQ4_NO_DATA, "Put the Space Quest IV files (RESOURCE.MAP, RESOURCE.000, RESOURCE.AUD ...) from your own copy of the game on the SD card in /otr/sq4/."},
 {Str::SQ5_TITLE, "Space Quest V"},
 {Str::SQ5_NO_DATA, "Put the Space Quest V files (RESOURCE.MAP, RESOURCE.000, RESOURCE.MSG, MESSAGE.MAP ...) from your own copy of the game on the SD card in /otr/sq5/."},
+{Str::GR_TITLE, "Gold Rush!"},
+{Str::GR_NO_DATA, "Put the Gold Rush! files (GRDIR, GRVOL.0 - .2, OBJECT, WORDS.TOK ...) from your own copy of the game on the SD card in /otr/goldrush/."},
 {Str::PQ3_TITLE, "Police Quest III"},
 {Str::PQ3_NO_DATA, "Put the Police Quest III files (RESOURCE.MAP, RESOURCE.000 - .004 ...) from your own copy of the game on the SD card in /otr/pq3/."},
 {Str::SQ3_TITLE, "Space Quest III"},

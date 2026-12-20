@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.34
+
+- Gold Rush! (Sierra AGI v3, 1988) added as an experimental game from `/otr/goldrush` (`GRDIR`, `GRVOL.0`-`.2`, `OBJECT`, `WORDS.TOK`; the "Gold Rush! Classic" Steam release works). The AGI v3 loader uses the fixed `GR` file prefix because the port cannot list directories. The game asks a manual-based copy-protection question; not hardware-verified.
+
 ## 0.29.33
 
 - Space Quest IV, Space Quest V and Police Quest III added as experimental SCI games (`/otr/sq4`, `/otr/sq5`, `/otr/pq3`). SQ6 and PQ4 need the SCI32 engine and are not supported. SQ4/SQ5 CD speech (`RESOURCE.AUD`) and sound use only the AdLib/PCjr drivers; none of this is hardware-verified.

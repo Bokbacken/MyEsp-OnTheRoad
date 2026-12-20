@@ -196,6 +196,7 @@ static void showAdventures()
         {"/sdcard/otr/sq4", Str::SQ4_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq4(); }},
         {"/sdcard/otr/sq5", Str::SQ5_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq5(); }},
         {"/sdcard/otr/pq3", Str::PQ3_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showPq3(); }},
+        {"/sdcard/otr/goldrush", Str::GR_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showGoldRush(); }},
         {"/sdcard/otr/sq3", Str::SQ3_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq3(); }},
         {"/sdcard/otr/sq1vga", Str::SQ1VGA_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq1Vga(); }},
     };

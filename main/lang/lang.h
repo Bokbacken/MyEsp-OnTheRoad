@@ -199,6 +199,8 @@
     X(SQ3_NO_DATA) \
   X(PQ3_TITLE) \
   X(PQ3_NO_DATA) \
+  X(GR_TITLE) \
+  X(GR_NO_DATA) \
   X(SQ5_TITLE) \
   X(SQ5_NO_DATA) \
   X(SQ4_TITLE) \
