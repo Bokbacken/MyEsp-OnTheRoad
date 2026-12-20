@@ -42,6 +42,7 @@ namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
+Sci::SciEngine *s_sci = nullptr;
 enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3 };
 Game s_game = Game::Loom;
 
@@ -72,17 +73,18 @@ class ScummEvents : public Common::EventManager {
 
 	// Bridges the UI's save/load requests to the engine, which performs them in its own loop.
 	void serviceSaves() {
-		if (!s_eng && !s_agi) return;
-		if (s_agi) {
-			// AGI saves and loads run synchronously from the engine thread, like ScummVM's own menu does.
+		if (!s_eng && !s_agi && !s_sci) return;
+		if (s_agi || s_sci) {
+			// AGI and SCI saves and loads run synchronously from the engine thread, like ScummVM's own menu does.
+			Engine *eng = s_agi ? static_cast<Engine *>(s_agi) : static_cast<Engine *>(s_sci);
 			int kind, slot;
 			if (!OtrSkyPort::takeRequest(kind, slot)) return;
 			if (slot < 1) slot = 1;
 			int result = -2;
-			if (kind == 1 && s_agi->canSaveGameStateCurrently()) {
-				result = s_agi->saveGameState(slot, Common::String::format("Save %d", slot)).getCode() == Common::kNoError ? 1 : -1;
-			} else if (kind == 2 && s_agi->canLoadGameStateCurrently()) {
-				result = s_agi->loadGameState(slot).getCode() == Common::kNoError ? 1 : -1;
+			if (kind == 1 && eng->canSaveGameStateCurrently()) {
+				result = eng->saveGameState(slot, Common::String::format("Save %d", slot)).getCode() == Common::kNoError ? 1 : -1;
+			} else if (kind == 2 && eng->canLoadGameStateCurrently()) {
+				result = eng->loadGameState(slot).getCode() == Common::kNoError ? 1 : -1;
 			}
 			OtrSkyPort::finishRequest(result);
 			return;
@@ -358,8 +360,10 @@ void runGame() {
 		desc.platform = Common::kPlatformDOS;
 		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, static_cast<Sci::SciGameId>(s_game == Game::Sq3 ? Sci::GID_SQ3 : Sci::GID_PQ2));
 		g_engine = a;
+		s_sci = a;
 		OtrSkyPort::markRunning();
 		Common::Error err = static_cast<Engine *>(a)->run();
+		s_sci = nullptr;
 		if (err.getCode() != Common::kNoError) OtrSkyPort::logLine(1, "sci: run() returned an error");
 		OtrScumm::shutdownOggCd();
 		g_engine = nullptr;
