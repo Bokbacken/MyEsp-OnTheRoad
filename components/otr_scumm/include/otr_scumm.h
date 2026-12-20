@@ -14,7 +14,7 @@ bool startTentacle(const char *dataDir);
 // Both are SCUMM v5; episode 2 plays iMUSE music through the SoundFont synth.
 bool startMonkey(int episode, const char *dataDir);
 bool startAgi(int game, const char *dataDir);                  // Space Quest I (game 1) or II (game 2) (AGI v2: LOGDIR, VOL.0, ...); keys 17..20 are the arrows
-bool startSci(int game, const char *dataDir);                  // SCI0/SCI1 games from resource.map (game 1 = Police Quest 2); keys as startAgi
+bool startSci(int game, const char *dataDir);                  // SCI0/SCI1 games from resource.map (game 1 = Police Quest 2, 2 = Space Quest 3); keys as startAgi
 bool startZak(const char *dataDir);                  // Zak McKracken, FM Towns data (experimental)
 bool startIndy(int episode, const char *dataDir);   // 3 = Last Crusade (VGA), 4 = Fate of Atlantis
 

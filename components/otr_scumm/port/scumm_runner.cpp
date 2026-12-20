@@ -42,7 +42,7 @@ namespace {
 
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3 };
 Game s_game = Game::Loom;
 
 void pollTimers();
@@ -72,7 +72,21 @@ class ScummEvents : public Common::EventManager {
 
 	// Bridges the UI's save/load requests to the engine, which performs them in its own loop.
 	void serviceSaves() {
-		if (!s_eng) return;
+		if (!s_eng && !s_agi) return;
+		if (s_agi) {
+			// AGI saves and loads run synchronously from the engine thread, like ScummVM's own menu does.
+			int kind, slot;
+			if (!OtrSkyPort::takeRequest(kind, slot)) return;
+			if (slot < 1) slot = 1;
+			int result = -2;
+			if (kind == 1 && s_agi->canSaveGameStateCurrently()) {
+				result = s_agi->saveGameState(slot, Common::String::format("Save %d", slot)).getCode() == Common::kNoError ? 1 : -1;
+			} else if (kind == 2 && s_agi->canLoadGameStateCurrently()) {
+				result = s_agi->loadGameState(slot).getCode() == Common::kNoError ? 1 : -1;
+			}
+			OtrSkyPort::finishRequest(result);
+			return;
+		}
 		if (_saveBusy) {
 			const int r = s_eng->otrSaveResult();
 			if (r) {
@@ -149,7 +163,7 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
-				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2)) {
+				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2 || s_game == Game::Sq3)) {
 					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
@@ -299,7 +313,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -313,7 +327,7 @@ void runGame() {
 		ConfMan.setBool("subtitles", true);
 	}
 
-	if (s_game == Game::Pq2) {
+	if (s_game == Game::Pq2 || s_game == Game::Sq3) {
 		// SCI0 (resource.map/resource.00x): PC speaker/PCjr class sound, EGA, the game's own save screens.
 		ConfMan.set("music_driver", "auto");
 		ConfMan.set("platform", "pc");
@@ -338,11 +352,11 @@ void runGame() {
 		ConfMan.setInt("save_slot", -1);
 		static ADGameDescription desc;
 		memset((void *)&desc, 0, sizeof(desc));
-		desc.gameId = "pq2";
+		desc.gameId = s_game == Game::Sq3 ? "sq3" : "pq2";
 		desc.extra = "";
 		desc.language = Common::EN_ANY;
 		desc.platform = Common::kPlatformDOS;
-		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, Sci::GID_PQ2);
+		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, static_cast<Sci::SciGameId>(s_game == Game::Sq3 ? Sci::GID_SQ3 : Sci::GID_PQ2));
 		g_engine = a;
 		OtrSkyPort::markRunning();
 		Common::Error err = static_cast<Engine *>(a)->run();
@@ -528,8 +542,7 @@ bool startAgi(int game, const char *dataDir)
 bool startSci(int game, const char *dataDir)
 {
 	static const char *const files[] = {"RESOURCE.MAP", "RESOURCE.001", nullptr};
-	(void)game;
-	s_game = Game::Pq2;
+	s_game = game == 2 ? Game::Sq3 : Game::Pq2;
 	return OtrSky::startEngine(dataDir, runGame, files);
 }
 

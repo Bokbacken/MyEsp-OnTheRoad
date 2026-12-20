@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.30
+
+- Space Quest III (SCI0, experimental): new launcher card reading `/sdcard/otr/sq3` (same SCI runner as Police Quest II). Not hardware-verified; CI build only.
+
+- Space Quest I/II and Police Quest I: the menu Save/Load now works (it was only wired to the SCUMM engines, so it always failed). It uses the engine's own save slots (`sq1.001` ...). Police Quest II/Space Quest III still have no save (the SCI save code is not ported yet). Not hardware-verified.
+
 ## 0.29.29
 
 - Police Quest II: fixed the start failure "Music plugins must be loaded" (SCI sound setup queried the missing MIDI plugin list); it now selects the PCjr driver directly. Not hardware-verified.
