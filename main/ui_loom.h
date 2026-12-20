@@ -3,6 +3,7 @@
 namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
+void showSq3();                  // Space Quest III (SCI0) from /otr/sq3 (experimental)
 void showPq2();                  // Police Quest II (SCI0) from /otr/pq2 (experimental)
 void showPq1();                  // Police Quest I (AGI) from /otr/pq1 (experimental)
 void showSq2();                  // Space Quest II (AGI) from /otr/sq2 (experimental)

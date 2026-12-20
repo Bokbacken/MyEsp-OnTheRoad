@@ -195,6 +195,8 @@
     X(PQ1_NO_DATA) \
     X(PQ2_TITLE) \
     X(PQ2_NO_DATA) \
+    X(SQ3_TITLE) \
+    X(SQ3_NO_DATA) \
     X(AGI_TYPE) \
     X(INDY3_TITLE) \
     X(INDY3_SUBTITLE) \
