@@ -193,7 +193,8 @@ static void showAdventures()
         {"/sdcard/otr/sq2", Str::SQ2_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq2(); }},
         {"/sdcard/otr/pq1", Str::PQ1_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showPq1(); }},
         {"/sdcard/otr/pq2", Str::PQ2_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showPq2(); }},
-    {"/sdcard/otr/sq3", Str::SQ3_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq3(); }},
+        {"/sdcard/otr/sq3", Str::SQ3_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq3(); }},
+        {"/sdcard/otr/sq1vga", Str::SQ1VGA_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq1Vga(); }},
     };
     lv_obj_t *in4 = chips;
     for (const Entry &e : entries) {

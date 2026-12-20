@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.32
+
+- Space Quest I VGA remake (SCI1.1, 256 colours) added as an experimental game from `/otr/sq1vga`; the original AGI Space Quest I stays in `/otr/sq1`. Runs through the same SCI engine as PQ2/SQ3 with menu save/load. Not hardware-verified; sound uses the AdLib/PCjr drivers only.
+
 ## 0.29.31
 
 - Police Quest II / Space Quest III: the menu Save/Load now works for the SCI games (slots 1-6, files `pq2.001` ...), using the engine's own save format; the games' own save screens use the same files. Not hardware-verified.

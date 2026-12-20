@@ -197,6 +197,8 @@
     X(PQ2_NO_DATA) \
     X(SQ3_TITLE) \
     X(SQ3_NO_DATA) \
+  X(SQ1VGA_TITLE) \
+  X(SQ1VGA_NO_DATA) \
     X(AGI_TYPE) \
     X(INDY3_TITLE) \
     X(INDY3_SUBTITLE) \
