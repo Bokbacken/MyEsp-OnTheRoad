@@ -72,9 +72,10 @@ static int16 adjustGraphColor(int16 color) {
 }
 
 int showScummVMDialog(const Common::U32String &message, const Common::U32String &altButton = Common::U32String(), bool alignCenter = true) {
-	Graphics::TextAlign alignment = alignCenter ? Graphics::kTextAlignCenter : Graphics::kTextAlignLeft;
-	GUI::MessageDialog dialog(message, _("OK"), altButton, alignment);
-	return dialog.runModal();
+	(void)altButton;
+	(void)alignCenter;
+	warning("sci: dialog suppressed");
+	return 0;
 }
 
 void kDirLoopWorker(reg_t object, uint16 angle, EngineState *s, int argc, reg_t *argv) {

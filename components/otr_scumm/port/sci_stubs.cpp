@@ -27,6 +27,12 @@
 #include "sci/graphics/macfont.h"
 #include "sci/sound/drivers/mididriver.h"
 #include "sci/graphics/drivers/gfxdriver.h"
+#include "engines/util.h"
+#include "common/system.h"
+
+void initGraphics(int w, int h, const Graphics::PixelFormat *) { g_system->initSize(w, h); }
+void initGraphics(int w, int h, const Common::List<Graphics::PixelFormat> &) { g_system->initSize(w, h); }
+
 namespace Audio {
 
 RewindableAudioStream *makeAIFFStream(Common::SeekableReadStream *, DisposeAfterUse::Flag) { return nullptr; }
@@ -95,6 +101,11 @@ bool GfxMacIconBar::handleEvents(SciEvent, reg_t &) { return false; }
 MidiPlayer *MidiPlayer_AmigaMac0_create(SciVersion, Common::Platform) { return nullptr; }
 MidiPlayer *MidiPlayer_AmigaMac1_create(SciVersion, Common::Platform) { return nullptr; }
 MidiPlayer *MidiPlayer_PC9801_create(SciVersion) { return nullptr; }
+MidiPlayer *MidiPlayer_Fb01_create(SciVersion) { return nullptr; }
+MidiPlayer *MidiPlayer_CMS_create(SciVersion) { return nullptr; }
+MidiPlayer *MidiPlayer_FMTowns_create(SciVersion) { return nullptr; }
+MidiPlayer *MidiPlayer_Casio_create(SciVersion, MusicType) { return nullptr; }
+MidiPlayer *MidiPlayer_Midi_create(SciVersion) { return nullptr; }
 
 GfxDriver *PC98Gfx16ColorsDriver_create(int, ...) { return nullptr; }
 GfxDriver *SCI0_PC98Gfx8ColorsDriver_create(int, ...) { return nullptr; }

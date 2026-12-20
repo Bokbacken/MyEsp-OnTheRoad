@@ -182,7 +182,7 @@ void SciMusic::init() {
 					"separately but only as content of (patched) resource bundles.\n"
 					"In that case you may need to apply the original Sierra patch.\n\n"
 				);
-				::GUI::displayErrorDialog(message);
+				::warning("sci: audio driver files missing");
 			}
 			error("Failed to initialize sound driver");
 		}
