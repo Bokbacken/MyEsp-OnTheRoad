@@ -43,7 +43,7 @@ namespace {
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
 Sci::SciEngine *s_sci = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3 };
+enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3, Sq1Vga };
 Game s_game = Game::Loom;
 
 void pollTimers();
@@ -165,7 +165,7 @@ public:
 				char m[24];
 				snprintf(m, sizeof(m), "scumm: key %c", k);
 				OtrSkyPort::logLine(0, m);
-				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2 || s_game == Game::Sq3)) {
+				if ((s_game == Game::Sq1 || s_game == Game::Sq2 || s_game == Game::Pq1 || s_game == Game::Pq2 || s_game == Game::Sq3 || s_game == Game::Sq1Vga)) {
 					// Parser input: printable ASCII as typed; 17..20 = up/down/right/left arrows.
 					if (k >= 17 && k <= 20) {
 						static const int arrows[] = {Common::KEYCODE_UP, Common::KEYCODE_DOWN, Common::KEYCODE_RIGHT, Common::KEYCODE_LEFT};
@@ -315,7 +315,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : s_game == Game::Sq1Vga ? "sq1vga" : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -329,11 +329,11 @@ void runGame() {
 		ConfMan.setBool("subtitles", true);
 	}
 
-	if (s_game == Game::Pq2 || s_game == Game::Sq3) {
+	if (s_game == Game::Pq2 || s_game == Game::Sq3 || s_game == Game::Sq1Vga) {
 		// SCI0 (resource.map/resource.00x): PC speaker/PCjr class sound, EGA, the game's own save screens.
 		ConfMan.set("music_driver", "auto");
 		ConfMan.set("platform", "pc");
-		ConfMan.set("render_mode", "ega");
+		ConfMan.set("render_mode", s_game == Game::Sq1Vga ? "vga" : "ega");
 		ConfMan.set("language", "en");
 		ConfMan.set("guioptions", "");
 		ConfMan.setBool("disable_dithering", false);
@@ -354,11 +354,11 @@ void runGame() {
 		ConfMan.setInt("save_slot", -1);
 		static ADGameDescription desc;
 		memset((void *)&desc, 0, sizeof(desc));
-		desc.gameId = s_game == Game::Sq3 ? "sq3" : "pq2";
+		desc.gameId = s_game == Game::Sq1Vga ? "sq1sci" : s_game == Game::Sq3 ? "sq3" : "pq2";
 		desc.extra = "";
 		desc.language = Common::EN_ANY;
 		desc.platform = Common::kPlatformDOS;
-		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, static_cast<Sci::SciGameId>(s_game == Game::Sq3 ? Sci::GID_SQ3 : Sci::GID_PQ2));
+		Sci::SciEngine *a = new Sci::SciEngine(g_system, &desc, static_cast<Sci::SciGameId>(s_game == Game::Sq1Vga ? Sci::GID_SQ1 : s_game == Game::Sq3 ? Sci::GID_SQ3 : Sci::GID_PQ2));
 		g_engine = a;
 		s_sci = a;
 		OtrSkyPort::markRunning();
@@ -545,8 +545,8 @@ bool startAgi(int game, const char *dataDir)
 
 bool startSci(int game, const char *dataDir)
 {
-	static const char *const files[] = {"RESOURCE.MAP", "RESOURCE.001", nullptr};
-	s_game = game == 2 ? Game::Sq3 : Game::Pq2;
+	static const char *const files[] = {"RESOURCE.MAP", game == 3 ? "RESOURCE.000" : "RESOURCE.001", nullptr};
+	s_game = game == 3 ? Game::Sq1Vga : game == 2 ? Game::Sq3 : Game::Pq2;
 	return OtrSky::startEngine(dataDir, runGame, files);
 }
 
