@@ -152,7 +152,9 @@ bool start(const char *dataDir, const char *exe)
     s_rows = 400;
     s_msg[0] = 0;
     s_stopReq = false;
-    s_mx = s_my = s_mb = 0;
+    s_mx = 0;
+    s_my = 0;
+    s_mb = 0;
     s_hz = 0;
     s_phase = 0;
     strlcpy(s_dir, dataDir, sizeof(s_dir));

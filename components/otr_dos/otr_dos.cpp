@@ -320,7 +320,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     uint16_t largest = 0;
     uint16_t block = alloc(0xFFFF, &largest);
     (void)block;
-    if (needParas > largest) { log("load: not enough memory (%u paras needed, %u free)", needParas, largest); return false; }
+    if (needParas > largest) { log("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
     uint32_t want = isExe ? std::min<uint32_t>(0x10 + (imageBytes + 15) / 16 + maxAlloc, largest) : largest;
     psp_ = alloc((uint16_t)want, nullptr);
 
