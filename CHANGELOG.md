@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.30.20
 
-- C6 (Host) radio update now receives the whole image into PSRAM first and only then writes it to the C6, so the Wi-Fi upload and the SDIO writes no longer run at the same time. In 0.30.19 update mode (plenty of free RAM) the C6 OTA still failed at varying points with ESP-Hosted RPC timeouts (msg_id=273) while uploading. Not verified on hardware.
+- C6 (Host) radio update now receives the whole image into PSRAM first and only then writes it to the C6, so the Wi-Fi upload and the SDIO writes no longer run at the same time. Owner-verified on hardware: the C6 update of 1415600 bytes completed in about 12 s and the C6 reported host=3.1.0 coprocessor=3.1.0 (match) after restart. In 0.30.19 update mode (plenty of free RAM) the C6 OTA still failed at varying points with ESP-Hosted RPC timeouts (msg_id=273) while uploading. Not verified on hardware.
 
 ## 0.30.19
 
