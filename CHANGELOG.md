@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.6
+
+- Keen 2/3: EndGame() always loaded episode 1 files (stock demo mode), which crashed folders holding only episode 2 or 3.
+  It now loads the folder's own episode. Keen 1 confirmed working by the owner on 0.30.5; Keen 2/3 not yet verified.
+
 ## 0.30.5
 
 - Keen: `strings.dat` with LF-only line endings (as in the repository) failed to parse ("1-Player is not a valid

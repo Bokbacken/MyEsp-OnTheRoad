@@ -8,6 +8,7 @@
 
 #include "keen.h"
 #include "misc.fdh"
+extern int otrKeenEpisode;
 
 #define TWIRL_SPEED        30
 
@@ -72,8 +73,8 @@ void EndGame(void)
 	levelcontrol.play_custom_level = 0;
 	strcpy(levelcontrol.custom_episode_path, "");
 	
-	if (Load_Episode(1))
-	{	// (for demo)
+	if (Load_Episode(otrKeenEpisode))
+	{	// (the stock engine loaded episode 1 here for its demo)
 		crash("EndGame: failed loading episode files\n");
 	}
 	
