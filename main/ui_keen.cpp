@@ -213,7 +213,7 @@ void show(int episode)
     freeBuffers();
     const int sw = UiMetrics::screenW(), sh = UiMetrics::screenH();
     // 4:3 picture centred between two button columns, with a strip for the cheat buttons below it.
-    s_viewH = sh - 60;
+    s_viewH = sh - 80;   // leaves a 76 px row for Left/Right and the cheat buttons
     s_viewW = s_viewH * OtrKeen::W / OtrKeen::H;
     if (s_viewW > sw - 160) {
         s_viewW = sw - 160;
@@ -251,7 +251,9 @@ void show(int episode)
     // Fire, Jump (72 px), and Left/Right in the bottom corners beside the cheat strip.
     // Space fires (2-button firing is switched off in the engine options). Menu = Esc opens the game's own
     // menu (save, load, options with sound); Up/Down move and Fire/Jump select there.
-    const int colW = side - 8, lx = 4, rx = sw - side + 4, gap = 2, bh = 72;
+    const int colW = side - 8, lx = 4, rx = sw - side + 4, gap = 2, rowH = 72;
+    const int rowY = sh - 4 - rowH;
+    const int bh = (rowY - gap - (4 + 48 + gap)) / 5 - gap;   // 5 buttons fit between the top row and Left/Right
     auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 48, Theme::MUTED);
     lv_obj_set_pos(back, lx, 4);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
@@ -270,14 +272,13 @@ void show(int episode)
         yy += bh + gap;
         addBtn(screen, K_LCTRL, nullptr, Str::KEEN_JUMP, Theme::GREEN, x, yy, colW, bh);
     }
-    const int rowY = y + 5 * (bh + gap);
-    const int rowH = sh - rowY - 4;
     addBtn(screen, K_LEFT, "<", Str::BTN_BACK, Theme::BLUE, lx, rowY, colW, rowH);
     addBtn(screen, K_RIGHT, ">", Str::BTN_BACK, Theme::BLUE, rx, rowY, colW, rowH);
     // Cheat strip under the picture: C+T+Space, G+O+D, and a held Tab (no-clip / pass unplayed levels).
-    const int cw = (s_viewW - 2 * gap) / 3, cy = rowY, ch = rowH;
+    const int cw = (s_viewW - 3 * gap) / 4, cy = rowY, ch = rowH;
     cheatBtn(screen, "Items", Theme::MUTED, side, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_C, K_T, K_SPACE); });
     cheatBtn(screen, "God", Theme::MUTED, side + cw + gap, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_G, K_O, K_D); });
+    addBtn(screen, K_RETURN, "Enter", Str::BTN_BACK, Theme::MUTED, side + 3 * (cw + gap), cy, cw, ch);
     s_pass = false;
     cheatBtn(screen, "Pass", Theme::MUTED, side + 2 * (cw + gap), cy, cw, ch, [](lv_event_t *e) {
         s_pass = !s_pass;

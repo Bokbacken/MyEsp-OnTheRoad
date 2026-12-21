@@ -40,6 +40,7 @@ action button can be held together.
 | Fire | Space |
 | Menu (right, top) | Esc: the game's own menu (save, load, options with sound); Up/Down move, Fire or Jump selects |
 | Back arrow (left, top) | leave the game and reboot to the normal menu |
+| Enter (bottom strip) | selects in the game's menu and opens the status screen |
 | Items | cheat C+T+Space: pogo, all keys, full ammo |
 | God | cheat G+O+D: god mode toggle (with jump cheat) |
 | Pass | holds Tab: no-clip, lets Keen pass unplayed levels on the map; tap again to release |

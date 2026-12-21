@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.12
+
+- Keen layout: Left/Right are now 72 px high like the bottom row, the five side buttons shrink to about 67 px to fit,
+  the picture is 400 px high, and an Enter button joins Items/God/Pass (menus could not be entered with Fire/Jump on 0.30.11).
+  Not yet hardware-verified.
+
 ## 0.30.11
 
 - Keen: Fire (Space) and Jump (Ctrl) now select entries in the game's menu (previously only Enter did, which the new
