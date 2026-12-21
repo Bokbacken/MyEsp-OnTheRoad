@@ -22,5 +22,11 @@ idf_component_register(
 target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:C>:-std=gnu11>
     $<$<COMPILE_LANGUAGE:C>:-fcommon>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=int-conversion>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=incompatible-pointer-types>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=implicit-function-declaration>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=implicit-int>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=return-mismatch>
+    $<$<COMPILE_LANGUAGE:C>:-Wno-error=int-to-pointer-cast>
     -Os -w)
 target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:C>:-include${CMAKE_CURRENT_LIST_DIR}/port/keen_force.h>)
