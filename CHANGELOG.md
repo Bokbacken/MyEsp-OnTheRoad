@@ -11,7 +11,8 @@ a published GitHub Release.
 ## 0.30.16
 
 - Fix: 0.30.15 did not build (a mangled line in `ui_tim.cpp`); the TIM touchpad and clock change are otherwise as described in 0.30.15.
-- OTA: when the upload size is known, the firmware image is received completely into PSRAM before anything is written to flash, so flash erase/program no longer overlaps radio reception (suspected cause of the starved DMA memory and C6 RPC timeouts during OTA). A non-app file is rejected on the first byte, and an interrupted upload leaves the flash untouched. Falls back to the previous streaming path if PSRAM or the size is unavailable. The C6 radio update is unchanged. Awaiting device verification.
+- OTA: when the upload size is known, the firmware image is received completely into PSRAM before anything is written to flash, so flash erase/program no longer overlaps radio reception (suspected cause of the starved DMA memory and C6 RPC timeouts during OTA). A non-app file is rejected on the first byte, and an interrupted upload leaves the flash untouched. Falls back to the previous streaming path if PSRAM or the size is unavailable. The C6 radio update is unchanged. Awaiting device verification (the staging path only runs when updating *from* 0.30.16 or later).
+- Owner-confirmed on device: the TIM touchpad control works and the game speed feels OK. TIM sound is not yet reported.
 
 ## 0.30.15
 
