@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.2
+
+- Fix: OTA into slot app1 failed with "invalid app file" (flash_mmap: address out of range for 24bit flash mapping). app1 (0xC10000 + 12 MB) ends beyond 16 MB, so the bootloader/app need `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH`. Owner log from 0.30.0/0.30.1 showed the failure; not yet verified on hardware with this fix.
+- Migration: the bootloader changed, so this build needs one more full USB flash of the merged image at address `0x0` (OTA does not update the bootloader). Back up settings to SD first, as for 0.30.0. 0.30.1 (Keen) was never released; its content ships in 0.30.2.
+
 ## 0.30.1
 
 Experimental: Commander Keen 1-3 (CloneKeen, GPL) as a game mode. Not yet verified on hardware.
