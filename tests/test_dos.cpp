@@ -13,7 +13,7 @@
 #define MKDIR(p) mkdir(p, 0777)
 #endif
 
-static uint8_t g_mem[otr_dos::Dos::kMemSize];
+static uint8_t g_mem[otr_dos::Dos::kTotalSize];
 
 int main() {
     std::string root = std::string(getenv("TEMP") ? getenv("TEMP") : "/tmp") + "/otr_dos_test";

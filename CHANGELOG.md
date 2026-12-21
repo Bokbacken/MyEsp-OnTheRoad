@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.13
+
+- Experimental DOS emulator (`components/otr_dos`): x86 real-mode interpreter, DOS/BIOS HLE, planar VGA mode 12h,
+  mouse and PC speaker. First target is The Incredible Machine from `/sdcard/otr/tim` (launcher entry in game mode,
+  touch acts as the mouse, "R" toggles the right button). Host tests `test_x86` and `test_dos` run in CI; speed on the
+  P4 is unmeasured and nothing is hardware-verified yet. See [docs/DOS_EMULATOR.md](docs/DOS_EMULATOR.md).
+
 ## 0.30.12
 
 - Keen layout: Left/Right are now 72 px high like the bottom row, the five side buttons shrink to about 67 px to fit,

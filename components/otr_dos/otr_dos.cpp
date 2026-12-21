@@ -39,8 +39,7 @@ bool wildMatch(const char* pat, const char* s) {
 Dos::Dos() {}
 
 void Dos::setPlanarMode() {
-    if (planes_.empty()) planes_.assign(4 * 0x10000, 0);
-    else std::fill(planes_.begin(), planes_.end(), 0);
+    memset(planes_, 0, kPlaneBytes);
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -66,7 +65,7 @@ void Dos::setPlanarMode() {
 
 uint8_t Dos::vgaRd(uint32_t a) {
     uint32_t o = a - 0xA0000;
-    if (planes_.empty() || o >= 0x10000) return 0xFF;
+    if (!planes_ || o >= 0x10000) return 0xFF;
     for (int p = 0; p < 4; p++) latch_[p] = planes_[p * 0x10000 + o];
     const uint8_t* gc = vgaRegs_[1];
     if (!(gc[5] & 8)) return latch_[gc[4] & 3];
@@ -81,7 +80,7 @@ uint8_t Dos::vgaRd(uint32_t a) {
 
 void Dos::vgaWr(uint32_t a, uint8_t v) {
     uint32_t o = a - 0xA0000;
-    if (planes_.empty() || o >= 0x10000) return;
+    if (!planes_ || o >= 0x10000) return;
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
@@ -112,7 +111,7 @@ uint16_t Dos::planarHeight() const {
 }
 
 uint8_t Dos::planarPixel(int x, int y) const {
-    if (planes_.empty() || x < 0 || y < 0 || x >= 640 || y >= 480) return 0;
+    if (!planes_ || x < 0 || y < 0 || x >= 640 || y >= 480) return 0;
     uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
     uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
     uint32_t o = (y > (int)lc) ? ((uint32_t)(y - lc - 1) * 80 + (uint32_t)(x >> 3)) & 0xFFFF
@@ -121,6 +120,24 @@ uint8_t Dos::planarPixel(int x, int y) const {
     int c = 0;
     for (int p = 0; p < 4; p++) c |= ((planes_[p * 0x10000 + o] >> bit) & 1) << p;
     return ac_[c] & 0x3F;
+}
+
+void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
+    const int h = planarHeight();
+    for (int y = 0; y < h; y++) {
+        uint8_t* d = out + (size_t)y * pitch;
+        for (int x = 0; x < 640; x += 8) {
+            uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+            uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+            uint32_t o = (y > (int)lc) ? ((uint32_t)(y - lc - 1) * 80 + (uint32_t)(x >> 3)) & 0xFFFF
+                                       : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
+            const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
+            for (int bit = 7; bit >= 0; bit--) {
+                int c = ((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3);
+                *d++ = ac_[c] & 0x3F;
+            }
+        }
+    }
 }
 Dos::~Dos() {
     for (auto& h : h_) if (h.f) fclose(h.f);
@@ -137,8 +154,9 @@ void Dos::log(const char* fmt, ...) {
 }
 
 void Dos::init(uint8_t* mem, const char* rootDir) {
-    memset(mem, 0, kMemSize);
+    memset(mem, 0, kTotalSize);
     cpu.mem = mem;
+    planes_ = mem + kMemSize;
     cpu.bus = this;
     root_ = rootDir ? rootDir : "";
     while (!root_.empty() && (root_.back() == '/' || root_.back() == '\\')) root_.pop_back();

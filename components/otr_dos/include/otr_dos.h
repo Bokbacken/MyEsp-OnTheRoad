@@ -12,11 +12,13 @@ namespace otr_dos {
 class Dos : public otr_x86::Bus {
 public:
     static constexpr uint32_t kMemSize = otr_x86::Cpu::kMemSize;
+    static constexpr uint32_t kPlaneBytes = 4 * 0x10000;
+    static constexpr uint32_t kTotalSize = kMemSize + kPlaneBytes;
 
     Dos();
     ~Dos() override;
 
-    // mem must point to kMemSize bytes (caller-owned, zeroed here).
+    // mem must point to kTotalSize bytes (caller-owned): 1 MB of real-mode memory followed by the four VGA planes.
     void init(uint8_t* mem, const char* rootDir);
     // Loads an .EXE or .COM (name relative to root, DOS or host separators) and prepares the CPU.
     bool load(const char* name, const char* cmdTail = "");
@@ -46,6 +48,8 @@ public:
     const uint8_t* vram() const { return cpu.mem + 0xA0000; }
     // Mode 12h (640x480x16 planar): returns the DAC index of a pixel, honouring the attribute palette and CRTC start.
     uint8_t planarPixel(int x, int y) const;
+    // Writes planarHeight() rows of 640 DAC indices (0..63, look up in pal) at the given pitch.
+    void renderPlanar(uint8_t* out, size_t pitch) const;
     bool planar() const { return cpu.vgaPlanar; }
 
     bool finished = false;
@@ -90,7 +94,7 @@ private:
     uint8_t vgaRegs_[3][32] = {{0}};
     uint8_t attrFlip_ = 0, acIndex_ = 0;
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
-    std::vector<uint8_t> planes_;  // 4 x 64 KB, allocated on entering planar mode
+    uint8_t* planes_ = nullptr;  // 4 x 64 KB, placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();
     int portWarn_ = 0;

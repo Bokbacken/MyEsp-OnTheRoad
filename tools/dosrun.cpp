@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     }
     int mi = argc > 3 ? atoi(argv[3]) : 50;
     const char* bmp = argc > 4 ? argv[4] : "frame.bmp";
-    static uint8_t mem[otr_dos::Dos::kMemSize];
+    static uint8_t mem[otr_dos::Dos::kTotalSize];
     otr_dos::Dos dos;
     dos.logCb = logLine;
     dos.oplCb = oplWrite;

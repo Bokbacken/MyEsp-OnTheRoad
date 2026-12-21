@@ -249,6 +249,9 @@
     X(SKY_MUSIC_VOL) \
     X(SKY_INVENTORY) \
     X(SKY_SUBTITLES) \
+    X(TIM_TITLE) \
+    X(TIM_SUBTITLE) \
+    X(TIM_NO_DATA) \
     X(KEEN1_TITLE) \
     X(KEEN2_TITLE) \
     X(KEEN3_TITLE) \
