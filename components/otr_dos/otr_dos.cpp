@@ -51,6 +51,11 @@ void Dos::setPlanarMode() {
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
+    vgaRegs_[2][0x18] = 0xFF;
+    vgaRegs_[2][0x12] = 0xDF;
+    vgaRegs_[2][0x15] = 0xE7;
+    vgaRegs_[2][7] = 0x3E;
+    vgaRegs_[2][9] = 0x40;
     vgaRegs_[0][2] = 0x0F;
     vgaRegs_[1][8] = 0xFF;
     vgaRegs_[1][7] = 0x0F;
@@ -98,10 +103,20 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     }
 }
 
+uint16_t Dos::planarHeight() const {
+    const uint8_t* c = vgaRegs_[2];
+    uint16_t vde = (uint16_t)((c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1);
+    uint16_t vbs = (uint16_t)(c[0x15] | ((c[7] & 8) << 5) | ((c[9] & 0x20) << 4));
+    uint16_t h = vbs < vde ? (uint16_t)(vbs + 1) : vde;
+    return h < 100 ? 480 : (h > 480 ? 480 : h);
+}
+
 uint8_t Dos::planarPixel(int x, int y) const {
     if (planes_.empty() || x < 0 || y < 0 || x >= 640 || y >= 480) return 0;
     uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
-    uint32_t o = (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
+    uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    uint32_t o = (y > (int)lc) ? ((uint32_t)(y - lc - 1) * 80 + (uint32_t)(x >> 3)) & 0xFFFF
+                               : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
     int bit = 7 - (x & 7);
     int c = 0;
     for (int p = 0; p < 4; p++) c |= ((planes_[p * 0x10000 + o] >> bit) & 1) << p;
@@ -152,6 +167,8 @@ void Dos::buildBios() {
     memcpy(m + ((uint32_t)kRomSeg << 4) + kMouseStub, mouseStub, sizeof(mouseStub));
     // BIOS data area.
     m[0x449] = 3;
+    m[0x463] = 0xD4;  // CRTC base port 3D4h
+    m[0x464] = 0x03;
     m[0x44A] = 80;
     m[0x410] = 0x22;
     m[0x413] = 0x80;
@@ -422,6 +439,9 @@ uint8_t Dos::in8(uint16_t port) {
             if (++dacReadPhase_ == 3) { dacReadPhase_ = 0; dacReadIndex_++; }
             return v;
         }
+        case 0x3C5: return vgaRegs_[0][seqIndex_];
+        case 0x3CF: return vgaRegs_[1][gcIndex_];
+        case 0x3D5: return vgaRegs_[2][crtcIndex_];
         case 0x3C7: return 0x03;
         case 0x3DA: {
             instrCount += 30;
@@ -505,6 +525,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
+            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;
@@ -682,6 +703,7 @@ void Dos::int33() {
             cpu.wr16(kRomSeg, kMouseVec + 2, mouseHandlerSeg_);
             if (!mouseMask_) mouseHandlerSeg_ = 0;
             break;
+        case 0x000F: case 0x0010: case 0x0013: case 0x001A: case 0x001D: break;
         case 0x0024: cpu.r[BX] = 0x0805; cpu.r[CX] = 0x0400; break;
         default:
             if (warned_[0x33][0]++ < 8) log("INT 33h AX=%04X unhandled", ax);

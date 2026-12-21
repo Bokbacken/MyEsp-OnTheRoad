@@ -41,7 +41,8 @@ public:
     uint8_t pal[256][3] = {{0}};  // 6-bit DAC values
     bool paletteDirty = false;
     uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
-    uint16_t height() const { return videoMode == 0x13 ? 200 : 480; }
+    uint16_t height() const { return cpu.vgaPlanar ? planarHeight() : videoMode == 0x13 ? 200 : 480; }
+    uint16_t planarHeight() const;
     const uint8_t* vram() const { return cpu.mem + 0xA0000; }
     // Mode 12h (640x480x16 planar): returns the DAC index of a pixel, honouring the attribute palette and CRTC start.
     uint8_t planarPixel(int x, int y) const;
