@@ -8,6 +8,16 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.0
+
+**Partition table change - one-time USB flash required.** The P4 OTA slots grow from 7 MB to 12 MB each (the firmware had reached 7093 of 7168 kB); FFat shrinks from 17.875 MiB to 7.875 MiB. OTA cannot change the partition table.
+
+1. Install v0.29.39 and run Settings > "Back up settings to SD" (settings, Wi-Fi passwords, FFat files).
+2. Flash the merged image over USB with the ESP Tool web page at 115200 baud, address `0x0`.
+3. The first boot restores everything from the SD card automatically. See `docs/BACKUP_RESTORE.md`.
+
+Owner-confirmed: after the USB flash the device came up with the right Wi-Fi and the settings the owner checked unchanged. A device that is OTA-updated to 0.30.0 without the USB flash keeps the old table and runs as before.
+
 ## 0.29.39
 
 Preparation for the larger partition table in 0.30.0. This build keeps the 7 MB OTA slots: install it by OTA, make the backup, then see the procedure in `docs/BACKUP_RESTORE.md`.
