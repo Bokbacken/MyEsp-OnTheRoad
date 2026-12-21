@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.10
+
+- Keen touch layout reworked: mirrored left/right columns (Exit/Menu 48 px; Up, Down, Pogo, Fire, Jump 72 px),
+  Left/Right in the bottom corners beside the Items/God/Pass strip. Menu sends Esc (the game's menu);
+  the separate Enter and Esc buttons are gone. Not yet hardware-verified.
+
 ## 0.30.9
 
 - Web OTA upload no longer alternates between 4 kB socket reads and flash writes: the firmware

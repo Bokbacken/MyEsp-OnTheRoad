@@ -218,6 +218,7 @@ extern const Entry LANG_EN[] = {
     {Str::KEEN_NO_DATA, "Missing game files. Copy the original Keen files plus the CloneKeen data files (tools/keen/clonekeen-data) into the game folder on the SD card."},
     {Str::KEEN_JUMP, "Jump"},
     {Str::KEEN_POGO, "Pogo"},
+    {Str::KEEN_MENU, "Menu"},
     {Str::KEEN_FIRE, "Fire"},
     {Str::KEEN_ENDED, "The game has ended."},
     {Str::CHIPS_TITLE, "Chip's quest"},

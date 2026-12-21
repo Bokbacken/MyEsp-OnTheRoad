@@ -256,6 +256,7 @@
     X(KEEN_NO_DATA) \
     X(KEEN_JUMP) \
     X(KEEN_POGO) \
+    X(KEEN_MENU) \
     X(KEEN_FIRE) \
     X(KEEN_ENDED) \
     X(CHIPS_LEVEL_ROW) \

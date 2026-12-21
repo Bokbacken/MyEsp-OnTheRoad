@@ -28,17 +28,18 @@ An episode appears in the Adventure list only when its folder exists. Missing fi
 
 ## Controls
 
-Landscape screen: the picture in the middle, buttons left and right. The touch controller reports two contacts, so a direction and an
+Landscape screen: the picture in the middle, mirrored button columns left and right (for left- or right-hand play):
+Exit (left) / Menu (right) on top, then Up, Down, Pogo, Fire, Jump, with Left and Right in the bottom corners. The touch controller reports two contacts, so a direction and an
 action button can be held together.
 
 | Button | Key |
 |---|---|
-| Arrows | move, climb, look up/down |
+| Arrows (both sides) | move, climb, look up/down |
 | Jump | Ctrl |
 | Pogo | Alt |
 | Fire | Space |
-| Enter / Esc | menus and the status screen |
-| Left arrow (top left) | leave the game and reboot to the normal menu |
+| Menu (right, top) | Esc: the game's own menu (save, load, options with sound); Up/Down move, Fire or Jump selects |
+| Back arrow (left, top) | leave the game and reboot to the normal menu |
 | Items | cheat C+T+Space: pogo, all keys, full ammo |
 | God | cheat G+O+D: god mode toggle (with jump cheat) |
 | Pass | holds Tab: no-clip, lets Keen pass unplayed levels on the map; tap again to release |

@@ -54,7 +54,7 @@ uint32_t s_seq = 0;
 bool s_ended = false;
 lv_obj_t *s_canvas = nullptr;
 lv_obj_t *s_status = nullptr;
-Btn s_btns[8];
+Btn s_btns[16];
 int s_nBtns = 0;
 bool s_pass = false;
 int s_cheatKeys[3] = {0, 0, 0};
@@ -247,30 +247,34 @@ void show(int episode)
     lv_obj_set_pos(s_canvas, side, 0);
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Left column: exit and D-pad. Right column: jump, fire, pogo, then Enter and Esc.
-    // Space fires (2-button firing is switched off in the engine options).
-    const int colW = side - 8, lx = 4, rx = sw - side + 4, gap = 4;
+    // Mirrored side columns (left-hand and right-hand play): exit/menu on top (48 px), then Up, Down, Pogo,
+    // Fire, Jump (72 px), and Left/Right in the bottom corners beside the cheat strip.
+    // Space fires (2-button firing is switched off in the engine options). Menu = Esc opens the game's own
+    // menu (save, load, options with sound); Up/Down move and Fire/Jump select there.
+    const int colW = side - 8, lx = 4, rx = sw - side + 4, gap = 2, bh = 72;
     auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 48, Theme::MUTED);
     lv_obj_set_pos(back, lx, 4);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
-    const int rh = LV_MIN(120, (sh - 60 - 4 * gap) / 3);
-    const int dy = 4 + 48 + gap;
-    addBtn(screen, K_UP, "^", Str::BTN_BACK, Theme::BLUE, lx, dy, colW, rh);
-    addBtn(screen, K_LEFT, "<", Str::BTN_BACK, Theme::BLUE, lx, dy + rh + gap, (colW - gap) / 2, rh);
-    addBtn(screen, K_RIGHT, ">", Str::BTN_BACK, Theme::BLUE, lx + (colW + gap) / 2, dy + rh + gap, (colW - gap) / 2, rh);
-    addBtn(screen, K_DOWN, "v", Str::BTN_BACK, Theme::BLUE, lx, dy + 2 * (rh + gap), colW, rh);
-
-    const int ah = LV_MIN(100, (sh - 8 - 5 * gap) / 5 * 2 - 10);
-    addBtn(screen, K_LCTRL, nullptr, Str::KEEN_JUMP, Theme::GREEN, rx, 4, colW, ah);
-    addBtn(screen, K_SPACE, nullptr, Str::KEEN_FIRE, Theme::RED, rx, 4 + ah + gap, colW, ah);
-    addBtn(screen, K_LALT, nullptr, Str::KEEN_POGO, Theme::BLUE, rx, 4 + 2 * (ah + gap), colW, ah);
-    const int my = 4 + 3 * (ah + gap);
-    const int mh = (sh - my - 4 - gap) / 2;
-    addBtn(screen, K_RETURN, "Enter", Str::BTN_BACK, Theme::MUTED, rx, my, colW, mh);
-    addBtn(screen, K_ESCAPE, "Esc", Str::BTN_BACK, Theme::MUTED, rx, my + mh + gap, colW, mh);
-
+    addBtn(screen, K_ESCAPE, nullptr, Str::KEEN_MENU, Theme::MUTED, rx, 4, colW, 48);
+    int y = 4 + 48 + gap;
+    for (int x : {lx, rx}) {
+        int yy = y;
+        addBtn(screen, K_UP, "^", Str::BTN_BACK, Theme::BLUE, x, yy, colW, bh);
+        yy += bh + gap;
+        addBtn(screen, K_DOWN, "v", Str::BTN_BACK, Theme::BLUE, x, yy, colW, bh);
+        yy += bh + gap;
+        addBtn(screen, K_LALT, nullptr, Str::KEEN_POGO, Theme::BLUE, x, yy, colW, bh);
+        yy += bh + gap;
+        addBtn(screen, K_SPACE, nullptr, Str::KEEN_FIRE, Theme::RED, x, yy, colW, bh);
+        yy += bh + gap;
+        addBtn(screen, K_LCTRL, nullptr, Str::KEEN_JUMP, Theme::GREEN, x, yy, colW, bh);
+    }
+    const int rowY = y + 5 * (bh + gap);
+    const int rowH = sh - rowY - 4;
+    addBtn(screen, K_LEFT, "<", Str::BTN_BACK, Theme::BLUE, lx, rowY, colW, rowH);
+    addBtn(screen, K_RIGHT, ">", Str::BTN_BACK, Theme::BLUE, rx, rowY, colW, rowH);
     // Cheat strip under the picture: C+T+Space, G+O+D, and a held Tab (no-clip / pass unplayed levels).
-    const int cw = (s_viewW - 2 * gap) / 3, cy = s_viewH + gap, ch = sh - cy - gap;
+    const int cw = (s_viewW - 2 * gap) / 3, cy = rowY, ch = rowH;
     cheatBtn(screen, "Items", Theme::MUTED, side, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_C, K_T, K_SPACE); });
     cheatBtn(screen, "God", Theme::MUTED, side + cw + gap, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_G, K_O, K_D); });
     s_pass = false;

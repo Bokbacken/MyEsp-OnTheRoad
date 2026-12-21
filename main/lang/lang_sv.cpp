@@ -218,6 +218,7 @@ extern const Entry LANG_SV[] = {
     {Str::KEEN_NO_DATA, "Spelfiler saknas. Kopiera originalfilerna för Keen och CloneKeens datafiler (tools/keen/clonekeen-data) till spelmappen på SD-kortet."},
     {Str::KEEN_JUMP, "Hopp"},
     {Str::KEEN_POGO, "Pogo"},
+    {Str::KEEN_MENU, "Meny"},
     {Str::KEEN_FIRE, "Skjut"},
     {Str::KEEN_ENDED, "Spelet är slut."},
     {Str::CHIPS_TITLE, "Chips äventyr"},
