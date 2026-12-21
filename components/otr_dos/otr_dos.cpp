@@ -1,0 +1,983 @@
+#include "otr_dos.h"
+
+#include <dirent.h>
+#ifdef _WIN32
+#include <direct.h>
+#define mkdir(p, m) _mkdir(p)
+#endif
+#include <sys/stat.h>
+
+#include <algorithm>
+#include <cstdarg>
+#include <cstring>
+
+using namespace otr_x86;
+
+namespace otr_dos {
+
+namespace {
+constexpr uint16_t kRomSeg = 0xF000;
+constexpr uint16_t kMouseStub = 0x0F00;
+constexpr uint16_t kMouseVec = 0x0F80;
+constexpr uint32_t kPitHz = 1193182;
+constexpr uint16_t kTopSeg = 0xA000;
+
+bool wildMatch(const char* pat, const char* s) {
+    if (*pat == 0) return *s == 0;
+    if (*pat == '*') {
+        for (const char* t = s;; t++) {
+            if (wildMatch(pat + 1, t)) return true;
+            if (!*t) return false;
+        }
+    }
+    if (!*s) return false;
+    if (*pat == '?' || toupper((unsigned char)*pat) == toupper((unsigned char)*s)) return wildMatch(pat + 1, s + 1);
+    return false;
+}
+}  // namespace
+
+Dos::Dos() {}
+
+void Dos::setPlanarMode() {
+    memset(planes_, 0, kPlaneBytes);
+    cpu.vgaPlanar = true;
+    static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
+    memcpy(ac_, kAc, 16);
+    // Default VGA DAC entries used by the EGA-compatible palette.
+    static const uint8_t kBase[8][3] = {{0, 0, 0}, {0, 0, 42}, {0, 42, 0}, {0, 42, 42}, {42, 0, 0}, {42, 0, 42}, {42, 21, 0}, {42, 42, 42}};
+    for (int i = 0; i < 8; i++) memcpy(pal[i], kBase[i], 3);
+    memcpy(pal[0x14], kBase[6], 3);
+    for (int i = 0; i < 8; i++)
+        for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
+    memset(vgaRegs_, 0, sizeof(vgaRegs_));
+    vgaRegs_[2][0x18] = 0xFF;
+    vgaRegs_[2][0x12] = 0xDF;
+    vgaRegs_[2][0x15] = 0xE7;
+    vgaRegs_[2][7] = 0x3E;
+    vgaRegs_[2][9] = 0x40;
+    vgaRegs_[0][2] = 0x0F;
+    vgaRegs_[1][8] = 0xFF;
+    vgaRegs_[1][7] = 0x0F;
+    paletteDirty = true;
+    mouseMinX_ = 0;
+    mouseMinY_ = 0;
+    mouseMaxX_ = 639;
+    mouseMaxY_ = 479;
+}
+
+uint8_t Dos::vgaRd(uint32_t a) {
+    uint32_t o = a - 0xA0000;
+    if (!planes_ || o >= 0x10000) return 0xFF;
+    for (int p = 0; p < 4; p++) latch_[p] = planes_[p * 0x10000 + o];
+    const uint8_t* gc = vgaRegs_[1];
+    if (!(gc[5] & 8)) return latch_[gc[4] & 3];
+    uint8_t res = 0xFF;
+    for (int p = 0; p < 4; p++) {
+        if (!(gc[7] & (1 << p))) continue;
+        uint8_t want = (gc[2] & (1 << p)) ? 0xFF : 0x00;
+        res &= (uint8_t)~(latch_[p] ^ want);
+    }
+    return res;
+}
+
+void Dos::vgaWr(uint32_t a, uint8_t v) {
+    uint32_t o = a - 0xA0000;
+    if (!planes_ || o >= 0x10000) return;
+    ++vgaGen;
+    const uint8_t* gc = vgaRegs_[1];
+    uint8_t mapMask = vgaRegs_[0][2];
+    int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
+    uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;
+    uint8_t bm = gc[8];
+    if (wm == 3) bm &= rv;
+    for (int p = 0; p < 4; p++) {
+        if (!(mapMask & (1 << p))) continue;
+        uint8_t& dst = planes_[p * 0x10000 + o];
+        if (wm == 1) { dst = latch_[p]; continue; }
+        uint8_t val;
+        if (wm == 0) val = (gc[1] & (1 << p)) ? ((gc[0] & (1 << p)) ? 0xFF : 0x00) : rv;
+        else if (wm == 2) val = (v & (1 << p)) ? 0xFF : 0x00;
+        else val = (gc[0] & (1 << p)) ? 0xFF : 0x00;
+        if (fn == 1) val &= latch_[p];
+        else if (fn == 2) val |= latch_[p];
+        else if (fn == 3) val ^= latch_[p];
+        dst = (uint8_t)((val & bm) | (latch_[p] & ~bm));
+    }
+}
+
+uint16_t Dos::planarHeight() const {
+    const uint8_t* c = vgaRegs_[2];
+    uint16_t vde = (uint16_t)((c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1);
+    uint16_t vbs = (uint16_t)(c[0x15] | ((c[7] & 8) << 5) | ((c[9] & 0x20) << 4));
+    uint16_t h = vbs < vde ? (uint16_t)(vbs + 1) : vde;
+    return h < 100 ? 480 : (h > 480 ? 480 : h);
+}
+
+uint8_t Dos::planarPixel(int x, int y) const {
+    if (!planes_ || x < 0 || y < 0 || x >= 640 || y >= 480) return 0;
+    uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    uint32_t o = (y > (int)lc) ? ((uint32_t)(y - lc - 1) * 80 + (uint32_t)(x >> 3)) & 0xFFFF
+                               : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
+    int bit = 7 - (x & 7);
+    int c = 0;
+    for (int p = 0; p < 4; p++) c |= ((planes_[p * 0x10000 + o] >> bit) & 1) << p;
+    return ac_[c] & 0x3F;
+}
+
+void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
+    const int h = planarHeight();
+    const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    uint8_t lut[16];
+    for (int c = 0; c < 16; c++) lut[c] = ac_[c] & 0x3F;
+    for (int y = 0; y < h; y++) {
+        uint8_t* d = out + (size_t)y * pitch;
+        const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
+        for (int bx = 0; bx < 80; bx++, d += 8) {
+            const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+            const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
+            uint8_t px[8];
+            for (int i = 0; i < 8; i++) {
+                const int bit = 7 - i;
+                px[i] = lut[((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3)];
+            }
+            memcpy(d, px, 8);
+        }
+    }
+}
+Dos::~Dos() {
+    for (auto& h : h_) if (h.f) fclose(h.f);
+}
+
+void Dos::log(const char* fmt, ...) {
+    if (!logCb) return;
+    char buf[200];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    logCb(logUser, buf);
+}
+
+void Dos::init(uint8_t* mem, const char* rootDir) {
+    memset(mem, 0, kTotalSize);
+    cpu.mem = mem;
+    planes_ = mem + kMemSize;
+    cpu.bus = this;
+    root_ = rootDir ? rootDir : "";
+    while (!root_.empty() && (root_.back() == '/' || root_.back() == '\\')) root_.pop_back();
+    cwd_.clear();
+    buildBios();
+}
+
+void Dos::buildBios() {
+    uint8_t* m = cpu.mem;
+    for (int n = 0; n < 256; n++) {
+        uint8_t* st = m + ((uint32_t)kRomSeg << 4) + n * 8;
+        bool irq = (n >= 8 && n <= 15) || n == 0x1C || n == 0x23 || n == 0x24;
+        st[0] = 0xF1;
+        st[1] = (uint8_t)n;
+        if (irq) {
+            st[2] = 0xCF;
+        } else {
+            st[2] = 0xCA; st[3] = 0x02; st[4] = 0x00;
+        }
+        m[n * 4] = (uint8_t)(n * 8);
+        m[n * 4 + 1] = (uint8_t)((n * 8) >> 8);
+        m[n * 4 + 2] = (uint8_t)kRomSeg;
+        m[n * 4 + 3] = (uint8_t)(kRomSeg >> 8);
+    }
+    static const uint8_t mouseStub[] = {0x60, 0x1E, 0x06, 0xF1, 0xFE, 0x2E, 0xFF, 0x1E, 0x80, 0x0F, 0x07, 0x1F, 0x61, 0xF1, 0xFD, 0xCF};
+    memcpy(m + ((uint32_t)kRomSeg << 4) + kMouseStub, mouseStub, sizeof(mouseStub));
+    // BIOS data area.
+    m[0x449] = 3;
+    m[0x463] = 0xD4;  // CRTC base port 3D4h
+    m[0x464] = 0x03;
+    m[0x44A] = 80;
+    m[0x410] = 0x22;
+    m[0x413] = 0x80;
+    m[0x414] = 0x02;
+    // 0xF000:FFF0 reset vector area and the machine id byte at F000:FFFE.
+    m[0xFFFFE] = 0xFC;
+}
+
+// ---- memory arena ----------------------------------------------------------------------
+
+uint16_t Dos::alloc(uint16_t paras, uint16_t* largest) {
+    uint16_t best = 0;
+    for (size_t i = 0; i < blocks_.size(); i++) {
+        Block& b = blocks_[i];
+        if (b.used) continue;
+        best = std::max(best, b.paras);
+        if (b.paras >= paras) {
+            uint16_t seg = b.seg;
+            if (b.paras > paras) {
+                Block rest{(uint16_t)(b.seg + paras), (uint16_t)(b.paras - paras), false};
+                b.paras = paras;
+                blocks_.insert(blocks_.begin() + i + 1, rest);
+            }
+            blocks_[i].used = true;
+            return seg;
+        }
+    }
+    if (largest) *largest = best;
+    return 0;
+}
+
+bool Dos::freeBlock(uint16_t seg) {
+    for (size_t i = 0; i < blocks_.size(); i++) {
+        if (blocks_[i].seg == seg && blocks_[i].used) {
+            blocks_[i].used = false;
+            for (size_t j = 0; j + 1 < blocks_.size();) {
+                if (!blocks_[j].used && !blocks_[j + 1].used) {
+                    blocks_[j].paras += blocks_[j + 1].paras;
+                    blocks_.erase(blocks_.begin() + j + 1);
+                } else j++;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Dos::resize(uint16_t seg, uint16_t paras, uint16_t* maxParas) {
+    for (size_t i = 0; i < blocks_.size(); i++) {
+        Block& b = blocks_[i];
+        if (b.seg != seg || !b.used) continue;
+        uint32_t avail = b.paras;
+        if (i + 1 < blocks_.size() && !blocks_[i + 1].used) avail += blocks_[i + 1].paras;
+        if (paras > avail) { *maxParas = (uint16_t)avail; return false; }
+        uint32_t extra = avail - paras;
+        bool hadFree = i + 1 < blocks_.size() && !blocks_[i + 1].used;
+        b.paras = paras;
+        if (hadFree) {
+            if (extra) { blocks_[i + 1].seg = (uint16_t)(seg + paras); blocks_[i + 1].paras = (uint16_t)extra; }
+            else blocks_.erase(blocks_.begin() + i + 1);
+        } else if (extra) {
+            blocks_.insert(blocks_.begin() + i + 1, Block{(uint16_t)(seg + paras), (uint16_t)extra, false});
+        }
+        return true;
+    }
+    *maxParas = 0;
+    return false;
+}
+
+// ---- loading ---------------------------------------------------------------------------
+
+std::string Dos::hostPath(const char* p) const {
+    std::string s = p;
+    if (s.size() >= 2 && s[1] == ':') s = s.substr(2);
+    for (char& c : s) if (c == '\\') c = '/';
+    std::string full = (!s.empty() && s[0] == '/') ? s.substr(1) : (cwd_.empty() ? s : cwd_ + "/" + s);
+    std::vector<std::string> parts;
+    size_t i = 0;
+    while (i <= full.size()) {
+        size_t j = full.find('/', i);
+        if (j == std::string::npos) j = full.size();
+        std::string t = full.substr(i, j - i);
+        if (t == "..") { if (!parts.empty()) parts.pop_back(); }
+        else if (!t.empty() && t != ".") parts.push_back(t);
+        i = j + 1;
+    }
+    std::string out;
+    for (auto& t : parts) { if (!out.empty()) out += "/"; out += t; }
+    return out.empty() ? root_ : root_ + "/" + out;
+}
+
+bool Dos::load(const char* name, const char* cmdTail) {
+    std::string path = hostPath(name);
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { log("load: cannot open %s", path.c_str()); return false; }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    std::vector<uint8_t> img((size_t)size);
+    if (size > 0 && fread(img.data(), 1, (size_t)size, f) != (size_t)size) { fclose(f); return false; }
+    fclose(f);
+
+    cpu.reset();
+    blocks_.clear();
+    blocks_.push_back(Block{0x0100, (uint16_t)(kTopSeg - 0x0100), false});
+    for (auto& h : h_) { if (h.f) fclose(h.f); h = Handle(); }
+    h_[0].dev = h_[1].dev = h_[2].dev = h_[3].dev = h_[4].dev = true;
+    finished = false;
+    exitCode = 0;
+    progName_ = name;
+
+    bool isExe = size >= 0x1C && img[0] == 'M' && img[1] == 'Z';
+    uint16_t envSeg = alloc(0x20, nullptr);
+    {
+        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0\0\x01\0C:\\GAME.EXE";
+        memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnv, sizeof(kEnv));  // sizeof includes the final NUL
+    }
+
+    uint32_t imageBytes = 0;
+    uint16_t hdrParas = 0, minAlloc = 0, maxAlloc = 0xFFFF;
+    if (isExe) {
+        uint16_t lastPage = img[2] | (img[3] << 8), pages = img[4] | (img[5] << 8);
+        hdrParas = img[8] | (img[9] << 8);
+        minAlloc = img[10] | (img[11] << 8);
+        maxAlloc = img[12] | (img[13] << 8);
+        imageBytes = (uint32_t)pages * 512 - (lastPage ? 512 - lastPage : 0) - (uint32_t)hdrParas * 16;
+    } else {
+        imageBytes = (uint32_t)size + 0x100;
+    }
+    uint32_t needParas = 0x10 + (imageBytes + 15) / 16 + minAlloc;
+    uint16_t largest = 0;
+    uint16_t block = alloc(0xFFFF, &largest);
+    (void)block;
+    if (needParas > largest) { log("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
+    uint32_t want = isExe ? std::min<uint32_t>(0x10 + (imageBytes + 15) / 16 + maxAlloc, largest) : largest;
+    psp_ = alloc((uint16_t)want, nullptr);
+
+    uint8_t* psp = cpu.mem + ((uint32_t)psp_ << 4);
+    psp[0] = 0xCD; psp[1] = 0x20;
+    uint16_t top = (uint16_t)(psp_ + want);
+    psp[2] = (uint8_t)top; psp[3] = (uint8_t)(top >> 8);
+    psp[0x2C] = (uint8_t)envSeg; psp[0x2D] = (uint8_t)(envSeg >> 8);
+    size_t tl = strlen(cmdTail);
+    if (tl > 126) tl = 126;
+    psp[0x80] = (uint8_t)tl;
+    memcpy(psp + 0x81, cmdTail, tl);
+    psp[0x81 + tl] = 0x0D;
+    dtaSeg_ = psp_;
+    dtaOff_ = 0x80;
+
+    cpu.s[ES] = cpu.s[DS] = psp_;
+    if (isExe) {
+        uint16_t loadSeg = psp_ + 0x10;
+        memcpy(cpu.mem + ((uint32_t)loadSeg << 4), img.data() + hdrParas * 16u, imageBytes);
+        uint16_t nrel = img[6] | (img[7] << 8), relOff = img[0x18] | (img[0x19] << 8);
+        for (int i = 0; i < nrel; i++) {
+            uint32_t e = relOff + i * 4u;
+            if (e + 4 > img.size()) break;
+            uint16_t ro = img[e] | (img[e + 1] << 8), rs = img[e + 2] | (img[e + 3] << 8);
+            uint32_t a = (((uint32_t)loadSeg + rs) << 4) + ro;
+            uint16_t v = (uint16_t)(cpu.mem[a] | (cpu.mem[a + 1] << 8)) + loadSeg;
+            cpu.mem[a] = (uint8_t)v;
+            cpu.mem[a + 1] = (uint8_t)(v >> 8);
+        }
+        uint16_t ss = img[0xE] | (img[0xF] << 8), sp = img[0x10] | (img[0x11] << 8);
+        uint16_t ipv = img[0x14] | (img[0x15] << 8), cs = img[0x16] | (img[0x17] << 8);
+        cpu.s[SS] = loadSeg + ss;
+        cpu.r[SP] = sp;
+        cpu.s[CS] = loadSeg + cs;
+        cpu.ip = ipv;
+    } else {
+        memcpy(cpu.mem + ((uint32_t)psp_ << 4) + 0x100, img.data(), (size_t)size);
+        cpu.s[CS] = cpu.s[SS] = psp_;
+        cpu.ip = 0x100;
+        cpu.r[SP] = 0xFFFE;
+        cpu.wr16(psp_, 0xFFFE, 0);
+    }
+    cpu.r[AX] = 0;
+    return true;
+}
+
+// ---- running ---------------------------------------------------------------------------
+
+void Dos::advanceTime() {
+    uint32_t div = pitDiv_[0] ? pitDiv_[0] : 65536;
+    uint64_t period = std::max<uint64_t>(1, (uint64_t)ips * div / kPitHz);
+    if (instrCount >= pitNext_) {
+        cpu.raiseIrq(0);
+        pitNext_ = instrCount + period;
+    }
+    uint32_t ticks = (uint32_t)((instrCount * 18206ull) / ((uint64_t)ips * 1000ull));
+    uint8_t* b = cpu.mem + 0x46C;
+    b[0] = (uint8_t)ticks; b[1] = (uint8_t)(ticks >> 8); b[2] = (uint8_t)(ticks >> 16); b[3] = (uint8_t)(ticks >> 24);
+}
+
+void Dos::checkMouseCallback() {
+    if (inMouse_ || !mouseHandlerSeg_ || !(cpu.fl & F_IF) || cpu.s[CS] == kRomSeg) return;
+    if (!(mousePendingMask_ & mouseMask_)) { mousePendingMask_ = 0; return; }
+    inMouse_ = true;
+    cpu.push(cpu.fl);
+    cpu.push(cpu.s[CS]);
+    cpu.push(cpu.ip);
+    cpu.fl &= ~(F_IF | F_TF);
+    cpu.s[CS] = kRomSeg;
+    cpu.ip = kMouseStub;
+}
+
+bool Dos::run(int instr) {
+    int left = instr;
+    while (left > 0 && !finished && !cpu.fault) {
+        int chunk = std::min(left, 400);
+        int n = cpu.run(chunk);
+        if (n == 0) n = chunk;  // halted: let emulated time pass so timers fire
+        instrCount += (uint64_t)n;
+        left -= n;
+        advanceTime();
+        checkMouseCallback();
+    }
+    if (cpu.fault) {
+        log("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
+        return false;
+    }
+    return !finished;
+}
+
+// ---- keyboard / mouse input ---------------------------------------------------------------
+
+void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
+    scancode_ = down ? scancode : (uint8_t)(scancode | 0x80);
+    if (down && kbd_.size() < 16) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
+    uint32_t vec = cpu.rd16(0, 9 * 4) | ((uint32_t)cpu.rd16(0, 9 * 4 + 2) << 16);
+    if (vec != (((uint32_t)kRomSeg << 16) | 9 * 8)) cpu.raiseIrq(1);
+}
+
+void Dos::mouse(int x, int y, int buttons) {
+    // Map the frame position onto the range the game set with INT 33h 7/8 (640x480 by default in planar mode).
+    int vx = std::clamp(mouseMinX_ + x * (mouseMaxX_ - mouseMinX_ + 1) / (int)width(), mouseMinX_, mouseMaxX_);
+    int vy = std::clamp(mouseMinY_ + y * (mouseMaxY_ - mouseMinY_ + 1) / (int)height(), mouseMinY_, mouseMaxY_);
+    int mask = 0;
+    if (vx != mx_ || vy != my_) mask |= 1;
+    if ((buttons & 1) && !(mb_ & 1)) mask |= 2;
+    if (!(buttons & 1) && (mb_ & 1)) mask |= 4;
+    if ((buttons & 2) && !(mb_ & 2)) mask |= 8;
+    if (!(buttons & 2) && (mb_ & 2)) mask |= 16;
+    mx_ = vx; my_ = vy; mb_ = buttons;
+    mousePendingMask_ |= mask;
+}
+
+// ---- ports -----------------------------------------------------------------------------
+
+uint8_t Dos::in8(uint16_t port) {
+    switch (port) {
+        case 0x40: case 0x41: case 0x42: {
+            int ch = port - 0x40;
+            instrCount += 20;
+            uint32_t div = pitDiv_[ch] ? pitDiv_[ch] : 65536;
+            uint32_t cnt = div - (uint32_t)((instrCount * kPitHz / ips) % div);
+            pitHiNext_[ch] = !pitHiNext_[ch];
+            return pitHiNext_[ch] ? (uint8_t)cnt : (uint8_t)(cnt >> 8);
+        }
+        case 0x60: return scancode_;
+        case 0x61: return port61_ | (uint8_t)(((instrCount >> 5) & 1) << 4);
+        case 0x64: return 0;
+        case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
+        case 0x201: return 0xFF;
+        case 0x388: return oplStatus_;
+        case 0x3C9: {
+            uint8_t v = pal[dacReadIndex_][dacReadPhase_];
+            if (++dacReadPhase_ == 3) { dacReadPhase_ = 0; dacReadIndex_++; }
+            return v;
+        }
+        case 0x3C5: return vgaRegs_[0][seqIndex_];
+        case 0x3CF: return vgaRegs_[1][gcIndex_];
+        case 0x3D5: return vgaRegs_[2][crtcIndex_];
+        case 0x3C7: return 0x03;
+        case 0x3DA: {
+            instrCount += 30;
+            uint64_t period = std::max<uint64_t>(1, ips / 70);
+            uint64_t ph = instrCount % period;
+            bool vr = ph * 100 / period > 90;
+            bool hr = ((instrCount >> 4) & 1) != 0;
+            attrFlip_ = 0;
+            return (uint8_t)((vr ? 8 : 0) | ((vr || hr) ? 1 : 0));
+        }
+        default:
+            if (port >= 0x3C0 && port < 0x3E0) return 0;
+            if (port >= 0x220 && port < 0x240) return 0xFF;
+            if (portWarn_ < 40) { portWarn_++; log("IN  %04X (unhandled)", port); }
+            return 0xFF;
+    }
+}
+
+void Dos::out8(uint16_t port, uint8_t v) {
+    switch (port) {
+        case 0x40: case 0x41: case 0x42: {
+            int ch = port - 0x40;
+            uint8_t acc = pitAccess_[ch];
+            if (acc == 1) pitDiv_[ch] = v ? v : 256;
+            else if (acc == 2) pitDiv_[ch] = v ? (uint32_t)v << 8 : 65536;
+            else if (!pitHiNext_[ch]) { pitLatchHi_[ch] = v; pitHiNext_[ch] = true; }
+            else {
+                uint32_t d = ((uint32_t)v << 8) | pitLatchHi_[ch];
+                pitDiv_[ch] = d ? d : 65536;
+                pitHiNext_[ch] = false;
+                if (ch == 0) pitNext_ = instrCount + std::max<uint64_t>(1, (uint64_t)ips * pitDiv_[0] / kPitHz);
+            }
+            if (ch == 2 && speakerCb) speakerCb(soundUser, (port61_ & 3) == 3 && pitDiv_[2] ? kPitHz / pitDiv_[2] : 0);
+            break;
+        }
+        case 0x43: {
+            int ch = v >> 6;
+            if (ch < 3) {
+                int acc = (v >> 4) & 3;
+                if (acc) { pitAccess_[ch] = (uint8_t)acc; pitHiNext_[ch] = false; }
+            }
+            break;
+        }
+        case 0x61:
+            port61_ = v & 0x03;
+            if (speakerCb) speakerCb(soundUser, (port61_ & 3) == 3 && pitDiv_[2] ? kPitHz / pitDiv_[2] : 0);
+            break;
+        case 0x388: oplAddr_ = v; break;
+        case 0x389:
+            if (oplAddr_ == 4) {
+                if (v & 0x80) oplStatus_ = 0;
+                else {
+                    if (v & 0x40) oplStatus_ &= ~0xC0;
+                    if (v & 0x20) oplStatus_ &= ~0xA0;
+                    if ((v & 1) && !(v & 0x40)) oplStatus_ |= 0xC0;
+                    if ((v & 2) && !(v & 0x20)) oplStatus_ |= 0xA0;
+                }
+            }
+            if (oplCb) oplCb(soundUser, oplAddr_, v);
+            break;
+        case 0x3C8: dacIndex_ = v; dacPhase_ = 0; break;
+        case 0x3C7: dacReadIndex_ = v; dacReadPhase_ = 0; break;
+        case 0x3C9:
+            pal[dacIndex_][dacPhase_] = v & 63;
+            paletteDirty = true;
+            if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
+            break;
+        case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
+        case 0x3C0:
+            if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
+            else { if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v; attrFlip_ = 0; }
+            break;
+        case 0x3C4: seqIndex_ = v & 31; break;
+        case 0x3C5:
+            vgaRegs_[0][seqIndex_] = v;
+            break;
+        case 0x3CE: gcIndex_ = v & 31; break;
+        case 0x3CF:
+            vgaRegs_[1][gcIndex_] = v;
+            break;
+        case 0x3D4: crtcIndex_ = v & 31; break;
+        case 0x3D5:
+            vgaRegs_[2][crtcIndex_] = v;
+            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
+            break;
+        default:
+            if (port >= 0x3C0 && port < 0x3E0) break;
+            if (port >= 0x220 && port < 0x240) break;
+            if (portWarn_ < 40) { portWarn_++; log("OUT %04X=%02X (unhandled)", port, v); }
+            break;
+    }
+}
+
+// ---- host calls --------------------------------------------------------------------------
+
+std::string Dos::readDosString(uint16_t seg, uint16_t off, uint32_t maxLen) {
+    std::string s;
+    for (uint32_t i = 0; i < maxLen; i++) {
+        uint8_t c = cpu.rd8(seg, (uint16_t)(off + i));
+        if (!c) break;
+        s += (char)c;
+    }
+    return s;
+}
+
+int Dos::allocHandle() {
+    for (int i = 5; i < 32; i++) if (!h_[i].f && !h_[i].dev) return i;
+    return -1;
+}
+
+void Dos::hle(Cpu& c, uint8_t n) {
+    if (n == 0xFE) {
+        c.r[AX] = (uint16_t)mousePendingMask_;
+        c.r[BX] = (uint16_t)mb_;
+        c.r[CX] = (uint16_t)mx_;
+        c.r[DX] = (uint16_t)my_;
+        mousePendingMask_ = 0;
+        return;
+    }
+    if (n == 0xFD) { inMouse_ = false; return; }
+    bool savedIf = (c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 4)) & F_IF) != 0;
+    switch (n) {
+        case 0x10: int10(); break;
+        case 0x11: c.r[AX] = 0x0022; break;
+        case 0x12: c.r[AX] = 640; break;
+        case 0x13: c.r8(4) = 1; setCarry(true); break;
+        case 0x15:
+            if (c.r8(4) == 0x88) { c.r[AX] = 0; setCarry(false); }
+            else { c.r8(4) = 0x86; setCarry(true); }
+            break;
+        case 0x16: int16(); break;
+        case 0x1A: int1a(); break;
+        case 0x20: finished = true; exitCode = 0; c.halted = true; break;
+        case 0x21: int21(); break;
+        case 0x28: break;
+        case 0x2F:
+            if (c.r[AX] == 0x1680) c.r8(0) = 0;
+            break;
+        case 0x33: int33(); break;
+        case 0x67: c.r8(4) = 0x84; break;
+        case 8: case 9: case 0x1C: case 0x23: case 0x24: break;
+        default:
+            if (warned_[n][0]++ == 0) log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+            break;
+    }
+    c.setFlag(F_IF, savedIf);
+}
+
+void Dos::int16() {
+    uint8_t ah = cpu.r8(4);
+    switch (ah) {
+        case 0: case 0x10:
+            if (kbd_.empty()) { cpu.ip -= 2; cpu.fl |= F_IF; return; }
+            cpu.r[AX] = kbd_.front();
+            kbd_.erase(kbd_.begin());
+            break;
+        case 1: case 0x11:
+            if (kbd_.empty()) cpu.fl |= F_ZF; else { cpu.fl &= ~F_ZF; cpu.r[AX] = kbd_.front(); }
+            break;
+        case 2: case 0x12: cpu.r[AX] = 0; break;
+        default: break;
+    }
+}
+
+void Dos::int1a() {
+    uint8_t ah = cpu.r8(4);
+    uint32_t ticks = cpu.rd16(0, 0x46C) | ((uint32_t)cpu.rd16(0, 0x46E) << 16);
+    switch (ah) {
+        case 0: cpu.r[CX] = (uint16_t)(ticks >> 16); cpu.r[DX] = (uint16_t)ticks; cpu.r8(0) = 0; break;
+        case 2: cpu.r[CX] = 0x1200; cpu.r[DX] = 0; setCarry(false); break;
+        case 4: cpu.r[CX] = 0x1993; cpu.r[DX] = 0x0101; setCarry(false); break;
+        default: break;
+    }
+}
+
+void Dos::int10() {
+    uint8_t ah = cpu.r8(4), al = cpu.r8(0);
+    switch (ah) {
+        case 0x00: {
+            uint8_t mode = al & 0x7F;
+            videoMode = mode;
+            cpu.mem[0x449] = mode;
+            if (mode == 0x12) setPlanarMode();
+            else {
+                cpu.vgaPlanar = false;
+                mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
+                if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
+            }
+            if (mode != 0x13 && mode != 3 && mode != 0x12) log("set video mode %02X (not supported yet)", mode);
+            else log("set video mode %02X", mode);
+            break;
+        }
+        case 0x02: case 0x05: case 0x06: case 0x07: case 0x0B: break;
+        case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;
+        case 0x08: cpu.r[AX] = 0x0720; break;
+        case 0x09: case 0x0A: case 0x0E:
+            if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
+            else if (al != '\r') con_ += (char)al;
+            break;
+        case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
+        case 0x10: {
+            switch (al) {
+                case 0x00: if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7); break;
+                case 0x02:
+                    for (int i = 0; i < 17; i++) if (i < 16) ac_[i] = cpu.rd8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i));
+                    break;
+                case 0x10:
+                    pal[cpu.r[BX] & 0xFF][0] = cpu.r8(6) & 63;
+                    pal[cpu.r[BX] & 0xFF][1] = cpu.r8(5) & 63;
+                    pal[cpu.r[BX] & 0xFF][2] = cpu.r8(1) & 63;
+                    paletteDirty = true;
+                    break;
+                case 0x12:
+                    for (int i = 0; i < cpu.r[CX]; i++)
+                        for (int k = 0; k < 3; k++)
+                            pal[(cpu.r[BX] + i) & 0xFF][k] = cpu.rd8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i * 3 + k)) & 63;
+                    paletteDirty = true;
+                    break;
+                case 0x15:
+                    cpu.r8(6) = pal[cpu.r[BX] & 0xFF][0];
+                    cpu.r8(5) = pal[cpu.r[BX] & 0xFF][1];
+                    cpu.r8(1) = pal[cpu.r[BX] & 0xFF][2];
+                    break;
+                case 0x17:
+                    for (int i = 0; i < cpu.r[CX]; i++)
+                        for (int k = 0; k < 3; k++)
+                            cpu.wr8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i * 3 + k), pal[(cpu.r[BX] + i) & 0xFF][k]);
+                    break;
+                default: break;
+            }
+            break;
+        }
+        case 0x12:
+            if (cpu.r8(3) == 0x10) { cpu.r8(7) = 0; cpu.r8(3) = 3; cpu.r[CX] = 0x0009; }
+            break;
+        case 0x1A: cpu.r8(0) = 0x1A; cpu.r[BX] = 0x0008; break;
+        default:
+            if (warned_[0x10][0]++ < 5) log("INT 10h AH=%02X AL=%02X unhandled", ah, al);
+            break;
+    }
+}
+
+void Dos::int33() {
+    uint16_t ax = cpu.r[AX];
+    switch (ax) {
+        case 0x0000: case 0x0021: cpu.r[AX] = 0xFFFF; cpu.r[BX] = 2; mouseShown_ = false; break;
+        case 0x0001: mouseShown_ = true; break;
+        case 0x0002: mouseShown_ = false; break;
+        case 0x0003: cpu.r[BX] = (uint16_t)mb_; cpu.r[CX] = (uint16_t)mx_; cpu.r[DX] = (uint16_t)my_; break;
+        case 0x0004: mx_ = cpu.r[CX]; my_ = cpu.r[DX]; break;
+        case 0x0005: case 0x0006: cpu.r[AX] = (uint16_t)mb_; cpu.r[BX] = 0; cpu.r[CX] = (uint16_t)mx_; cpu.r[DX] = (uint16_t)my_; break;
+        case 0x0007: mouseMinX_ = (int16_t)cpu.r[CX]; mouseMaxX_ = (int16_t)cpu.r[DX]; break;
+        case 0x0008: mouseMinY_ = (int16_t)cpu.r[CX]; mouseMaxY_ = (int16_t)cpu.r[DX]; break;
+        case 0x000B: cpu.r[CX] = (uint16_t)((mx_ - mouseLastX_) * 8 / 2); cpu.r[DX] = (uint16_t)((my_ - mouseLastY_) * 8 / 1); mouseLastX_ = mx_; mouseLastY_ = my_; break;
+        case 0x000C:
+            mouseMask_ = cpu.r[CX];
+            mouseHandlerSeg_ = cpu.s[ES];
+            mouseHandlerOff_ = cpu.r[DX];
+            cpu.wr16(kRomSeg, kMouseVec, mouseHandlerOff_);
+            cpu.wr16(kRomSeg, kMouseVec + 2, mouseHandlerSeg_);
+            if (!mouseMask_) mouseHandlerSeg_ = 0;
+            break;
+        case 0x000F: case 0x0010: case 0x0013: case 0x001A: case 0x001D: break;
+        case 0x0024: cpu.r[BX] = 0x0805; cpu.r[CX] = 0x0400; break;
+        default:
+            if (warned_[0x33][0]++ < 8) log("INT 33h AX=%04X unhandled", ax);
+            break;
+    }
+}
+
+void Dos::findFile(bool first) {
+    if (first) {
+        std::string spec = readDosString(cpu.s[DS], cpu.r[DX]);
+        std::string hp = hostPath(spec.c_str());
+        size_t slash = hp.find_last_of('/');
+        findDir_ = slash == std::string::npos ? "." : hp.substr(0, slash);
+        findPattern_ = slash == std::string::npos ? hp : hp.substr(slash + 1);
+        findList_.clear();
+        findPos_ = 0;
+        if (DIR* d = opendir(findDir_.c_str())) {
+            while (dirent* e = readdir(d)) {
+                if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+                if (wildMatch(findPattern_.c_str(), e->d_name)) findList_.push_back(e->d_name);
+            }
+            closedir(d);
+        }
+        std::sort(findList_.begin(), findList_.end());
+    }
+    if (findPos_ >= findList_.size()) { dosError(first ? 2 : 18); return; }
+    const std::string& name = findList_[findPos_++];
+    struct stat st;
+    std::string full = findDir_ + "/" + name;
+    uint32_t size = 0;
+    uint8_t attr = 0x20;
+    if (stat(full.c_str(), &st) == 0) {
+        size = (uint32_t)st.st_size;
+        if (S_ISDIR(st.st_mode)) { attr = 0x10; size = 0; }
+    }
+    uint16_t sg = dtaSeg_, o = dtaOff_;
+    cpu.wr8(sg, (uint16_t)(o + 0x15), attr);
+    cpu.wr16(sg, (uint16_t)(o + 0x16), 0);
+    cpu.wr16(sg, (uint16_t)(o + 0x18), 0x2021);
+    cpu.wr16(sg, (uint16_t)(o + 0x1A), (uint16_t)size);
+    cpu.wr16(sg, (uint16_t)(o + 0x1C), (uint16_t)(size >> 16));
+    for (size_t i = 0; i < 13; i++) {
+        uint8_t ch = i < name.size() && i < 12 ? (uint8_t)toupper((unsigned char)name[i]) : 0;
+        cpu.wr8(sg, (uint16_t)(o + 0x1E + i), ch);
+        if (!ch) break;
+    }
+    setCarry(false);
+}
+
+void Dos::int21() {
+    uint8_t ah = cpu.r8(4), al = cpu.r8(0);
+    Cpu& c = cpu;
+    setCarry(false);
+    switch (ah) {
+        case 0x00: finished = true; exitCode = 0; c.halted = true; break;
+        case 0x01: case 0x07: case 0x08:
+            if (kbd_.empty()) { c.ip -= 2; c.fl |= F_IF; return; }
+            c.r8(0) = (uint8_t)kbd_.front();
+            kbd_.erase(kbd_.begin());
+            break;
+        case 0x02: {
+            uint8_t ch = c.r8(2);
+            if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+            break;
+        }
+        case 0x06:
+            if (c.r8(2) == 0xFF) {
+                if (kbd_.empty()) { c.fl |= F_ZF; c.r8(0) = 0; }
+                else { c.fl &= ~F_ZF; c.r8(0) = (uint8_t)kbd_.front(); kbd_.erase(kbd_.begin()); }
+            }
+            break;
+        case 0x09: {
+            std::string s;
+            for (uint32_t i = 0; i < 4096; i++) {
+                uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
+                if (ch == '$') break;
+                s += (char)ch;
+            }
+            log("con: %s", s.c_str());
+            break;
+        }
+        case 0x0B: c.r8(0) = kbd_.empty() ? 0 : 0xFF; break;
+        case 0x0C: kbd_.clear(); if (al == 1 || al == 6 || al == 7 || al == 8) { c.r8(4) = al; int21(); } break;
+        case 0x0D: break;
+        case 0x0E: c.r8(0) = 3; break;
+        case 0x19: c.r8(0) = 2; break;
+        case 0x1A: dtaSeg_ = c.s[DS]; dtaOff_ = c.r[DX]; break;
+        case 0x25: c.wr16(0, (uint16_t)(al * 4), c.r[DX]); c.wr16(0, (uint16_t)(al * 4 + 2), c.s[DS]); break;
+        case 0x2A: c.r[CX] = 1993; c.r8(6) = 1; c.r8(2) = 1; c.r8(0) = 5; break;
+        case 0x2C: {
+            uint32_t sec = (uint32_t)(instrCount / ips);
+            c.r8(5) = (uint8_t)(12 + sec / 3600 % 12);
+            c.r8(1) = (uint8_t)(sec / 60 % 60);
+            c.r8(6) = (uint8_t)(sec % 60);
+            c.r8(2) = (uint8_t)(instrCount % ips * 100 / ips);
+            break;
+        }
+        case 0x2D: c.r8(0) = 0; break;
+        case 0x2F: c.s[ES] = dtaSeg_; c.r[BX] = dtaOff_; break;
+        case 0x30: c.r[AX] = 0x0005; c.r[BX] = 0; c.r[CX] = 0; break;
+        case 0x33: if (al == 0) c.r8(2) = 0; break;
+        case 0x35: c.r[BX] = c.rd16(0, (uint16_t)(al * 4)); c.s[ES] = c.rd16(0, (uint16_t)(al * 4 + 2)); break;
+        case 0x36: c.r[AX] = 32; c.r[BX] = 0x4000; c.r[CX] = 512; c.r[DX] = 0x8000; break;
+        case 0x38: dosError(1); break;
+        case 0x39: {
+            std::string p = hostPath(readDosString(c.s[DS], c.r[DX]).c_str());
+            if (mkdir(p.c_str(), 0777) != 0) dosError(5);
+            break;
+        }
+        case 0x3B: {
+            std::string d = readDosString(c.s[DS], c.r[DX]);
+            if (d.size() >= 2 && d[1] == ':') d = d.substr(2);
+            for (char& ch : d) if (ch == '\\') ch = '/';
+            std::string hp = hostPath(d.c_str());
+            struct stat st;
+            if (stat(hp.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) { dosError(3); break; }
+            cwd_ = hp == root_ ? "" : hp.substr(root_.size() + 1);
+            break;
+        }
+        case 0x3C: case 0x3D: {
+            std::string dp = readDosString(c.s[DS], c.r[DX]);
+            std::string p = hostPath(dp.c_str());
+            int h = allocHandle();
+            if (h < 0) { dosError(4); break; }
+            FILE* f = nullptr;
+            if (ah == 0x3C) f = fopen(p.c_str(), "w+b");
+            else {
+                f = (al & 3) == 0 ? fopen(p.c_str(), "rb") : fopen(p.c_str(), "r+b");
+                if (!f && (al & 3) != 0) f = fopen(p.c_str(), "rb");
+            }
+            if (!f) {
+                if (dosTrace_) log("open %s -> not found", dp.c_str());
+                dosError(2);
+                break;
+            }
+            h_[h].f = f;
+            c.r[AX] = (uint16_t)h;
+            break;
+        }
+        case 0x3E: {
+            int h = c.r[BX];
+            if (h >= 5 && h < 32 && h_[h].f) { fclose(h_[h].f); h_[h].f = nullptr; }
+            break;
+        }
+        case 0x3F: {
+            int h = c.r[BX];
+            if (h < 0 || h >= 32 || !h_[h].f) { if (h == 0) { c.r[AX] = 0; break; } dosError(6); break; }
+            uint16_t cnt = c.r[CX];
+            std::vector<uint8_t> buf(cnt);
+            size_t got = cnt ? fread(buf.data(), 1, cnt, h_[h].f) : 0;
+            for (size_t i = 0; i < got; i++) c.wr8(c.s[DS], (uint16_t)(c.r[DX] + i), buf[i]);
+            c.r[AX] = (uint16_t)got;
+            break;
+        }
+        case 0x40: {
+            int h = c.r[BX];
+            uint16_t cnt = c.r[CX];
+            if (h == 1 || h == 2) {
+                for (uint16_t i = 0; i < cnt; i++) {
+                    uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
+                    if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+                }
+                c.r[AX] = cnt;
+                break;
+            }
+            if (h < 5 || h >= 32 || !h_[h].f) { dosError(6); break; }
+            std::vector<uint8_t> buf(cnt);
+            for (uint16_t i = 0; i < cnt; i++) buf[i] = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
+            size_t put = cnt ? fwrite(buf.data(), 1, cnt, h_[h].f) : 0;
+            c.r[AX] = (uint16_t)put;
+            break;
+        }
+        case 0x41: {
+            std::string p = hostPath(readDosString(c.s[DS], c.r[DX]).c_str());
+            if (remove(p.c_str()) != 0) dosError(2);
+            break;
+        }
+        case 0x42: {
+            int h = c.r[BX];
+            if (h < 5 || h >= 32 || !h_[h].f) { dosError(6); break; }
+            long off = (long)(((uint32_t)c.r[CX] << 16) | c.r[DX]);
+            int whence = al == 0 ? SEEK_SET : al == 1 ? SEEK_CUR : SEEK_END;
+            if (fseek(h_[h].f, off, whence) != 0) { dosError(25); break; }
+            long pos = ftell(h_[h].f);
+            c.r[AX] = (uint16_t)pos;
+            c.r[DX] = (uint16_t)((uint32_t)pos >> 16);
+            break;
+        }
+        case 0x43:
+            if (al == 0) c.r[CX] = 0x20;
+            break;
+        case 0x44:
+            if (al == 0) c.r[DX] = (c.r[BX] < 5) ? 0x80D3 : 0x0000;
+            else if (al == 6) c.r8(0) = 0xFF;
+            else if (al == 7) c.r8(0) = 0xFF;
+            break;
+        case 0x45: {
+            int h = c.r[BX];
+            if (h < 5 || h >= 32 || !h_[h].f) { dosError(6); break; }
+            dosError(4);  // duplicating a FILE* is not supported
+            break;
+        }
+        case 0x47: {
+            uint16_t o = c.r[SI];
+            std::string d = cwd_;
+            for (char& ch : d) if (ch == '/') ch = '\\';
+            for (size_t i = 0; i <= d.size(); i++) c.wr8(c.s[DS], (uint16_t)(o + i), i < d.size() ? (uint8_t)toupper((unsigned char)d[i]) : 0);
+            break;
+        }
+        case 0x48: {
+            uint16_t largest = 0;
+            uint16_t seg = alloc(c.r[BX], &largest);
+            if (!seg) { dosError(8); c.r[BX] = largest; }
+            else c.r[AX] = seg;
+            break;
+        }
+        case 0x49: if (!freeBlock(c.s[ES])) dosError(9); break;
+        case 0x4A: {
+            uint16_t mx = 0;
+            if (!resize(c.s[ES], c.r[BX], &mx)) { dosError(8); c.r[BX] = mx; }
+            break;
+        }
+        case 0x4B: dosError(8); break;
+        case 0x4C: finished = true; exitCode = al; c.halted = true; log("program exit code %u", al); break;
+        case 0x4D: c.r[AX] = (uint16_t)exitCode; break;
+        case 0x4E: findFile(true); break;
+        case 0x4F: findFile(false); break;
+        case 0x50: psp_ = c.r[BX]; break;
+        case 0x51: case 0x62: c.r[BX] = psp_; break;
+        case 0x56: {
+            std::string a = hostPath(readDosString(c.s[DS], c.r[DX]).c_str());
+            std::string b = hostPath(readDosString(c.s[ES], c.r[DI]).c_str());
+            if (rename(a.c_str(), b.c_str()) != 0) dosError(5);
+            break;
+        }
+        case 0x57:
+            if (al == 0) { c.r[CX] = 0; c.r[DX] = 0x2021; }
+            break;
+        case 0x58: if (al == 0) c.r[AX] = 0; break;
+        case 0x63: dosError(1); break;
+        default:
+            if (warned_[0x21][ah >> 5] & (1u << (ah & 31))) { dosError(1); break; }
+            warned_[0x21][ah >> 5] |= 1u << (ah & 31);
+            log("INT 21h AH=%02X unhandled (AX=%04X BX=%04X)", ah, c.r[AX], c.r[BX]);
+            dosError(1);
+            break;
+    }
+}
+
+}  // namespace otr_dos

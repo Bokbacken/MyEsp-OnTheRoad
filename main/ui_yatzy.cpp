@@ -32,6 +32,7 @@
 #include "ui_colorsort.h"
 #include "ui_chips.h"
 #include "ui_keen.h"
+#include "ui_tim.h"
 #include "ui_sky.h"
 #include "ui_loom.h"
 #include "ui_solitaire.h"
@@ -183,6 +184,7 @@ static void showAdventures()
     struct Entry { const char *dir; Str title; Str sub; void (*open)(); };
     static const Entry entries[] = {
         {"/sdcard/otr/bass", Str::SKY_TITLE, Str::SKY_SUBTITLE, [] { UiSky::show(); }},
+        {"/sdcard/otr/tim", Str::TIM_TITLE, Str::TIM_SUBTITLE, [] { UiTim::show(); }},
         {"/sdcard/otr/keen1", Str::KEEN1_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(1); }},
         {"/sdcard/otr/keen2", Str::KEEN2_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(2); }},
         {"/sdcard/otr/keen3", Str::KEEN3_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(3); }},

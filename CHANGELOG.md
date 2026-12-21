@@ -8,6 +8,29 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.16
+
+- Fix: 0.30.15 did not build (a mangled line in `ui_tim.cpp`); the TIM touchpad and clock change are otherwise as described in 0.30.15.
+- OTA: when the upload size is known, the firmware image is received completely into PSRAM before anything is written to flash, so flash erase/program no longer overlaps radio reception (suspected cause of the starved DMA memory and C6 RPC timeouts during OTA). A non-app file is rejected on the first byte, and an interrupted upload leaves the flash untouched. Falls back to the previous streaming path if PSRAM or the size is unavailable. The C6 radio update is unchanged. Awaiting device verification (the staging path only runs when updating *from* 0.30.16 or later).
+- Owner-confirmed on device: the TIM touchpad control works and the game speed feels OK. TIM sound is not yet reported.
+
+## 0.30.15
+
+- TIM: the picture is now a touchpad. Dragging moves the pointer relative to the finger with speed-dependent gain (a slow full-width drag moves it half the width). Tap to click; tap and touch again within 350 ms to hold the button while dragging.
+- TIM: the emulated clock is set to 1.5 MIPS (the device sustains ~1.7) so animations run in real time instead of ~55 % speed. Awaiting device verification.
+
+## 0.30.14
+
+- TIM: touch-as-mouse now maps to the 640x480 range of planar mode (it only covered the top 200 rows), non-planar modes keep 640x200.
+- TIM: the frame is only converted when video memory changed, with an adaptive frame interval, and the log prints MIPS and publish cost once a second. Awaiting device verification.
+
+## 0.30.13
+
+- Experimental DOS emulator (`components/otr_dos`): x86 real-mode interpreter, DOS/BIOS HLE, planar VGA mode 12h,
+  mouse and PC speaker. First target is The Incredible Machine from `/sdcard/otr/tim` (launcher entry in game mode,
+  touch acts as the mouse, "R" toggles the right button). Host tests `test_x86` and `test_dos` run in CI; speed on the
+  P4 is unmeasured and nothing is hardware-verified yet. See [docs/DOS_EMULATOR.md](docs/DOS_EMULATOR.md).
+
 ## 0.30.12
 
 - Keen layout: Left/Right are now 72 px high like the bottom row, the five side buttons shrink to about 67 px to fit,

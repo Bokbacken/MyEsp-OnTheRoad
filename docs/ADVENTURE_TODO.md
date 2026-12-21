@@ -283,7 +283,9 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 
 - [x] Keen 1-3 via CloneKeen 8.4 (0.30.1, ej verifierat pa hardvara): data i /otr/keen1..3/, se docs/KEEN.md.
 - [ ] Verifiera pa enheten: bild, tangent- och multitouch-knappar, ljudhastighet, bildfrekvens, spara/ladda, avslut.
+- [x] Keen 1-3 verifierade av agaren (0.30.1x): start, grafik, ljud, OTA till ota0/ota1, Spara/Ladda-menyn nas (0.30.12). Textinmatning av sparnamn fungerar inte annu; OTA via PSRAM-ring (0.30.9) ar jamnare utan timeouts, samma totaltid.
+- [ ] Keen: Space/Ctrl-val i menyn och sparnamn (textinmatning).
 - [ ] Keen Dreams (separat motor) och Keen 4-6 (CloneKeen stodjer dem inte).
-- [ ] The Incredible Machine: egen motor med originalbanorna; studera GitHub-portarna for banformat och motorkrav.
+- [ ] The Incredible Machine via DOS-emulator (0.30.13, docs/DOS_EMULATOR.md): host-test OK (titel och Puzzle 1), ej testat pa P4. Verifiera: start, MIPS/hastighet, touch som mus, hogerklick (R), ljud, Esc/avslut. Senare: optimera planar-skrivningar, bottenremsan, BLE-tangentbord (MX Keys Mini, bara i spelläge).
 - [ ] Lemmings (senare). Micro Machines hoppas over.
 - [ ] Startmenyn: kategorier/underkategorier (Aventyr / Plattformsspel / Pussel och kort / Verktyg, samt senast spelade).
