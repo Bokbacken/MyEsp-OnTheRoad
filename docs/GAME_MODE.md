@@ -27,6 +27,10 @@ där spelet aldrig körs. Därför gäller för all spel-, emulator- och portkod
 5. Mät efter varje ny port: jämför interna statiska RAM-summan (IRAM+`.data`+`.bss` i `.map`) mot föregående version.
    Ökning över ca 4 KB per port måste motiveras i CHANGELOG. Historik: 306 KB (0.29.0), 341 KB (0.30.0), 414 KB (0.30.16).
 
+## Uppdateringsläge (update mode)
+
+Knapp på Wi-Fi-skärmarna och startskärmen bootar om med spel-läges-flaggan `update`: bara Wi-Fi, webbserver och OTA-uppladdning startas (ingen SD-omräkning, uppdateringskontroll eller spelkod). Skärmen visar Wi-Fi-status, IP och minne; Avsluta bootar tillbaka. Samma image som normalt läge, så statiskt RAM är oförändrat. Ej verifierat på hårdvara.
+
 ## Begränsningar och nästa steg
 
 - Statiskt internt minne (BSS, task-stackar) frigörs inte; bara den dynamiska heapen.

@@ -57,6 +57,7 @@
 #include "ui_loom.h"
 #include "ui_keen.h"
 #include "ui_tim.h"
+#include "ui_update.h"
 #include "ui_sky.h"
 #include "game_mode.h"
 #include "ui_multiplayer.h"
@@ -209,6 +210,8 @@ extern "C" void app_main(void)
     MyNvs::initFlash();
     char gameId[16];
     const bool gameMode = GameMode::consumeBootFlag(gameId, sizeof(gameId));   // One-shot: a crash returns to normal mode
+    const bool updateMode = gameMode && !strcmp(gameId, "update");   // Lean boot: Wi-Fi + web + OTA upload only
+    const bool lean = gameMode && !updateMode;   // Game mode proper: no network at all
     MyLog::begin();
     otr_log_init();   // v0.13.7: 64 KB byte ring + SD rotation, chained after MyLog
     ESP_LOGI(TAG, "=== %s v%s ===", FW_NAME, FW_VERSION);
@@ -389,11 +392,11 @@ extern "C" void app_main(void)
     hooks.busy = otaBusy;
     hooks.onStatus = onWifiStatus;
     hooks.mdnsTxtFw = FW_VERSION;
-    const bool wifiOk = !gameMode && MyWifi::begin(hooks);   // STA only; connects to saved networks in the background
+    const bool wifiOk = !lean && MyWifi::begin(hooks);   // STA only; connects to saved networks in the background
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
-    if (!gameMode && HwProfile::active().hasHostRadio) HostOta::cacheVersionInfo();
+    if (!lean && HwProfile::active().hasHostRadio) HostOta::cacheVersionInfo();
 #endif
-    if (gameMode) UiBoot::set(UiBoot::Item::WIFI, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
+    if (lean) UiBoot::set(UiBoot::Item::WIFI, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
     else {
         char buf[72];
         if (MyWifi::hasSavedCredentials()) snprintf(buf, sizeof(buf), tr(Str::BOOT_WIFI_SAVED), MyWifi::savedCount());
@@ -418,7 +421,7 @@ extern "C" void app_main(void)
 
     AppWeb::onConfigChanged(UiSettings::applyHardware);
     const bool webOk = wifiOk && AppWeb::begin();
-    if (gameMode) UiBoot::set(UiBoot::Item::WEB, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
+    if (lean) UiBoot::set(UiBoot::Item::WEB, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
     else {
         char buf[64];
         snprintf(buf, sizeof(buf), tr(Str::BOOT_WEB_INFO), cfg.hostname);
@@ -435,7 +438,7 @@ extern "C" void app_main(void)
     if (MyOta::pendingVerify()) MyOta::markValid();
     if (gameMode) {
         // Measuring point for the memory the game gets without the network stack
-        ESP_LOGI(TAG, "game mode '%s': internal free %u largest %u, DMA largest %u, PSRAM free %u", gameId,
+        ESP_LOGI(TAG, "%s mode '%s': internal free %u largest %u, DMA largest %u, PSRAM free %u", updateMode ? "update" : "game", gameId,
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
@@ -448,7 +451,11 @@ extern "C" void app_main(void)
         // Both lead to the main menu (Avbryt / success), so the games work without Wi-Fi.
         DisplayLock lock;
         if (gameMode) {
-            if (!strcmp(gameId, "sky")) UiSky::show();
+            if (updateMode) {
+                UiUpdate::show();
+                UiOta::begin();
+            }
+            else if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strcmp(gameId, "tim")) UiTim::show();
             else if (!strcmp(gameId, "keen1")) UiKeen::show(1);
             else if (!strcmp(gameId, "keen2")) UiKeen::show(2);
@@ -507,7 +514,7 @@ extern "C" void app_main(void)
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
                      (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
         }
-        if (!gameMode) MyWifi::loop();
+        if (!lean) MyWifi::loop();
         MyTime::loop();
         const uint32_t now = MySys::millis();
         const BoardBattery::Status battery = BoardBattery::status();

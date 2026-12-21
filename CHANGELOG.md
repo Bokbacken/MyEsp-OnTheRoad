@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.19
+
+- New update mode: a button on the Wi-Fi screens and the home screen reboots into a lean boot with only Wi-Fi, the web server and OTA upload (no SD recount, update check, or game code running), showing Wi-Fi status, IP and a memory line; Exit reboots to normal. Same image, so static RAM is unchanged. The ESP-Hosted RPC failure (C6 OTA and update check time out) seen in 0.30.16/0.30.18 is not diagnosed; not verified on hardware.
+
 ## 0.30.18
 
 - Internal-RAM relief: Keen's remaining large zero-initialised globals (LZ dictionary, string table, INI line buffer and path buffers, crash text; about 25 KB) now live in PSRAM. Map comparison of CI builds showed Keen had added about 71 KB of static internal RAM between 0.30.0 and 0.30.16, shrinking the heap and the DMA-capable block the C6 SDIO link needs.
