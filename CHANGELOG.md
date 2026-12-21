@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.8
+
+- Keen: landscape layout with buttons on both sides of the picture; fire button now fires (2-button firing is off, so Space no longer opens the status screen like Enter).
+- Keen: on-screen cheat buttons Items (C+T+Space), God (G+O+D) and Pass (held Tab no-clip); cheats are always enabled. Needs on-device verification.
+- Owner-confirmed on 0.30.7: Keen sprites and sound work.
+
 ## 0.30.7
 
 - Keen: sprites were decoded into a freshly reallocated buffer for each bit plane, losing the lower planes (black body

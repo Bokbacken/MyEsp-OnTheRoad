@@ -627,7 +627,8 @@ void DefaultOptions(void)
 	options[OPT_RENDERRATE] = 60;
 	options[OPT_ZOOM] = 0;
 	options[OPT_ZOOMONRESTART] = 0;
-	options[OPT_2BUTTONFIRING] = 1;
+	options[OPT_2BUTTONFIRING] = 0;
+	options[OPT_CHEATS] = 1;
 	options[OPT_RISEBONUS] = 1;
 	options[OPT_SHOWOSD] = 1;
 	options[OPT_SHOWCARDS] = 1;
@@ -666,6 +667,9 @@ char key[40];
 	caitlin_isnt_awesome = (strcmp(key, "AWESOME") ? 1:0);
   options[OPT_ZOOM] = 0;
   options[OPT_ZOOMONRESTART] = 0;
+  // The touch UI has a dedicated fire button (Space) and cheat buttons (Tab = no-clip).
+  options[OPT_2BUTTONFIRING] = 0;
+  options[OPT_CHEATS] = 1;
 }
 
 void SaveOptions(void)

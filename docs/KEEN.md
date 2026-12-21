@@ -28,7 +28,7 @@ An episode appears in the Adventure list only when its folder exists. Missing fi
 
 ## Controls
 
-Portrait screen: the picture on top, buttons below. The touch controller reports two contacts, so a direction and an
+Landscape screen: the picture in the middle, buttons left and right. The touch controller reports two contacts, so a direction and an
 action button can be held together.
 
 | Button | Key |
@@ -38,13 +38,18 @@ action button can be held together.
 | Pogo | Alt |
 | Fire | Space |
 | Enter / Esc | menus and the status screen |
-| Left arrow (bottom) | leave the game and reboot to the normal menu |
+| Left arrow (top left) | leave the game and reboot to the normal menu |
+| Items | cheat C+T+Space: pogo, all keys, full ammo |
+| God | cheat G+O+D: god mode toggle (with jump cheat) |
+| Pass | holds Tab: no-clip, lets Keen pass unplayed levels on the map; tap again to release |
+
+Cheats are enabled and 2-button firing is off (Space fires; Ctrl+Alt also fires).
 
 Each game start reboots into the lean game mode (no network); leaving reboots back.
 
 ## Known limits
 
 - Episodes 1-3 only (Keen 4-6 and Keen Dreams use other engines).
-- Sound is the original PC-speaker output; pitch and speed are untested.
+- Sound is the original PC-speaker output (owner confirmed it works).
 - Saved games use CloneKeen's own save files in the episode folder.
 - Licensing: CloneKeen is GPL-3 (`components/otr_keen/LICENSE.GPL3`).

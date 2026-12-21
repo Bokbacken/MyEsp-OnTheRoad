@@ -3,8 +3,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "app_config.h"
 #include "app_web.h"
 #include "board_audio.h"
+#include "board_display.h"
 #include "board_touch.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -26,6 +28,7 @@ constexpr const char *TAG = "keen_ui";
 
 // SDL 1.2 key codes understood by the engine shim.
 constexpr int K_RETURN = 13, K_ESCAPE = 27, K_SPACE = 32;
+constexpr int K_TAB = 9, K_C = 99, K_D = 100, K_G = 103, K_O = 111, K_T = 116;
 constexpr int K_UP = 273, K_DOWN = 274, K_RIGHT = 275, K_LEFT = 276, K_LCTRL = 306, K_LALT = 308;
 
 struct Btn {
@@ -53,6 +56,8 @@ lv_obj_t *s_canvas = nullptr;
 lv_obj_t *s_status = nullptr;
 Btn s_btns[8];
 int s_nBtns = 0;
+bool s_pass = false;
+int s_cheatKeys[3] = {0, 0, 0};
 
 void freeBuffers()
 {
@@ -80,6 +85,7 @@ void leave()
 {
     Touch::setMultiTouch(false);
     stopKeen();
+    Display::setLandscape(false);
     UiYatzy::showMenu();
 }
 
@@ -122,9 +128,11 @@ void pollButtons()
     for (int i = 0; i < s_nBtns; ++i) {
         Btn &b = s_btns[i];
         bool hit = false;
-        for (int p = 0; fresh && p < c.count && p < 2; ++p)
-            if (c.points[p].x >= b.x && c.points[p].x < b.x + b.w && c.points[p].y >= b.y && c.points[p].y < b.y + b.h)
-                hit = true;
+        for (int p = 0; fresh && p < c.count && p < 2; ++p) {
+            lv_point_t pt = {c.points[p].x, c.points[p].y};
+            lv_display_rotate_point(lv_display_get_default(), &pt);   // raw portrait panel -> landscape screen
+            if (pt.x >= b.x && pt.x < b.x + b.w && pt.y >= b.y && pt.y < b.y + b.h) hit = true;
+        }
         if (hit == b.down) continue;
         b.down = hit;
         OtrKeen::key(b.key, hit);
@@ -143,6 +151,28 @@ void tick(lv_timer_t *)
         lv_label_set_text(s_status, why && *why ? why : tr(Str::KEEN_ENDED));
         if (st == OtrKeen::State::Failed) ESP_LOGW(TAG, "engine failed: %s", why ? why : "?");
     }
+}
+
+// Presses a key combination the engine reads as a cheat code, releasing it shortly afterwards.
+void pulseKeys(int a, int b, int c)
+{
+    s_cheatKeys[0] = a;
+    s_cheatKeys[1] = b;
+    s_cheatKeys[2] = c;
+    for (int k : s_cheatKeys) OtrKeen::key(k, true);
+    lv_timer_t *timer = lv_timer_create([](lv_timer_t *tm) {
+        for (int k : s_cheatKeys) OtrKeen::key(k, false);
+        lv_timer_delete(tm);
+    }, 200, nullptr);
+    lv_timer_set_repeat_count(timer, 1);
+}
+
+lv_obj_t *cheatBtn(lv_obj_t *screen, const char *text, uint32_t color, int x, int y, int w, int h, lv_event_cb_t cb)
+{
+    lv_obj_t *b = Theme::button(screen, text, w, h, color);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    return b;
 }
 
 void addBtn(lv_obj_t *screen, int key, const char *text, Str str, uint32_t color, int x, int y, int w, int h)
@@ -175,10 +205,21 @@ void show(int episode)
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrKeen::audioRender(acc, n, gainQ8); }, nullptr);
 
+    if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
+        stopKeen();
+        messageScreen(tr(Str::KEEN_ENDED));
+        return;
+    }
     freeBuffers();
     const int sw = UiMetrics::screenW(), sh = UiMetrics::screenH();
-    s_viewW = sw;
-    s_viewH = sw * OtrKeen::H / OtrKeen::W;
+    // 4:3 picture centred between two button columns, with a strip for the cheat buttons below it.
+    s_viewH = sh - 60;
+    s_viewW = s_viewH * OtrKeen::W / OtrKeen::H;
+    if (s_viewW > sw - 160) {
+        s_viewW = sw - 160;
+        s_viewH = s_viewW * OtrKeen::H / OtrKeen::W;
+    }
+    const int side = (sw - s_viewW) / 2;
     s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
     s_pix = static_cast<uint8_t *>(heap_caps_calloc(size_t(OtrKeen::W) * OtrKeen::H, 1, MALLOC_CAP_SPIRAM));
     s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
@@ -189,6 +230,7 @@ void show(int episode)
     if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_fb) {
         stopKeen();
         freeBuffers();
+        Display::setLandscape(false);
         messageScreen(tr(Str::KEEN_ENDED));
         return;
     }
@@ -202,33 +244,47 @@ void show(int episode)
     auto *screen = Theme::screen();
     s_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(s_canvas, 0, 0);
+    lv_obj_set_pos(s_canvas, side, 0);
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
 
-    // D-pad bottom-left, action buttons bottom-right, menu keys and the exit button along the bottom.
-    const int cell = LV_MIN(sw / 6, (sh - s_viewH - 120) / 3);
-    const int top = s_viewH + 8;
-    const int pad = 8;
-    addBtn(screen, K_UP, "^", Str::BTN_BACK, Theme::BLUE, pad + cell, top, cell, cell);
-    addBtn(screen, K_LEFT, "<", Str::BTN_BACK, Theme::BLUE, pad, top + cell, cell, cell);
-    addBtn(screen, K_RIGHT, ">", Str::BTN_BACK, Theme::BLUE, pad + 2 * cell, top + cell, cell, cell);
-    addBtn(screen, K_DOWN, "v", Str::BTN_BACK, Theme::BLUE, pad + cell, top + 2 * cell, cell, cell);
-    const int ax = sw - 2 * (cell + 10) - pad + 10;
-    addBtn(screen, K_LCTRL, nullptr, Str::KEEN_JUMP, Theme::GREEN, ax, top, cell + 10, cell + 10);
-    addBtn(screen, K_SPACE, nullptr, Str::KEEN_FIRE, Theme::RED, ax + cell + 10, top, cell + 10, cell + 10);
-    addBtn(screen, K_LALT, nullptr, Str::KEEN_POGO, Theme::BLUE, ax, top + cell + 10, cell + 10, cell + 10);
-    addBtn(screen, K_RETURN, "Enter", Str::BTN_BACK, Theme::MUTED, ax + cell + 10, top + cell + 10, cell + 10, (cell + 10) / 2 - 2);
-    addBtn(screen, K_ESCAPE, "Esc", Str::BTN_BACK, Theme::MUTED, ax + cell + 10, top + cell + 10 + (cell + 10) / 2 + 2,
-           cell + 10, (cell + 10) / 2 - 2);
-
-    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, 100, 44, Theme::MUTED);
-    lv_obj_set_pos(back, pad, sh - 52);
+    // Left column: exit and D-pad. Right column: jump, fire, pogo, then Enter and Esc.
+    // Space fires (2-button firing is switched off in the engine options).
+    const int colW = side - 8, lx = 4, rx = sw - side + 4, gap = 4;
+    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 48, Theme::MUTED);
+    lv_obj_set_pos(back, lx, 4);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+    const int rh = LV_MIN(120, (sh - 60 - 4 * gap) / 3);
+    const int dy = 4 + 48 + gap;
+    addBtn(screen, K_UP, "^", Str::BTN_BACK, Theme::BLUE, lx, dy, colW, rh);
+    addBtn(screen, K_LEFT, "<", Str::BTN_BACK, Theme::BLUE, lx, dy + rh + gap, (colW - gap) / 2, rh);
+    addBtn(screen, K_RIGHT, ">", Str::BTN_BACK, Theme::BLUE, lx + (colW + gap) / 2, dy + rh + gap, (colW - gap) / 2, rh);
+    addBtn(screen, K_DOWN, "v", Str::BTN_BACK, Theme::BLUE, lx, dy + 2 * (rh + gap), colW, rh);
+
+    const int ah = LV_MIN(100, (sh - 8 - 5 * gap) / 5 * 2 - 10);
+    addBtn(screen, K_LCTRL, nullptr, Str::KEEN_JUMP, Theme::GREEN, rx, 4, colW, ah);
+    addBtn(screen, K_SPACE, nullptr, Str::KEEN_FIRE, Theme::RED, rx, 4 + ah + gap, colW, ah);
+    addBtn(screen, K_LALT, nullptr, Str::KEEN_POGO, Theme::BLUE, rx, 4 + 2 * (ah + gap), colW, ah);
+    const int my = 4 + 3 * (ah + gap);
+    const int mh = (sh - my - 4 - gap) / 2;
+    addBtn(screen, K_RETURN, "Enter", Str::BTN_BACK, Theme::MUTED, rx, my, colW, mh);
+    addBtn(screen, K_ESCAPE, "Esc", Str::BTN_BACK, Theme::MUTED, rx, my + mh + gap, colW, mh);
+
+    // Cheat strip under the picture: C+T+Space, G+O+D, and a held Tab (no-clip / pass unplayed levels).
+    const int cw = (s_viewW - 2 * gap) / 3, cy = s_viewH + gap, ch = sh - cy - gap;
+    cheatBtn(screen, "Items", Theme::MUTED, side, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_C, K_T, K_SPACE); });
+    cheatBtn(screen, "God", Theme::MUTED, side + cw + gap, cy, cw, ch, [](lv_event_t *) { pulseKeys(K_G, K_O, K_D); });
+    s_pass = false;
+    cheatBtn(screen, "Pass", Theme::MUTED, side + 2 * (cw + gap), cy, cw, ch, [](lv_event_t *e) {
+        s_pass = !s_pass;
+        OtrKeen::key(K_TAB, s_pass);
+        lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
+                                  lv_color_hex(s_pass ? Theme::GREEN : Theme::MUTED), 0);
+    });
 
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
-    lv_obj_set_width(s_status, sw - 130);
+    lv_obj_set_width(s_status, s_viewW - 16);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_status, 118, sh - 50);
+    lv_obj_set_pos(s_status, side + 8, s_viewH - 60);
 
     Touch::setMultiTouch(true);
     auto *timer = lv_timer_create(tick, 20, nullptr);
@@ -237,6 +293,7 @@ void show(int episode)
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
         Touch::setMultiTouch(false);
         stopKeen();
+        Display::setLandscape(false);
         freeBuffers();
     }, LV_EVENT_DELETE, timer);
 
