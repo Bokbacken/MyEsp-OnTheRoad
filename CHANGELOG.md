@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.4
+
+- Fix: the 0.30.2 flash-addressing option had no effect (OTA into app1 still failed with `out of range for 24bit flash mapping` on 0.30.2 and 0.30.3) because `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` depends on `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which was not enabled. Both are now set in `sdkconfig.defaults.esp32p4`. The option is documented by Espressif as experimental for quad flash.
+- Migration: needs a full USB flash of the merged image at address `0x0` (the bootloader changes; 0.30.2/0.30.3 did not contain the change). Back up settings to SD first. Not verified on hardware.
+
 ## 0.30.3
 
 - Keen: fixed a double free in the episode loader when loading failed (Keen 1 crashed with `tlsf_free` after `Cannot load episode files`), and engine messages are now logged at info level so the reason for a failed load shows in the log. Keen 2 reported `Missing file: data/SOUNDS.CK2`: the original game files must be in the game folder. Not verified on hardware.
