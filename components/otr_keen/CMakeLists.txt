@@ -31,3 +31,4 @@ target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:C>:-Wno-error=int-to-pointer-cast>
     -Os -w)
 target_compile_options(${COMPONENT_LIB} PRIVATE $<$<COMPILE_LANGUAGE:C>:-include${CMAKE_CURRENT_LIST_DIR}/port/keen_force.h>)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE sin_table=keen_sin_table cos_table=keen_cos_table)
