@@ -29,7 +29,7 @@ där spelet aldrig körs. Därför gäller för all spel-, emulator- och portkod
 
 ## Uppdateringsläge (update mode)
 
-Knapp på Wi-Fi-skärmarna och startskärmen bootar om med spel-läges-flaggan `update`: bara Wi-Fi, webbserver och OTA-uppladdning startas (ingen SD-omräkning, uppdateringskontroll eller spelkod). Skärmen visar Wi-Fi-status, IP och minne; Avsluta bootar tillbaka. Samma image som normalt läge, så statiskt RAM är oförändrat. Ej verifierat på hårdvara.
+Knappen på Administration-sidan (Inställningar → Administration, PIN-skyddad) bootar om med spel-läges-flaggan `update`: bara Wi-Fi, webbserver och OTA-uppladdning startas (ingen SD-omräkning, uppdateringskontroll eller spelkod). Skärmen visar Wi-Fi-status, IP och minne; Avsluta bootar tillbaka. Samma image som normalt läge, så statiskt RAM är oförändrat. Ej verifierat på hårdvara.
 
 ## Begränsningar och nästa steg
 

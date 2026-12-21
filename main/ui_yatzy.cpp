@@ -33,7 +33,6 @@
 #include "ui_chips.h"
 #include "ui_keen.h"
 #include "ui_tim.h"
-#include "ui_update.h"
 #include "ui_sky.h"
 #include "ui_loom.h"
 #include "ui_solitaire.h"
@@ -342,7 +341,6 @@ void showMenu()
             [] { return Config::get().menuAnimations && !Backlight::sleeping(); },
             lv_obj_get_child(lv_obj_get_child(pastimes, 0), 0)))
         ESP_LOGE("menu", "could not allocate home animation timer");
-    UiUpdate::addEntryButton(scr, LV_ALIGN_BOTTOM_LEFT, 8, -8);
     lv_obj_t *foot = Theme::label(scr, FW_NAME " v" FW_VERSION, &my_font_14, Theme::LINE);
     lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, -6);
     Theme::loadScreen(scr);

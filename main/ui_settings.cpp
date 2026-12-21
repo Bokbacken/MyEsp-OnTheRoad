@@ -28,6 +28,7 @@
 #include "ui_numpad.h"
 #include "lang.h"
 #include "my_theme.h"
+#include "ui_update.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
 #include "ui_sudoku.h"
@@ -973,6 +974,8 @@ static void showPage(Page page)
         applyHardware();   // Discard unsaved live previews
         UiWifi::showNetworks();
     }, LV_EVENT_CLICKED, nullptr);
+
+    UiUpdate::addEntryButton(net);
 
     lv_obj_t *restart = Theme::button(net, tr(Str::SET_REBOOT), LV_PCT(100), 40, Theme::MUTED);
     lv_obj_add_event_cb(restart, [](lv_event_t *) {
