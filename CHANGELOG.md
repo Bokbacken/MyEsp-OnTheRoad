@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.14
+
+- TIM: touch-as-mouse now maps to the 640x480 range of planar mode (it only covered the top 200 rows), non-planar modes keep 640x200.
+- TIM: the frame is only converted when video memory changed, with an adaptive frame interval, and the log prints MIPS and publish cost once a second. Awaiting device verification.
+
 ## 0.30.13
 
 - Experimental DOS emulator (`components/otr_dos`): x86 real-mode interpreter, DOS/BIOS HLE, planar VGA mode 12h,

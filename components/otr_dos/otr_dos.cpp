@@ -59,6 +59,8 @@ void Dos::setPlanarMode() {
     vgaRegs_[1][8] = 0xFF;
     vgaRegs_[1][7] = 0x0F;
     paletteDirty = true;
+    mouseMinX_ = 0;
+    mouseMinY_ = 0;
     mouseMaxX_ = 639;
     mouseMaxY_ = 479;
 }
@@ -81,6 +83,7 @@ uint8_t Dos::vgaRd(uint32_t a) {
 void Dos::vgaWr(uint32_t a, uint8_t v) {
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return;
+    ++vgaGen;
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
@@ -124,18 +127,22 @@ uint8_t Dos::planarPixel(int x, int y) const {
 
 void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
     const int h = planarHeight();
+    const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    uint8_t lut[16];
+    for (int c = 0; c < 16; c++) lut[c] = ac_[c] & 0x3F;
     for (int y = 0; y < h; y++) {
         uint8_t* d = out + (size_t)y * pitch;
-        for (int x = 0; x < 640; x += 8) {
-            uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
-            uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
-            uint32_t o = (y > (int)lc) ? ((uint32_t)(y - lc - 1) * 80 + (uint32_t)(x >> 3)) & 0xFFFF
-                                       : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
+        const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
+        for (int bx = 0; bx < 80; bx++, d += 8) {
+            const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
             const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
-            for (int bit = 7; bit >= 0; bit--) {
-                int c = ((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3);
-                *d++ = ac_[c] & 0x3F;
+            uint8_t px[8];
+            for (int i = 0; i < 8; i++) {
+                const int bit = 7 - i;
+                px[i] = lut[((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) | (((b3 >> bit) & 1) << 3)];
             }
+            memcpy(d, px, 8);
         }
     }
 }
@@ -422,8 +429,9 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
 }
 
 void Dos::mouse(int x, int y, int buttons) {
-    int vx = std::clamp(x * 640 / (int)width(), mouseMinX_, mouseMaxX_);
-    int vy = std::clamp(y * 200 / (int)height(), mouseMinY_, mouseMaxY_);
+    // Map the frame position onto the range the game set with INT 33h 7/8 (640x480 by default in planar mode).
+    int vx = std::clamp(mouseMinX_ + x * (mouseMaxX_ - mouseMinX_ + 1) / (int)width(), mouseMinX_, mouseMaxX_);
+    int vy = std::clamp(mouseMinY_ + y * (mouseMaxY_ - mouseMinY_ + 1) / (int)height(), mouseMinY_, mouseMaxY_);
     int mask = 0;
     if (vx != mx_ || vy != my_) mask |= 1;
     if ((buttons & 1) && !(mb_ & 1)) mask |= 2;
@@ -645,6 +653,7 @@ void Dos::int10() {
             if (mode == 0x12) setPlanarMode();
             else {
                 cpu.vgaPlanar = false;
+                mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
                 if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
             }
             if (mode != 0x13 && mode != 3 && mode != 0x12) log("set video mode %02X (not supported yet)", mode);
