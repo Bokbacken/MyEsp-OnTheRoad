@@ -74,10 +74,17 @@ jobs:
             set -eu
             cd esp_hosted/examples/ota/coprocessor_ota/cp
             idf.py --version
+            # Bluetooth LE controller over the SDIO HCI (VHCI) path, for BLE keyboards/mice in game mode
+            sed -i 's/^CONFIG_BT_ENABLED=n/CONFIG_BT_ENABLED=y/' sdkconfig.defaults sdkconfig.defaults.esp32c6
+            sed -i 's/^#CONFIG_BT_CONTROLLER_ONLY=y/CONFIG_BT_CONTROLLER_ONLY=y/' sdkconfig.defaults
+            printf '%s\n' CONFIG_ESP_HOSTED_CP_FEAT_BT=y CONFIG_ESP_HOSTED_CP_BT_ENABLED=y CONFIG_ESP_HOSTED_CP_FEAT_BT_HCI_VHCI=y >> sdkconfig.defaults
             idf.py set-target esp32c6
             idf.py build
             grep -qx 'CONFIG_ESP_HOSTED_CP=y' sdkconfig
             grep -qx 'CONFIG_ESP_HOSTED_CP_FEAT_WIFI=y' sdkconfig
+            grep -qx 'CONFIG_BT_ENABLED=y' sdkconfig
+            grep -qx 'CONFIG_ESP_HOSTED_CP_FEAT_BT_HCI_VHCI=y' sdkconfig
+            grep -qx 'CONFIG_BT_LE_HCI_INTERFACE_USE_RAM=y' sdkconfig
             test "$(stat -c %s build/eh_cp_ota_coprocessor_ota.bin)" -le $((0x1C0000))
             cp build/eh_cp_ota_coprocessor_ota.bin build/host_fw.bin
 

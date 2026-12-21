@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.17
+
+- C6 radio firmware (`host_fw.bin`) is now built with the Bluetooth LE controller enabled (HCI over the SDIO/VHCI path, Wi-Fi unchanged), as step A of BLE keyboard/mouse support for game mode. The P4 firmware itself is unchanged apart from the version; no BT host stack yet.
+- Compatibility/migration: the C6 must be updated with the new `host_fw.bin` for BLE to become available later; Wi-Fi, web upload and OTA must be re-verified after the C6 update. Not verified on hardware.
+
 ## 0.30.16
 
 - Fix: 0.30.15 did not build (a mangled line in `ui_tim.cpp`); the TIM touchpad and clock change are otherwise as described in 0.30.15.
