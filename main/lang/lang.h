@@ -761,6 +761,9 @@
     X(SET_SD_NONE) \
     X(SET_AUDIO_INFO) \
     X(SET_SD_REMOUNT) \
+    X(SET_BACKUP_SD) \
+    X(SET_BACKUP_OK) \
+    X(SET_BACKUP_FAIL) \
     X(BOOT_SD_FREE) \
     X(BOOT_SD_NONE) \
     X(WEB_ERR_FS_PATH) \

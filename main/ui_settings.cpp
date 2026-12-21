@@ -10,6 +10,7 @@
 #include "board_backlight.h"
 #include "board_sd.h"
 #include "board_display.h"
+#include "app_backup.h"
 #include "app_config.h"
 #include "time_zones.h"
 #include "my_time.h"
@@ -954,6 +955,14 @@ static void showPage(Page page)
         BoardSd::remount();
         Audio::invalidateFiles();
         refreshInfo(nullptr);
+    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *bkBtn = Theme::button(net, trp(LV_SYMBOL_SAVE " ", Str::SET_BACKUP_SD), LV_PCT(100), 40, Theme::TEAL);
+    lv_obj_add_event_cb(bkBtn, [](lv_event_t *) {
+        const bool ok = AppBackup::save();
+        lv_obj_t *box = lv_msgbox_create(nullptr);
+        lv_msgbox_add_text(box, tr(ok ? Str::SET_BACKUP_OK : Str::SET_BACKUP_FAIL));
+        lv_msgbox_add_close_button(box);
+        Theme::msgboxFonts(box);
     }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *wifiBtn = Theme::button(net, trp(LV_SYMBOL_WIFI " ", Str::SET_CHANGE_WIFI), LV_PCT(100), 40, Theme::TEAL);
     lv_obj_add_event_cb(wifiBtn, [](lv_event_t *) {

@@ -7,6 +7,7 @@
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
 #include "esp_system.h"
+#include "app_backup.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -209,9 +210,12 @@ extern "C" void app_main(void)
     MyLog::begin();
     otr_log_init();   // v0.13.7: 64 KB byte ring + SD rotation, chained after MyLog
     ESP_LOGI(TAG, "=== %s v%s ===", FW_NAME, FW_VERSION);
-    const bool fsOk = MyFat::mount("ffat", "/ffat", false);   // Never erase profiles on a mount failure.
+    bool fsOk = MyFat::mount("ffat", "/ffat", false);   // Never erase profiles on a mount failure.
     if (fsOk) MyLog::setEventFile("/ffat/events.log", 256 * 1024);
     const bool sdOk = BoardSd::begin();   // microSD at /sdcard (4-bit, 1-bit fallback); optional
+    // A moved FFat partition can leave unrelated old bytes there: with an SD backup at hand, format it so the restore can run.
+    if (!fsOk && sdOk && AppBackup::hasBackup()) fsOk = MyFat::format();
+    AppBackup::restoreIfNeeded(sdOk);   // New partition or erased NVS: refill from the SD backup first
     Config::begin();
     Theme::setBatteryIndicatorReader(batteryIndicator);
     Theme::setStatusInfoReader(statusInfo);

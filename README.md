@@ -266,7 +266,7 @@ Requires **ESP-IDF 6.1** (`idf.py`). Managed components (LVGL 9.6.0, mdns, cJSON
 on ESP32-P4, ESP-Hosted) are fetched automatically on the first build; `dependencies.lock.<target>`
 pins the versions per target. Shared settings (custom partition table, app rollback, `-Os`) are in
 `sdkconfig.defaults`; board settings in `sdkconfig.defaults.esp32p4` (chip rev v3.x, 32 MB flash, PSRAM,
-UART console, ESP-Hosted). The partition table is `partitions.esp32p4.csv` (32 MB), with 7 MB OTA slots and 17.875 MiB FFat.
+UART console, ESP-Hosted). The partition table is `partitions.esp32p4.csv` (32 MB), with 7 MB OTA slots and 17.875 MiB FFat. Settings and FFat files can be backed up to the SD card (Settings > Back up settings to SD) and are restored automatically on a new partition table; see [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 Existing P4 devices need a one-time full USB flash for the new layout; it erases
 NVS and FFat. Follow the
 [migration procedure](docs/MULTI_BOARD_TODO.md#p4-partitionstabell-usb-migrering).

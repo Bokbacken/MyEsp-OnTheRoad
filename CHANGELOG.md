@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.39
+
+Preparation for the larger partition table in 0.30.0. This build keeps the 7 MB OTA slots: install it by OTA, make the backup, then see the procedure in `docs/BACKUP_RESTORE.md`.
+
+- **Settings backup:** Settings > "Back up settings to SD" copies all NVS settings (including Wi-Fi passwords, unencrypted) and the FFat files (player profiles; not `events.log`) to `/otr/backup/` on the SD card.
+- **Automatic restore:** a store without its init marker (new partition table, erased NVS, reformatted FFat) is refilled from the SD backup at boot, before settings and players load; existing data is never overwritten. Without an SD card nothing is marked, so a later boot with the card can still restore. See `docs/BACKUP_RESTORE.md`. Not hardware-verified yet.
+
 ## 0.29.38
 
 - Faster reboots: after a software restart (entering or leaving a game, saving settings, updating) the red/green/blue/white panel colour test is skipped and the final pause is shortened to 0.3 s. Power-on and crash reboots still run the full test. Not hardware-verified yet.
