@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.30.4
 
-- Fix: the 0.30.2 flash-addressing option had no effect (OTA into app1 still failed with `out of range for 24bit flash mapping` on 0.30.2 and 0.30.3) because `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` depends on `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which was not enabled. Both are now set in `sdkconfig.defaults.esp32p4`. The option is documented by Espressif as experimental for quad flash.
+- Fix: the 0.30.2 flash-addressing option had no effect (OTA into app1 still failed with `out of range for 24bit flash mapping` on 0.30.2 and 0.30.3) because `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` depends on `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which was not enabled. Both are now set in `sdkconfig.defaults.esp32p4`. The option is documented by Espressif as experimental for quad flash. It grows the bootloader past the 24 KB limit before the partition table, so the bootloader log level is set to NONE (no second-stage bootloader messages on the serial console).
 - Migration: needs a full USB flash of the merged image at address `0x0` (the bootloader changes; 0.30.2/0.30.3 did not contain the change). Back up settings to SD first. Not verified on hardware.
 
 ## 0.30.3
