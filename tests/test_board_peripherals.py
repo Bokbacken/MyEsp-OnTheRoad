@@ -550,9 +550,9 @@ def partitions(path):
 
 def main():
     p4 = partitions(ROOT / "partitions.esp32p4.csv")
-    assert p4["app0"] == (0x10000, 0x700000)
-    assert p4["app1"] == (0x710000, 0x700000)
-    assert p4["ffat"] == (0xE10000, 0x11E0000)
+    assert p4["app0"] == (0x10000, 0xC00000)
+    assert p4["app1"] == (0xC10000, 0xC00000)
+    assert p4["ffat"] == (0x1810000, 0x7E0000)
     assert p4["coredump"][0] + p4["coredump"][1] == 32 * 1024 * 1024
     for table, flash in ((p4, 32 * 1024 * 1024),):
         ranges = sorted((offset, offset + size, name) for name, (offset, size) in table.items())
