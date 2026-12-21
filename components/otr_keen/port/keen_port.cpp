@@ -54,8 +54,8 @@ void otrKeenLog(int level, const char *msg)
         ESP_LOGW(TAG, "%s", msg);
         return;
     }
-    // Engine chatter is trimmed of its trailing newline and kept at debug level.
-    ESP_LOGD(TAG, "%s", msg);
+    // Engine chatter is trimmed of its trailing newline and logged at info level so SD/serial logs show why a load failed.
+    ESP_LOGI(TAG, "%s", msg);
 }
 
 void otrKeenMessage(const char *msg)

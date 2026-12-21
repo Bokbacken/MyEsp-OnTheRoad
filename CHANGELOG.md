@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.3
+
+- Keen: fixed a double free in the episode loader when loading failed (Keen 1 crashed with `tlsf_free` after `Cannot load episode files`), and engine messages are now logged at info level so the reason for a failed load shows in the log. Keen 2 reported `Missing file: data/SOUNDS.CK2`: the original game files must be in the game folder. Not verified on hardware.
+
 ## 0.30.2
 
 - Fix: OTA into slot app1 failed with "invalid app file" (flash_mmap: address out of range for 24bit flash mapping). app1 (0xC10000 + 12 MB) ends beyond 16 MB, so the bootloader/app need `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH`. Owner log from 0.30.0/0.30.1 showed the failure; not yet verified on hardware with this fix.

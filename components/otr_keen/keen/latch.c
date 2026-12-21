@@ -513,6 +513,7 @@ char latch_loadgraphics(int episode)
 {
 int retval = 0;
    SpriteTable = NULL;
+   BitmapTable = NULL;
 
    if (latch_loadheader(episode)) { retval = 1; goto abort; }
    if (latch_loadlatch(episode)) { retval = 1; goto abort; }
@@ -521,6 +522,8 @@ int retval = 0;
 abort: ;
    if (SpriteTable) free(SpriteTable);
    if (BitmapTable) free(BitmapTable);
+   SpriteTable = NULL;
+   BitmapTable = NULL;
    return retval;
 }
 
