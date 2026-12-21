@@ -257,7 +257,8 @@ void show(int episode)
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
     addBtn(screen, K_ESCAPE, nullptr, Str::KEEN_MENU, Theme::MUTED, rx, 4, colW, 48);
     int y = 4 + 48 + gap;
-    for (int x : {lx, rx}) {
+    const int cols[2] = {lx, rx};
+    for (int x : cols) {
         int yy = y;
         addBtn(screen, K_UP, "^", Str::BTN_BACK, Theme::BLUE, x, yy, colW, bh);
         yy += bh + gap;
