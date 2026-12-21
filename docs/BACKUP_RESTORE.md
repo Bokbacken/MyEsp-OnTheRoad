@@ -25,7 +25,7 @@ A device running firmware older than 0.29.39 gets its markers on the first boot 
 
 1. Install v0.29.39 (still 7 MB slots) by OTA.
 2. Settings > "Back up settings to SD"; check that `/otr/backup/nvs.bin` exists on the card. Keep the card in the device.
-3. Flash v0.30.0 over USB as a full image (all partitions, including the partition table, bootloader and app) with the ESP Tool web page at 115200 baud (higher rates are not stable on Windows). OTA cannot change the partition table.
+3. Flash v0.30.0 over USB as a full image (all partitions, including the partition table, bootloader and app) with the ESP Tool web page at 115200 baud (higher rates are not stable on Windows). Use the merged image and set its flash address to `0x0` (not `0x10000`, which is for the app-only binary). OTA cannot change the partition table.
 4. First boot: settings, Wi-Fi networks and FFat files are restored from the SD card automatically.
 
 ## Changing the partition table
