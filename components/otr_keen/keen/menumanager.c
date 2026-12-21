@@ -442,7 +442,8 @@ static int twirly_move_timer=0;
 				menu.lastkeydir = KUP;
 			}
 		}
-		else if (KeyDrv_KeyIsDown(SDLK_RETURN))
+		// Fire and Jump also select, so the touch layout needs no Enter button
+		else if (KeyDrv_KeyIsDown(SDLK_RETURN) || KeyDrv_KeyIsDown(SDLK_SPACE) || KeyDrv_KeyIsDown(SDLK_LCTRL))
 		{
 			if (menu.lastkeydir != KENTER)
 			{

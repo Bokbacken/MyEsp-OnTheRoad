@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.11
+
+- Keen: Fire (Space) and Jump (Ctrl) now select entries in the game's menu (previously only Enter did, which the new
+  layout has no button for). Not yet hardware-verified.
+
 ## 0.30.10
 
 - Keen touch layout reworked: mirrored left/right columns (Exit/Menu 48 px; Up, Down, Pogo, Fire, Jump 72 px),
