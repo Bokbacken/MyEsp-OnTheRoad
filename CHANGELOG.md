@@ -13,7 +13,7 @@ a published GitHub Release.
 - Keen 2/3: EndGame() always loaded episode 1 files (stock demo mode), which crashed folders holding only episode 2 or 3.
   It now loads the folder's own episode. Keen 1 confirmed working by the owner on 0.30.5; Keen 2/3 not yet verified.
 
-## 0.30.5
+- Keen 2/3: added 	ools/keen/extract_sounds.py, which unpacks the sound data from the LZEXE-packed KEEN2.EXE/KEEN3.EXE\n  into SOUNDS.CK2/SOUNDS.CK3 (not shipped in the Steam collection). Sound is PC-speaker data, not MIDI.\n\n## 0.30.5
 
 - Keen: `strings.dat` with LF-only line endings (as in the repository) failed to parse ("1-Player is not a valid
   attribute"); a lone LF is now treated as a line end.
