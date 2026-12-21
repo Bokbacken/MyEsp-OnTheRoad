@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.15
+
+- TIM: the picture is now a touchpad. Dragging moves the pointer relative to the finger with speed-dependent gain (a slow full-width drag moves it half the width). Tap to click; tap and touch again within 350 ms to hold the button while dragging.
+- TIM: the emulated clock is set to 1.5 MIPS (the device sustains ~1.7) so animations run in real time instead of ~55 % speed. Awaiting device verification.
+
 ## 0.30.14
 
 - TIM: touch-as-mouse now maps to the 640x480 range of planar mode (it only covered the top 200 rows), non-planar modes keep 640x200.

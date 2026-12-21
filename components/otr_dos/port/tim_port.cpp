@@ -82,6 +82,7 @@ void taskMain(void *)
     dos->logCb = logLine;
     dos->speakerCb = speaker;
     dos->init(s_mem, s_dir);
+    dos->ips = 1500000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;

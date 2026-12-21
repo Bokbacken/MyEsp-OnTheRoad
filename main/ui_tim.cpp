@@ -1,5 +1,6 @@
 #include "ui_tim.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -109,23 +110,74 @@ void redraw()
     lv_obj_invalidate(s_canvas);
 }
 
-void sendMouse(bool down)
+// Touchpad: dragging on the picture moves the pointer relative to the finger, with speed-dependent gain.
+// A short tap clicks at the pointer; tap and then touch again within 350 ms holds the button while dragging.
+float s_cx = 320, s_cy = 200;
+int s_lastX = 0, s_lastY = 0;
+uint32_t s_lastT = 0, s_downT = 0, s_lastTapT = 0, s_clickEnd = 0;
+bool s_moved = false, s_dragHold = false, s_touching = false;
+
+void pushMouse()
+{
+    const bool held = s_touching && s_dragHold;
+    const bool clicking = s_clickEnd != 0;
+    OtrTim::mouse(int(s_cx), int(s_cy), (held || clicking) ? (s_right ? 2 : 1) : 0);
+}
+
+void padEvent(lv_event_code_t code)
 {
     lv_indev_t *indev = lv_indev_active();
-    if (!indev || !s_canvas) return;
+    if (!indev) return;
     lv_point_t p;
     lv_indev_get_point(indev, &p);
-    lv_area_t a;
-    lv_obj_get_coords(s_canvas, &a);
-    const int x = (p.x - a.x1) * OtrTim::W / s_viewW;
-    const int y = (p.y - a.y1) * s_frameRows / s_viewH;
-    const int cx = x < 0 ? 0 : (x >= OtrTim::W ? OtrTim::W - 1 : x);
-    const int cy = y < 0 ? 0 : (y >= s_frameRows ? s_frameRows - 1 : y);
-    OtrTim::mouse(cx, cy, down ? (s_right ? 2 : 1) : 0);
+    const uint32_t now = lv_tick_get();
+    if (code == LV_EVENT_PRESSED) {
+        s_touching = true;
+        s_moved = false;
+        s_dragHold = s_lastTapT && now - s_lastTapT < 350;
+        s_lastX = p.x;
+        s_lastY = p.y;
+        s_lastT = s_downT = now;
+        pushMouse();
+    } else if (code == LV_EVENT_PRESSING && s_touching) {
+        const int dx = p.x - s_lastX, dy = p.y - s_lastY;
+        const uint32_t dt = now - s_lastT;
+        if (!dx && !dy) return;
+        if (!s_moved && dx * dx + dy * dy < 36) return;   // ignore jitter until the finger really moves
+        s_moved = true;
+        const float dist = sqrtf(float(dx * dx + dy * dy));
+        const float v = dist / float(dt ? dt : 1);   // view px per ms
+        float f = 0.4f + 2.5f * v;
+        if (f > 3.0f) f = 3.0f;
+        const float base = 0.5f * OtrTim::W / float(s_viewW);   // full-width drag = half the frame width
+        s_cx += dx * base * f;
+        s_cy += dy * 0.5f * float(s_frameRows) / float(s_viewH) * f;
+        if (s_cx < 0) s_cx = 0;
+        if (s_cx > OtrTim::W - 1) s_cx = OtrTim::W - 1;
+        if (s_cy < 0) s_cy = 0;
+        if (s_cy > s_frameRows - 1) s_cy = float(s_frameRows - 1);
+        s_lastX = p.x;
+        s_lastY = p.y;
+        s_lastT = now;
+        pushMouse();
+    } else if ((code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) && s_touching) {
+        s_touching = false;
+        if (!s_moved && now - s_downT < 250) {
+            s_clickEnd = now + 120;
+            s_lastTapT = now;
+        } else if (s_moved) {
+            s_lastTapT = 0;
+        }
+        pushMouse();
+    }
 }
 
 void tick(lv_timer_t *)
 {
+    if (s_clickEnd && int32_t(lv_tick_get() - s_clickEnd) >= 0) {
+        s_clickEnd = 0;
+        pushMouse();
+    }
     int rows = s_frameRows;
     if (OtrTim::copyFrame(s_pix, s_pal, rows, s_seq)) {
         s_frameRows = rows;
@@ -206,8 +258,10 @@ void show()
     s_seq = 0;
     s_ended = false;
     s_right = false;
-
-    Theme::setStatusShareAvailable(false);
+    s_cx = 320;
+    s_cy = 200;
+    s_touching = s_moved = s_dragHold = false;
+    s_clickEnd = s_lastTapT = 0;::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     const int side = colW + 4;
     s_canvas = lv_canvas_create(screen);
@@ -216,9 +270,7 @@ void show()
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_canvas, [](lv_event_t *e) {
-        const lv_event_code_t code = lv_event_get_code(e);
-        if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) sendMouse(true);
-        else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) sendMouse(false);
+        padEvent(lv_event_get_code(e));
     }, LV_EVENT_ALL, nullptr);
 
     auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 72, Theme::MUTED);

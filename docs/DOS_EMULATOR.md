@@ -9,9 +9,9 @@
   latches, CRTC start/line compare, attribute palette), INT 33h mouse, PIT/PC speaker. OPL is only reported through a
   callback (not rendered). There is no Sound Blaster.
 - `port/tim_port.cpp` + `include/otr_tim.h`: runs the emulator in a pinned task (1 MB DOS memory + 256 KB VGA planes in
-  PSRAM), publishes a 640x480 indexed frame about 20 times a second, paced to `Dos::ips` (3 MIPS) so game timers run at
+  PSRAM), publishes a 640x480 indexed frame when video memory changes (at most ~10 times a second), paced to the device port's `Dos::ips` (1.5 MIPS) so game timers run at
   real speed when the device is fast enough.
-- `main/ui_tim.cpp`: landscape view, touch = mouse (left button, or right while "R" is on), Esc button, MIPS readout.
+- `main/ui_tim.cpp`: landscape view, touchpad (drag moves the pointer with speed-dependent gain, tap clicks, tap-then-drag holds the button; right button while "R" is on), Esc button, MIPS readout.
 
 ## Data
 
