@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.1
+
+Experimental: Commander Keen 1-3 (CloneKeen, GPL) as a game mode. Not yet verified on hardware.
+
+- **Games:** `/sdcard/otr/keen1`, `keen2` and `keen3` appear in the Adventure list when the folder exists. The engine is CloneKeen 8.4 (`components/otr_keen`, GPL-3) on a small SDL 1.2 shim; each game runs after a reboot into the lean game mode.
+- **Controls:** portrait screen with the 320x240 picture on top and touch buttons below (d-pad, Jump, Pogo, Fire, Enter, Esc). Two simultaneous touches are supported, so a direction and an action can be held together.
+- **Data:** copy your original Keen files plus `tools/keen/clonekeen-data` into each folder; see `docs/KEEN.md`. No game data is included.
+- **Unverified:** sound speed and pitch, touch latency, frame rate, saving, and the multi-touch button mapping.
+
 ## 0.30.0
 
 **Partition table change - one-time USB flash required.** The P4 OTA slots grow from 7 MB to 12 MB each (the firmware had reached 7093 of 7168 kB); FFat shrinks from 17.875 MiB to 7.875 MiB. OTA cannot change the partition table.

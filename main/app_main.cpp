@@ -55,6 +55,7 @@
 #include "ui_yatzy.h"
 #include "ui_chips.h"
 #include "ui_loom.h"
+#include "ui_keen.h"
 #include "ui_sky.h"
 #include "game_mode.h"
 #include "ui_multiplayer.h"
@@ -447,6 +448,9 @@ extern "C" void app_main(void)
         DisplayLock lock;
         if (gameMode) {
             if (!strcmp(gameId, "sky")) UiSky::show();
+            else if (!strcmp(gameId, "keen1")) UiKeen::show(1);
+            else if (!strcmp(gameId, "keen2")) UiKeen::show(2);
+            else if (!strcmp(gameId, "keen3")) UiKeen::show(3);
             else if (!strcmp(gameId, "loom")) UiLoom::show();
             else if (!strcmp(gameId, "tentacle")) UiLoom::showTentacle();
             else if (!strcmp(gameId, "monkey")) UiLoom::showMonkey(1);

@@ -249,6 +249,15 @@
     X(SKY_MUSIC_VOL) \
     X(SKY_INVENTORY) \
     X(SKY_SUBTITLES) \
+    X(KEEN1_TITLE) \
+    X(KEEN2_TITLE) \
+    X(KEEN3_TITLE) \
+    X(KEEN_SUBTITLE) \
+    X(KEEN_NO_DATA) \
+    X(KEEN_JUMP) \
+    X(KEEN_POGO) \
+    X(KEEN_FIRE) \
+    X(KEEN_ENDED) \
     X(CHIPS_LEVEL_ROW) \
     X(CHIPS_BEST) \
     X(CHIPS_SCORE) \

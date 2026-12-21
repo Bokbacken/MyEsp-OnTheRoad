@@ -278,3 +278,12 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] N?sta: SCI-spel (PQ1 EGA f?rst, d?refter SQ3+/SQ4-SQ6/PQ2-PQ4), sedan MegaZeux.
 - [ ] Onskelista: Gold Rush (Steam, RPG Maker MV, 2D point-and-click) kan inte koras av ScummVM-motorn. Layouten liknar MegaZeux; utred en egen/RPG Maker-liknande runtime tillsammans med MegaZeux-stodet. (Sierras AGI-Gold Rush! gar att lagga till som PQ1 om DOS-filerna finns.)
 - [ ] Onskelista: SoundFont-musik (otr_synth/TinySoundFont, /otr/sf2) som MIDI-drivrutin for spelmotorerna. Forst SCUMM (MI1, MI2, Indy 4, DOTT, Loom), sedan SCI-spel med General MIDI-spar. AGI har ingen MIDI. Installning per spel: original/FM eller SoundFont; PSRAM/CPU-belastning ska matas pa hardvara.
+
+## AA. Commander Keen 1-3 (CloneKeen) och framtida spel
+
+- [x] Keen 1-3 via CloneKeen 8.4 (0.30.1, ej verifierat pa hardvara): data i /otr/keen1..3/, se docs/KEEN.md.
+- [ ] Verifiera pa enheten: bild, tangent- och multitouch-knappar, ljudhastighet, bildfrekvens, spara/ladda, avslut.
+- [ ] Keen Dreams (separat motor) och Keen 4-6 (CloneKeen stodjer dem inte).
+- [ ] The Incredible Machine: egen motor med originalbanorna; studera GitHub-portarna for banformat och motorkrav.
+- [ ] Lemmings (senare). Micro Machines hoppas over.
+- [ ] Startmenyn: kategorier/underkategorier (Aventyr / Plattformsspel / Pussel och kort / Verktyg, samt senast spelade).

@@ -41,6 +41,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
   board. The Pastimes menu includes 100 built-in puzzles per difficulty and can
   load additional bank files from SD. X, Hyper (extra regions) and Anti-Knight
   variants have their own generated puzzle banks.
+- **Commander Keen 1-3** (experimental) - CloneKeen-based game mode with on-screen controls; see [Keen setup](docs/KEEN.md).
 - **Adventure hub** - the **Adventure** card opens Chip's Challenge, Beneath a Steel Sky and Loom. Each game restarts the
   device into [game mode](docs/GAME_MODE.md) (no Wi-Fi or web server, more free RAM) and returns to normal mode on exit.
 - **Play together** – host a Yatzy game and join from another OnTheRoad device

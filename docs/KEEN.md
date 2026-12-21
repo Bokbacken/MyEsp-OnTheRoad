@@ -1,0 +1,48 @@
+# Commander Keen 1-3 (experimental)
+
+Commander Keen 1-3 run on the device through [CloneKeen](https://github.com/jkirsons/CloneKeen) 8.4 (GPL-3), vendored in
+`components/otr_keen` on a small SDL 1.2 shim. No game data is included: you need your own copy of the games.
+
+Status: built from 0.30.1, **not yet verified on hardware**.
+
+## SD card layout
+
+One folder per episode under `/otr/`:
+
+```
+/otr/keen1/   /otr/keen2/   /otr/keen3/
+```
+
+Each folder must contain
+
+1. the original game files of that episode (for example `EGAHEAD.CK1`, `EGALATCH.CK1`, `EGASPRIT.CK1`, `SOUNDS.CK1`,
+   `FINALE.CK1`, `LEVEL01.CK1` ... `LEVEL16.CK1`, `LEVEL80.CK1`, `LEVEL81.CK1`, `LEVEL90.CK1`; use `CK2`/`CK3` for the other
+   episodes). The files can sit directly in the folder or in a `data/` subfolder.
+2. the CloneKeen data files from `tools/keen/clonekeen-data/` (`ep1attr.dat`, `ep2attr.dat`, `ep3attr.dat`,
+   `strings.dat`, `palette.ini`, `flags.ini`, `keen.conf` and the `gfx/` folder). Copy the whole folder content into each
+   episode folder.
+
+An episode appears in the Adventure list only when its folder exists. Missing files are reported on screen.
+
+## Controls
+
+Portrait screen: the picture on top, buttons below. The touch controller reports two contacts, so a direction and an
+action button can be held together.
+
+| Button | Key |
+|---|---|
+| Arrows | move, climb, look up/down |
+| Jump | Ctrl |
+| Pogo | Alt |
+| Fire | Space |
+| Enter / Esc | menus and the status screen |
+| Left arrow (bottom) | leave the game and reboot to the normal menu |
+
+Each game start reboots into the lean game mode (no network); leaving reboots back.
+
+## Known limits
+
+- Episodes 1-3 only (Keen 4-6 and Keen Dreams use other engines).
+- Sound is the original PC-speaker output; pitch and speed are untested.
+- Saved games use CloneKeen's own save files in the episode folder.
+- Licensing: CloneKeen is GPL-3 (`components/otr_keen/LICENSE.GPL3`).
