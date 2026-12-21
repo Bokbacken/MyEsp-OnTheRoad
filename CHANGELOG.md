@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.22
+
+- BLE step B: the P4 now carries a NimBLE host stack over the ESP-Hosted C6 controller (HCI over SDIO). Settings > Administration has a 'Bluetooth scan (test)' button that starts the stack on first use, scans 8 s and lists devices (HID keyboards/mice marked), and logs free internal RAM before and after BT start-up on the serial log (tag ble). NimBLE memory is allocated in PSRAM. Compatibility: needs the BT-enabled C6 host_fw.bin (0.30.17 or later). Static internal RAM grows with the NimBLE host; check the build map. Not verified on hardware.
+
 ## 0.30.21
 
 - The update-mode button moved from the Wi-Fi screens and the home screen to the Administration page (Settings > Administration, PIN-protected). Not verified on hardware.

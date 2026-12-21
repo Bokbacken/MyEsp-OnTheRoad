@@ -28,6 +28,7 @@
 #include "ui_numpad.h"
 #include "lang.h"
 #include "my_theme.h"
+#include "ble_scan.h"
 #include "ui_update.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
@@ -976,6 +977,34 @@ static void showPage(Page page)
     }, LV_EVENT_CLICKED, nullptr);
 
     UiUpdate::addEntryButton(net);
+
+    lv_obj_t *bleBtn = Theme::button(net, tr(Str::BLE_SCAN_BTN), LV_PCT(100), 40, Theme::TEAL);
+    lv_obj_add_event_cb(bleBtn, [](lv_event_t *) {
+        static lv_obj_t *box = nullptr;
+        if (box || BleScan::start(8000) != ESP_OK) {
+            if (!box) {
+                lv_obj_t *fail = lv_msgbox_create(nullptr);
+                lv_msgbox_add_text(fail, tr(Str::BLE_SCAN_FAIL));
+                lv_msgbox_add_close_button(fail);
+                Theme::msgboxFonts(fail);
+            }
+            return;
+        }
+        box = lv_msgbox_create(nullptr);
+        lv_msgbox_add_text(box, tr(Str::BLE_SCAN_RUNNING));
+        Theme::msgboxFonts(box);
+        lv_timer_create([](lv_timer_t *t) {
+            if (!BleScan::done()) return;
+            lv_timer_delete(t);
+            lv_msgbox_close(box);
+            box = nullptr;
+            static char text[600];
+            lv_obj_t *res = lv_msgbox_create(nullptr);
+            lv_msgbox_add_text(res, BleScan::summary(text, sizeof text) ? text : tr(Str::BLE_SCAN_NONE));
+            lv_msgbox_add_close_button(res);
+            Theme::msgboxFonts(res);
+        }, 500, nullptr);
+    }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *restart = Theme::button(net, tr(Str::SET_REBOOT), LV_PCT(100), 40, Theme::MUTED);
     lv_obj_add_event_cb(restart, [](lv_event_t *) {

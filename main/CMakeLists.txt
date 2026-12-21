@@ -1,7 +1,7 @@
 # Board-specific drivers behind the shared board_*.h APIs (profile is bound to the target in Kconfig).
 if(CONFIG_OTR_HW_PROFILE_P4_43)
   set(board_srcs "board_display_p4.cpp" "board_touch_gt911.cpp" "host_ota.cpp")
-  set(board_reqs esp_lcd esp_hw_support esp_hosted esp_driver_ppa)
+  set(board_reqs esp_lcd esp_hw_support esp_hosted esp_driver_ppa bt)
 endif()
 
 if(CONFIG_OTR_SD_50MHZ_EXPERIMENT)
@@ -16,7 +16,7 @@ if(CONFIG_OTR_HW_PROFILE_P4_43)
 endif()
 
 idf_component_register(
-  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "cc_bmp.cpp" "cc_sets.cpp" "cc_progress.cpp" "ui_chips.cpp" "ui_chips_art.cpp" "ui_sky.cpp" "ui_keen.cpp" "ui_tim.cpp" "ui_loom.cpp" "game_mode.cpp" "ui_update.cpp" "sudoku_sd.cpp"
+  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "cc_bmp.cpp" "cc_sets.cpp" "cc_progress.cpp" "ui_chips.cpp" "ui_chips_art.cpp" "ui_sky.cpp" "ui_keen.cpp" "ui_tim.cpp" "ui_loom.cpp" "game_mode.cpp" "ui_update.cpp" "ble_scan.cpp" "sudoku_sd.cpp"
        "app_main.cpp" "app_backup.cpp" "app_config.cpp" "app_players.cpp" "app_web.cpp" "fat_time.cpp"
        "board_backlight.cpp" "board_rgb.cpp" "power_history.cpp" "power_io.cpp" ${board_srcs}
        "board_audio.cpp" "board_battery.cpp" "board_sd.cpp" "app_web_files.cpp" "audio_synth.cpp" "sound_bank.cpp" "fs_path.cpp" "fs_upload.cpp"
