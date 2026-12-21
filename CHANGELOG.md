@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.20
+
+- C6 (Host) radio update now receives the whole image into PSRAM first and only then writes it to the C6, so the Wi-Fi upload and the SDIO writes no longer run at the same time. In 0.30.19 update mode (plenty of free RAM) the C6 OTA still failed at varying points with ESP-Hosted RPC timeouts (msg_id=273) while uploading. Not verified on hardware.
+
 ## 0.30.19
 
 - New update mode: a button on the Wi-Fi screens and the home screen reboots into a lean boot with only Wi-Fi, the web server and OTA upload (no SD recount, update check, or game code running), showing Wi-Fi status, IP and a memory line; Exit reboots to normal. Same image, so static RAM is unchanged. The ESP-Hosted RPC failure (C6 OTA and update check time out) seen in 0.30.16/0.30.18 is not diagnosed; not verified on hardware.
