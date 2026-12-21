@@ -37,6 +37,76 @@ bool wildMatch(const char* pat, const char* s) {
 }  // namespace
 
 Dos::Dos() {}
+
+void Dos::setPlanarMode() {
+    if (planes_.empty()) planes_.assign(4 * 0x10000, 0);
+    else std::fill(planes_.begin(), planes_.end(), 0);
+    cpu.vgaPlanar = true;
+    static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
+    memcpy(ac_, kAc, 16);
+    // Default VGA DAC entries used by the EGA-compatible palette.
+    static const uint8_t kBase[8][3] = {{0, 0, 0}, {0, 0, 42}, {0, 42, 0}, {0, 42, 42}, {42, 0, 0}, {42, 0, 42}, {42, 21, 0}, {42, 42, 42}};
+    for (int i = 0; i < 8; i++) memcpy(pal[i], kBase[i], 3);
+    memcpy(pal[0x14], kBase[6], 3);
+    for (int i = 0; i < 8; i++)
+        for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
+    memset(vgaRegs_, 0, sizeof(vgaRegs_));
+    vgaRegs_[0][2] = 0x0F;
+    vgaRegs_[1][8] = 0xFF;
+    vgaRegs_[1][7] = 0x0F;
+    paletteDirty = true;
+    mouseMaxX_ = 639;
+    mouseMaxY_ = 479;
+}
+
+uint8_t Dos::vgaRd(uint32_t a) {
+    uint32_t o = a - 0xA0000;
+    if (planes_.empty() || o >= 0x10000) return 0xFF;
+    for (int p = 0; p < 4; p++) latch_[p] = planes_[p * 0x10000 + o];
+    const uint8_t* gc = vgaRegs_[1];
+    if (!(gc[5] & 8)) return latch_[gc[4] & 3];
+    uint8_t res = 0xFF;
+    for (int p = 0; p < 4; p++) {
+        if (!(gc[7] & (1 << p))) continue;
+        uint8_t want = (gc[2] & (1 << p)) ? 0xFF : 0x00;
+        res &= (uint8_t)~(latch_[p] ^ want);
+    }
+    return res;
+}
+
+void Dos::vgaWr(uint32_t a, uint8_t v) {
+    uint32_t o = a - 0xA0000;
+    if (planes_.empty() || o >= 0x10000) return;
+    const uint8_t* gc = vgaRegs_[1];
+    uint8_t mapMask = vgaRegs_[0][2];
+    int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
+    uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;
+    uint8_t bm = gc[8];
+    if (wm == 3) bm &= rv;
+    for (int p = 0; p < 4; p++) {
+        if (!(mapMask & (1 << p))) continue;
+        uint8_t& dst = planes_[p * 0x10000 + o];
+        if (wm == 1) { dst = latch_[p]; continue; }
+        uint8_t val;
+        if (wm == 0) val = (gc[1] & (1 << p)) ? ((gc[0] & (1 << p)) ? 0xFF : 0x00) : rv;
+        else if (wm == 2) val = (v & (1 << p)) ? 0xFF : 0x00;
+        else val = (gc[0] & (1 << p)) ? 0xFF : 0x00;
+        if (fn == 1) val &= latch_[p];
+        else if (fn == 2) val |= latch_[p];
+        else if (fn == 3) val ^= latch_[p];
+        dst = (uint8_t)((val & bm) | (latch_[p] & ~bm));
+    }
+}
+
+uint8_t Dos::planarPixel(int x, int y) const {
+    if (planes_.empty() || x < 0 || y < 0 || x >= 640 || y >= 480) return 0;
+    uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    uint32_t o = (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
+    int bit = 7 - (x & 7);
+    int c = 0;
+    for (int p = 0; p < 4; p++) c |= ((planes_[p * 0x10000 + o] >> bit) & 1) << p;
+    return ac_[c] & 0x3F;
+}
 Dos::~Dos() {
     for (auto& h : h_) if (h.f) fclose(h.f);
 }
@@ -420,20 +490,21 @@ void Dos::out8(uint16_t port, uint8_t v) {
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
             break;
         case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
+        case 0x3C0:
+            if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
+            else { if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v; attrFlip_ = 0; }
+            break;
         case 0x3C4: seqIndex_ = v & 31; break;
         case 0x3C5:
             vgaRegs_[0][seqIndex_] = v;
-            if (portWarn_ < 40) { portWarn_++; log("VGA seq[%u]=%02X", seqIndex_, v); }
             break;
         case 0x3CE: gcIndex_ = v & 31; break;
         case 0x3CF:
             vgaRegs_[1][gcIndex_] = v;
-            if (portWarn_ < 40) { portWarn_++; log("VGA gc[%u]=%02X", gcIndex_, v); }
             break;
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
-            if (portWarn_ < 40 && crtcIndex_ != 0x0C && crtcIndex_ != 0x0D) { portWarn_++; log("VGA crtc[%u]=%02X", crtcIndex_, v); }
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;
@@ -532,8 +603,12 @@ void Dos::int10() {
             uint8_t mode = al & 0x7F;
             videoMode = mode;
             cpu.mem[0x449] = mode;
-            if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
-            if (mode != 0x13 && mode != 3) log("set video mode %02X (not supported yet)", mode);
+            if (mode == 0x12) setPlanarMode();
+            else {
+                cpu.vgaPlanar = false;
+                if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
+            }
+            if (mode != 0x13 && mode != 3 && mode != 0x12) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }
@@ -547,6 +622,10 @@ void Dos::int10() {
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
             switch (al) {
+                case 0x00: if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7); break;
+                case 0x02:
+                    for (int i = 0; i < 17; i++) if (i < 16) ac_[i] = cpu.rd8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i));
+                    break;
                 case 0x10:
                     pal[cpu.r[BX] & 0xFF][0] = cpu.r8(6) & 63;
                     pal[cpu.r[BX] & 0xFF][1] = cpu.r8(5) & 63;

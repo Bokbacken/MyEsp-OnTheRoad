@@ -43,6 +43,9 @@ public:
     uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
     uint16_t height() const { return videoMode == 0x13 ? 200 : 480; }
     const uint8_t* vram() const { return cpu.mem + 0xA0000; }
+    // Mode 12h (640x480x16 planar): returns the DAC index of a pixel, honouring the attribute palette and CRTC start.
+    uint8_t planarPixel(int x, int y) const;
+    bool planar() const { return cpu.vgaPlanar; }
 
     bool finished = false;
     int exitCode = 0;
@@ -55,6 +58,8 @@ public:
     uint8_t in8(uint16_t port) override;
     void out8(uint16_t port, uint8_t v) override;
     void hle(otr_x86::Cpu& c, uint8_t n) override;
+    uint8_t vgaRd(uint32_t a) override;
+    void vgaWr(uint32_t a, uint8_t v) override;
 
 private:
     struct Block { uint16_t seg, paras; bool used; };
@@ -82,7 +87,11 @@ private:
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
     uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;
     uint8_t vgaRegs_[3][32] = {{0}};
-    uint8_t attrFlip_ = 0;
+    uint8_t attrFlip_ = 0, acIndex_ = 0;
+    uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
+    std::vector<uint8_t> planes_;  // 4 x 64 KB, allocated on entering planar mode
+    uint8_t latch_[4] = {0, 0, 0, 0};
+    void setPlanarMode();
     int portWarn_ = 0;
 
     // keyboard / mouse

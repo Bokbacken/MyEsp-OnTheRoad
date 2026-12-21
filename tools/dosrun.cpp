@@ -18,7 +18,7 @@ static void speaker(void*, uint32_t hz) { g_spk++; if (g_spk < 20) printf("speak
 
 static void writeBmp(const char* path, const otr_dos::Dos& d) {
     int w = d.width(), h = d.height();
-    if (d.videoMode != 0x13) { w = 320; h = 200; }
+    if (d.videoMode != 0x13 && !d.planar()) { w = 320; h = 200; }
     std::vector<uint8_t> row((size_t)w * 3 + 3);
     FILE* f = fopen(path, "wb");
     if (!f) return;
@@ -31,7 +31,7 @@ static void writeBmp(const char* path, const otr_dos::Dos& d) {
     fwrite(hdr, 1, 54, f);
     for (int y = h - 1; y >= 0; y--) {
         for (int x = 0; x < w; x++) {
-            uint8_t idx = d.vram()[y * w + x];
+            uint8_t idx = d.planar() ? d.planarPixel(x, y) : d.vram()[y * w + x];
             const uint8_t* p = d.pal[idx];
             row[x * 3 + 0] = (uint8_t)(p[2] * 255 / 63);
             row[x * 3 + 1] = (uint8_t)(p[1] * 255 / 63);

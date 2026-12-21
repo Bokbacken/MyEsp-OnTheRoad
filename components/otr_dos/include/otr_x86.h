@@ -23,6 +23,9 @@ public:
     virtual void out8(uint16_t port, uint8_t v) = 0;
     // Called for opcode 0xF1 <n>, which the emulated IVT stubs use to enter host code.
     virtual void hle(Cpu& cpu, uint8_t n) = 0;
+    // Planar VGA memory window (A0000-BFFFF); only called while Cpu::vgaPlanar is set.
+    virtual uint8_t vgaRd(uint32_t) { return 0xFF; }
+    virtual void vgaWr(uint32_t, uint8_t) {}
 };
 
 class Cpu {
@@ -36,6 +39,7 @@ public:
     uint8_t* mem = nullptr;   // kMemSize bytes, owned by the caller
     Bus* bus = nullptr;
     bool halted = false;
+    bool vgaPlanar = false;   // route A0000-BFFFF accesses through Bus::vgaRd/vgaWr
     bool fault = false;       // set on an unimplemented opcode
     uint8_t faultOp = 0;
     uint32_t faultAt = 0;
@@ -48,15 +52,24 @@ public:
     void raiseIrq(int line) { pendingIrq |= 1u << line; halted = false; }
 
     uint32_t lin(uint16_t seg, uint16_t off) const { return (((uint32_t)seg << 4) + off) & 0xFFFFF; }
-    uint8_t rd8(uint16_t seg, uint16_t off) const { return mem[lin(seg, off)]; }
+    uint8_t rd8(uint16_t seg, uint16_t off) const {
+        uint32_t a = lin(seg, off);
+        if (vgaPlanar && a - 0xA0000u < 0x20000u) return bus->vgaRd(a);
+        return mem[a];
+    }
     uint16_t rd16(uint16_t seg, uint16_t off) const {
         uint32_t a = lin(seg, off);
+        if (vgaPlanar && a - 0xA0000u < 0x1FFFFu) return (uint16_t)(bus->vgaRd(a) | (bus->vgaRd(a + 1) << 8));
         if (a == 0xFFFFF) return (uint16_t)(mem[a] | (mem[0] << 8));
         return (uint16_t)(mem[a] | (mem[a + 1] << 8));
     }
-    void wr8(uint16_t seg, uint16_t off, uint8_t v) { mem[lin(seg, off)] = v; }
+    void wr8(uint16_t seg, uint16_t off, uint8_t v) {
+        uint32_t a = lin(seg, off);
+        if (vgaPlanar && a - 0xA0000u < 0x20000u) bus->vgaWr(a, v); else mem[a] = v;
+    }
     void wr16(uint16_t seg, uint16_t off, uint16_t v) {
         uint32_t a = lin(seg, off);
+        if (vgaPlanar && a - 0xA0000u < 0x1FFFFu) { bus->vgaWr(a, (uint8_t)v); bus->vgaWr(a + 1, (uint8_t)(v >> 8)); return; }
         mem[a] = (uint8_t)v;
         mem[(a + 1) & 0xFFFFF] = (uint8_t)(v >> 8);
     }
