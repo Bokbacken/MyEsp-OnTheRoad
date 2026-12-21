@@ -1,9 +1,10 @@
-# P4 layout: 2x7 MB OTA app slots, 17.875 MB FFat, 64 kB coredump. Total 32 MB.
-# Existing P4 devices need a full USB flash once; app1 and FFat move.
+# P4 layout: 2x12 MB OTA app slots, 7.875 MB FFat, 64 kB coredump. Total 32 MB.
+# Existing P4 devices need a full USB flash once; app1 and FFat move. Back up settings to SD first
+# (docs/BACKUP_RESTORE.md); they are restored automatically after the flash.
 # Name,   Type, SubType, Offset,   Size,    Flags
 nvs,      data, nvs,     0x9000,   0x5000,
 otadata,  data, ota,     0xe000,   0x2000,
-app0,     app,  ota_0,   0x10000,  0x700000,
-app1,     app,  ota_1,   0x710000, 0x700000,
-ffat,     data, fat,     0xE10000, 0x11E0000,
+app0,     app,  ota_0,   0x10000,  0xC00000,
+app1,     app,  ota_1,   0xC10000, 0xC00000,
+ffat,     data, fat,     0x1810000,0x7E0000,
 coredump, data, coredump,0x1FF0000,0x10000,
