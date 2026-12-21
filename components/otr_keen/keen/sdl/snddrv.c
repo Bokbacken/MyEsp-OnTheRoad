@@ -74,6 +74,18 @@ char soundfile[80];
 
   sprintf(soundfile, "data/SOUNDS.CK%c", episode + '0');
   lprintf("load_sounds(): loading '%s'...\n", soundfile);
+  {
+    // some editions ship no SOUNDS.CKn: play silence instead of failing
+    FILE *probe = fcaseopen(soundfile, "rb");
+    if (!probe)
+    {
+      int k;
+      lprintf("load_sounds(): '%s' missing, sound disabled\n", soundfile);
+      for(k=0;k<MAX_SOUNDS;k++) { sounds[k].sounddata[0] = 0xffff; sounds[k].priority = 0; }
+      return 0;
+    }
+    __fclose(probe);
+  }
 
   ok  = sound_load(soundfile, "KEENWALKSND", SOUND_KEEN_WALK);
   ok |= sound_load(soundfile, "KEENWLK2SND", SOUND_KEEN_WALK2);

@@ -18,8 +18,7 @@ char *sanity[99] = {"strings.dat", "This file contains text used in the game.", 
 extern int otrKeenEpisode;
 					  
 char *sanity_ep[99] = {"ep?attr.dat", attrfile, COMESWITHCLONE,
-					   "SOUNDS.CK?", "Sounds for the game.", COMESWITHKEEN,
-					   "EGAHEAD.CK?", tile_gfx, COMESWITHKEEN,
+                       					   "EGAHEAD.CK?", tile_gfx, COMESWITHKEEN,
 					   "EGALATCH.CK?", tile_gfx, COMESWITHKEEN,
 					   "EGASPRIT.CK?" ,"Sprite graphics file", COMESWITHKEEN,
 					   "FINALE.CK?", "Contains gfx for the end sequence", COMESWITHKEEN,

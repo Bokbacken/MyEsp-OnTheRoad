@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.5
+
+- Keen: `strings.dat` with LF-only line endings (as in the repository) failed to parse ("1-Player is not a valid
+  attribute"); a lone LF is now treated as a line end.
+- Keen 2/3: the Steam editions ship no `SOUNDS.CK2`/`SOUNDS.CK3`; the game now starts silently instead of aborting
+  when the sounds file is missing. Not hardware-verified.
+
 ## 0.30.4
 
 - Fix: the 0.30.2 flash-addressing option had no effect (OTA into app1 still failed with `out of range for 24bit flash mapping` on 0.30.2 and 0.30.3) because `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` depends on `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which was not enabled. Both are now set in `sdkconfig.defaults.esp32p4`. The option is documented by Espressif as experimental for quad flash. It grows the bootloader past the 24 KB limit before the partition table, so the bootloader log level is set to NONE (no second-stage bootloader messages on the serial console).

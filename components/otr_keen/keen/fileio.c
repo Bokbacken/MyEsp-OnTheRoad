@@ -363,7 +363,7 @@ unsigned char stString[1024];
 unsigned char stAttr[80];
 int i,c;
 int nameIndex, stringIndex, attrIndex;
-int waitChar, gotoState;
+int waitChar, gotoState, prevc = 0;
 char highlight;
 int RAMSize;
 char *RAMPtr;
@@ -409,8 +409,9 @@ char *RAMPtr;
     {   // EOF
       break;
     }
-    // ignore LF's
-    if (c==10) continue;
+    // CRLF: ignore the LF; a lone LF (LF checkout) counts as the CR
+    if (c==10) { if (prevc==13) { prevc = c; continue; } c = 13; }
+    prevc = c;
 
     switch(state)
     {
