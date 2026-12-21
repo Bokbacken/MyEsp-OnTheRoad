@@ -16,7 +16,7 @@ if(CONFIG_OTR_HW_PROFILE_P4_43)
 endif()
 
 idf_component_register(
-  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "cc_bmp.cpp" "cc_sets.cpp" "cc_progress.cpp" "ui_chips.cpp" "ui_chips_art.cpp" "ui_sky.cpp" "ui_loom.cpp" "game_mode.cpp" "sudoku_sd.cpp"
+  SRCS "ui_sudoku.cpp" "ui_touch_test.cpp" "sudoku_game.cpp" "hitori_game.cpp" "ui_hitori.cpp" "solitaire_game.cpp" "ui_solitaire.cpp" "game_players.cpp" "colorsort_game.cpp" "ui_colorsort.cpp" "cc_dat.cpp" "cc_game.cpp" "cc_bmp.cpp" "cc_sets.cpp" "cc_progress.cpp" "ui_chips.cpp" "ui_chips_art.cpp" "ui_sky.cpp" "ui_keen.cpp" "ui_loom.cpp" "game_mode.cpp" "sudoku_sd.cpp"
        "app_main.cpp" "app_backup.cpp" "app_config.cpp" "app_players.cpp" "app_web.cpp" "fat_time.cpp"
        "board_backlight.cpp" "board_rgb.cpp" "power_history.cpp" "power_io.cpp" ${board_srcs}
        "board_audio.cpp" "board_battery.cpp" "board_sd.cpp" "app_web_files.cpp" "audio_synth.cpp" "sound_bank.cpp" "fs_path.cpp" "fs_upload.cpp"
@@ -24,7 +24,7 @@ idf_component_register(
        "hw_profile.cpp" "ui_metrics.cpp" "ui_boot.cpp" "ui_clock.cpp" "ui_numpad.cpp" "ui_ota.cpp" "fw_update.cpp" "ui_screen_power.cpp" "ui_settings.cpp" "ui_wifi.cpp" "ui_yatzy.cpp" "ui_supernova.cpp" "supernova_player.cpp" "supernova_lyrics.cpp" "supernova_index.cpp" "supernova_library.cpp" "supernova_sync.cpp" "supernova_playlists.cpp" "supernova_web.cpp" "supernova_live.cpp" "supernova_avi.cpp" "supernova_stream.cpp" "board_usb_audio.cpp" "ui_multiplayer.cpp" "ui_karaoke.cpp" "karaoke.cpp" "kara_settings.cpp" "kara_lyrics.cpp" "kara_stream.cpp" "kara_web.cpp" "kara_index.cpp" "kara_songs_web.cpp" "otr_log.cpp"
        "lang/lang.cpp" "lang/lang_sv.cpp" "lang/lang_en.cpp"
   INCLUDE_DIRS "." "lang"
-  REQUIRES my_log my_storage my_time my_diag my_rtc my_wifi my_web my_ota my_lvgl my_ui otr_i2c otr_sky otr_scumm
+  REQUIRES my_log my_storage my_time my_diag my_rtc my_wifi my_web my_ota my_lvgl my_ui otr_i2c otr_sky otr_scumm otr_keen
            otr_midi otr_synth lvgl__lvgl espressif__led_strip espressif__cjson
            ${board_reqs} ${supernova_reqs} esp_driver_gpio esp_driver_ledc esp_driver_i2c esp_adc esp_timer esp_app_format
            esp_driver_i2s esp_driver_sdmmc esp_http_client espressif__mdns espressif__esp_websocket_client

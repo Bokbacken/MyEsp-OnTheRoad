@@ -8,6 +8,79 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.12
+
+- Keen layout: Left/Right are now 72 px high like the bottom row, the five side buttons shrink to about 67 px to fit,
+  the picture is 400 px high, and an Enter button joins Items/God/Pass (menus could not be entered with Fire/Jump on 0.30.11).
+  Not yet hardware-verified.
+
+## 0.30.11
+
+- Keen: Fire (Space) and Jump (Ctrl) now select entries in the game's menu (previously only Enter did, which the new
+  layout has no button for). Not yet hardware-verified.
+
+## 0.30.10
+
+- Keen touch layout reworked: mirrored left/right columns (Exit/Menu 48 px; Up, Down, Pogo, Fire, Jump 72 px),
+  Left/Right in the bottom corners beside the Items/God/Pass strip. Menu sends Esc (the game's menu);
+  the separate Enter and Esc buttons are gone. Not yet hardware-verified.
+
+## 0.30.9
+
+- Web OTA upload no longer alternates between 4 kB socket reads and flash writes: the firmware
+  is received into 64 kB PSRAM blocks and flashed by a separate task through a 4 x 32 kB PSRAM
+  ring, so network and flash overlap. Falls back to inline writes if the buffers or task cannot
+  be allocated. Build-checked only; owner to measure upload time on hardware.
+
+## 0.30.8
+
+- Keen: landscape layout with buttons on both sides of the picture; fire button now fires (2-button firing is off, so Space no longer opens the status screen like Enter).
+- Keen: on-screen cheat buttons Items (C+T+Space), God (G+O+D) and Pass (held Tab no-clip); cheats are always enabled. Needs on-device verification.
+- Owner-confirmed on 0.30.7: Keen sprites and sound work.
+
+## 0.30.7
+
+- Keen: sprites were decoded into a freshly reallocated buffer for each bit plane, losing the lower planes (black body
+  parts on Keen and some monsters). The buffers are now allocated once per sprite. Needs on-device verification.
+
+## 0.30.6
+
+- Keen 2/3: EndGame() always loaded episode 1 files (stock demo mode), which crashed folders holding only episode 2 or 3.
+  It now loads the folder's own episode. Keen 1 confirmed working by the owner on 0.30.5; Keen 2/3 not yet verified.
+
+- Keen 2/3: added `tools/keen/extract_sounds.py`, which unpacks the sound data from the LZEXE-packed `KEEN2.EXE`/`KEEN3.EXE`
+  into `SOUNDS.CK2`/`SOUNDS.CK3` (not shipped in the Steam collection). Sound is PC-speaker data, not MIDI.
+
+## 0.30.5
+
+- Keen: `strings.dat` with LF-only line endings (as in the repository) failed to parse ("1-Player is not a valid
+  attribute"); a lone LF is now treated as a line end.
+- Keen 2/3: the Steam editions ship no `SOUNDS.CK2`/`SOUNDS.CK3`; the game now starts silently instead of aborting
+  when the sounds file is missing. Not hardware-verified.
+
+## 0.30.4
+
+- Fix: the 0.30.2 flash-addressing option had no effect (OTA into app1 still failed with `out of range for 24bit flash mapping` on 0.30.2 and 0.30.3) because `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH` depends on `CONFIG_IDF_EXPERIMENTAL_FEATURES`, which was not enabled. Both are now set in `sdkconfig.defaults.esp32p4`. The option is documented by Espressif as experimental for quad flash. It grows the bootloader past the 24 KB limit before the partition table, so the bootloader log level is set to NONE (no second-stage bootloader messages on the serial console).
+- Migration: needs a full USB flash of the merged image at address `0x0` (the bootloader changes; 0.30.2/0.30.3 did not contain the change). Back up settings to SD first. Not verified on hardware.
+
+## 0.30.3
+
+- Keen: fixed a double free in the episode loader when loading failed (Keen 1 crashed with `tlsf_free` after `Cannot load episode files`), and engine messages are now logged at info level so the reason for a failed load shows in the log. Keen 2 reported `Missing file: data/SOUNDS.CK2`: the original game files must be in the game folder. Not verified on hardware.
+
+## 0.30.2
+
+- Fix: OTA into slot app1 failed with "invalid app file" (flash_mmap: address out of range for 24bit flash mapping). app1 (0xC10000 + 12 MB) ends beyond 16 MB, so the bootloader/app need `CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH`. Owner log from 0.30.0/0.30.1 showed the failure; not yet verified on hardware with this fix.
+- Migration: the bootloader changed, so this build needs one more full USB flash of the merged image at address `0x0` (OTA does not update the bootloader). Back up settings to SD first, as for 0.30.0. 0.30.1 (Keen) was never released; its content ships in 0.30.2.
+
+## 0.30.1
+
+Experimental: Commander Keen 1-3 (CloneKeen, GPL) as a game mode. Not yet verified on hardware.
+
+- **Games:** `/sdcard/otr/keen1`, `keen2` and `keen3` appear in the Adventure list when the folder exists. The engine is CloneKeen 8.4 (`components/otr_keen`, GPL-3) on a small SDL 1.2 shim; each game runs after a reboot into the lean game mode.
+- **Controls:** portrait screen with the 320x240 picture on top and touch buttons below (d-pad, Jump, Pogo, Fire, Enter, Esc). Two simultaneous touches are supported, so a direction and an action can be held together.
+- **Data:** copy your original Keen files plus `tools/keen/clonekeen-data` into each folder; see `docs/KEEN.md`. No game data is included.
+- **Unverified:** sound speed and pitch, touch latency, frame rate, saving, and the multi-touch button mapping.
+
 ## 0.30.0
 
 **Partition table change - one-time USB flash required.** The P4 OTA slots grow from 7 MB to 12 MB each (the firmware had reached 7093 of 7168 kB); FFat shrinks from 17.875 MiB to 7.875 MiB. OTA cannot change the partition table.

@@ -11,7 +11,7 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
 CONFIG_ESP_SYSTEM_USE_FRAME_POINTER=y
 CONFIG_OTR_SD_IO_DIAGNOSTICS=y
 # The P4 bootloader starts at 0x2000; with the partition table at 0x8000 it must stay below 24 KB.
-CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 
 # --- Supernova UltraStar video test (P4 only) ---
 # Lyrics overlay is rendered off-screen with LVGL and blended into the video frames.
@@ -68,3 +68,7 @@ CONFIG_LWIP_TCP_SACK_OUT=y
 # TLS (update check) must not need internal DMA memory: the C6 SDIO link shares it.
 CONFIG_MBEDTLS_HARDWARE_AES=n
 CONFIG_MBEDTLS_HARDWARE_SHA=n
+
+# Slot app1 (0xC10000, 12 MB) ends beyond 16 MB; the default 24-bit flash mapping cannot verify or boot it.
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+CONFIG_BOOTLOADER_CACHE_32BIT_ADDR_QUAD_FLASH=y
