@@ -1,4 +1,5 @@
 {
   "ref": "235aca95b52e3501b55eeb610b0275d288edc8c2",
-  "idf": "v6.1"
+  "idf": "v6.1",
+  "bt": "ble-hci-vhci"
 }

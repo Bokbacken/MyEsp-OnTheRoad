@@ -4,7 +4,7 @@
 #include "lprintf.fdh"
 
 #define CKLOGFILENAME            "ck.log"
-char crash_reason[2048];
+EXT_RAM_ATTR char crash_reason[2048];
 
 void lprintf(const char *str, ...)
 {

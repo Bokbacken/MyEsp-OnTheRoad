@@ -16,13 +16,13 @@ EXT_RAM_ATTR uchar background[SCROLLBUF_XSIZE][SCROLLBUF_YSIZE];
 // used to pass information when starting a newgame
 int newgame_episode;
 int newgame_number_of_players = 1;
-char custom_path[MAXPATHLEN];
+EXT_RAM_ATTR char custom_path[MAXPATHLEN];
 
 char window_is_fullscreen = 0;
 
 int framebyframe = 0, framestorun = 0;
 
-stString strings[MAX_STRINGS];
+EXT_RAM_ATTR stString strings[MAX_STRINGS];
 int numStrings;
 
 char ScreenIsScrolling;

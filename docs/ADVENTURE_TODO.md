@@ -287,5 +287,8 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Keen: Space/Ctrl-val i menyn och sparnamn (textinmatning).
 - [ ] Keen Dreams (separat motor) och Keen 4-6 (CloneKeen stodjer dem inte).
 - [ ] The Incredible Machine via DOS-emulator (0.30.13, docs/DOS_EMULATOR.md): host-test OK (titel och Puzzle 1), ej testat pa P4. Verifiera: start, MIPS/hastighet, touch som mus, hogerklick (R), ljud, Esc/avslut. Senare: optimera planar-skrivningar, bottenremsan, BLE-tangentbord (MX Keys Mini, bara i spelläge).
+- [ ] BLE-tangentbord/mus i spelläge (MX Keys Mini): steg A (0.30.17) = C6-firmware byggs med BLE-controller (HCI över SDIO/VHCI), ej verifierat. Agaren uppdaterar C6 med nya host_fw.bin och kontrollerar att WiFi, filöverföring och OTA fungerar som förut. Steg B: NimBLE-host + scan, C: parkoppling + tangenter i TIM, D: mus-HID.
+- [x] C6-uppdatering (Host-radio) fungerar igen (0.30.20): felet var att Wi-Fi-uppladdningen och SDIO-skrivningen till C6 kördes samtidigt (ESP-Hosted RPC `no response`/`tx_bytes rc=-1`); bilden buffras nu i PSRAM innan den skrivs. Ägaren verifierade: 1415600 B på ca 12 s, host=3.1.0 coprocessor=3.1.0 (match).
+- [x] Uppdateringsläge (0.30.19): lean boot med bara Wi-Fi, webb och OTA-uppladdning; knapp på Wi-Fi-skärmarna och startskärmen. Ägaren: C6-OTA föll även här innan 0.30.20. Planerat: flytta knappen till Admin-menyn.
 - [ ] Lemmings (senare). Micro Machines hoppas over.
 - [ ] Startmenyn: kategorier/underkategorier (Aventyr / Plattformsspel / Pussel och kort / Verktyg, samt senast spelade).

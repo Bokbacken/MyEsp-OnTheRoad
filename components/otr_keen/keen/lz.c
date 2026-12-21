@@ -22,7 +22,7 @@ typedef struct stLZDictionaryEntry
   unsigned char string[LZ_MAXSTRINGSIZE];
 } stLZDictionaryEntry;
 
-stLZDictionaryEntry *lzdict[LZ_MAXDICTSIZE];
+EXT_RAM_ATTR stLZDictionaryEntry *lzdict[LZ_MAXDICTSIZE];
 
 // reads a word of length numbits from file lzfile.
 unsigned int lz_readbits(FILE *lzfile, unsigned char numbits, unsigned char reset)

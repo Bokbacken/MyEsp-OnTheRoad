@@ -11,6 +11,7 @@
 #include "lang.h"
 #include "my_theme.h"
 #include "ui_metrics.h"
+#include "ui_update.h"
 #include "ui_yatzy.h"
 
 // Extra FontAwesome glyphs included in my_font_14/18/24.
@@ -304,6 +305,7 @@ void showNetworks()
     lv_obj_set_pos(cancel, sw - 8 - btnW, btnY);
     lv_obj_add_event_cb(cancel, [](lv_event_t *) { toMenu(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_set_user_data(s_rescanBtn, cancel);
+    UiUpdate::addEntryButton(scr, LV_ALIGN_TOP_RIGHT, -Theme::batteryStatusWidth() - 8, 6);
 
     startListScan();
     listStatusLine();
@@ -536,6 +538,7 @@ void showConnecting(const char *ssid, const char *pass, bool alreadyStarted)
     lv_obj_t *btn = Theme::button(scr, trp(LV_SYMBOL_CLOSE " ", Str::BTN_CANCEL), l.btnW, l.btnH, Theme::MUTED);
     lv_obj_align(btn, LV_ALIGN_TOP_MID, 0, l.btnY);
     s_connBtnLabel = lv_obj_get_child(btn, 0);
+    UiUpdate::addEntryButton(scr, LV_ALIGN_BOTTOM_LEFT, 8, -12);
     lv_obj_add_event_cb(btn, [](lv_event_t *) {
         if (s_phase == ConnPhase::WAIT) {
             MyWifi::cancelConnect();

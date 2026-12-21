@@ -6,6 +6,7 @@
 #include "eh_host_sys.h"
 #include "eh_host_api_types.h"
 #include "esp_hosted_host_fw_ver.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "my_ota.h"
@@ -116,47 +117,53 @@ esp_err_t handleUpload(httpd_req_t *r)
                  (unsigned long)currentVersion.patch1);
     }
 
+    // Stage the whole image in PSRAM first so the Wi-Fi upload traffic and the SDIO writes to the
+    // C6 never overlap: the shared SDIO link stops answering RPCs when both run at once.
+    uint8_t *image = (uint8_t *)heap_caps_malloc(r->content_len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!image) return fail(r, 500, "Minnet räcker inte för att buffra C6-filen", afterHeader);
+    struct ImageFree {
+        uint8_t *p;
+        ~ImageFree() { heap_caps_free(p); }
+    } imageFree{image};
+    memcpy(image, header, sizeof(header));
+    size_t got = sizeof(header);
+    int timeouts = 0;
+    while (got < r->content_len) {
+        const size_t want = r->content_len - got < 4096 ? r->content_len - got : 4096;
+        const int n = httpd_req_recv(r, (char *)image + got, want);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
+        if (n <= 0) {
+            ESP_LOGE(TAG, "C6 upload aborted at %u/%u", (unsigned)got, (unsigned)r->content_len);
+            return MyWeb::sendError(r, 400, "Uppladdningen avbröts");
+        }
+        timeouts = 0;
+        got += (size_t)n;
+    }
+    ESP_LOGI(TAG, "C6 image staged in PSRAM (%u bytes); writing to C6", (unsigned)got);
+
     if (!MyOta::beginExternal(r->content_len))
-        return fail(r, 409, "En firmwareuppdatering pågår redan", afterHeader);
+        return fail(r, 409, "En firmwareuppdatering pågår redan", 0);
 
     esp_err_t err = esp_hosted_slave_ota_begin();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "C6 OTA begin failed: %s", esp_err_to_name(err));
         MyOta::finishExternal(false, "C6 kunde inte starta OTA");
-        return fail(r, 500, "C6 kunde inte starta OTA. Kontrollera Host-firmwareversionen.", afterHeader);
+        return fail(r, 500, "C6 kunde inte starta OTA. Kontrollera Host-firmwareversionen.", 0);
     }
     ESP_LOGI(TAG, "C6 OTA started, %u bytes", (unsigned)r->content_len);
 
-    static uint8_t chunk[CHUNK_SIZE];
-    memcpy(chunk, header, sizeof(header));
-    size_t fill = sizeof(header);
-    size_t remaining = afterHeader;
     size_t sent = 0;
-    int timeouts = 0;
-    bool recvFailed = false;
-    while (fill || remaining) {
-        if (remaining && fill < CHUNK_SIZE) {
-            const size_t room = CHUNK_SIZE - fill;
-            const size_t want = remaining < room ? remaining : room;
-            int n = httpd_req_recv(r, (char *)chunk + fill, want);
-            if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) continue;
-            if (n <= 0) {
-                recvFailed = true;
-                break;
-            }
-            timeouts = 0;
-            fill += (size_t)n;
-            remaining -= (size_t)n;
-            if (remaining && fill < CHUNK_SIZE) continue;
-        }
-        err = esp_hosted_slave_ota_write(chunk, (uint32_t)fill);
+    const size_t remaining = 0;
+    const bool recvFailed = false;
+    while (sent < r->content_len) {
+        const size_t fill = r->content_len - sent < CHUNK_SIZE ? r->content_len - sent : CHUNK_SIZE;
+        err = esp_hosted_slave_ota_write(image + sent, (uint32_t)fill);
         if (err != ESP_OK) {
             ESP_LOGE(TAG, "C6 OTA write failed at %u/%u (%u B): %s", (unsigned)sent,
                      (unsigned)r->content_len, (unsigned)fill, esp_err_to_name(err));
             break;
         }
         sent += fill;
-        fill = 0;
         MyOta::progressExternal((uint32_t)sent);
     }
     if (recvFailed || err != ESP_OK) {
