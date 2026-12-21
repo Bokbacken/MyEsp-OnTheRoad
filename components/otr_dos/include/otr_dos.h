@@ -1,0 +1,130 @@
+// DOS/BIOS/VGA/OPL/mouse emulation on top of otr_x86 (host-call stubs, no real DOS).
+#pragma once
+#include "otr_x86.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace otr_dos {
+
+class Dos : public otr_x86::Bus {
+public:
+    static constexpr uint32_t kMemSize = otr_x86::Cpu::kMemSize;
+
+    Dos();
+    ~Dos() override;
+
+    // mem must point to kMemSize bytes (caller-owned, zeroed here).
+    void init(uint8_t* mem, const char* rootDir);
+    // Loads an .EXE or .COM (name relative to root, DOS or host separators) and prepares the CPU.
+    bool load(const char* name, const char* cmdTail = "");
+    // Runs for roughly 'instr' instructions of emulated time. Returns false once the program ended or faulted.
+    bool run(int instr);
+
+    // Diagnostics sink. Called with complete lines; null disables logging.
+    void (*logCb)(void* user, const char* line) = nullptr;
+    void* logUser = nullptr;
+
+    // Optional audio sinks.
+    void (*oplCb)(void* user, uint8_t reg, uint8_t val) = nullptr;
+    void (*speakerCb)(void* user, uint32_t hz) = nullptr;  // 0 = off
+    void* soundUser = nullptr;
+
+    // Input.
+    void key(uint8_t scancode, uint8_t ascii, bool down);
+    void mouse(int x, int y, int buttons);  // x/y in the current video mode's pixels
+
+    // Video state.
+    uint8_t videoMode = 3;
+    uint8_t pal[256][3] = {{0}};  // 6-bit DAC values
+    bool paletteDirty = false;
+    uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
+    uint16_t height() const { return videoMode == 0x13 ? 200 : 480; }
+    const uint8_t* vram() const { return cpu.mem + 0xA0000; }
+
+    bool finished = false;
+    int exitCode = 0;
+    uint64_t instrCount = 0;
+    uint32_t ips = 3000000;   // emulated instructions per second (drives timers)
+
+    otr_x86::Cpu cpu;
+
+    // Bus.
+    uint8_t in8(uint16_t port) override;
+    void out8(uint16_t port, uint8_t v) override;
+    void hle(otr_x86::Cpu& c, uint8_t n) override;
+
+private:
+    struct Block { uint16_t seg, paras; bool used; };
+    struct Handle { FILE* f = nullptr; bool dev = false; };
+
+    std::string root_;
+    std::string cwd_;           // DOS-relative directory, no drive, no leading/trailing slash
+    std::vector<Block> blocks_;
+    Handle h_[32];
+    uint16_t psp_ = 0;
+    uint16_t dtaSeg_ = 0, dtaOff_ = 0x80;
+    std::string progName_;
+
+    // timers / ports
+    uint32_t pitDiv_[3] = {0, 0, 0};
+    uint8_t pitLatchHi_[3] = {0, 0, 0};
+    bool pitHiNext_[3] = {false, false, false};
+    uint8_t pitAccess_[3] = {3, 3, 3};
+    uint64_t pitNext_ = 0;      // instr count of next IRQ0
+    uint64_t lastPitInstr_ = 0;
+    uint64_t biosTickAcc_ = 0;  // PIT counts accumulated toward the 18.2 Hz BIOS tick
+    uint8_t port61_ = 0;
+    uint8_t scancode_ = 0;
+    uint8_t oplAddr_ = 0, oplStatus_ = 0;
+    uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
+    uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;
+    uint8_t vgaRegs_[3][32] = {{0}};
+    uint8_t attrFlip_ = 0;
+    int portWarn_ = 0;
+
+    // keyboard / mouse
+    std::vector<uint16_t> kbd_;  // scancode<<8 | ascii
+    int mx_ = 0, my_ = 0, mb_ = 0;
+    int mouseMinX_ = 0, mouseMaxX_ = 639, mouseMinY_ = 0, mouseMaxY_ = 199;
+    int mouseLastX_ = 0, mouseLastY_ = 0;
+    uint16_t mouseHandlerSeg_ = 0, mouseHandlerOff_ = 0, mouseMask_ = 0;
+    int mousePendingMask_ = 0;
+    bool mouseShown_ = false;
+    bool inMouse_ = false;
+    std::string con_;
+
+    void log(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+    void buildBios();
+    void setCarry(bool c) { cpu.setFlag(otr_x86::F_CF, c); }
+    void dosError(uint16_t code) { cpu.r[otr_x86::AX] = code; setCarry(true); }
+
+    // memory arena (paragraph units)
+    uint16_t alloc(uint16_t paras, uint16_t* largest);
+    bool freeBlock(uint16_t seg);
+    bool resize(uint16_t seg, uint16_t paras, uint16_t* maxParas);
+
+    // files
+    std::string hostPath(const char* dosPath) const;
+    int allocHandle();
+    void int21();
+    void int10();
+    void int16();
+    void int1a();
+    void int33();
+    void findFile(bool first);
+    std::string readDosString(uint16_t seg, uint16_t off, uint32_t maxLen = 128);
+    void advanceTime();
+    void checkMouseCallback();
+
+    std::string findPattern_;
+    std::string findDir_;
+    std::vector<std::string> findList_;
+    size_t findPos_ = 0;
+    bool dosTrace_ = true;
+    uint32_t warned_[256][8] = {{0}};
+};
+
+}  // namespace otr_dos
