@@ -30,6 +30,22 @@ idf_component_register(
            esp_driver_i2s esp_driver_sdmmc esp_http_client espressif__mdns espressif__esp_websocket_client
            sdmmc fatfs vfs)
 
+if(CONFIG_OTR_HW_PROFILE_P4_43)
+  # The bt component's NimBLE include dirs are not exported to main on this target.
+  set(nimble_root "${IDF_PATH}/components/bt/host/nimble")
+  target_include_directories(${COMPONENT_LIB} PRIVATE
+    "${nimble_root}/nimble/nimble/host/include"
+    "${nimble_root}/nimble/nimble/include"
+    "${nimble_root}/nimble/nimble/host/util/include"
+    "${nimble_root}/nimble/nimble/host/services/gap/include"
+    "${nimble_root}/nimble/nimble/host/services/gatt/include"
+    "${nimble_root}/nimble/nimble/transport/include"
+    "${nimble_root}/nimble/porting/nimble/include"
+    "${nimble_root}/nimble/porting/npl/freertos/include"
+    "${nimble_root}/port/include"
+    "${nimble_root}/esp-hci/include")
+endif()
+
 target_link_libraries(${COMPONENT_LIB} INTERFACE
   "-Wl,--undefined=__wrap_esp_partition_read"
   "-Wl,--undefined=__wrap_esp_partition_write"
