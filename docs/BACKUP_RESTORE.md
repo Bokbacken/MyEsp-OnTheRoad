@@ -34,4 +34,4 @@ OTA cannot change the partition table, so a new layout needs one full USB flash.
 
 ## Status
 
-Not hardware-verified yet (v0.29.39).
+Owner-confirmed on the P4 4.3" board: backup in v0.29.39 (NVS 56 entries, FFat ok), then a USB flash of v0.30.0 with the new table restored Wi-Fi and the settings the owner checked automatically. Not every setting and FFat file was individually compared.

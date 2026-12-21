@@ -16,7 +16,7 @@ a published GitHub Release.
 2. Flash the merged image over USB with the ESP Tool web page at 115200 baud, address `0x0`.
 3. The first boot restores everything from the SD card automatically. See `docs/BACKUP_RESTORE.md`.
 
-Not hardware-verified yet. A device that is OTA-updated to 0.30.0 without the USB flash keeps the old table and runs as before.
+Owner-confirmed: after the USB flash the device came up with the right Wi-Fi and the settings the owner checked unchanged. A device that is OTA-updated to 0.30.0 without the USB flash keeps the old table and runs as before.
 
 ## 0.29.39
 
