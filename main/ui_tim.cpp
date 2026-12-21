@@ -261,7 +261,9 @@ void show()
     s_cx = 320;
     s_cy = 200;
     s_touching = s_moved = s_dragHold = false;
-    s_clickEnd = s_lastTapT = 0;::setStatusShareAvailable(false);
+    s_clickEnd = s_lastTapT = 0;
+
+    Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     const int side = colW + 4;
     s_canvas = lv_canvas_create(screen);

@@ -455,6 +455,8 @@ static esp_err_t otaHandler(httpd_req_t *r)
     const char *err = nullptr;
     int timeouts = 0;
     OtaSink sink;
+    uint8_t *stage = nullptr;
+    size_t stageLen = 0;
 
     while (!done && !err) {
         if (remaining > 0 && have < CHUNK) {
@@ -479,19 +481,49 @@ static esp_err_t otaHandler(httpd_req_t *r)
             memmove(buf, buf + skip, have - skip);
             have -= skip;
             inBody = true;
-            if (!MyOta::begin(total > 0 ? (uint32_t)total : 0)) { err = "Kunde inte starta uppdateringen"; break; }
-            started = true;
-            otaSinkStart(sink);
+            // With a known size the whole image is staged in PSRAM first: no flash erase/program stalls
+            // while the radio is receiving. Flashing starts once the upload is complete.
+            if (total > 0 && total <= 0x1000000) {
+                stage = (uint8_t *)heap_caps_malloc((size_t)total, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                if (stage) ESP_LOGI(TAG, "staging %ld bytes in PSRAM before flashing", total);
+            }
+            if (!stage) {
+                if (!MyOta::begin(total > 0 ? (uint32_t)total : 0)) { err = "Kunde inte starta uppdateringen"; break; }
+                started = true;
+                otaSinkStart(sink);
+            }
         }
         char *end = (char *)memmem(buf, have, delim, dl);
         size_t usable = end ? (size_t)(end - buf) : (have > dl ? have - dl : 0);
         if (remaining == 0 && !end) { err = "Ingen fil mottogs"; break; }
-        if (usable && !otaSinkPush(sink, (const uint8_t *)buf, usable)) { err = "Skrivfel"; break; }
+        if (stage) {
+            if (usable) {
+                if (stageLen + usable > (size_t)total) { err = "Filen är större än angivet"; break; }
+                if (stageLen == 0 && (uint8_t)buf[0] != 0xE9) { err = "Inte en app-fil (.bin). Använd OTA-filen, inte merged.bin"; break; }
+                memcpy(stage + stageLen, buf, usable);
+                stageLen += usable;
+            }
+        } else if (usable && !otaSinkPush(sink, (const uint8_t *)buf, usable)) { err = "Skrivfel"; break; }
         memmove(buf, buf + usable, have - usable);
         have -= usable;
         if (end) done = true;
     }
     free(buf);
+    if (stage && !err) {
+        if (!MyOta::begin((uint32_t)stageLen)) {
+            err = "Kunde inte starta uppdateringen";
+        } else {
+            started = true;
+            ESP_LOGI(TAG, "upload staged (%u bytes), flashing", (unsigned)stageLen);
+            for (size_t off = 0; off < stageLen; ) {
+                const size_t n = stageLen - off < 65536 ? stageLen - off : 65536;
+                if (!MyOta::write(stage + off, n)) { err = "Skrivfel"; break; }
+                off += n;
+            }
+        }
+    }
+    heap_caps_free(stage);
+    stage = nullptr;
     if (started && !otaSinkFinish(sink) && !err) err = "Skrivfel";
 
     if (!err && started && !MyOta::end()) err = "Verifieringen misslyckades";

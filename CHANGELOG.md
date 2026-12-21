@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.16
+
+- Fix: 0.30.15 did not build (a mangled line in `ui_tim.cpp`); the TIM touchpad and clock change are otherwise as described in 0.30.15.
+- OTA: when the upload size is known, the firmware image is received completely into PSRAM before anything is written to flash, so flash erase/program no longer overlaps radio reception (suspected cause of the starved DMA memory and C6 RPC timeouts during OTA). A non-app file is rejected on the first byte, and an interrupted upload leaves the flash untouched. Falls back to the previous streaming path if PSRAM or the size is unavailable. The C6 radio update is unchanged. Awaiting device verification.
+
 ## 0.30.15
 
 - TIM: the picture is now a touchpad. Dragging moves the pointer relative to the finger with speed-dependent gain (a slow full-width drag moves it half the width). Tap to click; tap and touch again within 350 ms to hold the button while dragging.
