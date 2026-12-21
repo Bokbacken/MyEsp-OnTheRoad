@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.29.39
+
+- **Partition table:** the P4 OTA slots grow from 7 MB to 12 MB each (the firmware was at 7093 of 7168 kB); FFat shrinks from 17.875 MiB to 7.875 MiB. **Existing devices need a one-time full USB flash**; OTA cannot change the partition table. Take a backup first (below).
+- **Settings backup:** Settings > "Back up settings to SD" copies all NVS settings (including Wi-Fi passwords, unencrypted) and the FFat files (player profiles; not `events.log`) to `/otr/backup/` on the SD card.
+- **Automatic restore:** a store without its init marker (new partition table, erased NVS, reformatted FFat) is refilled from the SD backup at boot, before settings and players load; existing data is never overwritten. Without an SD card nothing is marked, so a later boot with the card can still restore. See `docs/BACKUP_RESTORE.md`. Not hardware-verified yet.
+
 ## 0.29.38
 
 - Faster reboots: after a software restart (entering or leaving a game, saving settings, updating) the red/green/blue/white panel colour test is skipped and the final pause is shortened to 0.3 s. Power-on and crash reboots still run the full test. Not hardware-verified yet.
