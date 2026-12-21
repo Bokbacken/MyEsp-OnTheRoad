@@ -11,6 +11,8 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "my_log.h"
 #include "my_ota.h"
@@ -332,6 +334,97 @@ static esp_err_t rebootHandler(httpd_req_t *r)
     return sendOk(r);
 }
 
+// Firmware is received in large PSRAM blocks and flashed by a separate task, so socket reads and flash
+// erase/program overlap instead of alternating on 4 kB steps.
+namespace {
+constexpr size_t OTA_BLOCK = 32768;
+constexpr int OTA_BLOCKS = 4;
+
+struct OtaSink {
+    uint8_t *blk[OTA_BLOCKS] = {};
+    QueueHandle_t ready = nullptr, avail = nullptr;
+    SemaphoreHandle_t finished = nullptr;
+    std::atomic<bool> failed{false};
+    bool async = false;
+    int cur = -1;
+    size_t fill = 0;
+};
+
+struct OtaBlock { uint8_t index; size_t length; };
+
+void otaWriterTask(void *arg)
+{
+    auto *s = static_cast<OtaSink *>(arg);
+    OtaBlock b{};
+    while (xQueueReceive(s->ready, &b, portMAX_DELAY) == pdTRUE && b.length) {
+        if (!s->failed.load() && !MyOta::write(s->blk[b.index], b.length)) s->failed.store(true);
+        xQueueSend(s->avail, &b.index, portMAX_DELAY);
+    }
+    xSemaphoreGive(s->finished);
+    vTaskDelete(nullptr);
+}
+
+void otaSinkStart(OtaSink &s)
+{
+    for (auto &b : s.blk) {
+        b = (uint8_t *)heap_caps_malloc(OTA_BLOCK, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!b) return;
+    }
+    s.ready = xQueueCreate(OTA_BLOCKS, sizeof(OtaBlock));
+    s.avail = xQueueCreate(OTA_BLOCKS, sizeof(uint8_t));
+    s.finished = xSemaphoreCreateBinary();
+    if (!s.ready || !s.avail || !s.finished) return;
+    for (uint8_t i = 0; i < OTA_BLOCKS; i++) xQueueSend(s.avail, &i, 0);
+    s.async = xTaskCreate(otaWriterTask, "ota_write", 4096, &s, 5, nullptr) == pdPASS;
+}
+
+bool otaSinkFlush(OtaSink &s)
+{
+    if (s.cur < 0 || !s.fill) return !s.failed.load();
+    OtaBlock b{(uint8_t)s.cur, s.fill};
+    xQueueSend(s.ready, &b, portMAX_DELAY);
+    s.cur = -1;
+    s.fill = 0;
+    return !s.failed.load();
+}
+
+bool otaSinkPush(OtaSink &s, const uint8_t *data, size_t len)
+{
+    if (!s.async) return MyOta::write(data, len);
+    while (len) {
+        if (s.failed.load()) return false;
+        if (s.cur < 0) {
+            uint8_t i;
+            if (xQueueReceive(s.avail, &i, pdMS_TO_TICKS(100)) != pdTRUE) continue;
+            s.cur = i;
+            s.fill = 0;
+        }
+        const size_t n = len < OTA_BLOCK - s.fill ? len : OTA_BLOCK - s.fill;
+        memcpy(s.blk[s.cur] + s.fill, data, n);
+        s.fill += n; data += n; len -= n;
+        if (s.fill == OTA_BLOCK && !otaSinkFlush(s)) return false;
+    }
+    return !s.failed.load();
+}
+
+// Returns false if any block failed. Must run before MyOta::end()/abort().
+bool otaSinkFinish(OtaSink &s)
+{
+    bool ok = true;
+    if (s.async) {
+        ok = otaSinkFlush(s);
+        OtaBlock done{0, 0};
+        xQueueSend(s.ready, &done, portMAX_DELAY);
+        xSemaphoreTake(s.finished, portMAX_DELAY);
+        ok = ok && !s.failed.load();
+    }
+    if (s.ready) vQueueDelete(s.ready);
+    if (s.avail) vQueueDelete(s.avail);
+    if (s.finished) vSemaphoreDelete(s.finished);
+    for (auto &b : s.blk) { free(b); b = nullptr; }
+    return ok;
+}
+}  // namespace
 // POST /api/ota: multipart/form-data, file field "fw". Streams the part body into MyOta,
 // holding back enough bytes to recognise the closing "\r\n--boundary".
 static esp_err_t otaHandler(httpd_req_t *r)
@@ -353,13 +446,15 @@ static esp_err_t otaHandler(httpd_req_t *r)
     q.getInt("size", 1, 0x7FFFFFFF, total, bad);
     ESP_LOGI(TAG, "OTA upload, %ld bytes announced, request %u bytes", total, (unsigned)r->content_len);
 
-    constexpr size_t CHUNK = 4096;
-    char *buf = (char *)malloc(CHUNK + 128);
+    size_t CHUNK = 65536;
+    char *buf = (char *)heap_caps_malloc(CHUNK + 128, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!buf) { CHUNK = 4096; buf = (char *)malloc(CHUNK + 128); }
     if (!buf) return sendError(r, 500, "Minnet räcker inte");
     size_t have = 0, remaining = r->content_len;
     bool inBody = false, done = false, started = false;
     const char *err = nullptr;
     int timeouts = 0;
+    OtaSink sink;
 
     while (!done && !err) {
         if (remaining > 0 && have < CHUNK) {
@@ -386,16 +481,18 @@ static esp_err_t otaHandler(httpd_req_t *r)
             inBody = true;
             if (!MyOta::begin(total > 0 ? (uint32_t)total : 0)) { err = "Kunde inte starta uppdateringen"; break; }
             started = true;
+            otaSinkStart(sink);
         }
         char *end = (char *)memmem(buf, have, delim, dl);
         size_t usable = end ? (size_t)(end - buf) : (have > dl ? have - dl : 0);
         if (remaining == 0 && !end) { err = "Ingen fil mottogs"; break; }
-        if (usable && !MyOta::write((const uint8_t *)buf, usable)) { err = "Skrivfel"; break; }
+        if (usable && !otaSinkPush(sink, (const uint8_t *)buf, usable)) { err = "Skrivfel"; break; }
         memmove(buf, buf + usable, have - usable);
         have -= usable;
         if (end) done = true;
     }
     free(buf);
+    if (started && !otaSinkFinish(sink) && !err) err = "Skrivfel";
 
     if (!err && started && !MyOta::end()) err = "Verifieringen misslyckades";
     if (err) {

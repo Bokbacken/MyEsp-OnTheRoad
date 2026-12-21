@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.9
+
+- Web OTA upload no longer alternates between 4 kB socket reads and flash writes: the firmware
+  is received into 64 kB PSRAM blocks and flashed by a separate task through a 4 x 32 kB PSRAM
+  ring, so network and flash overlap. Falls back to inline writes if the buffers or task cannot
+  be allocated. Build-checked only; owner to measure upload time on hardware.
+
 ## 0.30.8
 
 - Keen: landscape layout with buttons on both sides of the picture; fire button now fires (2-button firing is off, so Space no longer opens the status screen like Enter).
