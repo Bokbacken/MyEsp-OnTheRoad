@@ -464,13 +464,16 @@ unsigned long RawDataSize;
 	{
 		for(s=0;s<LatchHeader.NumSprites;s++)
 		{
-			if(sprites[s].imgdata)
+			if (p == 0)
 			{
-				free2D(sprites[s].imgdata, sprites[s].ysize, sprites[s].xsize);
-				free2D(sprites[s].maskdata, sprites[s].ysize, sprites[s].xsize);
+				if(sprites[s].imgdata)
+				{
+					free2D(sprites[s].imgdata, sprites[s].ysize, sprites[s].xsize);
+					free2D(sprites[s].maskdata, sprites[s].ysize, sprites[s].xsize);
+				}
+				sprites[s].imgdata = alloc2D(SpriteTable[s].Height, SpriteTable[s].Width);
+				sprites[s].maskdata = alloc2D(SpriteTable[s].Height, SpriteTable[s].Width);
 			}
-			sprites[s].imgdata = alloc2D(SpriteTable[s].Height, SpriteTable[s].Width);
-			sprites[s].maskdata = alloc2D(SpriteTable[s].Height, SpriteTable[s].Width);
 
 			sprites[s].xsize = (uchar)SpriteTable[s].Width;
 			sprites[s].ysize = (uchar)SpriteTable[s].Height;

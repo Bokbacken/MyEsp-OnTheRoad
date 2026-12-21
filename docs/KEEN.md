@@ -18,6 +18,8 @@ Each folder must contain
 1. the original game files of that episode (for example `EGAHEAD.CK1`, `EGALATCH.CK1`, `EGASPRIT.CK1`, `SOUNDS.CK1`,
    `FINALE.CK1`, `LEVEL01.CK1` ... `LEVEL16.CK1`, `LEVEL80.CK1`, `LEVEL81.CK1`, `LEVEL90.CK1`; use `CK2`/`CK3` for the other
    episodes). The files can sit directly in the folder or in a `data/` subfolder.
+   The Steam collection has no `SOUNDS.CK2`/`SOUNDS.CK3` (the data is inside `KEEN2.EXE`/`KEEN3.EXE`); create them with
+   `python tools/keen/extract_sounds.py KEEN2.EXE SOUNDS.CK2` (and `KEEN3.EXE SOUNDS.CK3`). Without the file the game runs silently.
 2. the CloneKeen data files from `tools/keen/clonekeen-data/` (`ep1attr.dat`, `ep2attr.dat`, `ep3attr.dat`,
    `strings.dat`, `palette.ini`, `flags.ini`, `keen.conf` and the `gfx/` folder). Copy the whole folder content into each
    episode folder.
