@@ -12,12 +12,12 @@ char *configfile = "keen.conf";
 
 // buffered lines out of ini file for speed of lookups
 #define MAXLINES			500
-char *linebuf[MAXLINES];
+EXT_RAM_ATTR char *linebuf[MAXLINES];
 unsigned int nIniLines = 0;
 
 unsigned int Ini_IsBuffered = 0;
-char Ini_BufferedName[MAXPATHLEN];
-char Ini_CustomPath[MAXPATHLEN];
+EXT_RAM_ATTR char Ini_BufferedName[MAXPATHLEN];
+EXT_RAM_ATTR char Ini_CustomPath[MAXPATHLEN];
 
 char static BufferIni(char *filename)
 // load the given INI file into the line buffer so it can parsed quickly

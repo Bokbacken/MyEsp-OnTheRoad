@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.18
+
+- Internal-RAM relief: Keen's remaining large zero-initialised globals (LZ dictionary, string table, INI line buffer and path buffers, crash text; about 25 KB) now live in PSRAM. Map comparison of CI builds showed Keen had added about 71 KB of static internal RAM between 0.30.0 and 0.30.16, shrinking the heap and the DMA-capable block the C6 SDIO link needs.
+- The automatic update check is skipped while the largest DMA-capable internal block is below 12 KB, and heap is logged after the check, to find what fragments DMA RAM. Not verified on hardware; whether DMA-largest recovers is to be confirmed from the owner's log.
+
 ## 0.30.17
 
 - C6 radio firmware (`host_fw.bin`) is now built with the Bluetooth LE controller enabled (HCI over the SDIO/VHCI path, Wi-Fi unchanged), as step A of BLE keyboard/mouse support for game mode. The P4 firmware itself is unchanged apart from the version; no BT host stack yet.

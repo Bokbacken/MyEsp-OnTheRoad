@@ -52,6 +52,7 @@ static constexpr uint32_t MIN_INTERNAL_FREE = 12 * 1024;   // mbedTLS buffers li
 #else
 static constexpr uint32_t MIN_INTERNAL_FREE = 52 * 1024;   // TLS needs about 40 KB of internal RAM
 #endif
+static constexpr size_t MIN_DMA_LARGEST = 12 * 1024;
 
 static esp_http_client_handle_t openGet(const char *url, int &status, int &length, uint32_t offset = 0)
 {
@@ -166,6 +167,7 @@ static Check checkManifest()
     PsramMalloc psram;
     otr_log_sd_hold(true);
     const Check r = checkManifestImpl();
+    logHeap("after manifest check");
     otr_log_sd_hold(false);
     return r;
 }
@@ -176,7 +178,10 @@ static void checkTask(void *)
     MySys::delayMs(20000);   // Let the boot settle (clock, web server) before opening a TLS connection
     for (int attempt = 0; attempt < 3 && s_phase == Phase::IDLE; attempt++) {
         const size_t freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-        if (MyOta::busy() || AppWebFiles::busy() || freeInternal < MIN_INTERNAL_FREE || !MyWifi::connected()) {
+        const size_t dmaLargest = heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        // The TLS connect fragments the DMA RAM the C6 SDIO link needs; skip the check when it is already scarce
+        if (MyOta::busy() || AppWebFiles::busy() || freeInternal < MIN_INTERNAL_FREE || dmaLargest < MIN_DMA_LARGEST ||
+            !MyWifi::connected()) {
             ESP_LOGI(TAG, "check postponed (attempt %d): ota busy %d, internal free %u B (need %u), largest %u B",
                      attempt + 1, MyOta::busy() ? 1 : 0, (unsigned)freeInternal, (unsigned)MIN_INTERNAL_FREE,
                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
