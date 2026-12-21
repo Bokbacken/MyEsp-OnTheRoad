@@ -18,6 +18,10 @@ using esp_err_t = int;
 constexpr int ESP_OK = 0, ESP_FAIL = -1;
 constexpr int ESP_IMAGE_HEADER_MAGIC = 0xE9, ESP_CHIP_ID_ESP32C6 = 13;
 constexpr int HTTP_POST = 1, HTTPD_SOCK_ERR_TIMEOUT = -2;
+#define MALLOC_CAP_SPIRAM 1
+#define MALLOC_CAP_8BIT 2
+inline void *heap_caps_malloc(size_t n, int) { return malloc(n); }
+inline void heap_caps_free(void *p) { free(p); }
 using portMUX_TYPE = int;
 #define portMUX_INITIALIZER_UNLOCKED 0
 #define portENTER_CRITICAL(m) ((void)(m))
@@ -200,6 +204,7 @@ with tempfile.TemporaryDirectory(prefix="otr-host-ota-") as directory:
         "eh_host_sys.h": '#include "stubs.h"\n',
         "eh_host_api_types.h": '#include "stubs.h"\n',
         "esp_hosted_host_fw_ver.h": '#include "stubs.h"\n',
+        "esp_heap_caps.h": '#include "stubs.h"\n',
         "esp_log.h": '#include "stubs.h"\n',
         "freertos/FreeRTOS.h": '#include "stubs.h"\n',
         "my_web.h": '#include "stubs.h"\n',
