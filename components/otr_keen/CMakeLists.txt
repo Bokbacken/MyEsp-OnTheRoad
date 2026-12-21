@@ -2,8 +2,9 @@ file(GLOB OTR_KEEN_SRCS
     "${CMAKE_CURRENT_LIST_DIR}/keen/*.c"
     "${CMAKE_CURRENT_LIST_DIR}/keen/ai/*.c"
     "${CMAKE_CURRENT_LIST_DIR}/keen/cinematics/*.c"
+    "${CMAKE_CURRENT_LIST_DIR}/keen/editor/*.c"
     "${CMAKE_CURRENT_LIST_DIR}/keen/sdl/*.c")
-# scalerx.c/scalex.c need zlib and the level editor is not part of the port.
+# scalerx.c/scalex.c need zlib. The level editor stays linked because the menus reference it.
 set(OTR_KEEN_SCALE2X
     keen/scale2x/pixel.c keen/scale2x/scale2x.c keen/scale2x/scale3x.c keen/scale2x/scalebit.c)
 
