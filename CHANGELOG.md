@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.38
+
+- BLE keyboard in the Sierra parser games (AGI and SCI: SQ1-5, PQ1-3 and the others on the parser path). A keyboard paired in Administration reconnects automatically when the game starts and types into the parser; arrows walk, Enter, Backspace and Esc work, keypad 5 stops. The touch keyboard stays available. Keys are paced about 120 ms apart and a held key does not repeat. Not yet verified on hardware.
+
 ## 0.30.37
 
 - Diagnostics: the periodic `heap` log line is now quiet while memory is stable. It is written when internal free, the largest block or the largest DMA block changes by 4 KB or more, on a new minimum, and at least every 10 minutes. The `meminv` task list now shows which CPU core each task is pinned to (`any` = not pinned). Not yet verified on hardware.
