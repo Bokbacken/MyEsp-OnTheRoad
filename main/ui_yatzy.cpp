@@ -450,12 +450,15 @@ static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *d
     lv_obj_t *label = lv_obj_get_child(header, 0);
     lv_obj_set_width(label, 0);
     lv_obj_set_height(label, lv_font_get_line_height(&my_font_24));
-    lv_obj_set_style_margin_left(label, backCb ? Theme::backContentX() : UiMetrics::marginNormal(), 0);
+    const int32_t labelMargin = backCb ? Theme::backContentX() : UiMetrics::marginNormal();
+    lv_obj_set_style_margin_left(label, labelMargin, 0);
+    // A flex-grown label ignores its own left margin; reserve it on the right so meta stays clear of the status controls.
+    lv_obj_set_style_pad_right(header, statusReserved + UiMetrics::marginNormal() + labelMargin, 0);
     lv_obj_set_flex_grow(label, 1);
     if (backCb) {
         lv_obj_t *back = Theme::backButton(header);
         lv_obj_add_flag(back, LV_OBJ_FLAG_FLOATING);
-        lv_obj_set_y(back, (UiMetrics::titleH() - Theme::backSize()) / 2);
+        lv_obj_set_pos(back, 4, (UiMetrics::titleH() - Theme::backSize()) / 2);
         lv_obj_add_event_cb(back, backCb, LV_EVENT_CLICKED, nullptr);
     }
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
