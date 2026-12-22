@@ -841,8 +841,7 @@ void makeScreen()
     if (!(s_page == Page::TEST && s_fullScreen)) {
         auto *header = Theme::header(screen, title);
         auto *headerInfo = lv_obj_get_child(header, 0);
-        auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
-        lv_obj_set_pos(back, 6, 6);
+        auto *back = Theme::backButton(header);
         lv_obj_add_event_cb(back, [](lv_event_t *) {
             if (s_page == Page::MENU) UiYatzy::showMenu();
             else if (s_page == Page::TEST) finishPass();
@@ -850,8 +849,8 @@ void makeScreen()
         }, LV_EVENT_CLICKED, nullptr);
         if (s_page == Page::TEST) {
             s_status = headerInfo;
-            lv_obj_set_pos(s_status, 44, 6);
-            lv_obj_set_size(s_status, LV_MAX(1, screenW() - Theme::statusReservedWidth() - 50),
+            lv_obj_align(s_status, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
+            lv_obj_set_size(s_status, LV_MAX(1, screenW() - Theme::statusReservedWidth() - Theme::backContentX() - 6),
                             my_font_14.line_height);
             lv_obj_set_style_text_font(s_status, &my_font_14, 0);
             lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_DOTS);

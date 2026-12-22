@@ -870,11 +870,10 @@ void play()
     const int boardH = h - top - buttonH - margin * 2;
     computeGeo(w, boardH);
 
-    auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
-    lv_obj_set_pos(back, 6, 6);
+    auto *back = Theme::backButton(header);
     lv_obj_add_event_cb(back, [](lv_event_t *) { save(); show(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_set_pos(s_info, 44, 6);
-    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - 50), my_font_14.line_height);
+    lv_obj_align(s_info, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
+    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - Theme::backContentX() - 6), my_font_14.line_height);
     lv_obj_set_style_text_font(s_info, &my_font_14, 0);
     lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
 
@@ -1031,7 +1030,7 @@ void show()
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     auto *who = Theme::button(list, s_players.name, LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
@@ -1051,8 +1050,7 @@ void show()
     lv_label_set_long_mode(rules, LV_LABEL_LONG_MODE_WRAP);
     auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::SOLITAIRE, show); }, LV_EVENT_CLICKED, nullptr);
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }

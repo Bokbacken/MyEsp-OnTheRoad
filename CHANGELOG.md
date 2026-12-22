@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.28
+
+- UI: back is now at the top-left of the header in all menus and sub-menus too (Dice games, Adventures, Pastimes, variant/player/picker lists, Sudoku/Hitori/Solitaire/Color Sort/Chips menus and level lists, player/stat lists, Keen/Loom/Sky/TIM notices, Multiplayer), via `Theme::screenBack` / `selectionHeader(..., backCb)`. No back button at the bottom of long lists any more; the freed space goes to the list/footer (Multiplayer Scorecard/Refresh are now full width).
+- Layout is CI-built only, not hardware-verified.
+
+## 0.30.27
+
+- UI: unified back button (`Theme::backButton`) at the top-left of the header, 44 px at 100 % UI zoom and scaled with the zoom setting (85/100/115 %). Applied to Sudoku, Solitaire, Color Sort, Hitori, Chips, Touch test, Yatzy player centre, Supernova, Settings and Karaoke (moved from the top right). Header info text shifts right accordingly.
+- Not yet changed: Loom, Sky, Multiplayer, Update/OTA; Keen/TIM side-column and Wi-Fi Cancel are documented exceptions. Layout is build-verified only (CI), not hardware-verified.
+- Rules draft: `docs/UI_BUTTON_RULES.md`.
+
 ## 0.30.26
 
 - BLE keyboard: fix key parsing for keyboards that send 11-byte input reports

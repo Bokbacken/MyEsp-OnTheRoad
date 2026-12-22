@@ -1516,6 +1516,7 @@ static void showRemoteGame()
     ESP_LOGI(TAG, "opening remote Yatzy view");
     lv_obj_t *screen = Theme::screen();
     Theme::header(screen, tr(Str::MULTI_REMOTE_TITLE), false);
+    lv_obj_add_event_cb(Theme::screenBack(screen), leaveRemoteEvent, LV_EVENT_CLICKED, nullptr);
 
     const int32_t margin = UiMetrics::marginNormal();
     const int32_t width = UiMetrics::screenW() - 2 * margin;
@@ -1691,15 +1692,11 @@ static void showRemoteGame()
                         LV_EVENT_DRAW_TASK_ADDED, nullptr);
     lv_obj_set_send_draw_task_events(s_remoteScoreTable, true);
 
-    const int32_t footerWidth = (width - UiMetrics::marginSmall()) / 2;
+    const int32_t footerWidth = width;
     s_remoteScoreButton = Theme::button(screen, tr(Str::MULTI_REMOTE_SCORECARD),
                                         footerWidth, buttonH, Theme::TEAL);
     lv_obj_set_pos(s_remoteScoreButton, margin, footerY);
     lv_obj_add_event_cb(s_remoteScoreButton, remoteScoreToggleEvent, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t *back = Theme::button(screen, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK),
-                                   footerWidth, buttonH, Theme::MUTED);
-    lv_obj_set_pos(back, margin + footerWidth + UiMetrics::marginSmall(), footerY);
-    lv_obj_add_event_cb(back, leaveRemoteEvent, LV_EVENT_CLICKED, nullptr);
 
     s_timer = lv_timer_create(pollRemote, 200, nullptr);
     s_remoteDiceTimer = lv_timer_create(remoteDiceAnimTick, 70, nullptr);
@@ -1834,6 +1831,7 @@ void show()
 
     lv_obj_t *screen = Theme::screen();
     Theme::header(screen, tr(Str::MULTI_TITLE), false);
+    lv_obj_add_event_cb(Theme::screenBack(screen), [](lv_event_t *) { closeScreen(); }, LV_EVENT_CLICKED, nullptr);
     const int32_t margin = UiMetrics::marginNormal();
     const int32_t top = UiMetrics::headerH();
     lv_obj_t *hint = Theme::label(screen, tr(Str::MULTI_HINT), &my_font_14, Theme::MUTED);
@@ -1846,7 +1844,7 @@ void show()
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
 
     const int32_t buttonH = UiMetrics::buttonH();
-    const int32_t buttonW = (UiMetrics::screenW() - 3 * margin) / 2;
+    const int32_t buttonW = UiMetrics::screenW() - 2 * margin;
     const int32_t noteH = 2 * lv_font_get_line_height(&my_font_14);
     const int32_t buttonTop = UiMetrics::screenH() - UiMetrics::marginSmall() - buttonH;
     const int32_t noteBottom = buttonTop - UiMetrics::marginSmall();
@@ -1867,10 +1865,6 @@ void show()
     lv_obj_set_height(notice, noteH);
     lv_obj_set_pos(notice, margin, noteTop);
 
-    lv_obj_t *back = Theme::button(screen, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK),
-                                   buttonW, buttonH, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_LEFT, margin, -UiMetrics::marginSmall());
-    lv_obj_add_event_cb(back, [](lv_event_t *) { closeScreen(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *refresh = Theme::button(screen, tr(Str::MULTI_REFRESH), buttonW, buttonH, Theme::TEAL);
     lv_obj_align(refresh, LV_ALIGN_BOTTOM_RIGHT, -margin, -UiMetrics::marginSmall());
     lv_obj_add_event_cb(refresh, refreshEvent, LV_EVENT_CLICKED, nullptr);

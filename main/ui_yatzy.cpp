@@ -153,7 +153,8 @@ static void showVariants();
 static void showAdventures();
 static void showDiceGames();
 static lv_obj_t *selectionColumn(lv_obj_t *parent, int32_t height);
-static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail = nullptr);
+static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail = nullptr,
+                                  lv_event_cb_t backCb = nullptr);
 static lv_obj_t *selectionBody(lv_obj_t *scr, int32_t top);
 static lv_obj_t *selectionButtonRow(lv_obj_t *parent);
 
@@ -175,6 +176,7 @@ static void showAdventures()
     Theme::setStatusShareAvailable(false);
     auto *page = Theme::screen();
     Theme::header(page, tr(Str::MENU_ADVENTURES));
+    lv_obj_add_event_cb(Theme::screenBack(page), [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
     // Each game reboots into the lean game mode (no network) before it starts.
     auto *chips = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::CHIPS_TITLE),
                                   tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
@@ -225,11 +227,8 @@ static void showAdventures()
         lv_obj_update_layout(card);
         in4 = card;
     }
-    auto *back = Theme::button(page, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-    lv_obj_set_pos(back, (UiMetrics::screenW() - 110) / 2, lv_obj_get_y(in4) + lv_obj_get_height(in4) + 8);
     lv_obj_set_scroll_dir(page, LV_DIR_VER);
     lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(page);
 }
 
@@ -304,6 +303,7 @@ void showMenu()
         lv_refr_now(nullptr);
         auto *page = Theme::screen();
         Theme::header(page, tr(Str::MENU_PASTIMES));
+        lv_obj_add_event_cb(Theme::screenBack(page), [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
         const int32_t top = UiMetrics::headerH();
         lv_obj_t *list = lv_obj_create(page);
         lv_obj_remove_style_all(list);
@@ -329,8 +329,6 @@ void showMenu()
         auto *colorsort = Theme::menuCard(list, LV_PCT(100), tr(Str::COLORSORT_TITLE),
                                           tr(Str::COLORSORT_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
         lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *back = Theme::button(list, tr(Str::BTN_BACK), 110, 40, Theme::MUTED);
-        lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
         Theme::loadScreen(page);
         lv_obj_delete(wait);
     }, LV_EVENT_CLICKED, nullptr);
@@ -351,8 +349,8 @@ void showPlayerCenter()
     Theme::setStatusShareAvailable(false);
     lv_obj_t *scr = Theme::screen();
     lv_obj_t *header = Theme::header(scr, tr(Str::MENU_SETTINGS_PLAYERS), false);
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, 44, 36, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_RIGHT_MID, -Theme::batteryStatusWidth() - 8, 0);
+    lv_obj_t *back = Theme::backButton(header);
+    lv_obj_align(lv_obj_get_child(header, 0), LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiSettings::show(); }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *body = selectionColumn(scr, 0);
@@ -395,7 +393,7 @@ static void showDiceGames()
 {
     Theme::setStatusShareAvailable(true);
     lv_obj_t *scr = Theme::screen();
-    selectionHeader(scr, tr(Str::MENU_DICE_GAMES));
+    selectionHeader(scr, tr(Str::MENU_DICE_GAMES), nullptr, [](lv_event_t *) { showMenu(); });
     lv_obj_t *body = selectionBody(scr, UiMetrics::headerH());
     lv_obj_t *list = selectionColumn(body, 0);
     lv_obj_set_flex_grow(list, 1);
@@ -425,11 +423,6 @@ static void showDiceGames()
             showVariants();
         }, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
-
-    lv_obj_t *row = selectionButtonRow(body);
-    lv_obj_t *back = Theme::button(row, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK),
-                                   LV_PCT(100), UiMetrics::buttonH(), Theme::MUTED);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(scr);
 }
 
@@ -445,7 +438,7 @@ static lv_obj_t *selectionColumn(lv_obj_t *parent, int32_t height)
     return box;
 }
 
-static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail)
+static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail, lv_event_cb_t backCb)
 {
     lv_obj_t *header = Theme::header(scr, title);
     lv_obj_set_height(header, UiMetrics::titleH());
@@ -457,8 +450,17 @@ static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *d
     lv_obj_t *label = lv_obj_get_child(header, 0);
     lv_obj_set_width(label, 0);
     lv_obj_set_height(label, lv_font_get_line_height(&my_font_24));
-    lv_obj_set_style_margin_left(label, UiMetrics::marginNormal(), 0);
+    const int32_t labelMargin = backCb ? Theme::backContentX() : UiMetrics::marginNormal();
+    lv_obj_set_style_margin_left(label, labelMargin, 0);
+    // A flex-grown label ignores its own left margin; reserve it on the right so meta stays clear of the status controls.
+    lv_obj_set_style_pad_right(header, statusReserved + UiMetrics::marginNormal() + labelMargin, 0);
     lv_obj_set_flex_grow(label, 1);
+    if (backCb) {
+        lv_obj_t *back = Theme::backButton(header);
+        lv_obj_add_flag(back, LV_OBJ_FLAG_FLOATING);
+        lv_obj_set_pos(back, 4, (UiMetrics::titleH() - Theme::backSize()) / 2);
+        lv_obj_add_event_cb(back, backCb, LV_EVENT_CLICKED, nullptr);
+    }
     lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
     if (detail) {
         lv_obj_t *meta = Theme::label(header, detail, &my_font_14, Theme::TEAL);
@@ -491,7 +493,7 @@ static void showVariants()
     lv_obj_t *scr = Theme::screen();
     int gi = 0;
     while (gi < 3 && GAMES[gi].type != s_gameType) gi++;
-    selectionHeader(scr, tr(GAMES[gi].name));
+    selectionHeader(scr, tr(GAMES[gi].name), nullptr, [](lv_event_t *) { showDiceGames(); });
     lv_obj_t *hint = Theme::label(scr, tr(Str::MENU_CHOOSE_VARIANT), &my_font_14, Theme::MUTED);
     lv_obj_set_pos(hint, UiMetrics::marginLarge(), UiMetrics::titleH() + 2 * UiMetrics::marginSmall());
     lv_obj_t *body = selectionBody(scr, UiMetrics::headerH());
@@ -546,10 +548,6 @@ static void showVariants()
         break;
     }
     }
-
-    lv_obj_t *footer = selectionButtonRow(body);
-    lv_obj_t *back = Theme::button(footer, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK), LV_PCT(47), UiMetrics::buttonH(), Theme::MUTED);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { showDiceGames(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(scr);
 }
 
@@ -764,7 +762,14 @@ static void showPlayers()
         s_nameCount = 2;
     }
     lv_obj_t *scr = Theme::screen();
-    selectionHeader(scr, tr(Str::PL_TITLE));
+    selectionHeader(scr, tr(Str::PL_TITLE), nullptr, [](lv_event_t *) {
+        if (s_playerCenterReturn) {
+            s_playerCenterReturn = false;
+            showPlayerCenter();
+        } else {
+            showVariants();
+        }
+    });
     lv_obj_t *body = selectionBody(scr, UiMetrics::titleH() + 2 * UiMetrics::marginSmall());
 
     lv_obj_t *card = Theme::card(body, LV_PCT(100), 0);
@@ -782,16 +787,6 @@ static void showPlayers()
     lv_obj_add_event_cb(s_addBtn, [](lv_event_t *) { showPicker(-1); }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *footer = selectionButtonRow(body);
-    lv_obj_t *back = Theme::button(footer, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK), 0, UiMetrics::buttonH(), Theme::MUTED);
-    lv_obj_set_flex_grow(back, 1);
-    lv_obj_add_event_cb(back, [](lv_event_t *) {
-        if (s_playerCenterReturn) {
-            s_playerCenterReturn = false;
-            showPlayerCenter();
-        } else {
-            showVariants();
-        }
-    }, LV_EVENT_CLICKED, nullptr);
 
     s_startBtn = Theme::button(footer, trp("", Str::PL_START, " " LV_SYMBOL_RIGHT), 0, UiMetrics::buttonH(), Theme::ACCENT, true);
     lv_obj_set_flex_grow(s_startBtn, 1);
@@ -964,7 +959,8 @@ static void showPicker(int slot)
     lv_obj_t *scr = Theme::screen();
     char buf[48];
     snprintf(buf, sizeof(buf), tr(Str::PICK_COUNT), total, PLAYER_MAX);
-    lv_obj_t *header = selectionHeader(scr, tr(slot < 0 ? Str::PICK_CHOOSE : Str::PICK_CHANGE), buf);
+    lv_obj_t *header = selectionHeader(scr, tr(slot < 0 ? Str::PICK_CHOOSE : Str::PICK_CHANGE), buf,
+                                           [](lv_event_t *) { s_pickFilter[0] = 0; showPlayers(); });
     lv_obj_set_style_text_color(lv_obj_get_child(header, 1), Theme::c(Theme::MUTED), 0);
     lv_obj_t *body = selectionBody(scr, UiMetrics::titleH() + 2 * UiMetrics::marginSmall());
     lv_obj_set_style_pad_row(body, 2 * UiMetrics::marginSmall(), 0);
@@ -1039,9 +1035,6 @@ static void showPicker(int slot)
     }
 
     lv_obj_t *footer = selectionButtonRow(body);
-    lv_obj_t *back = Theme::button(footer, trp(LV_SYMBOL_LEFT " ", Str::BTN_BACK), 0, UiMetrics::buttonH(), Theme::MUTED);
-    lv_obj_set_flex_grow(back, 1);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { s_pickFilter[0] = 0; showPlayers(); }, LV_EVENT_CLICKED, nullptr);
     lv_obj_t *guest = Theme::button(footer, tr(Str::PICK_GUEST), 0, UiMetrics::buttonH(), Theme::GOLD);
     lv_obj_set_flex_grow(guest, 1);
     lv_obj_add_event_cb(guest, [](lv_event_t *) {

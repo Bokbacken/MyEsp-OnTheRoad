@@ -962,11 +962,9 @@ int main() {
             for (auto game : {GameType::YATZY, GameType::PIG, GameType::FARKLE, GameType::SCC}) {
                 s_gameType = game; showVariants(); settle();
                 auto *box = body(); auto *list = child(box, 0);
-                noOverlap(list, false, false); noOverlap(child(box, 1), true);
+                noOverlap(list, false, false);
                 if (size.x == 320 && size.y == 480) {
                     assert(lv_obj_get_y(box) == UiMetrics::headerH());
-                    assert(lv_obj_get_y(child(box, 1)) + lv_obj_get_y(box) ==
-                           UiMetrics::screenH() - UiMetrics::controlSpacing() - UiMetrics::buttonH());
                     assert((lv_obj_get_scroll_bottom(list) > 0) == (game == GameType::YATZY));
                 }
                 unsigned count = game == GameType::YATZY ? 6 : game == GameType::PIG ? 2 : 1;
@@ -989,7 +987,7 @@ int main() {
                 }
                 showPlayers(); settle(); auto *box = body();
                 auto *header = lv_obj_get_child(lv_screen_active(), 0);
-                assert(lv_obj_get_child_count(header) == 6); // Title, battery, and status controls.
+                assert(lv_obj_get_child_count(header) == 7); // Title, battery, status controls and back.
                 lv_area_t titleArea, batteryArea;
                 lv_obj_get_coords(lv_obj_get_child(header, 0), &titleArea);
                 lv_obj_get_coords(lv_obj_get_child(header, 1), &batteryArea);
@@ -1037,8 +1035,15 @@ int main() {
             showPicker(-1); settle();
             assert(lv_table_get_row_count(child(body(), 1)) == 1 && s_pickIds[0] == 0);
             click(child(child(body(), 0), 1)); assert(!s_pickFilter[0]);
-            click(child(child(body(), -1), 1)); // Guest name wheel uses live display size.
-            click(child(child(body(), -1), 0)); // Back to players.
+            click(child(child(body(), -1), 0)); // Guest name wheel uses live display size.
+            {
+                auto *hdr = child(lv_screen_active(), 0);
+                lv_obj_t *back = nullptr;
+                for (unsigned h = 0; h < lv_obj_get_child_count(hdr); ++h)
+                    if (lv_obj_get_x(child(hdr, h)) == 4 && lv_obj_has_flag(child(hdr, h), LV_OBJ_FLAG_CLICKABLE)) back = child(hdr, h);
+                assert(back);
+                click(back); // Back to players.
+            }
             assert(!s_pickFilter[0]);
             click(s_addBtn);
             table = child(body(), 1);
@@ -1062,8 +1067,8 @@ code = code.replace("@SETTINGS_WIDGETS@",
     settings_source[settings_source.index("static lv_obj_t *styledDropdown("):settings_source.index("\nvoid show()\n")])
 code = code.replace("@LAYOUTS@", section("// Selection screens keep", "// ========================================================================================\n// Players"))
 code = code.replace(
-    "static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail)\n{",
-    "static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail = nullptr)\n{")
+    "static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail, lv_event_cb_t backCb)\n{",
+    "static lv_obj_t *selectionHeader(lv_obj_t *scr, const char *title, const char *detail = nullptr, lv_event_cb_t backCb = nullptr)\n{")
 code = code.replace("@PLAYERS@", section("static uint16_t s_pids", "static void startYatzy()"))
 code = code.replace("@PICKER@", section("static PlayerDb *s_pickDb", "// ========================================================================================\n// Game screen"))
 code = code.replace("@OVERLAY_STATE@", section("static lv_obj_t *s_webBlock", "static void updateWebOverlay()\n{"))
