@@ -43,7 +43,8 @@ if(CONFIG_OTR_HW_PROFILE_P4_43)
     "${nimble_root}/nimble/porting/nimble/include"
     "${nimble_root}/nimble/porting/npl/freertos/include"
     "${nimble_root}/port/include"
-    "${nimble_root}/esp-hci/include")
+    "${nimble_root}/esp-hci/include"
+    "${IDF_PATH}/components/bt/porting/include")
 endif()
 
 target_link_libraries(${COMPONENT_LIB} INTERFACE
