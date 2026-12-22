@@ -137,7 +137,10 @@ void hostTask(void *)
 esp_err_t bringUp()
 {
     logMem("before BT");
-    esp_hosted_bt_host_stack_cfg_t cfg = ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
+    esp_hosted_bt_host_stack_cfg_t cfg = {};
+    cfg.stack = ESP_HOSTED_BT_HOST_STACK_NIMBLE;
+    cfg.bring_up_controller = true;
+    cfg.controller_ready_timeout_ms = EH_BT_CTRL_DEFAULT_READY_TIMEOUT_MS;
     ESP_RETURN_ON_ERROR(esp_hosted_bt_host_stack_setup(&cfg), TAG, "hosted BT setup");
     ESP_RETURN_ON_ERROR(nimble_port_init(), TAG, "nimble_port_init");
     ble_hs_cfg.sync_cb = onSync;
