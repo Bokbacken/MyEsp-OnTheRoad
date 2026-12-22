@@ -258,6 +258,11 @@
     X(BLE_SCAN_RUNNING) \
     X(BLE_SCAN_FAIL) \
     X(BLE_SCAN_NONE) \
+    X(BLE_PAIR) \
+    X(BLE_PAIRING) \
+    X(BLE_PASSKEY) \
+    X(BLE_PAIR_OK) \
+    X(BLE_PAIR_FAIL) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \

@@ -1001,6 +1001,45 @@ static void showPage(Page page)
             static char text[600];
             lv_obj_t *res = lv_msgbox_create(nullptr);
             lv_msgbox_add_text(res, BleScan::summary(text, sizeof text) ? text : tr(Str::BLE_SCAN_NONE));
+            static char names[3][40];
+            for (int n = 0; n < 3; n++) {
+                char nm[24];
+                const int idx = BleScan::hidDevice(n, nm, sizeof nm);
+                if (idx < 0) break;
+                snprintf(names[n], sizeof names[n], "%s %s", tr(Str::BLE_PAIR), nm);
+                lv_obj_t *b = lv_msgbox_add_footer_button(res, names[n]);
+                lv_obj_add_event_cb(b, [](lv_event_t *ev) {
+                    const int scanIdx = (int)(intptr_t)lv_event_get_user_data(ev);
+                    static lv_obj_t *pbox = nullptr;
+                    if (pbox || BleHid::pair(scanIdx, [](uint8_t, uint8_t, bool) {}) != ESP_OK) return;
+                    pbox = lv_msgbox_create(nullptr);
+                    lv_msgbox_add_text(pbox, tr(Str::BLE_PAIRING));
+                    Theme::msgboxFonts(pbox);
+                    lv_timer_create([](lv_timer_t *t) {
+                        const BleHid::State st = BleHid::state();
+                        const uint32_t pk = BleHid::passkey();
+                        lv_obj_t *content = lv_msgbox_get_content(pbox);
+                        lv_obj_t *lbl = content ? lv_obj_get_child(content, 0) : nullptr;
+                        if (st == BleHid::State::Ready || st == BleHid::State::Failed || !lbl) {
+                            const bool ok = st == BleHid::State::Ready;
+                            lv_timer_delete(t);
+                            lv_msgbox_close(pbox);
+                            pbox = nullptr;
+                            BleHid::stop();
+                            lv_obj_t *r = lv_msgbox_create(nullptr);
+                            lv_msgbox_add_text(r, tr(ok ? Str::BLE_PAIR_OK : Str::BLE_PAIR_FAIL));
+                            lv_msgbox_add_close_button(r);
+                            Theme::msgboxFonts(r);
+                            return;
+                        }
+                        if (pk) {
+                            static char buf[120];
+                            snprintf(buf, sizeof buf, tr(Str::BLE_PASSKEY), (unsigned)pk);
+                            lv_label_set_text(lbl, buf);
+                        }
+                    }, 300, nullptr);
+                }, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
+            }
             lv_msgbox_add_close_button(res);
             Theme::msgboxFonts(res);
         }, 500, nullptr);

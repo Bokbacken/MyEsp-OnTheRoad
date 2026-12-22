@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.23
+
+- BLE step C: BLE keyboard in The Incredible Machine. In the scan result (Settings > Administration > Bluetooth scan) each HID device has a 'Pair' button; the keyboard is paired with a passkey shown on screen (type it on the keyboard, then Enter). The bond is stored in NVS and the keyboard address under `otr_ble/kbd`. When TIM starts, the P4 reconnects to the saved keyboard automatically and maps HID keys to XT scancodes (US layout, `main/ble_hid_map.h`, host test `tests/test_ble_hid_map.cpp`). Modifier keys no longer fill the DOS keyboard buffer. Not verified on hardware; Keen and mouse (step D) are not included.
+
 ## 0.30.22
 
 - BLE step B: the P4 now carries a NimBLE host stack over the ESP-Hosted C6 controller (HCI over SDIO). Settings > Administration has a 'Bluetooth scan (test)' button that starts the stack on first use, scans 8 s and lists devices (HID keyboards/mice marked), and logs free internal RAM before and after BT start-up on the serial log (tag ble). NimBLE memory is allocated in PSRAM. Compatibility: needs the BT-enabled C6 host_fw.bin (0.30.17 or later). Static internal RAM grows with the NimBLE host; check the build map. Not verified on hardware.

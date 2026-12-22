@@ -6,6 +6,8 @@
 #include <string.h>
 #include "app_config.h"
 #include "app_web.h"
+#include "ble_hid_map.h"
+#include "ble_scan.h"
 #include "board_audio.h"
 #include "board_display.h"
 #include "esp_heap_caps.h"
@@ -301,12 +303,22 @@ void show()
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
+        BleHid::stop();
         stopTim();
         Display::setLandscape(false);
         freeBuffers();
     }, LV_EVENT_DELETE, timer);
 
     Theme::loadScreen(screen);
+    if (BleHid::hasSaved()) {
+        BleHid::autoConnect([](uint8_t usage, uint8_t mods, bool down) {
+            uint8_t sc = 0;
+            BleHidMap::XtKey k{};
+            if (BleHidMap::modifierScancode(usage, sc)) k = {sc, 0};
+            else if (!BleHidMap::map(usage, mods, k)) return;
+            OtrTim::key(k.scancode, k.ascii, down);
+        });
+    }
 }
 
 }  // namespace UiTim

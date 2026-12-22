@@ -40,6 +40,7 @@ if(CONFIG_OTR_HW_PROFILE_P4_43)
     "${nimble_root}/nimble/nimble/host/services/gap/include"
     "${nimble_root}/nimble/nimble/host/services/gatt/include"
     "${nimble_root}/nimble/nimble/transport/include"
+    "${nimble_root}/nimble/nimble/host/store/config/include"
     "${nimble_root}/nimble/porting/nimble/include"
     "${nimble_root}/nimble/porting/npl/freertos/include"
     "${nimble_root}/port/include"
