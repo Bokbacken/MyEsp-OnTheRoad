@@ -1225,6 +1225,7 @@ static void cupAdopt(int i, uint32_t gatherStartMs);
 static void cupKill();
 static void setVisible(lv_obj_t *o, bool on);
 // In-game back button (top left): same confirmation as the menu button, then back to the dice-game list.
+static void onMenu(lv_event_t *);
 static void addGameBack(lv_obj_t *header, int32_t headerH)
 {
     lv_obj_t *back = Theme::backButton(header);
