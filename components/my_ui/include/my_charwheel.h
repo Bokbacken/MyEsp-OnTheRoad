@@ -28,6 +28,10 @@ void close(lv_obj_t *wheel);                       // Asynchronous delete; wipes
 void setHint(lv_obj_t *wheel, const char *message); // Temporary message (e.g. validation)
 const char *text(lv_obj_t *wheel);
 
+// Hardware keyboard input (LVGL lock held). Char appends code point `cp`; false when ignored (e.g. max length).
+enum class HwKey : uint8_t { Char, Backspace, Enter, Esc };
+bool feedKey(lv_obj_t *wheel, HwKey key, uint32_t cp);
+
 // Pure helpers (also used by tests).
 bool utf8Append(char *buf, size_t cap, uint32_t cp);
 bool utf8Backspace(char *buf);

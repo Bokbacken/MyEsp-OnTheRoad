@@ -14,6 +14,10 @@ namespace {
 constexpr uint32_t MAGIC_QWERTY = 0x51575231;   // "QWR1"
 constexpr int32_t KEY_ROW_MAX = 64;
 Mode g_default = Mode::AUTO;
+lv_obj_t *g_active = nullptr;
+int g_open = 0;
+void (*g_opened)() = nullptr;
+void (*g_closed)() = nullptr;
 
 struct Qwerty {
     uint32_t magic;   // Must stay first (shared layout check with CharWheel)
@@ -169,8 +173,42 @@ lv_obj_t *open(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h, con
 {
     if (mode == Mode::AUTO) mode = g_default;
     if (mode == Mode::AUTO) mode = w >= QWERTY_MIN_W ? Mode::QWERTY : Mode::WHEEL;
-    if (mode == Mode::QWERTY) return openQwerty(parent, x, y, w, h, label, initial, maxLen, mask, cb, user);
-    return CharWheel::create(parent, x, y, w, h, label, initial, maxLen, mask, cb, user);
+    lv_obj_t *root = mode == Mode::QWERTY ? openQwerty(parent, x, y, w, h, label, initial, maxLen, mask, cb, user)
+                                          : CharWheel::create(parent, x, y, w, h, label, initial, maxLen, mask, cb, user);
+    if (!root) return root;
+    g_active = root;
+    lv_obj_add_event_cb(root, [](lv_event_t *e) {
+        if (g_active == lv_event_get_target_obj(e)) g_active = nullptr;
+        if (--g_open == 0 && g_closed) g_closed();
+    }, LV_EVENT_DELETE, nullptr);
+    if (g_open++ == 0 && g_opened) g_opened();
+    return root;
+}
+
+lv_obj_t *active() { return g_active; }
+
+void setHardwareHooks(void (*opened)(), void (*closed)())
+{
+    g_opened = opened;
+    g_closed = closed;
+}
+
+bool feedKey(HwKey key, uint32_t cp)
+{
+    lv_obj_t *in = g_active;
+    if (!in) return false;
+    if (Qwerty *q = getQ(in)) {
+        if (q->closing) return false;
+        lv_label_set_text(q->hint, "");
+        switch (key) {
+        case HwKey::Char: lv_textarea_add_char(q->ta, cp); return true;
+        case HwKey::Backspace: lv_textarea_delete_char(q->ta); return true;
+        case HwKey::Enter: lv_obj_send_event(q->kb, LV_EVENT_READY, nullptr); return true;
+        case HwKey::Esc: lv_obj_send_event(q->kb, LV_EVENT_CANCEL, nullptr); return true;
+        }
+        return false;
+    }
+    return CharWheel::feedKey(in, key, cp);
 }
 
 void close(lv_obj_t *input)

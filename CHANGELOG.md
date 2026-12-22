@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.39
+
+- A paired BLE keyboard now also types into every text field that uses the shared text input (Wi-Fi password, names, file and chip passwords, search and so on), both in the QWERTY and the scroll-wheel layout. The saved keyboard reconnects when a field opens and disconnects when it closes; Enter confirms, Esc cancels, Backspace deletes. The touch keyboard stays. Characters follow the US layout, so Swedish letters still need the touch keyboard. Starting BLE on first use costs internal RAM only when a keyboard has been paired. Not yet verified on hardware.
+
 ## 0.30.38
 
 - BLE keyboard in the Sierra parser games (AGI and SCI: SQ1-5, PQ1-3 and the others on the parser path). A keyboard paired in Administration reconnects automatically when the game starts and types into the parser; arrows walk, Enter, Backspace and Esc work, keypad 5 stops. The touch keyboard stays available. Keys are paced about 120 ms apart and a held key does not repeat. Not yet verified on hardware.

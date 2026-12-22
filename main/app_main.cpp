@@ -8,6 +8,7 @@
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
 #include "esp_system.h"
 #include "app_backup.h"
+#include "ble_textkeys.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -258,6 +259,7 @@ extern "C" void app_main(void)
     Display::setRotation(cfg.rotation == 180);   // Sent as MADCTL with the init sequence (v0.5.6)
     Touch::setRotation(cfg.rotation == 180);
     bool displayOk = Display::begin();
+    BleTextKeys::init();
     memMark("after Display");
     const bool panelOk = Display::panelOk();
     ESP_LOGI(TAG, "display %s (panel %s%s%s)", displayOk ? "ok" : "FAILED", panelOk ? "ok" : "FAILED",

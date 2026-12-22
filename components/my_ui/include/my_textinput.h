@@ -31,4 +31,12 @@ void setHint(lv_obj_t *input, const char *message);
 const char *text(lv_obj_t *input);
 bool isQwerty(lv_obj_t *input);
 
+using HwKey = CharWheel::HwKey;
+// Hardware (BLE) keyboard: the most recently opened input still on screen, or null. LVGL lock held.
+lv_obj_t *active();
+bool feedKey(HwKey key, uint32_t cp = 0);
+// opened runs when an input appears and closed when the last one is gone (LVGL context); used to start and stop the
+// hardware keyboard link without this component depending on it.
+void setHardwareHooks(void (*opened)(), void (*closed)());
+
 }  // namespace TextInput
