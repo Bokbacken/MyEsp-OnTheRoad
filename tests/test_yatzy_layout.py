@@ -1035,8 +1035,15 @@ int main() {
             showPicker(-1); settle();
             assert(lv_table_get_row_count(child(body(), 1)) == 1 && s_pickIds[0] == 0);
             click(child(child(body(), 0), 1)); assert(!s_pickFilter[0]);
-            click(child(child(body(), -1), 1)); // Guest name wheel uses live display size.
-            click(child(child(body(), -1), 0)); // Back to players.
+            click(child(child(body(), -1), 0)); // Guest name wheel uses live display size.
+            {
+                auto *hdr = child(lv_screen_active(), 0);
+                lv_obj_t *back = nullptr;
+                for (unsigned h = 0; h < lv_obj_get_child_count(hdr); ++h)
+                    if (lv_obj_get_x(child(hdr, h)) == 4 && lv_obj_has_flag(child(hdr, h), LV_OBJ_FLAG_CLICKABLE)) back = child(hdr, h);
+                assert(back);
+                click(back); // Back to players.
+            }
             assert(!s_pickFilter[0]);
             click(s_addBtn);
             table = child(body(), 1);
