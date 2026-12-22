@@ -60,7 +60,8 @@ bool s_haveSaved = false;
 bool s_wantAuto = false;
 bool s_pairing = false;
 uint8_t s_prevMods = 0;
-uint8_t s_prevKeys[6];
+constexpr int kMaxKeys = 10;
+uint8_t s_prevKeys[kMaxKeys];
 
 struct Chr {
     uint16_t def, val, end;
@@ -113,27 +114,30 @@ void handleReport(const uint8_t *d, size_t n)
     }
     if (n < 8 || !s_keyFn) return;
     const uint8_t mods = d[0];
-    const uint8_t *keys = d + 2;
+    // Boot layout: mods, reserved, 6 keys. Some keyboards (11 bytes): mods, 10 keys without the reserved byte.
+    const uint8_t *keys = n >= 11 ? d + 1 : d + 2;
+    const int cnt = n >= 11 ? 10 : 6;
     for (int b = 0; b < 8; b++) {
         const uint8_t bit = (uint8_t)(1u << b);
         if ((mods ^ s_prevMods) & bit) s_keyFn((uint8_t)(0xE0 + b), mods, (mods & bit) != 0);
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < kMaxKeys; i++) {
         const uint8_t k = s_prevKeys[i];
         if (!k) continue;
         bool still = false;
-        for (int j = 0; j < 6; j++) still = still || keys[j] == k;
+        for (int j = 0; j < cnt; j++) still = still || keys[j] == k;
         if (!still) s_keyFn(k, mods, false);
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < cnt; i++) {
         const uint8_t k = keys[i];
         if (k < 4) continue;   // 0 = none, 1..3 = rollover/error
         bool had = false;
-        for (int j = 0; j < 6; j++) had = had || s_prevKeys[j] == k;
+        for (int j = 0; j < kMaxKeys; j++) had = had || s_prevKeys[j] == k;
         if (!had) s_keyFn(k, mods, true);
     }
     s_prevMods = mods;
-    memcpy(s_prevKeys, keys, 6);
+    memset(s_prevKeys, 0, sizeof s_prevKeys);
+    memcpy(s_prevKeys, keys, cnt);
 }
 
 int onWrite(uint16_t, const ble_gatt_error *, ble_gatt_attr *, void *);
@@ -286,7 +290,7 @@ int onConn(ble_gap_event *e, void *)
         s_conn = BLE_HS_CONN_HANDLE_NONE;
         s_passkey = 0;
         if (s_keyFn) {   // release anything held so a game does not see stuck keys
-            for (int i = 0; i < 6; i++) if (s_prevKeys[i]) s_keyFn(s_prevKeys[i], 0, false);
+            for (int i = 0; i < kMaxKeys; i++) if (s_prevKeys[i]) s_keyFn(s_prevKeys[i], 0, false);
             for (int b = 0; b < 8; b++) if (s_prevMods & (1u << b)) s_keyFn((uint8_t)(0xE0 + b), 0, false);
         }
         memset(s_prevKeys, 0, sizeof s_prevKeys);

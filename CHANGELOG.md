@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.26
+
+- BLE keyboard: fix key parsing for keyboards that send 11-byte input reports
+  (modifier byte + 10 keys, no reserved byte, e.g. the owner's Lenovo "YB9 KB").
+  Previously the first key landed in the reserved slot, so single presses were
+  ignored and only overlapping sequences registered. Modifier position in that
+  layout is assumed to be byte 0 and still needs an owner check (Shift/Ctrl).
+
 ## 0.30.25
 
 - Admin: after a successful BLE pairing the connection stays open and a
