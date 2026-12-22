@@ -15,6 +15,8 @@
 #include "nimble/nimble_port_freertos.h"
 #include "store/config/ble_store_config.h"
 
+extern "C" void ble_store_config_init(void);
+
 namespace BleScan {
 namespace {
 
