@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.31
+
+- Removed the USB-C audio output (USB host stack, UAC driver, `GET /api/usbaudio`, hub
+  config). The host port supplies no VBUS, so it was unusable; this frees the
+  `usb_lib`, `usb_cli`, `USB UAC Host` and `usb_open` internal task stacks and the
+  USB host heap. Compare the `meminv`/`memstep` logs against 0.30.29/0.30.30.
+
 ## 0.30.30
 
 - Diagnostics: boot logs a `memstep` line after each init step (log, SD, config,

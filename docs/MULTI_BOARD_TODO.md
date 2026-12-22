@@ -183,18 +183,8 @@ Separata framtida arbeten (ingår inte i uppsamlingen):
   årtionde) och ett partyläge (helskärm utan text, med sång); spellisthanteraren
   /supernova var sönder (syntaxfel) och är lagad. Kvar att testa på enheten:
   skapa/byta namn/radera/ordna spellistor i webben och att de syns på enheten.
-- [ ] USB-C-hörlurar/-högtalare på P4 (v0.26.30, första test): USB-host + UAC
-  1.0-drivrutin (`board_usb_audio`) tar mixerns utdata (mono 22,05 kHz,
-  uppsamplad till 44,1/48 kHz stereo) och tystar interna högtalaren medan ett
-  headset strömmar. `GET /api/usbaudio` visar läge, USB-ID, produkt och
-  byte-räknare. Hårdvarukontroller kvar: att OTG-porten matar VBUS till
-  headsetet, enumerering, ljud utan knaster, utdrag/insättning under spel,
-  samt konflikt med planerad USB-lagring (device-läge).
-  Ägarens test v0.26.30: blotta hörlurar får ingen VBUS; med hubb/dock hittades
-  ljudkortet men hubbstöd var avstängt. v0.26.31 slår på hubbstöd och låter
-  `GET /api/usbaudio?select=N` (-1 = intern) välja bland flera USB-ljudkort;
-  valet sparas. Kvar att testa på hårdvara: dockens strömförsörjning, val av
-  extra ljudkort bakom hubben.
+- [x] USB-C-hörlurar/-högtalare på P4: borttaget i v0.30.31. Hostporten matar ingen VBUS, så
+  funktionen kunde aldrig användas; USB-host-stacken, UAC-drivrutinen och `/api/usbaudio` är borta (4 interna task-stackar frigjorda).
 - [ ] Supernova (v0.26.7): första UltraStar-inspirerade video-/texttestet är
   avgränsat till ESP32-P4. Katalogen är
   `/sdcard/otr/supernova/<Artist - Title>/` med `.mp4` och `.txt`; separat
