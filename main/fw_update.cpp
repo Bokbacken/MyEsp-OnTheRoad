@@ -18,9 +18,12 @@
 #include "lang.h"
 #include "my_ota.h"
 #include "otr_log.h"
+#include "my_storage.h"
 #include "my_sys.h"
 #include "my_theme.h"
+#include "my_time.h"
 #include "my_wifi.h"
+#include "esp_timer.h"
 
 namespace FwUpdate {
 
@@ -172,9 +175,52 @@ static Check checkManifest()
     return r;
 }
 
+// A scheduled check runs at most once per interval; the time of the last answer is kept in NVS (fw_last).
+static constexpr uint32_t INTERVAL_S[] = {0, 24u * 3600u, 7u * 24u * 3600u, 30u * 24u * 3600u};
+
+static void markChecked()
+{
+    const time_t now = MyTime::now();
+    if (now <= 0) return;
+    MyNvs::Handle p(CFG_NVS_NS, false);
+    p.setU32("fw_last", (uint32_t)now);
+    p.commit();
+}
+
+static bool checkDue(uint8_t interval)
+{
+    if (interval == 0 || interval > 3) return false;
+    const time_t now = MyTime::now();
+    if (now <= 0) return false;
+    MyNvs::Handle p(CFG_NVS_NS, true);
+    const uint32_t last = p.getU32("fw_last", 0);
+    return last == 0 || (uint32_t)now < last || (uint32_t)now - last >= INTERVAL_S[interval];
+}
+
+// After a scheduled check that found nothing, restart so the TLS/HTTP heap fragmentation is gone for the rest of the
+// session. Only early after boot and only while nobody is touching the screen.
+static void restartIfIdle()
+{
+    while (esp_timer_get_time() < 600LL * 1000000LL) {
+        if (s_phase != Phase::IDLE || MyOta::busy() || AppWebFiles::busy()) return;
+        if (lv_display_get_inactive_time(nullptr) >= 15000) {
+            ESP_LOGI(TAG, "scheduled check done, restarting to reclaim internal RAM");
+            MySys::delayMs(500);
+            esp_restart();
+        }
+        MySys::delayMs(5000);
+    }
+}
+
 static void checkTask(void *)
 {
     while (!MyWifi::connected()) MySys::delayMs(2000);
+    for (int i = 0; i < 90 && !MyTime::certain(); i++) MySys::delayMs(2000);   // The schedule needs a real clock
+    if (!checkDue(Config::get().autoUpdateInterval)) {
+        ESP_LOGI(TAG, "scheduled check not due");
+        vTaskDelete(nullptr);
+        return;
+    }
     MySys::delayMs(20000);   // Let the boot settle (clock, web server) before opening a TLS connection
     for (int attempt = 0; attempt < 3 && s_phase == Phase::IDLE; attempt++) {
         const size_t freeInternal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -193,7 +239,11 @@ static void checkTask(void *)
         const Check r = checkManifest();
         s_phase = r == Check::NEWER ? Phase::AVAILABLE : Phase::IDLE;
         s_result = r == Check::NEWER ? Result::AVAILABLE : r == Check::UP_TO_DATE ? Result::UP_TO_DATE : Result::FAILED;
-        if (r != Check::FAILED) break;   // A real answer is final for this boot; failures retry
+        if (r != Check::FAILED) {   // A real answer ends this run; failures retry
+            markChecked();
+            if (r == Check::UP_TO_DATE) restartIfIdle();
+            break;
+        }
         MySys::delayMs(30000);
     }
     if (s_result == Result::CHECKING) s_result = Result::FAILED;
@@ -206,6 +256,7 @@ static void manualTask(void *)
     const Check r = checkManifest();
     s_phase = r == Check::NEWER ? Phase::AVAILABLE : Phase::IDLE;
     s_result = r == Check::NEWER ? Result::AVAILABLE : r == Check::UP_TO_DATE ? Result::UP_TO_DATE : Result::FAILED;
+    if (r != Check::FAILED) markChecked();
     vTaskDelete(nullptr);
 }
 
@@ -351,7 +402,7 @@ void begin()
         s_timer = true;
         lv_timer_create(promptTick, 1500, nullptr);
     }
-    if (!Config::get().autoUpdateCheck) return;
+    if (Config::get().autoUpdateInterval == 0) return;
     xTaskCreate(checkTask, "fwcheck", 8192, nullptr, 1, nullptr);
 }
 

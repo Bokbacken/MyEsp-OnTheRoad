@@ -580,6 +580,9 @@ bool begin(i2c_master_bus_handle_t bus)
         return false;
     }
 
+    ESP_LOGI(TAG, "heap after I2S: internal free %u, largest %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+
     // 4. Codec registers (MCLK is running now)
     if (!codecInit()) {
         s_error = "ES8311 init failed";
@@ -595,6 +598,8 @@ bool begin(i2c_master_bus_handle_t bus)
         return false;
     }
     s_running = true;
+    ESP_LOGI(TAG, "heap after mixer task: internal free %u, largest %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     ESP_LOGI(TAG, "ES8311 ready, %d Hz mono mixer, %d effect channels", Synth::RATE, FX_CHANNELS);
     return true;
 }

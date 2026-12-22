@@ -432,9 +432,10 @@ python3 tools/firmware_release.py package --board P4_43 --build-dir build_releas
 **Boards.** Releases cover P4_43 only (ESP32-S3 support was removed in v0.26.117). P4 images stay unverified until the
 hardware checks in `docs/MULTI_BOARD_TODO.md` pass.
 
-**Automatic update check.** With *Check for updates at startup* on (Settings, default on), a
-device with Wi-Fi fetches `releases/latest/download/update.json` about 20 s after connecting,
-once per boot. If it lists a newer version for the device's own board it asks *Install / Later*;
+**Automatic update check.** *Automatic update check* (Settings > Admin) is Manual only, Daily, Weekly
+(default) or Monthly. When due, a device with Wi-Fi and a valid clock fetches
+`releases/latest/download/update.json` about 20 s after connecting and, if nothing newer exists, restarts
+while idle to reclaim RAM; the check button works at any time. If it lists a newer version for the device's own board it asks *Install / Later*;
 nothing is installed without confirmation. The download is limited to this repository's release
 assets over HTTPS (Mozilla certificate bundle), is streamed through the normal OTA path (board
 identity, image checksum and rollback checks apply) and the device restarts when done. Only

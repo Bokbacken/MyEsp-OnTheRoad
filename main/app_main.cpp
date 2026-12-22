@@ -294,8 +294,11 @@ extern "C" void app_main(void)
 
     if (displayOk) {
         UiSettings::applyTextSize();
+        memMark("before UiBoot");
         UiBoot::show();
+        memMark("after UiBoot");
         Display::startTask();
+        memMark("after LVGL task");
     }
 
     // --- Self-test checklist ---
@@ -366,8 +369,10 @@ extern "C" void app_main(void)
             if (displayOk) Rgb::setBase(0, 0, 25);
         }
     }
+    memMark("after RTC");
     // Sound: ES8311 on the same bus. Amplifier stays off unless the codec came up cleanly.
     {
+        memMark("before Audio");
         const bool audioOk = Audio::begin(Touch::bus());
         memMark("after Audio");
         Audio::setVolumes(cfg.soundOn, cfg.sfxVol, cfg.musicOn, cfg.musicVol);

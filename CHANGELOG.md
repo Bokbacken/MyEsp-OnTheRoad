@@ -8,6 +8,18 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.32
+
+- Firmware update check is now scheduled instead of running at every start: Admin > "Automatic update
+  check" = Manual only / Daily / Weekly (default) / Monthly. The time of the last answer is kept in NVS
+  (`fw_last`, needs a valid clock); the check button still works at any time. Old installs with the startup
+  check switched off map to "Manual only". After a scheduled check that finds no newer version the device
+  restarts (only within 10 minutes of boot and while the screen has been untouched for 15 s), so the TLS/HTTP
+  heap use never sticks for the rest of the session.
+- Diagnostics: finer `memstep` marks around the boot UI, LVGL task, RTC and audio start, and heap lines inside
+  the audio init, to see what really takes the internal RAM between touch and audio (the audio buffers
+  themselves are small: I2S DMA about 8 KB and an 8 KB mixer stack).
+
 ## 0.30.31
 
 - Removed the USB-C audio output (USB host stack, UAC driver, `GET /api/usbaudio`, hub
