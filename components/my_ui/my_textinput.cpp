@@ -175,14 +175,19 @@ lv_obj_t *open(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h, con
     if (mode == Mode::AUTO) mode = w >= QWERTY_MIN_W ? Mode::QWERTY : Mode::WHEEL;
     lv_obj_t *root = mode == Mode::QWERTY ? openQwerty(parent, x, y, w, h, label, initial, maxLen, mask, cb, user)
                                           : CharWheel::create(parent, x, y, w, h, label, initial, maxLen, mask, cb, user);
-    if (!root) return root;
+    adopt(root);
+    return root;
+}
+
+void adopt(lv_obj_t *root)
+{
+    if (!root) return;
     g_active = root;
     lv_obj_add_event_cb(root, [](lv_event_t *e) {
         if (g_active == lv_event_get_target_obj(e)) g_active = nullptr;
         if (--g_open == 0 && g_closed) g_closed();
     }, LV_EVENT_DELETE, nullptr);
     if (g_open++ == 0 && g_opened) g_opened();
-    return root;
 }
 
 lv_obj_t *active() { return g_active; }

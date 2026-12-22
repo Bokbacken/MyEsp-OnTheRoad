@@ -1190,8 +1190,8 @@ void launch()
     }, LV_EVENT_DELETE, timer);
 
     Theme::loadScreen(screen);
-    if (s_mi >= 6 && BleHid::hasSaved()) {
-        // Parser games (AGI/SCI): a paired BLE keyboard types into the parser next to the touch keyboard
+    if (BleHid::hasSaved()) {
+        // A paired BLE keyboard types into the parser (AGI/SCI) and plays Loom notes next to the touch input
         BleHid::autoConnect([](uint8_t usage, uint8_t mods, bool down) {
             if (!down) return;
             int key = 0;

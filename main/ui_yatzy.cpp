@@ -25,6 +25,7 @@
 #include "game_scc.h"
 #include "game_yatzy.h"
 #include "my_charwheel.h"
+#include "my_textinput.h"
 #include "my_wifi.h"
 #include "ui_karaoke.h"
 #include "ui_supernova.h"
@@ -947,6 +948,7 @@ static void openWheel(const char *label, const char *initial, CharWheel::Callbac
 {
     s_wheel = CharWheel::create(lv_screen_active(), 0, 0, UiMetrics::screenW(), UiMetrics::screenH(),
                                 label, initial, PLAYER_NAME_CAP - 1, false, cb, nullptr);
+    TextInput::adopt(s_wheel);
 }
 
 static void showPicker(int slot)

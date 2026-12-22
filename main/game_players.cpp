@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "lang_game.h"
 #include "my_charwheel.h"
+#include "my_textinput.h"
 #include "my_storage.h"
 #include "my_theme.h"
 #include "ui_metrics.h"
@@ -110,6 +111,7 @@ void pick(Session &s, void (*done)())
         if (s_wheel) return;
         s_wheel = CharWheel::create(lv_screen_active(), 0, 0, UiMetrics::screenW(), UiMetrics::screenH(), tr(Str::PICK_NEW),
                                     "", PLAYER_NAME_CAP - 1, false, newPlayerEntered, nullptr);
+        TextInput::adopt(s_wheel);
         lv_obj_add_event_cb(s_wheel, [](lv_event_t *) { s_wheel = nullptr; }, LV_EVENT_DELETE, nullptr);
     }, LV_EVENT_CLICKED, nullptr);
     auto *db = static_cast<PlayerDb *>(heap_caps_malloc(sizeof(PlayerDb), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

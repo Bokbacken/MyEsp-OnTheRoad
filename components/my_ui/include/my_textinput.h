@@ -33,6 +33,8 @@ bool isQwerty(lv_obj_t *input);
 
 using HwKey = CharWheel::HwKey;
 // Hardware (BLE) keyboard: the most recently opened input still on screen, or null. LVGL lock held.
+// Registers a CharWheel created directly (not through open()) so hardware keys and hooks reach it.
+void adopt(lv_obj_t *wheel);
 lv_obj_t *active();
 bool feedKey(HwKey key, uint32_t cp = 0);
 // opened runs when an input appears and closed when the last one is gone (LVGL context); used to start and stop the
