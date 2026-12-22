@@ -384,6 +384,7 @@ extern const Entry LANG_EN[] = {
     {Str::SET_DEFAULT_VARIANT, "Default game"},
     {Str::SET_MAXI_SAVED, "Maxi: keep unused rolls"},
     {Str::SET_THROW_MODE, "Throw mode"},
+    {Str::SET_ADV_FONT, "Adventure games SoundFont"},
     {Str::SET_THROW_CUP, "Cup (shake and swipe up)"},
     {Str::SET_THROW_BUTTON, "Button"},
     {Str::SET_CLOCK, "Clock"},

@@ -20,6 +20,8 @@
 #include "battery_math.h"
 #include "board_pins.h"
 #include "karaoke.h"
+#include <string>
+#include <vector>
 #include "my_wifi.h"
 #include "my_web.h"
 #include "my_ota.h"
@@ -506,6 +508,7 @@ static void leave(bool save)
         Config::get().joyFastMs = s_edit.joyFastMs;
         Config::get().joyHoldMs = s_edit.joyHoldMs;
         Config::get().joyDiag = s_edit.joyDiag;
+        snprintf(Config::get().advFont, sizeof(Config::get().advFont), "%s", s_edit.advFont);
         snprintf(Config::get().lang, sizeof(Config::get().lang), "%s", s_edit.lang);
         if (!Config::save()) {
             Config::get() = previous;
@@ -826,6 +829,21 @@ static void showPage(Page page)
     lv_obj_t *tm = styledDropdown(game, tmOpts, s_edit.throwMode ? 1 : 0);
     lv_obj_add_event_cb(tm, [](lv_event_t *e) {
         s_edit.throwMode = (uint8_t)lv_dropdown_get_selected(lv_event_get_target_obj(e));
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    Theme::label(game, tr(Str::SET_ADV_FONT), &my_font_14, Theme::MUTED);
+    static std::vector<Karaoke::FontFile> advFonts;
+    Karaoke::scanFonts(advFonts);
+    static std::string advOpts;
+    advOpts = tr(Str::KARA_FONT_AUTO);
+    uint32_t advSel = 0;
+    for (size_t i = 0; i < advFonts.size(); i++) {
+        advOpts += "\n" + advFonts[i].name;
+        if (advFonts[i].name == s_edit.advFont) advSel = (uint32_t)i + 1;
+    }
+    lv_obj_t *advDd = styledDropdown(game, advOpts.c_str(), advSel);
+    lv_obj_add_event_cb(advDd, [](lv_event_t *e) {
+        const uint32_t s = lv_dropdown_get_selected(lv_event_get_target_obj(e));
+        snprintf(s_edit.advFont, sizeof(s_edit.advFont), "%s", s == 0 || s > advFonts.size() ? "" : advFonts[s - 1].name.c_str());
     }, LV_EVENT_VALUE_CHANGED, nullptr);
 
     // Chip's Challenge joystick (main/otr_joystick.h)

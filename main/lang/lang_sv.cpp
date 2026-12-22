@@ -384,6 +384,7 @@ extern const Entry LANG_SV[] = {
     {Str::SET_DEFAULT_VARIANT, "Standardspel"},
     {Str::SET_MAXI_SAVED, "Maxi: spara oanvända kast"},
     {Str::SET_THROW_MODE, "Kastsätt"},
+    {Str::SET_ADV_FONT, "SoundFont för äventyrsspel"},
     {Str::SET_THROW_CUP, "Bägare (skaka och svep uppåt)"},
     {Str::SET_THROW_BUTTON, "Knapp"},
     {Str::SET_CLOCK, "Klocka"},

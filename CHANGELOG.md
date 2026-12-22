@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.40
+
+- Separate SoundFont for the adventure games (Loom/Tim/Sky): new "SoundFont för äventyrsspel" choice in the game settings (NVS `adv_sf2`; empty = `default.sf2` / first valid). It no longer follows the Karaoke font.
+- SoundFont reverb/chorus delay lines (~30 kB) are now allocated in PSRAM first instead of internal RAM, to stop the ~33 kB internal-RAM drop seen after the first Karaoke SF2 load. Unverified on hardware; compare the `heap` log before/after the first Karaoke font load.
 ## 0.30.39
 
 - A paired BLE keyboard now also types into every text field that uses the shared text input (Wi-Fi password, names, file and chip passwords, search and so on), both in the QWERTY and the scroll-wheel layout. The saved keyboard reconnects when a field opens and disconnects when it closes; Enter confirms, Esc cancels, Backspace deletes. The touch keyboard stays. Characters follow the US layout, so Swedish letters still need the touch keyboard. Starting BLE on first use costs internal RAM only when a keyboard has been paired. Not yet verified on hardware.

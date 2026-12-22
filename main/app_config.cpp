@@ -108,6 +108,7 @@ void begin()
             g_cfg.joyHoldMs = p.getU16("joy_hold", g_cfg.joyHoldMs);
             g_cfg.joyDiag = p.getU8("joy_diag", g_cfg.joyDiag);
             p.getStr("kara_sf2", g_cfg.karaFont, sizeof(g_cfg.karaFont));
+            p.getStr("adv_sf2", g_cfg.advFont, sizeof(g_cfg.advFont));
             g_cfg.karaFlip = p.getU8("kara_flip", 0) ? 1 : 0;
             g_cfg.karaRev = p.getU8("kara_rev", g_cfg.karaRev);
             g_cfg.karaRevLvl = p.getU8("kara_revl", g_cfg.karaRevLvl);
@@ -184,6 +185,7 @@ bool save()
     ok &= p.setU8("joy_diag", g_cfg.joyDiag);
     ok &= p.setU8("joy_ver", 2);
     ok &= p.setStr("kara_sf2", g_cfg.karaFont);
+    ok &= p.setStr("adv_sf2", g_cfg.advFont);
     ok &= p.setU8("kara_flip", g_cfg.karaFlip);
     ok &= p.setU8("kara_rev", g_cfg.karaRev);
     ok &= p.setU8("kara_revl", g_cfg.karaRevLvl);
@@ -344,6 +346,7 @@ void sanitize(AppConfig &c)
     c.batteryFullMv = BatteryMath::sanitizeFullVoltage(c.batteryFullMv);
     c.sudokuDeadZone = MySys::clamp<uint8_t>(c.sudokuDeadZone, SUDOKU_DEAD_ZONE_MIN, SUDOKU_DEAD_ZONE_MAX);
     c.karaFont[sizeof(c.karaFont) - 1] = 0;
+    c.advFont[sizeof(c.advFont) - 1] = 0;
 }
 
 }  // namespace Config
