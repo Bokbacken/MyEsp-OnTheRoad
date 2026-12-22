@@ -47,6 +47,7 @@
 #include "ui_metrics.h"
 #include "ui_wifi.h"
 #include "lang_game.h"
+#include "mem_trace.h"
 
 namespace UiYatzy {
 
@@ -751,6 +752,7 @@ static void rebuildPlayerList()
 
 static void showPlayers()
 {
+    MemTrace::mark("yatzy players");
     Theme::setStatusShareAvailable(false);
     s_pickFilter[0] = 0;
     refreshSeatNames();
@@ -2778,6 +2780,7 @@ static void buildWebOverlay(lv_obj_t *scr)
 
 static void showGame()
 {
+    MemTrace::mark("yatzy game");
     s_layout = gameLayout();
     s_gen++;
     cupKill();
@@ -3176,6 +3179,7 @@ static void showProtocol(lv_obj_t *card)
 
 static void showResults(bool usePreferred)
 {
+    MemTrace::mark("yatzy results");
     if (usePreferred) s_resultsProtocol = Config::get().resultProtocolFirst;
     if (usePreferred) Audio::play(Sound::Sfx::WIN);
     lv_obj_t *scr = Theme::screen();
@@ -3834,6 +3838,7 @@ static void miniWebCommand(const GameLive::Cmd &c)
 
 static void showMini()
 {
+    MemTrace::mark("yatzy mini");
     s_gen++;
     cupKill();
     s_cupArea = nullptr;

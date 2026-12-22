@@ -66,6 +66,7 @@ code = r'''
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "dice_cup.h"
+namespace MemTrace { inline void mark(const char *) {} }
 static std::string storageBase;
 namespace MyFat {
 bool mounted() { return true; }

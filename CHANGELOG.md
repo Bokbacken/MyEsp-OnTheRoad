@@ -8,6 +8,16 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.33
+
+- Memory: the ~45 KB of internal RAM that used to appear unexplained during boot is the ESP-Hosted
+  (Wi-Fi to the C6) SDIO transport starting by itself, including two 15.9 KB DMA staging buffers. It is
+  now set to one staging buffer (`CONFIG_ESP_HOSTED_HOST_SDIO_RX_STAGING_SLOTS=1`), which frees about
+  15.9 KB of internal DMA RAM. Trade-off: lower peak Wi-Fi receive rate (uploads to the device, OTA upload,
+  SD file upload); compare speed with 0.30.32 before keeping it.
+- Diagnostics: `memtrace` log lines (internal free / largest / DMA largest / PSRAM free) when the Yatzy player
+  screen, game, mini games and results open, to see what each screen costs before changing it.
+
 ## 0.30.32
 
 - Firmware update check is now scheduled instead of running at every start: Admin > "Automatic update
