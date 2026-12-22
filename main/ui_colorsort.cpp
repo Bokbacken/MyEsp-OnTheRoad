@@ -18,6 +18,7 @@
 #include "my_sys.h"
 #include "my_theme.h"
 #include "player_prefs.h"
+#include "psram_static.h"
 #include "ui_metrics.h"
 #include "ui_settings.h"
 #include "ui_yatzy.h"
@@ -74,7 +75,7 @@ uint16_t s_playerId = 0, s_gamePlayer = 0;
 char s_playerName[PLAYER_NAME_CAP] = "";
 uint32_t s_hints = 0, s_undos = 0, s_lastPoints = 0, s_lastTotal = 0;
 bool s_training = false, s_gameTraining = false;   // Menu choice for new puzzles / the running puzzle
-ColorSort::ScoreBook s_book;
+ColorSort::ScoreBook &s_book = psramStatic<ColorSort::ScoreBook>();   // PSRAM: 6.4 KB less internal RAM
 bool s_bookLoaded = false;
 lv_obj_t *s_buyPrompt = nullptr, *s_deadPrompt = nullptr, *s_wheel = nullptr, *s_playerList = nullptr;
 

@@ -22,6 +22,7 @@
 #include "my_textinput.h"
 #include "my_theme.h"
 #include "otr_joystick.h"
+#include "psram_static.h"
 #include "ui_chips_art.h"
 #include "ui_metrics.h"
 #include "ui_yatzy.h"
@@ -52,7 +53,7 @@ bool s_cheat = false;           // Session only: never persisted
 bool s_musicOn = true;         // Persisted in NVS namespace "chips", key "music"
 int s_activeSet = -1;                    // Index in s_sets of the loaded level set (-1 = none)
 Cc::Dat s_dat;
-Cc::Game s_game;
+Cc::Game &s_game = psramStatic<Cc::Game>();   // PSRAM: 5.5 KB less internal RAM
 Cc::Progress s_progress;           // Of the loaded set; saved next to its level file
 bool s_recorded = false;               // The current win has been added to s_progress
 unsigned s_index = 0;

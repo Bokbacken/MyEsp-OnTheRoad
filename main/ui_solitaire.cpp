@@ -15,6 +15,7 @@
 #include "my_sys.h"
 #include "my_theme.h"
 #include "player_prefs.h"
+#include "psram_static.h"
 #include "solitaire_game.h"
 #include "ui_metrics.h"
 #include "ui_settings.h"
@@ -31,7 +32,7 @@ constexpr uint32_t RED = 0xD9363E, BLACK = 0x222222, GOLD = 0xF2B632, AMBER = 0x
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 const char *const RANK[13] = {"A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"};
 
-Solitaire::Game s_game;
+Solitaire::Game &s_game = psramStatic<Solitaire::Game>();   // PSRAM: 6.7 KB less internal RAM
 std::atomic<bool> s_running{false};
 bool s_ready = false, s_dirty = false, s_wonSaved = false, s_loaded = false;
 constexpr unsigned FOUND_SUIT[4] = {1, 0, 2, 3};   // foundation slot -> suit: hearts, spades, diamonds, clubs

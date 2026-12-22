@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.34
+
+- Memory: the game state of Solitaire, Color Sort (score book) and Chip's Challenge (about 18.6 KB in total) now lives in PSRAM instead of static internal RAM (main/psram_static.h). Expected: internal free about 18 KB higher. Not yet verified on hardware: check meminv before/after, and that the three games start, save and load as before.
+
 ## 0.30.33
 
 - Memory: the ~45 KB of internal RAM that used to appear unexplained during boot is the ESP-Hosted
