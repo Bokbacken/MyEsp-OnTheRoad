@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.37
+
+- Diagnostics: the periodic `heap` log line is now quiet while memory is stable. It is written when internal free, the largest block or the largest DMA block changes by 4 KB or more, on a new minimum, and at least every 10 minutes. The `meminv` task list now shows which CPU core each task is pinned to (`any` = not pinned). Not yet verified on hardware.
+
 ## 0.30.36
 
 - Color Sort: clearer, fully saturated colours (red, orange, yellow, white, green, cyan, blue, purple, pink, brown). Symbols and stripe patterns are unchanged and still selectable. Not yet verified on hardware.

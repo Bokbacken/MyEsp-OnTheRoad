@@ -132,7 +132,10 @@ static void logMemoryInventory()
     uint32_t internalStacks = 0;
     for (UBaseType_t i = 0; i < n; i++) {
         const bool internal = esp_ptr_internal(tasks[i].pxStackBase);
-        ESP_LOGI("meminv", "task %-16s prio %u stack %s, high-water free %u B", tasks[i].pcTaskName,
+        char core[8];
+        if (tasks[i].xCoreID == tskNO_AFFINITY) snprintf(core, sizeof(core), "any");
+        else snprintf(core, sizeof(core), "%d", (int)tasks[i].xCoreID);
+        ESP_LOGI("meminv", "task %-16s core %-3s prio %u stack %s, high-water free %u B", tasks[i].pcTaskName, core,
                  (unsigned)tasks[i].uxCurrentPriority, internal ? "internal" : "PSRAM",
                  (unsigned)tasks[i].usStackHighWaterMark);
         if (internal) internalStacks++;
@@ -525,6 +528,7 @@ extern "C" void app_main(void)
     uint32_t lastBatteryLog = lastRtcCheck - BatteryMath::LOG_INTERVAL_MS;
     uint32_t lastHeapLog = lastRtcCheck;
     bool inventoryLogged = false;
+    uint32_t lastLoggedFree = 0, lastLoggedLargest = 0, lastLoggedDma = 0, lastLoggedMin = UINT32_MAX, heapQuietTicks = 0;
     for (;;) {
         if (!inventoryLogged && MySys::millis() > 45000) {
             inventoryLogged = true;
@@ -532,11 +536,22 @@ extern "C" void app_main(void)
         }
         if (MySys::millis() - lastHeapLog >= 30000) {   // Diagnostic: shows when internal/DMA RAM collapses before the C6 link stalls
             lastHeapLog = MySys::millis();
-            ESP_LOGI("heap", "internal free %u largest %u, DMA largest %u, min free %u",
-                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+            const uint32_t freeNow = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+            const uint32_t largestNow = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+            const uint32_t dmaNow = heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+            const uint32_t minNow = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+            auto moved = [](uint32_t a, uint32_t b) { return (a > b ? a - b : b - a) >= 4096; };
+            // Quiet while stable: log on a change of 4 KB or more, a new low, or every 10 minutes
+            if (moved(freeNow, lastLoggedFree) || moved(largestNow, lastLoggedLargest) || moved(dmaNow, lastLoggedDma) ||
+                minNow < lastLoggedMin || ++heapQuietTicks >= 20) {
+                heapQuietTicks = 0;
+                lastLoggedFree = freeNow;
+                lastLoggedLargest = largestNow;
+                lastLoggedDma = dmaNow;
+                lastLoggedMin = minNow;
+                ESP_LOGI("heap", "internal free %u largest %u, DMA largest %u, min free %u", (unsigned)freeNow,
+                         (unsigned)largestNow, (unsigned)dmaNow, (unsigned)minNow);
+            }
         }
         if (!lean) MyWifi::loop();
         MyTime::loop();
