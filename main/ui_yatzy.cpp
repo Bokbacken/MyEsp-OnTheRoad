@@ -351,8 +351,8 @@ void showPlayerCenter()
     Theme::setStatusShareAvailable(false);
     lv_obj_t *scr = Theme::screen();
     lv_obj_t *header = Theme::header(scr, tr(Str::MENU_SETTINGS_PLAYERS), false);
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, 44, 36, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_RIGHT_MID, -Theme::batteryStatusWidth() - 8, 0);
+    lv_obj_t *back = Theme::backButton(header);
+    lv_obj_align(lv_obj_get_child(header, 0), LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiSettings::show(); }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *body = selectionColumn(scr, 0);

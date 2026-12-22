@@ -304,11 +304,10 @@ void play()
     const int controlsW = landscape ? w - controlsX - margin : w - 2 * margin;
     const int buttonW = landscape ? controlsW : (controlsW - 4 * gap) / 5;
 
-    auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
-    lv_obj_set_pos(back, 6, 6);
+    auto *back = Theme::backButton(header);
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_set_pos(s_info, 44, 6);
-    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - 50), my_font_14.line_height);
+    lv_obj_align(s_info, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
+    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - Theme::backContentX() - 6), my_font_14.line_height);
     lv_obj_set_style_text_font(s_info, &my_font_14, 0);
     lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
     s_board = lv_obj_create(screen);

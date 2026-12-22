@@ -594,10 +594,10 @@ void show()
     lv_obj_t *scr = Theme::screen();
     lv_obj_t *header = Theme::header(scr, tr(Str::SET_TITLE), false);
     lv_obj_set_height(header, LV_MAX(Theme::headerHeight(), UiMetrics::buttonH() + 12));
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, UiMetrics::buttonWMin(), UiMetrics::buttonH(), Theme::MUTED);
+    lv_obj_t *back = Theme::backButton(header);
+    lv_obj_align(lv_obj_get_child(header, 0), LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
     lv_obj_set_width(lv_obj_get_child(header, 0), LV_MAX(1, UiMetrics::screenW() -
-        Theme::batteryStatusWidth() - UiMetrics::buttonWMin() - 30));
-    lv_obj_align(back, LV_ALIGN_RIGHT_MID, -Theme::batteryStatusWidth() - 8, 0);
+        Theme::batteryStatusWidth() - Theme::backContentX() - 12));
     lv_obj_add_event_cb(back, [](lv_event_t *) {
         prepareForMenuNavigation();
         UiYatzy::showMenu();
@@ -653,10 +653,10 @@ static void showPage(Page page)
                         page == Page::USER ? tr(Str::MENU_SETTINGS_USER) : tr(Str::MENU_SETTINGS_ADMIN);
     lv_obj_t *header = Theme::header(scr, title, false);
     lv_obj_set_height(header, LV_MAX(Theme::headerHeight(), UiMetrics::buttonH() + 12));
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, UiMetrics::buttonWMin(), UiMetrics::buttonH(), Theme::MUTED);
+    lv_obj_t *back = Theme::backButton(header);
+    lv_obj_align(lv_obj_get_child(header, 0), LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
     lv_obj_set_width(lv_obj_get_child(header, 0), LV_MAX(1, UiMetrics::screenW() -
-        Theme::batteryStatusWidth() - UiMetrics::buttonWMin() - 30));
-    lv_obj_align(back, LV_ALIGN_RIGHT_MID, -Theme::batteryStatusWidth() - 8, 0);
+        Theme::batteryStatusWidth() - Theme::backContentX() - 12));
     lv_obj_add_event_cb(back, [](lv_event_t *) { leave(false); }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *body = lv_obj_create(scr);

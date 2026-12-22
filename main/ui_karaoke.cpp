@@ -200,7 +200,7 @@ lv_obj_t *backButton(lv_obj_t *scr)
 {
     const auto l = layout();
     lv_obj_t *b = Theme::button(scr, LV_SYMBOL_LEFT, l.buttonH, l.buttonH, Theme::LINE);
-    lv_obj_align(b, LV_ALIGN_TOP_RIGHT, -l.inset - l.gap - Theme::batteryStatusWidth(), 0);
+    lv_obj_align(b, LV_ALIGN_TOP_LEFT, l.inset, 0);
     return b;
 }
 
@@ -672,6 +672,7 @@ void showList()
     lv_obj_set_height(header, l.headerH);
     singleLine(lv_obj_get_child(header, 0),
                l.w - l.buttonH - Theme::batteryStatusWidth() - 3 * l.inset - l.gap);
+    lv_obj_align(lv_obj_get_child(header, 0), LV_ALIGN_LEFT_MID, 2 * l.inset + l.buttonH + l.gap, 0);
     static uint32_t backLast = 0;
     lv_obj_add_event_cb(backButton(scr), [](lv_event_t *) {
         if (!Theme::debounce(backLast, DEBOUNCE_MS)) return;
@@ -1712,8 +1713,9 @@ void showPlayer()
     lv_obj_t *title = lv_obj_get_child(hdr, 0);
     lv_label_set_text(title, f.title.c_str());
     singleLine(title, l.w - 2 * l.buttonH - Theme::batteryStatusWidth() - 3 * l.inset - 3 * l.gap);
+    lv_obj_align(title, LV_ALIGN_LEFT_MID, 2 * l.inset + l.buttonH + l.gap, 0);
     ctlButton(scr, LV_SYMBOL_LIST,
-              l.w - 2 * l.buttonH - Theme::batteryStatusWidth() - l.inset - 2 * l.gap, 0,
+              l.w - l.buttonH - Theme::batteryStatusWidth() - l.inset - l.gap, 0,
               l.buttonH, l.buttonH, Theme::TEAL, [](lv_event_t *) { showPlayerMenu(); });
     static uint32_t backLast = 0;
     lv_obj_add_event_cb(backButton(scr), [](lv_event_t *) {

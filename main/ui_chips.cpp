@@ -609,18 +609,18 @@ void play()
     const int w = UiMetrics::screenW(), h = UiMetrics::screenH();
     const int top = LV_MAX(UiMetrics::titleH(), Theme::headerHeight()) + 4;
     const int bottomH = 40;
-    auto *back = Theme::button(header, LV_SYMBOL_LEFT, 32, 32, Theme::MUTED);
-    lv_obj_set_pos(back, 6, 6);
+    auto *back = Theme::backButton(header);
     lv_obj_add_event_cb(back, [](lv_event_t *) {
         // In game mode the level list froze the display (watchdog in label drawing); leaving the game reboots instead
         if (GameMode::active()) UiYatzy::showMenu();
         else show();
     }, LV_EVENT_CLICKED, nullptr);
-    auto *levels = Theme::button(header, LV_SYMBOL_LIST, 32, 32, Theme::MUTED);
-    lv_obj_set_pos(levels, 44, 6);
+    auto *levels = Theme::button(header, LV_SYMBOL_LIST, Theme::backSize(), Theme::backSize(), Theme::MUTED);
+    lv_obj_set_pos(levels, Theme::backContentX(), (Theme::headerHeight() - Theme::backSize()) / 2);
     lv_obj_add_event_cb(levels, [](lv_event_t *) { pickLevel(); }, LV_EVENT_CLICKED, nullptr);
-    lv_obj_set_pos(s_info, 82, 6);
-    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - 88), my_font_14.line_height);
+    const int infoX = Theme::backContentX() + Theme::backSize() + 6;
+    lv_obj_align(s_info, LV_ALIGN_LEFT_MID, infoX, 0);
+    lv_obj_set_size(s_info, LV_MAX(1, w - Theme::statusReservedWidth() - infoX - 6), my_font_14.line_height);
     lv_obj_set_style_text_font(s_info, &my_font_14, 0);
     lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_DOTS);
 

@@ -1,4 +1,6 @@
-# UI button placement rules (DRAFT for owner review)
+# UI button placement rules
+
+Owner decisions: minimum touch target 44 px at 100 % zoom, scaled with UI zoom (85/100/115 %); Wi-Fi "Avbryt" stays as is (different function); Karaoke back moves top-left; Keen/TIM side-column back buttons are landscape exceptions. Implemented in 0.30.27 via `Theme::backButton` for Sudoku, Solitaire, Color Sort, Hitori, Chips, Touch test, Yatzy player centre, Supernova, Settings, Karaoke; Loom, Sky, Multiplayer, Update/OTA remain.
 
 Status: draft. No code follows these rules yet. The survey below was done by
 reading `main/ui_*.cpp`; sizes and positions are taken from the call sites and

@@ -27,10 +27,20 @@ inline int32_t statusReservedWidth(bool share = false)
 {
     return batteryStatusWidth() + (share ? 4 : 3) * (statusControlSize() + 6) + 8;
 }
+// Back button touch target: 44 px at 100 % UI zoom, scaled with the UI zoom setting (85/100/115 %).
+inline int32_t backSize()
+{
+    return MyFonts::uiPixels(44);
+}
 inline int32_t headerHeight()
 {
-    return LV_MAX(MyFonts::p4Pixels(44),
+    return LV_MAX(LV_MAX(MyFonts::p4Pixels(44), backSize() + 4),
                   LV_MAX(statusControlSize(), my_font_24.line_height) + 12);
+}
+// X position where header content (title/info) starts when the header has a back button.
+inline int32_t backContentX()
+{
+    return 4 + backSize() + 6;
 }
 constexpr uint32_t TEXT        = 0xEDF2F8;
 constexpr uint32_t ACCENT      = 0xFF9C3D;
@@ -239,6 +249,14 @@ inline lv_obj_t *button(lv_obj_t *parent, const char *text, int32_t w, int32_t h
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_center(l);
+    return b;
+}
+
+// Standard back button: top-left of a header, vertically centred (see docs/UI_BUTTON_RULES.md).
+inline lv_obj_t *backButton(lv_obj_t *header)
+{
+    lv_obj_t *b = button(header, LV_SYMBOL_LEFT, backSize(), backSize(), MUTED);
+    lv_obj_set_pos(b, 4, (headerHeight() - backSize()) / 2);
     return b;
 }
 

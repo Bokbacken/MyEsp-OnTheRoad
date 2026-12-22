@@ -1069,9 +1069,8 @@ void buildBrowser()
 {
     lv_obj_t *screen = Theme::screen();
     lv_obj_t *header = Theme::header(screen, tr(s_webPick ? Str::SUPERNOVA_WEB_CHOOSE : Str::MENU_SUPERNOVA));
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, 44, 36, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_LEFT_MID, 6, 0);
-    int32_t titleX = 6 + 44 + 8;
+    lv_obj_t *back = Theme::backButton(header);
+    int32_t titleX = Theme::backContentX();
     lv_obj_add_event_cb(back, [](lv_event_t *) {
         if (s_webPick) {
             s_webPick = false;
@@ -1307,12 +1306,11 @@ void buildWebRemote()
     using C = SupernovaLive::WebCmdType;
     lv_obj_t *screen = Theme::screen();
     lv_obj_t *header = Theme::header(screen, tr(Str::SUPERNOVA_WEB_REMOTE));
-    lv_obj_t *back = Theme::button(header, LV_SYMBOL_LEFT, 44, 36, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_LEFT_MID, 6, 0);
+    lv_obj_t *back = Theme::backButton(header);
     lv_obj_t *titleLabel = lv_obj_get_child(header, 0);
-    lv_obj_align(titleLabel, LV_ALIGN_LEFT_MID, 6 + 44 + 8, 0);
+    lv_obj_align(titleLabel, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
     lv_obj_set_width(titleLabel, LV_MAX(1, UiMetrics::screenW() - Theme::statusReservedWidth(Theme::statusShareAvailable()) -
-                                               (6 + 44 + 8) - 4));
+                                               Theme::backContentX() - 4));
     lv_obj_add_event_cb(back, [](lv_event_t *) { buildBrowser(); }, LV_EVENT_CLICKED, nullptr);
 
     const int32_t margin = UiMetrics::marginNormal(), gap = 8, w = UiMetrics::screenW() - 2 * margin;
