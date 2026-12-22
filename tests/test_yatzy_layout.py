@@ -82,6 +82,7 @@ lv_obj_t *create(lv_obj_t *, int32_t, int32_t, int32_t w, int32_t h,
 void close(lv_obj_t *) {}
 void setHint(lv_obj_t *, const char *) {}
 }
+namespace TextInput { void adopt(lv_obj_t *) {} }
 static YatzyVariant s_variant = YatzyVariant::STANDARD;
 static YatzyMode s_mode = YatzyMode::NORMAL;
 static char s_names[YATZY_MAX_PLAYERS][YATZY_NAME_CAP];
