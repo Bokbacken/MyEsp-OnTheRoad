@@ -309,7 +309,9 @@ void show(int episode)
     Theme::loadScreen(screen);
     if (BleHid::hasSaved()) {
         BleHid::autoConnect([](uint8_t usage, uint8_t, bool down) {
-            if (const int sym = BleHidMap::sdlSym(usage)) OtrKeen::key(sym, down);
+            const int sym = BleHidMap::sdlSym(usage);
+            ESP_LOGI("ble", "key usage=0x%02x sym=%d down=%d", usage, sym, down ? 1 : 0);
+            if (sym) OtrKeen::key(sym, down);
         });
     }
 }

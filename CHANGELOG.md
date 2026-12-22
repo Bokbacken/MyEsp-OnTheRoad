@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.25
+
+- Diagnostic build: the BLE keyboard logs every received HID report and every
+  key event (`ble: report ...`, `ble: key ...`). 0.30.24 paired and connected
+  in Keen but the owner saw no reaction to keys; the logs show whether reports
+  arrive at all.
+
 ## 0.30.24
 
 - BLE keyboard also drives Commander Keen: ui_keen connects the saved keyboard when the game starts (HID usage to SDL 1.2 key codes via `BleHidMap::sdlSym`). Not verified on hardware. TIM was found unsuitable for keyboard testing (no visible effect in 0.30.23); mouse support (step D) is the next step for TIM.
