@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.35
+
+- Navigation: Yatzy, Pig, Farkle and Ship Captain Crew now have a back button at the top left of the game screen. It asks the same confirmation as the menu button and, when confirmed, returns to the dice-game list (it used to return to the home menu). Sudoku, Hitori, Solitaire and Color Sort now go back to the pastimes list instead of the home menu. Not yet verified on hardware.
+
 ## 0.30.34
 
 - Memory: the game state of Solitaire, Color Sort (score book) and Chip's Challenge (about 18.6 KB in total) now lives in PSRAM instead of static internal RAM (main/psram_static.h). Expected: internal free about 18 KB higher. Not yet verified on hardware: check meminv before/after, and that the three games start, save and load as before.

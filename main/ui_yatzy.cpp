@@ -294,45 +294,7 @@ void showMenu()
     lv_obj_t *pastimes = Theme::menuCard(list, LV_PCT(100), tr(Str::MENU_PASTIMES),
                                         tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
                                         LV_SYMBOL_LIST, Theme::TEAL);
-    lv_obj_add_event_cb(pastimes, [](lv_event_t *) {
-        // Building the page can stall the UI task; draw a notice first so the tap visibly registers.
-        const Str why = BoardSd::recounting() ? Str::WAIT_SD : FwUpdate::busy() ? Str::WAIT_UPDATE : Str::WAIT_CHECKING;
-        lv_obj_t *wait = Theme::label(lv_layer_top(), tr(why), &my_font_14, Theme::GOLD);
-        lv_obj_set_width(wait, UiMetrics::screenW() - 40);
-        lv_label_set_long_mode(wait, LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_center(wait);
-        lv_refr_now(nullptr);
-        auto *page = Theme::screen();
-        Theme::header(page, tr(Str::MENU_PASTIMES));
-        lv_obj_add_event_cb(Theme::screenBack(page), [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
-        const int32_t top = UiMetrics::headerH();
-        lv_obj_t *list = lv_obj_create(page);
-        lv_obj_remove_style_all(list);
-        lv_obj_set_pos(list, 10, top);
-        lv_obj_set_size(list, UiMetrics::screenW() - 20, UiMetrics::screenH() - top);
-        lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
-        lv_obj_set_style_pad_bottom(list, UiMetrics::cardSpacing(), 0);
-        lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-        lv_obj_set_scrollable(list, true);
-        lv_obj_set_scroll_dir(list, LV_DIR_VER);
-        lv_obj_set_scroll_elastic(list, false);
-        auto *sudoku = Theme::menuCard(list, LV_PCT(100), tr(Str::SUDOKU_TITLE),
-                                      tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
-                                      LV_SYMBOL_LIST, Theme::TEAL);
-        lv_obj_add_event_cb(sudoku, [](lv_event_t *) { UiSudoku::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *hitori = Theme::menuCard(list, LV_PCT(100), tr(Str::HITORI_TITLE),
-                                      tr(Str::HITORI_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::GOLD);
-        lv_obj_add_event_cb(hitori, [](lv_event_t *) { UiHitori::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *solitaire = Theme::menuCard(list, LV_PCT(100), tr(Str::SOLITAIRE_TITLE),
-                                          tr(Str::SOLITAIRE_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
-        lv_obj_add_event_cb(solitaire, [](lv_event_t *) { UiSolitaire::show(); }, LV_EVENT_CLICKED, nullptr);
-        auto *colorsort = Theme::menuCard(list, LV_PCT(100), tr(Str::COLORSORT_TITLE),
-                                          tr(Str::COLORSORT_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
-        lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
-        Theme::loadScreen(page);
-        lv_obj_delete(wait);
-    }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(pastimes, [](lv_event_t *) { showPastimes(); }, LV_EVENT_CLICKED, nullptr);
     if (!MenuArt::animateHome(scr,
             lv_obj_get_child(lv_obj_get_child(dice, 0), 0),
             lv_obj_get_child(lv_obj_get_child(adv, 0), 0),
@@ -343,6 +305,47 @@ void showMenu()
     lv_obj_t *foot = Theme::label(scr, FW_NAME " v" FW_VERSION, &my_font_14, Theme::LINE);
     lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, -6);
     Theme::loadScreen(scr);
+}
+
+void showPastimes()
+{
+    // Building the page can stall the UI task; draw a notice first so the tap visibly registers.
+    const Str why = BoardSd::recounting() ? Str::WAIT_SD : FwUpdate::busy() ? Str::WAIT_UPDATE : Str::WAIT_CHECKING;
+    lv_obj_t *wait = Theme::label(lv_layer_top(), tr(why), &my_font_14, Theme::GOLD);
+    lv_obj_set_width(wait, UiMetrics::screenW() - 40);
+    lv_label_set_long_mode(wait, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_center(wait);
+    lv_refr_now(nullptr);
+    auto *page = Theme::screen();
+    Theme::header(page, tr(Str::MENU_PASTIMES));
+    lv_obj_add_event_cb(Theme::screenBack(page), [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    const int32_t top = UiMetrics::headerH();
+    lv_obj_t *list = lv_obj_create(page);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, 10, top);
+    lv_obj_set_size(list, UiMetrics::screenW() - 20, UiMetrics::screenH() - top);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
+    lv_obj_set_style_pad_bottom(list, UiMetrics::cardSpacing(), 0);
+    lv_obj_set_flex_align(list, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scroll_elastic(list, false);
+    auto *sudoku = Theme::menuCard(list, LV_PCT(100), tr(Str::SUDOKU_TITLE),
+                                  tr(Str::SUDOKU_SUBTITLE), MenuArt::image(MenuArt::Icon::SUDOKU),
+                                  LV_SYMBOL_LIST, Theme::TEAL);
+    lv_obj_add_event_cb(sudoku, [](lv_event_t *) { UiSudoku::show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *hitori = Theme::menuCard(list, LV_PCT(100), tr(Str::HITORI_TITLE),
+                                  tr(Str::HITORI_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::GOLD);
+    lv_obj_add_event_cb(hitori, [](lv_event_t *) { UiHitori::show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *solitaire = Theme::menuCard(list, LV_PCT(100), tr(Str::SOLITAIRE_TITLE),
+                                      tr(Str::SOLITAIRE_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
+    lv_obj_add_event_cb(solitaire, [](lv_event_t *) { UiSolitaire::show(); }, LV_EVENT_CLICKED, nullptr);
+    auto *colorsort = Theme::menuCard(list, LV_PCT(100), tr(Str::COLORSORT_TITLE),
+                                      tr(Str::COLORSORT_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::ACCENT);
+    lv_obj_add_event_cb(colorsort, [](lv_event_t *) { UiColorSort::show(); }, LV_EVENT_CLICKED, nullptr);
+    Theme::loadScreen(page);
+    lv_obj_delete(wait);
 }
 
 void showPlayerCenter()
@@ -1221,6 +1224,15 @@ static void hideCup(bool moveBack, bool animate);
 static void cupAdopt(int i, uint32_t gatherStartMs);
 static void cupKill();
 static void setVisible(lv_obj_t *o, bool on);
+// In-game back button (top left): same confirmation as the menu button, then back to the dice-game list.
+static void addGameBack(lv_obj_t *header, int32_t headerH)
+{
+    lv_obj_t *back = Theme::backButton(header);
+    lv_obj_add_flag(back, LV_OBJ_FLAG_FLOATING);
+    lv_obj_set_pos(back, 4, (headerH - Theme::backSize()) / 2);
+    lv_obj_add_event_cb(back, onMenu, LV_EVENT_CLICKED, nullptr);
+}
+
 static lv_obj_t *plainBox(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h);
 
 // --- Dice cup ("bägaren") state ----------------------------------------------------------
@@ -2525,7 +2537,8 @@ static void quitEvent(lv_event_t *e)
         return;
     }
     GameLive::setActive(false);
-    showMenu();
+    if (GameMode::active()) showMenu();   // Leaving a game: reboot back into normal mode
+    else showDiceGames();
 }
 
 static void onMenu(lv_event_t *)
@@ -2806,9 +2819,10 @@ static void showGame()
     lv_obj_delete(lv_obj_get_child(h, 0));
     s_playerLabel = Theme::label(h, "", &my_font_24, Theme::ACCENT);
     lv_label_set_long_mode(s_playerLabel, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_width(s_playerLabel, s_layout.w - 150 - Theme::batteryStatusWidth() - 4);
+    lv_obj_set_width(s_playerLabel, s_layout.w - 150 - Theme::batteryStatusWidth() - 4 - Theme::backContentX());
     lv_obj_set_height(s_playerLabel, lv_font_get_line_height(&my_font_24));
-    lv_obj_align(s_playerLabel, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_align(s_playerLabel, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
+    addGameBack(h, s_layout.titleH);
     s_roundLabel = Theme::label(h, "", &my_font_14, Theme::MUTED);
     lv_obj_align(s_roundLabel, LV_ALIGN_RIGHT_MID, -62 - Theme::batteryStatusWidth() - 4, 0);
     lv_obj_t *menu = Theme::button(h, LV_SYMBOL_LIST, 48, 34, Theme::LINE);
@@ -3859,8 +3873,9 @@ static void showMini()
     s_playerLabel = Theme::label(h, "", &my_font_24, Theme::ACCENT);
     lv_label_set_long_mode(s_playerLabel, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_width(s_playerLabel,
-                     s_mLayout.w - (160 + Theme::batteryStatusWidth()) * s_mLayout.scale / 100);
-    lv_obj_align(s_playerLabel, LV_ALIGN_LEFT_MID, 10 * s_mLayout.scale / 100, 0);
+                     s_mLayout.w - (160 + Theme::batteryStatusWidth()) * s_mLayout.scale / 100 - Theme::backContentX());
+    lv_obj_align(s_playerLabel, LV_ALIGN_LEFT_MID, Theme::backContentX(), 0);
+    addGameBack(h, lv_obj_get_height(h));
     s_roundLabel = Theme::label(h, "", &my_font_14, Theme::MUTED);
     lv_obj_align(s_roundLabel, LV_ALIGN_RIGHT_MID,
                  (-62 - Theme::batteryStatusWidth() - 4) * s_mLayout.scale / 100, 0);

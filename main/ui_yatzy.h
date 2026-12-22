@@ -52,6 +52,7 @@ using RemoteCommandCallback = void (*)(RemoteCommand command, int arg);
 const void *faceSprite(int32_t size, int face);
 CupVisual createCupVisual(lv_obj_t *parent, int32_t diameter);
 void showMenu();
+void showPastimes();   // The pastimes list
 void showPlayerCenter();
 void showRemoteGame(const RemoteState &state, RemoteCommandCallback command);
 void updateRemoteGame(const RemoteState &state);
