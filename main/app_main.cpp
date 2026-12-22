@@ -133,7 +133,7 @@ static void logMemoryInventory()
     uint32_t internalStacks = 0;
     for (UBaseType_t i = 0; i < n; i++) {
         const bool internal = esp_ptr_internal(tasks[i].pxStackBase);
-        char core[8];
+        char core[16];
         if (tasks[i].xCoreID == tskNO_AFFINITY) snprintf(core, sizeof(core), "any");
         else snprintf(core, sizeof(core), "%d", (int)tasks[i].xCoreID);
         ESP_LOGI("meminv", "task %-16s core %-3s prio %u stack %s, high-water free %u B", tasks[i].pcTaskName, core,
