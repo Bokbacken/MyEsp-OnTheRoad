@@ -2322,8 +2322,8 @@ static void newTurnUi()
     snprintf(rl, sizeof(rl), tr(Str::GAME_ROUND), s_game.round(), s_game.totalRounds());
     lv_label_set_text(s_roundLabel, rl);
     lv_obj_update_layout(s_roundLabel);
-    lv_obj_set_width(s_playerLabel, LV_MIN(s_layout.w - 150,
-                                         lv_obj_get_x(s_roundLabel) - 10 - UiMetrics::marginSmall()));
+    lv_obj_set_width(s_playerLabel, LV_MIN(s_layout.w - 150 - Theme::backContentX(),
+                                         lv_obj_get_x(s_roundLabel) - 10 - UiMetrics::marginSmall() - Theme::backContentX()));
     setPhase(Phase::ROLL, true);
     updateWebOverlay();
     refreshSuggestions(true);
@@ -3025,8 +3025,8 @@ static void applyRemoteState(const RemoteState &state)
              LV_MIN(s_game.round(), s_game.totalRounds()), s_game.totalRounds());
     lv_label_set_text(s_roundLabel, round);
     lv_obj_update_layout(s_roundLabel);
-    lv_obj_set_width(s_playerLabel, LV_MIN(s_layout.w - 150,
-                                      lv_obj_get_x(s_roundLabel) - 10 - UiMetrics::marginSmall()));
+    lv_obj_set_width(s_playerLabel, LV_MIN(s_layout.w - 150 - Theme::backContentX(),
+                                      lv_obj_get_x(s_roundLabel) - 10 - UiMetrics::marginSmall() - Theme::backContentX()));
 
     if (turnChanged || rollChanged || phaseChanged || finishedChanged) {
         const Phase wanted = state.resultPhase || s_game.finished() ||
