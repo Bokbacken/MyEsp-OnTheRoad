@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.36
+
+- Color Sort: clearer, fully saturated colours (red, orange, yellow, white, green, cyan, blue, purple, pink, brown). Symbols and stripe patterns are unchanged and still selectable. Not yet verified on hardware.
+
 ## 0.30.35
 
 - Navigation: Yatzy, Pig, Farkle and Ship Captain Crew now have a back button at the top left of the game screen. It asks the same confirmation as the menu button and, when confirmed, returns to the dice-game list (it used to return to the home menu). Sudoku, Hitori, Solitaire and Color Sort now go back to the pastimes list instead of the home menu. Not yet verified on hardware.

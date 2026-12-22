@@ -31,9 +31,9 @@ using ColorSort::CAPACITY;
 
 constexpr uint32_t BG = 0x10202C, TUBE_FILL = 0x1C3142, TUBE_LINE = 0x6B7C8F, AMBER = 0xF59E0B, OK_GREEN = 0x3DBE6A;
 constexpr uint32_t COLORS[ColorSort::MAX_COLORS + 1] = {
-    // Okabe-Ito colour-blind-safe set (brightened blue for the dark background) plus purple, brown and
-    // light grey; patterns (see pattern()) separate the pairs that stay close.
-    0, 0xD55E00, 0xE69F00, 0xF0E442, 0xE3E8EC, 0x009E73, 0x56B4E9, 0x3B6FE0, 0x9B59B6, 0xCC79A7, 0x8D5B3A};
+    // Fully saturated, widely spaced hues for the dark background; patterns (see pattern()) still separate
+    // the pairs that stay close for colour-blind players.
+    0, 0xF02030, 0xFF8A00, 0xFFE600, 0xF4F4F4, 0x20D040, 0x00D0F0, 0x2860FF, 0xA845F0, 0xFF50B0, 0x9A5A2A};
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 
 ColorSort::Game s_game;
