@@ -565,7 +565,7 @@ void pickLevel()
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     EXT_RAM_BSS_ATTR static Cc::Level level;
@@ -583,8 +583,7 @@ void pickLevel()
             play();
         }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
     }
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_LEFT, 8, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { play(); }, LV_EVENT_CLICKED, nullptr);
     if (s_badPassword) {
         s_badPassword = false;
@@ -677,7 +676,7 @@ void show()
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     {
@@ -718,8 +717,7 @@ void show()
             }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
         }
     }
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }

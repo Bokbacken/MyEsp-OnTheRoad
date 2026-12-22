@@ -711,7 +711,7 @@ void showPlayers()
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     s_playerList = list;
@@ -741,8 +741,7 @@ void showPlayers()
     }
     heap_caps_free(idx);
     heap_caps_free(db);
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
@@ -808,7 +807,7 @@ void show()
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     char who[96];
@@ -844,8 +843,7 @@ void show()
     lv_label_set_long_mode(rules, LV_LABEL_LONG_MODE_WRAP);
     auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::COLORSORT, show); }, LV_EVENT_CLICKED, nullptr);
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }

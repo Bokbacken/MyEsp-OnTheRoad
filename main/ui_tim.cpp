@@ -83,8 +83,7 @@ void messageScreen(const char *text)
     lv_obj_set_width(msg, UiMetrics::screenW() - 24);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_pos(msg, 12, UiMetrics::headerH() + 12);
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }

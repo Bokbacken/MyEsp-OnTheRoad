@@ -92,7 +92,7 @@ void pick(Session &s, void (*done)())
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     auto add = [list](const char *text, uint16_t id, uint32_t color) {
@@ -121,8 +121,7 @@ void pick(Session &s, void (*done)())
     }
     heap_caps_free(idx);
     heap_caps_free(db);
-    auto *back = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(back, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *back = Theme::screenBack(screen);
     lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
@@ -153,7 +152,7 @@ void showStats(Session &s, unsigned levels, const char *(*levelName)(unsigned), 
     auto *list = lv_obj_create(screen);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, 8, UiMetrics::headerH());
-    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 48);
+    lv_obj_set_size(list, UiMetrics::screenW() - 16, UiMetrics::screenH() - UiMetrics::headerH() - 8);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     auto text = [list](const char *t, uint32_t color) {
@@ -184,8 +183,7 @@ void showStats(Session &s, unsigned levels, const char *(*levelName)(unsigned), 
     }
     freeBook(book);
     if (!any) text(tr(s.id ? Str::STATS_NONE : Str::STATS_GUEST), Theme::MUTED);
-    auto *b = Theme::button(screen, tr(Str::BTN_BACK), 100, 34, Theme::MUTED);
-    lv_obj_align(b, LV_ALIGN_BOTTOM_MID, 0, -6);
+    auto *b = Theme::screenBack(screen);
     lv_obj_add_event_cb(b, [](lv_event_t *) { s_back(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }

@@ -321,6 +321,12 @@ inline lv_obj_t *menuCard(lv_obj_t *parent, int32_t width, const char *title, co
     return card;
 }
 
+inline lv_obj_t *&lastHeader()
+{
+    static lv_obj_t *h = nullptr;
+    return h;
+}
+
 // Header bar used by all app screens: title on the left, optional right-side widgets.
 inline lv_obj_t *header(lv_obj_t *scr, const char *title, bool withStatusControls = true)
 {
@@ -495,7 +501,23 @@ inline lv_obj_t *header(lv_obj_t *scr, const char *title, bool withStatusControl
             refreshStatusIndicators(statusTimer);
         }
     }
+    lastHeader() = h;
     return h;
+}
+
+// Back button for menu/list screens: top-left of the screen's header (never at the bottom of a list).
+// Call after Theme::header(scr, ...); shifts the header title right to make room.
+inline lv_obj_t *screenBack(lv_obj_t *scr)
+{
+    lv_obj_t *h = lastHeader();
+    if (!h || lv_obj_get_parent(h) != scr) return nullptr;
+    lv_obj_t *b = backButton(h);
+    lv_obj_t *t = lv_obj_get_child(h, 0);
+    if (t && t != b) {
+        lv_obj_align(t, LV_ALIGN_LEFT_MID, backContentX(), 0);
+        lv_obj_set_width(t, LV_MAX(1, lv_obj_get_width(t) - (backContentX() - 10)));
+    }
+    return b;
 }
 
 // Applies `font` to an object and all of its descendants. lv_msgbox builds its title, text and
