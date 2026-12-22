@@ -1,6 +1,7 @@
 // fw_update.h - checks GitHub Releases for a newer firmware for this board and offers to install it.
 //
-// Once per boot (after Wi-Fi connects) update.json from the latest published release is fetched.
+// On the configured schedule (manual only, daily, weekly or monthly; checked after Wi-Fi connects) update.json from the
+// latest published release is fetched. After a scheduled check that finds nothing the device restarts while idle.
 // A newer version for this board raises a prompt; installing streams the release OTA asset through
 // MyOta (progress overlay = UiOta). Nothing is installed without the user's confirmation.
 #pragma once

@@ -8,6 +8,42 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.32
+
+- Firmware update check is now scheduled instead of running at every start: Admin > "Automatic update
+  check" = Manual only / Daily / Weekly (default) / Monthly. The time of the last answer is kept in NVS
+  (`fw_last`, needs a valid clock); the check button still works at any time. Old installs with the startup
+  check switched off map to "Manual only". After a scheduled check that finds no newer version the device
+  restarts (only within 10 minutes of boot and while the screen has been untouched for 15 s), so the TLS/HTTP
+  heap use never sticks for the rest of the session.
+- Diagnostics: finer `memstep` marks around the boot UI, LVGL task, RTC and audio start, and heap lines inside
+  the audio init, to see what really takes the internal RAM between touch and audio (the audio buffers
+  themselves are small: I2S DMA about 8 KB and an 8 KB mixer stack).
+
+## 0.30.31
+
+- Removed the USB-C audio output (USB host stack, UAC driver, `GET /api/usbaudio`, hub
+  config). The host port supplies no VBUS, so it was unusable; this frees the
+  `usb_lib`, `usb_cli`, `USB UAC Host` and `usb_open` internal task stacks and the
+  USB host heap. Compare the `meminv`/`memstep` logs against 0.30.29/0.30.30.
+
+## 0.30.30
+
+- Diagnostics: boot logs a `memstep` line after each init step (log, SD, config,
+  display, touch, audio, USB audio, players, Wi-Fi, web, OTA UI) with internal
+  free, largest internal block, largest DMA block and PSRAM free. Use it to
+  see which step shrinks the largest block before reordering allocations.
+
+## 0.30.29
+
+- Memory: the `ws_poll` and `sd_trace` task stacks and the mDNS task
+  (`CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM`) move from internal RAM to PSRAM via
+  `createPsramStackTask`, freeing about 10 KB of internal RAM. System, USB,
+  audio, httpd and ESP-Hosted tasks are left unchanged.
+- Verification: CI build only. Compare `meminv` (internal free and the
+  `ws_poll`/`sd_trace`/`mdns` stack lines) against 0.30.28 on the device;
+  not yet owner-verified.
+
 ## 0.30.28
 
 - UI: back is now at the top-left of the header in all menus and sub-menus too (Dice games, Adventures, Pastimes, variant/player/picker lists, Sudoku/Hitori/Solitaire/Color Sort/Chips menus and level lists, player/stat lists, Keen/Loom/Sky/TIM notices, Multiplayer), via `Theme::screenBack` / `selectionHeader(..., backCb)`. No back button at the bottom of long lists any more; the freed space goes to the list/footer (Multiplayer Scorecard/Refresh are now full width).

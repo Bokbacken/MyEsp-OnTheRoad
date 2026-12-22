@@ -17,7 +17,6 @@
 #include "app_web.h"
 #include "app_web_files.h"
 #include "board_audio.h"
-#include "board_usb_audio.h"
 #include "board_battery.h"
 #include "board_sd.h"
 #include "otr_log.h"
@@ -107,6 +106,16 @@ static void colourTest(bool displayOk)
 }
 
 // Background Wi-Fi roaming scans must not run during OTA or while files are being transferred
+// Boot-time heap trace: shows which init step consumes internal RAM or splits the largest free block.
+static void memMark(const char *step)
+{
+    ESP_LOGI("memstep", "%-14s internal free %u largest %u, DMA largest %u, PSRAM free %u", step,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
 // One-off inventory of internal RAM vs PSRAM and of every task's stack placement, logged once after boot.
 static void logMemoryInventory()
 {
@@ -212,16 +221,20 @@ extern "C" void app_main(void)
     const bool gameMode = GameMode::consumeBootFlag(gameId, sizeof(gameId));   // One-shot: a crash returns to normal mode
     const bool updateMode = gameMode && !strcmp(gameId, "update");   // Lean boot: Wi-Fi + web + OTA upload only
     const bool lean = gameMode && !updateMode;   // Game mode proper: no network at all
+    memMark("boot start");
     MyLog::begin();
+    memMark("after MyLog");
     otr_log_init();   // v0.13.7: 64 KB byte ring + SD rotation, chained after MyLog
     ESP_LOGI(TAG, "=== %s v%s ===", FW_NAME, FW_VERSION);
     bool fsOk = MyFat::mount("ffat", "/ffat", false);   // Never erase profiles on a mount failure.
     if (fsOk) MyLog::setEventFile("/ffat/events.log", 256 * 1024);
     const bool sdOk = BoardSd::begin();   // microSD at /sdcard (4-bit, 1-bit fallback); optional
+    memMark("after BoardSd");
     // A moved FFat partition can leave unrelated old bytes there: with an SD backup at hand, format it so the restore can run.
     if (!fsOk && sdOk && AppBackup::hasBackup()) fsOk = MyFat::format();
     AppBackup::restoreIfNeeded(sdOk);   // New partition or erased NVS: refill from the SD backup first
     Config::begin();
+    memMark("after Config");
     Theme::setBatteryIndicatorReader(batteryIndicator);
     Theme::setStatusInfoReader(statusInfo);
     Theme::setStatusActions({statusOpenMenu, statusToggleSound, statusOpenSoundSettings,
@@ -242,6 +255,7 @@ extern "C" void app_main(void)
     Display::setRotation(cfg.rotation == 180);   // Sent as MADCTL with the init sequence (v0.5.6)
     Touch::setRotation(cfg.rotation == 180);
     bool displayOk = Display::begin();
+    memMark("after Display");
     const bool panelOk = Display::panelOk();
     ESP_LOGI(TAG, "display %s (panel %s%s%s)", displayOk ? "ok" : "FAILED", panelOk ? "ok" : "FAILED",
              displayOk ? "" : ", reason: ", Display::failReason());
@@ -271,6 +285,7 @@ extern "C" void app_main(void)
     }
     if (displayOk) Rgb::setBase(0, 0, 25);   // Dim blue: touch / UI stage
     const bool touchOk = displayOk && Touch::begin();   // Registers the LVGL pointer device
+    memMark("after Touch");
     ESP_LOGI(TAG, "touch %s", touchOk ? "ok" : "not found");
     if (displayOk && !Display::ok()) {
         displayOk = false;
@@ -279,8 +294,11 @@ extern "C" void app_main(void)
 
     if (displayOk) {
         UiSettings::applyTextSize();
+        memMark("before UiBoot");
         UiBoot::show();
+        memMark("after UiBoot");
         Display::startTask();
+        memMark("after LVGL task");
     }
 
     // --- Self-test checklist ---
@@ -351,19 +369,22 @@ extern "C" void app_main(void)
             if (displayOk) Rgb::setBase(0, 0, 25);
         }
     }
+    memMark("after RTC");
     // Sound: ES8311 on the same bus. Amplifier stays off unless the codec came up cleanly.
     {
+        memMark("before Audio");
         const bool audioOk = Audio::begin(Touch::bus());
+        memMark("after Audio");
         Audio::setVolumes(cfg.soundOn, cfg.sfxVol, cfg.musicOn, cfg.musicVol);
         Audio::setMasterVolume(cfg.masterVol);
         ESP_LOGI(TAG, "audio %s", audioOk ? "ok" : "not available");
-        UsbAudio::begin();   // P4: USB host for a USB-C headset; inert elsewhere
     }
     UiBoot::setProgress(50);
 
     // Storage: FFat (mounted above) + player registry
     {
         bool ok = fsOk && Players::begin();
+        memMark("after Players");
         char buf[64];
         int len = snprintf(buf, sizeof(buf), tr(Str::BOOT_FS_INFO),
                            (unsigned)((MyFat::totalBytes() - MyFat::usedBytes()) >> 10), Players::count());
@@ -393,6 +414,7 @@ extern "C" void app_main(void)
     hooks.onStatus = onWifiStatus;
     hooks.mdnsTxtFw = FW_VERSION;
     const bool wifiOk = !lean && MyWifi::begin(hooks);   // STA only; connects to saved networks in the background
+    memMark("after MyWifi");
 #if defined(CONFIG_OTR_HW_PROFILE_P4_43)
     if (!lean && HwProfile::active().hasHostRadio) HostOta::cacheVersionInfo();
 #endif
@@ -421,6 +443,7 @@ extern "C" void app_main(void)
 
     AppWeb::onConfigChanged(UiSettings::applyHardware);
     const bool webOk = wifiOk && AppWeb::begin();
+    memMark("after AppWeb");
     if (lean) UiBoot::set(UiBoot::Item::WEB, UiBoot::State::SKIP, tr(Str::BOOT_GAME_MODE));
     else {
         char buf[64];
@@ -454,6 +477,7 @@ extern "C" void app_main(void)
             if (updateMode) {
                 UiUpdate::show();
                 UiOta::begin();
+                memMark("after UiOta");
             }
             else if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strcmp(gameId, "tim")) UiTim::show();

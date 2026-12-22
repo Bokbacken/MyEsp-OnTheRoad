@@ -10,6 +10,7 @@
 #include <time.h>
 
 #include "board_pins.h"
+#include "task_psram.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "esp_heap_caps.h"
@@ -213,7 +214,7 @@ struct IoTrace {
 };
 portMUX_TYPE s_traceMux = portMUX_INITIALIZER_UNLOCKED;
 IoTrace s_trace;
-TaskHandle_t s_traceTask = nullptr;
+bool s_traceTask = false;
 
 esp_err_t tracedTransaction(int slot, sdmmc_command_t *cmd)
 {
@@ -439,9 +440,10 @@ bool begin()
 {
 #if defined(CONFIG_OTR_SD_IO_DIAGNOSTICS)
     // P4 CPU 0 can be starved by the writer; sample independently on CPU 1.
-    if (!s_traceTask &&
-        xTaskCreatePinnedToCore(traceTask, "sd_trace", 4096, nullptr, 1, &s_traceTask, 1) != pdPASS)
-        ESP_LOGE(TAG, "SD transaction sampler could not start");
+    if (!s_traceTask) {
+        s_traceTask = createPsramStackTask(traceTask, "sd_trace", 4096, nullptr, 1, 1) == pdPASS;
+        if (!s_traceTask) ESP_LOGE(TAG, "SD transaction sampler could not start");
+    }
 #endif
     if (!s_mux) s_mux = xSemaphoreCreateRecursiveMutex();
     Guard g;

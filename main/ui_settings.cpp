@@ -481,7 +481,7 @@ static void leave(bool save)
         Config::get().screenOffSeconds = s_edit.screenOffSeconds;
         Config::get().ecoSleep = s_edit.ecoSleep;
         Config::get().powerLog = s_edit.powerLog;
-        Config::get().autoUpdateCheck = s_edit.autoUpdateCheck;
+        Config::get().autoUpdateInterval = s_edit.autoUpdateInterval;
         Config::get().menuAnimations = s_edit.menuAnimations;
         snprintf(Config::get().tz, sizeof(Config::get().tz), "%s", s_edit.tz);
         Config::get().textSize = s_edit.textSize;
@@ -757,9 +757,14 @@ static void showPage(Page page)
     switchRow(powerAdmin, tr(Str::POWER_HISTORY), s_edit.powerLog, [](lv_event_t *e) {
         s_edit.powerLog = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     });
-    switchRow(powerAdmin, tr(Str::FW_UPDATE_AUTO), s_edit.autoUpdateCheck, [](lv_event_t *e) {
-        s_edit.autoUpdateCheck = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
-    });
+    Theme::label(powerAdmin, tr(Str::FW_UPDATE_AUTO), &my_font_14, Theme::MUTED);
+    static char fwIntOpts[128];
+    snprintf(fwIntOpts, sizeof(fwIntOpts), "%s\n%s\n%s\n%s", tr(Str::FW_INT_MANUAL), tr(Str::FW_INT_DAILY),
+             tr(Str::FW_INT_WEEKLY), tr(Str::FW_INT_MONTHLY));
+    lv_obj_t *fwInt = styledDropdown(powerAdmin, fwIntOpts, s_edit.autoUpdateInterval);
+    lv_obj_add_event_cb(fwInt, [](lv_event_t *e) {
+        s_edit.autoUpdateInterval = (uint8_t)lv_dropdown_get_selected(lv_event_get_target_obj(e));
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
     if (FwUpdate::supported()) {
         lv_obj_t *chk = Theme::button(powerAdmin, tr(Str::FW_CHECK_NOW), LV_PCT(100), 44, Theme::LINE);
         lv_obj_t *chkStatus = Theme::label(powerAdmin, "", &my_font_14, Theme::MUTED);
