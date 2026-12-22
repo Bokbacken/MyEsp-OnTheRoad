@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.30
+
+- Diagnostics: boot logs a `memstep` line after each init step (log, SD, config,
+  display, touch, audio, USB audio, players, Wi-Fi, web, OTA UI) with internal
+  free, largest internal block, largest DMA block and PSRAM free. Use it to
+  see which step shrinks the largest block before reordering allocations.
+
 ## 0.30.29
 
 - Memory: the `ws_poll` and `sd_trace` task stacks and the mDNS task
