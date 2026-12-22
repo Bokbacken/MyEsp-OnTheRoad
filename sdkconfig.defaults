@@ -90,3 +90,4 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 
 # HTTPS to github.com for release update checks (main/fw_update.cpp)
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y

@@ -47,6 +47,7 @@
 #include "my_wifi.h"
 #include "multiplayer_protocol.h"
 #include "otr_log.h"
+#include "task_psram.h"
 #include "ui_boot.h"
 #include "web_assets.h"
 
@@ -1464,7 +1465,7 @@ static bool wsBegin()
     if (httpd_register_uri_handler(MyWeb::handle(), &u) != ESP_OK) return false;
     static bool s_pollTask = false;   // Survives a server restart
     if (s_pollTask) return true;
-    s_pollTask = xTaskCreatePinnedToCore(wsPollTask, "ws_poll", 3072, nullptr, 3, nullptr, 0) == pdPASS;
+    s_pollTask = createPsramStackTask(wsPollTask, "ws_poll", 3072, nullptr, 3, 0) == pdPASS;
     return s_pollTask;
 }
 

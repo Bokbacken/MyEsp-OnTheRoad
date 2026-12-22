@@ -8,6 +8,16 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.29
+
+- Memory: the `ws_poll` and `sd_trace` task stacks and the mDNS task
+  (`CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM`) move from internal RAM to PSRAM via
+  `createPsramStackTask`, freeing about 10 KB of internal RAM. System, USB,
+  audio, httpd and ESP-Hosted tasks are left unchanged.
+- Verification: CI build only. Compare `meminv` (internal free and the
+  `ws_poll`/`sd_trace`/`mdns` stack lines) against 0.30.28 on the device;
+  not yet owner-verified.
+
 ## 0.30.28
 
 - UI: back is now at the top-left of the header in all menus and sub-menus too (Dice games, Adventures, Pastimes, variant/player/picker lists, Sudoku/Hitori/Solitaire/Color Sort/Chips menus and level lists, player/stat lists, Keen/Loom/Sky/TIM notices, Multiplayer), via `Theme::screenBack` / `selectionHeader(..., backCb)`. No back button at the bottom of long lists any more; the freed space goes to the list/footer (Multiplayer Scorecard/Refresh are now full width).
