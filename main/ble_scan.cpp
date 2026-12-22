@@ -145,7 +145,6 @@ esp_err_t bringUp()
     ESP_RETURN_ON_ERROR(nimble_port_init(), TAG, "nimble_port_init");
     ble_hs_cfg.sync_cb = onSync;
     ble_hs_cfg.reset_cb = onReset;
-    ble_svc_gap_device_name_set("OnTheRoad");
     nimble_port_freertos_init(hostTask);
     s_stackUp = true;
     logMem("after BT init");
