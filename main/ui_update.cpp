@@ -58,10 +58,9 @@ void show()
     Theme::loadScreen(scr);
 }
 
-lv_obj_t *addEntryButton(lv_obj_t *parent, lv_align_t align, int32_t x, int32_t y)
+lv_obj_t *addEntryButton(lv_obj_t *parent)
 {
-    lv_obj_t *b = Theme::button(parent, tr(Str::UPDATE_MODE_BTN), 170, 40, Theme::GOLD);
-    lv_obj_align(b, align, x, y);
+    lv_obj_t *b = Theme::button(parent, tr(Str::UPDATE_MODE_BTN), LV_PCT(100), 40, Theme::GOLD);
     lv_obj_add_event_cb(b, [](lv_event_t *) { GameMode::enterFor("update"); }, LV_EVENT_CLICKED, nullptr);
     return b;
 }

@@ -5,6 +5,8 @@
 #include <string.h>
 #include "app_config.h"
 #include "app_web.h"
+#include "ble_hid_map.h"
+#include "ble_scan.h"
 #include "board_audio.h"
 #include "board_display.h"
 #include "board_touch.h"
@@ -297,6 +299,7 @@ void show(int episode)
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
+        BleHid::stop();
         Touch::setMultiTouch(false);
         stopKeen();
         Display::setLandscape(false);
@@ -304,6 +307,13 @@ void show(int episode)
     }, LV_EVENT_DELETE, timer);
 
     Theme::loadScreen(screen);
+    if (BleHid::hasSaved()) {
+        BleHid::autoConnect([](uint8_t usage, uint8_t, bool down) {
+            const int sym = BleHidMap::sdlSym(usage);
+            ESP_LOGI("ble", "key usage=0x%02x sym=%d down=%d", usage, sym, down ? 1 : 0);
+            if (sym) OtrKeen::key(sym, down);
+        });
+    }
 }
 
 }  // namespace UiKeen

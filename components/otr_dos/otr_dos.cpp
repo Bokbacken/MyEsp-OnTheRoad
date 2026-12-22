@@ -423,7 +423,10 @@ bool Dos::run(int instr) {
 
 void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
     scancode_ = down ? scancode : (uint8_t)(scancode | 0x80);
-    if (down && kbd_.size() < 16) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
+    // Modifier keys only update port 60h; queuing them would hand the program a bare scancode with AL=0.
+    const uint8_t base = scancode & 0x7F;
+    const bool modifier = base == 0x1D || base == 0x2A || base == 0x36 || base == 0x38 || base == 0x3A;
+    if (down && kbd_.size() < 16 && (ascii || !modifier)) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
     uint32_t vec = cpu.rd16(0, 9 * 4) | ((uint32_t)cpu.rd16(0, 9 * 4 + 2) << 16);
     if (vec != (((uint32_t)kRomSeg << 16) | 9 * 8)) cpu.raiseIrq(1);
 }

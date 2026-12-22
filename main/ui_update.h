@@ -7,7 +7,7 @@ namespace UiUpdate {
 // Screen shown in update mode (status, address, memory, exit button).
 void show();
 
-// Small button that reboots into update mode; call from normal-mode screens.
-lv_obj_t *addEntryButton(lv_obj_t *parent, lv_align_t align, int32_t x, int32_t y);
+// Full-width button that reboots into update mode; used on the Administration page.
+lv_obj_t *addEntryButton(lv_obj_t *parent);
 
 }  // namespace UiUpdate

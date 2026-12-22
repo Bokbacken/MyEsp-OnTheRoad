@@ -254,6 +254,16 @@
     X(UPDATE_MODE_INFO) \
     X(UPDATE_MODE_STATUS) \
     X(UPDATE_MODE_EXIT) \
+    X(BLE_SCAN_BTN) \
+    X(BLE_SCAN_RUNNING) \
+    X(BLE_SCAN_FAIL) \
+    X(BLE_SCAN_NONE) \
+    X(BLE_PAIR) \
+    X(BLE_PAIRING) \
+    X(BLE_PASSKEY) \
+    X(BLE_PAIR_OK) \
+    X(BLE_PAIR_FAIL) \
+    X(BLE_TEST) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \

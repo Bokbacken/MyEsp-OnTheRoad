@@ -8,6 +8,40 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.26
+
+- BLE keyboard: fix key parsing for keyboards that send 11-byte input reports
+  (modifier byte + 10 keys, no reserved byte, e.g. the owner's Lenovo "YB9 KB").
+  Previously the first key landed in the reserved slot, so single presses were
+  ignored and only overlapping sequences registered. Modifier position in that
+  layout is assumed to be byte 0 and still needs an owner check (Shift/Ctrl).
+
+## 0.30.25
+
+- Admin: after a successful BLE pairing the connection stays open and a
+  "keyboard test" dialog shows what you type (plus a key counter and the last
+  HID usage code), so the keyboard can be verified without starting a game.
+  Closing the dialog disconnects.
+- Diagnostic: the BLE keyboard logs every received HID report and key event
+  (`ble: report ...`, `ble: key ...`). 0.30.24 paired and connected in Keen
+  but the owner saw no reaction to keys.
+
+## 0.30.24
+
+- BLE keyboard also drives Commander Keen: ui_keen connects the saved keyboard when the game starts (HID usage to SDL 1.2 key codes via `BleHidMap::sdlSym`). Not verified on hardware. TIM was found unsuitable for keyboard testing (no visible effect in 0.30.23); mouse support (step D) is the next step for TIM.
+
+## 0.30.23
+
+- BLE step C: BLE keyboard in The Incredible Machine. In the scan result (Settings > Administration > Bluetooth scan) each HID device has a 'Pair' button; the keyboard is paired with a passkey shown on screen (type it on the keyboard, then Enter). The bond is stored in NVS and the keyboard address under `otr_ble/kbd`. When TIM starts, the P4 reconnects to the saved keyboard automatically and maps HID keys to XT scancodes (US layout, `main/ble_hid_map.h`, host test `tests/test_ble_hid_map.cpp`). Modifier keys no longer fill the DOS keyboard buffer. Not verified on hardware; Keen and mouse (step D) are not included.
+
+## 0.30.22
+
+- BLE step B: the P4 now carries a NimBLE host stack over the ESP-Hosted C6 controller (HCI over SDIO). Settings > Administration has a 'Bluetooth scan (test)' button that starts the stack on first use, scans 8 s and lists devices (HID keyboards/mice marked), and logs free internal RAM before and after BT start-up on the serial log (tag ble). NimBLE memory is allocated in PSRAM. Compatibility: needs the BT-enabled C6 host_fw.bin (0.30.17 or later). Static internal RAM grows with the NimBLE host; check the build map. Not verified on hardware.
+
+## 0.30.21
+
+- The update-mode button moved from the Wi-Fi screens and the home screen to the Administration page (Settings > Administration, PIN-protected). Not verified on hardware.
+
 ## 0.30.20
 
 - C6 (Host) radio update now receives the whole image into PSRAM first and only then writes it to the C6, so the Wi-Fi upload and the SDIO writes no longer run at the same time. Owner-verified on hardware: the C6 update of 1415600 bytes completed in about 12 s and the C6 reported host=3.1.0 coprocessor=3.1.0 (match) after restart. In 0.30.19 update mode (plenty of free RAM) the C6 OTA still failed at varying points with ESP-Hosted RPC timeouts (msg_id=273) while uploading. Not verified on hardware.

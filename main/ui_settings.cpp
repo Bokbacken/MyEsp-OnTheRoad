@@ -28,6 +28,9 @@
 #include "ui_numpad.h"
 #include "lang.h"
 #include "my_theme.h"
+#include "ble_scan.h"
+#include "ble_hid_map.h"
+#include "ui_update.h"
 #include "ui_wifi.h"
 #include "ui_yatzy.h"
 #include "ui_sudoku.h"
@@ -56,6 +59,27 @@ static lv_obj_t *s_gameCard = nullptr, *s_joyCard = nullptr, *s_sudokuCard = nul
 static lv_obj_t *s_userDisplay = nullptr, *s_soundCard = nullptr;
 
 static void showPage(Page page);
+
+// Keyboard test: the BLE task only fills this buffer; an LVGL timer shows it.
+static char s_kbText[48];
+static volatile uint8_t s_kbLast = 0;
+static volatile uint8_t s_kbCount = 0;
+
+static void kbTestKey(uint8_t usage, uint8_t mods, bool down)
+{
+    if (!down) return;
+    s_kbLast = usage;
+    s_kbCount = (uint8_t)(s_kbCount + 1);
+    BleHidMap::XtKey k{};
+    if (!BleHidMap::map(usage, mods, k)) return;
+    size_t n = strlen(s_kbText);
+    if (k.ascii == 8) {
+        if (n) s_kbText[n - 1] = 0;
+    } else if (k.ascii >= 32 && k.ascii < 127 && n + 1 < sizeof s_kbText) {
+        s_kbText[n] = (char)k.ascii;
+        s_kbText[n + 1] = 0;
+    }
+}
 
 static Game s_ctx = Game::ALL;
 static void (*s_returnTo)() = nullptr;   // Set when opened from a game
@@ -972,6 +996,99 @@ static void showPage(Page page)
         }
         applyHardware();   // Discard unsaved live previews
         UiWifi::showNetworks();
+    }, LV_EVENT_CLICKED, nullptr);
+
+    UiUpdate::addEntryButton(net);
+
+    lv_obj_t *bleBtn = Theme::button(net, tr(Str::BLE_SCAN_BTN), LV_PCT(100), 40, Theme::TEAL);
+    lv_obj_add_event_cb(bleBtn, [](lv_event_t *) {
+        static lv_obj_t *box = nullptr;
+        if (box || BleScan::start(8000) != ESP_OK) {
+            if (!box) {
+                lv_obj_t *fail = lv_msgbox_create(nullptr);
+                lv_msgbox_add_text(fail, tr(Str::BLE_SCAN_FAIL));
+                lv_msgbox_add_close_button(fail);
+                Theme::msgboxFonts(fail);
+            }
+            return;
+        }
+        box = lv_msgbox_create(nullptr);
+        lv_msgbox_add_text(box, tr(Str::BLE_SCAN_RUNNING));
+        Theme::msgboxFonts(box);
+        lv_timer_create([](lv_timer_t *t) {
+            if (!BleScan::done()) return;
+            lv_timer_delete(t);
+            lv_msgbox_close(box);
+            box = nullptr;
+            static char text[600];
+            lv_obj_t *res = lv_msgbox_create(nullptr);
+            lv_msgbox_add_text(res, BleScan::summary(text, sizeof text) ? text : tr(Str::BLE_SCAN_NONE));
+            static char names[3][40];
+            for (int n = 0; n < 3; n++) {
+                char nm[24];
+                const int idx = BleScan::hidDevice(n, nm, sizeof nm);
+                if (idx < 0) break;
+                snprintf(names[n], sizeof names[n], "%s %s", tr(Str::BLE_PAIR), nm);
+                lv_obj_t *b = lv_msgbox_add_footer_button(res, names[n]);
+                lv_obj_add_event_cb(b, [](lv_event_t *ev) {
+                    const int scanIdx = (int)(intptr_t)lv_event_get_user_data(ev);
+                    static lv_obj_t *pbox = nullptr;
+                    s_kbText[0] = 0;
+                    s_kbLast = 0;
+                    s_kbCount = 0;
+                    if (pbox || BleHid::pair(scanIdx, kbTestKey) != ESP_OK) return;
+                    pbox = lv_msgbox_create(nullptr);
+                    lv_msgbox_add_text(pbox, tr(Str::BLE_PAIRING));
+                    Theme::msgboxFonts(pbox);
+                    lv_timer_create([](lv_timer_t *t) {
+                        const BleHid::State st = BleHid::state();
+                        const uint32_t pk = BleHid::passkey();
+                        lv_obj_t *content = lv_msgbox_get_content(pbox);
+                        lv_obj_t *lbl = content ? lv_obj_get_child(content, 0) : nullptr;
+                        if (st == BleHid::State::Ready || st == BleHid::State::Failed || !lbl) {
+                            const bool ok = st == BleHid::State::Ready;
+                            lv_timer_delete(t);
+                            lv_msgbox_close(pbox);
+                            pbox = nullptr;
+                            lv_obj_t *r = lv_msgbox_create(nullptr);
+                            if (!ok) {
+                                BleHid::stop();
+                                lv_msgbox_add_text(r, tr(Str::BLE_PAIR_FAIL));
+                                lv_msgbox_add_close_button(r);
+                                Theme::msgboxFonts(r);
+                                return;
+                            }
+                            // Stay connected so the user can type into the test box; closing it disconnects.
+                            lv_msgbox_add_text(r, tr(Str::BLE_TEST));
+                            lv_msgbox_add_text(r, "");
+                            lv_msgbox_add_close_button(r);
+                            Theme::msgboxFonts(r);
+                            lv_obj_t *tcontent = lv_msgbox_get_content(r);
+                            lv_obj_t *tlbl = lv_obj_get_child(tcontent, 1);
+                            lv_timer_t *tt = lv_timer_create([](lv_timer_t *t) {
+                                auto *l = static_cast<lv_obj_t *>(lv_timer_get_user_data(t));
+                                static char out[120];
+                                snprintf(out, sizeof out, "%s_\n(%u, 0x%02x)", s_kbText, (unsigned)s_kbCount,
+                                         (unsigned)s_kbLast);
+                                lv_label_set_text(l, out);
+                            }, 200, tlbl);
+                            lv_obj_add_event_cb(r, [](lv_event_t *ev) {
+                                lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(ev)));
+                                BleHid::stop();
+                            }, LV_EVENT_DELETE, tt);
+                            return;
+                        }
+                        if (pk) {
+                            static char buf[120];
+                            snprintf(buf, sizeof buf, tr(Str::BLE_PASSKEY), (unsigned)pk);
+                            lv_label_set_text(lbl, buf);
+                        }
+                    }, 300, nullptr);
+                }, LV_EVENT_CLICKED, (void *)(intptr_t)idx);
+            }
+            lv_msgbox_add_close_button(res);
+            Theme::msgboxFonts(res);
+        }, 500, nullptr);
     }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *restart = Theme::button(net, tr(Str::SET_REBOOT), LV_PCT(100), 40, Theme::MUTED);
