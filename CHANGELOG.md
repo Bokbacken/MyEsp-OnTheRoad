@@ -10,10 +10,13 @@ a published GitHub Release.
 
 ## 0.30.25
 
-- Diagnostic build: the BLE keyboard logs every received HID report and every
-  key event (`ble: report ...`, `ble: key ...`). 0.30.24 paired and connected
-  in Keen but the owner saw no reaction to keys; the logs show whether reports
-  arrive at all.
+- Admin: after a successful BLE pairing the connection stays open and a
+  "keyboard test" dialog shows what you type (plus a key counter and the last
+  HID usage code), so the keyboard can be verified without starting a game.
+  Closing the dialog disconnects.
+- Diagnostic: the BLE keyboard logs every received HID report and key event
+  (`ble: report ...`, `ble: key ...`). 0.30.24 paired and connected in Keen
+  but the owner saw no reaction to keys.
 
 ## 0.30.24
 

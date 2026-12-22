@@ -263,6 +263,7 @@
     X(BLE_PASSKEY) \
     X(BLE_PAIR_OK) \
     X(BLE_PAIR_FAIL) \
+    X(BLE_TEST) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \
