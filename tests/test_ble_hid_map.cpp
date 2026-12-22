@@ -33,6 +33,9 @@ int main()
     expect(BleHidMap::modifierScancode(0xE1, sc) && sc == 0x2A, "lshift");
     expect(BleHidMap::modifierScancode(0xE4, sc) && sc == 0x1D, "rctrl");
     expect(!BleHidMap::modifierScancode(0xE3, sc), "gui");
+    expect(BleHidMap::sdlSym(0x04) == 'a' && BleHidMap::sdlSym(0x52) == 273 && BleHidMap::sdlSym(0xE0) == 306 &&
+               BleHidMap::sdlSym(0x3A) == 282 && BleHidMap::sdlSym(0x70) == 0,
+           "sdl sym");
     printf(fails ? "%d failure(s)\n" : "all ok\n", fails);
     return fails != 0;
 }

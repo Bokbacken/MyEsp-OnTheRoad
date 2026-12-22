@@ -88,4 +88,36 @@ inline bool map(uint8_t usage, uint8_t mods, XtKey &out)
     }
 }
 
+// SDL 1.2 key symbol for a HID usage (0 = unmapped). Letters/digits/punctuation are the lower-case ASCII code.
+inline int sdlSym(uint8_t usage)
+{
+    if (usage >= 0x04 && usage <= 0x1D) return 'a' + (usage - 0x04);
+    if (usage >= 0x1E && usage <= 0x26) return '1' + (usage - 0x1E);
+    if (usage == 0x27) return '0';
+    if (usage >= 0x2D && usage <= 0x38) return kPunct[usage - 0x2D];
+    if (usage >= 0x3A && usage <= 0x45) return 282 + (usage - 0x3A);   // F1..F12
+    if (usage >= 0xE0 && usage <= 0xE7) {
+        static const int kMod[8] = {306, 304, 308, 0, 305, 303, 307, 0};
+        return kMod[usage - 0xE0];
+    }
+    switch (usage) {
+    case 0x28: case 0x58: return 13;
+    case 0x29: return 27;
+    case 0x2A: return 8;
+    case 0x2B: return 9;
+    case 0x2C: return 32;
+    case 0x49: return 277;
+    case 0x4A: return 278;
+    case 0x4B: return 280;
+    case 0x4C: return 127;
+    case 0x4D: return 279;
+    case 0x4E: return 281;
+    case 0x4F: return 275;
+    case 0x50: return 276;
+    case 0x51: return 274;
+    case 0x52: return 273;
+    default: return 0;
+    }
+}
+
 }  // namespace BleHidMap

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.24
+
+- BLE keyboard also drives Commander Keen: ui_keen connects the saved keyboard when the game starts (HID usage to SDL 1.2 key codes via `BleHidMap::sdlSym`). Not verified on hardware. TIM was found unsuitable for keyboard testing (no visible effect in 0.30.23); mouse support (step D) is the next step for TIM.
+
 ## 0.30.23
 
 - BLE step C: BLE keyboard in The Incredible Machine. In the scan result (Settings > Administration > Bluetooth scan) each HID device has a 'Pair' button; the keyboard is paired with a passkey shown on screen (type it on the keyboard, then Enter). The bond is stored in NVS and the keyboard address under `otr_ble/kbd`. When TIM starts, the P4 reconnects to the saved keyboard automatically and maps HID keys to XT scancodes (US layout, `main/ble_hid_map.h`, host test `tests/test_ble_hid_map.cpp`). Modifier keys no longer fill the DOS keyboard buffer. Not verified on hardware; Keen and mouse (step D) are not included.
