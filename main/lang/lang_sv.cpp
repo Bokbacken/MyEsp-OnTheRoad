@@ -231,6 +231,8 @@ extern const Entry LANG_SV[] = {
     {Str::BLE_PAIR_OK, "Tangentbordet är parat. Det ansluts automatiskt i TIM."},
     {Str::BLE_PAIR_FAIL, "Parningen misslyckades. Väck tangentbordet och försök igen."},
     {Str::BLE_TEST, "Tangentbord anslutet. Skriv något för att testa:"},
+    {Str::BLE_MOUSE_TEST, "Mus ansluten. Flytta den och klicka för att testa:"},
+    {Str::BLE_MOUSE_TAG, " (mus)"},
     {Str::TIM_SUBTITLE, "Experimentell DOS-emulator: kräver spelfilerna på SD-kortet"},
     {Str::TIM_NO_DATA, "Spelfiler saknas. Kopiera originalfilerna för The Incredible Machine (TIM.EXE, RESOURCE.* m.fl.) till spelmappen på SD-kortet."},
     {Str::KEEN1_TITLE, "Commander Keen 1"},

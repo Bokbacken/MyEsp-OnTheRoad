@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "esp_check.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -29,6 +30,7 @@ struct Dev {
     uint8_t addrType;
     int8_t rssi;
     bool hid;
+    bool mouse;
     char name[24];
 };
 
@@ -39,7 +41,6 @@ bool s_stackUp = false;
 volatile bool s_synced = false;
 uint8_t s_ownAddrType = 0;
 unsigned s_durationMs = 0;
-bool s_scanFind = false;   // scanning for the remembered keyboard instead of listing devices
 
 }  // namespace
 }  // namespace BleScan
@@ -47,272 +48,526 @@ bool s_scanFind = false;   // scanning for the remembered keyboard instead of li
 namespace BleScan {
 namespace {
 constexpr const char *NVS_NS = "otr_ble";
-constexpr const char *NVS_KEY = "kbd";
+constexpr int kMaxKeys = 10;
+constexpr int kMaxSub = 4;
+constexpr size_t kMapMax = 640;
 
 enum class Mode : uint8_t { List, Auto };
 Mode s_mode = Mode::List;
-BleHid::KeyFn s_keyFn = nullptr;
-BleHid::State s_hidState = BleHid::State::Idle;
-volatile uint32_t s_passkey = 0;
-uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
-uint8_t s_saved[7];   // addr[6] + type
-bool s_haveSaved = false;
-bool s_wantAuto = false;
-bool s_pairing = false;
-uint8_t s_prevMods = 0;
-constexpr int kMaxKeys = 10;
-uint8_t s_prevKeys[kMaxKeys];
 
 struct Chr {
     uint16_t def, val, end;
     uint16_t uuid;
     uint8_t props;
 };
-Chr s_chr[10];
-int s_chrCount = 0;
-uint16_t s_svcStart = 0, s_svcEnd = 0;
-uint16_t s_sub[3];   // report value handles we listen to
-int s_subCount = 0;
-int s_subNext = 0;
-bool s_bootMode = false;
+
+// Where the mouse fields sit in one input report (bit offsets, without a leading report ID).
+struct MouseMap {
+    bool ok = false;
+    bool hasId = false;
+    uint8_t id = 0;
+    uint8_t size = 0;
+    int16_t btnOff = 0;
+    uint8_t btnCnt = 0;
+    int16_t xOff = -1, yOff = -1, wOff = -1;
+    uint8_t xSz = 0, ySz = 0, wSz = 0;
+};
+
+// One remembered HID device: the keyboard or the mouse. Each has its own connection and state.
+struct Slot {
+    BleHid::Kind kind = BleHid::Kind::Keyboard;
+    const char *nvsKey = "kbd";
+    BleHid::KeyFn keyFn = nullptr;
+    BleHid::PointerFn ptrFn = nullptr;
+    BleHid::State state = BleHid::State::Idle;
+    volatile uint32_t passkey = 0;
+    uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
+    uint8_t saved[7] = {};   // addr[6] + type
+    bool haveSaved = false;
+    bool wantAuto = false;
+    bool pairing = false;
+    bool retried = false;   // already fell back from Secure Connections to legacy pairing
+    bool retry = false;     // reconnect as soon as the failed link is down
+    uint8_t prevMods = 0;
+    uint8_t prevKeys[kMaxKeys] = {};
+    Chr chr[10];
+    int chrCount = 0;
+    uint16_t svcStart = 0, svcEnd = 0;
+    uint16_t sub[kMaxSub] = {};   // report value handles we listen to
+    int subCount = 0;
+    int subNext = 0;
+    bool bootMode = false;
+    uint16_t mapHandle = 0;
+    MouseMap map;
+};
+
+Slot s_slots[2];
+bool s_slotsInit = false;
+Slot *s_connecting = nullptr;
+uint8_t s_mapBuf[kMapMax];
+size_t s_mapLen = 0;
+
+void initSlots()
+{
+    if (s_slotsInit) return;
+    s_slotsInit = true;
+    s_slots[0].kind = BleHid::Kind::Keyboard;
+    s_slots[0].nvsKey = "kbd";
+    s_slots[1].kind = BleHid::Kind::Mouse;
+    s_slots[1].nvsKey = "mouse";
+}
+
+Slot &slotOf(BleHid::Kind k)
+{
+    initSlots();
+    return s_slots[k == BleHid::Kind::Mouse ? 1 : 0];
+}
+
+Slot *slotByConn(uint16_t conn)
+{
+    for (Slot &s : s_slots) {
+        if (s.conn == conn) return &s;
+    }
+    return nullptr;
+}
 
 void loadSaved()
 {
+    initSlots();
     nvs_handle_t h;
-    s_haveSaved = false;
-    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) return;
-    size_t len = sizeof s_saved;
-    s_haveSaved = nvs_get_blob(h, NVS_KEY, s_saved, &len) == ESP_OK && len == sizeof s_saved;
-    nvs_close(h);
+    const bool open = nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK;
+    for (Slot &s : s_slots) {
+        s.haveSaved = false;
+        if (!open) continue;
+        size_t len = sizeof s.saved;
+        s.haveSaved = nvs_get_blob(h, s.nvsKey, s.saved, &len) == ESP_OK && len == sizeof s.saved;
+    }
+    if (open) nvs_close(h);
 }
 
-void saveKeyboard(const uint8_t addr[6], uint8_t type)
+void saveDevice(Slot &s, const uint8_t addr[6], uint8_t type)
 {
-    memcpy(s_saved, addr, 6);
-    s_saved[6] = type;
-    s_haveSaved = true;
+    memcpy(s.saved, addr, 6);
+    s.saved[6] = type;
+    s.haveSaved = true;
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
-    nvs_set_blob(h, NVS_KEY, s_saved, sizeof s_saved);
+    nvs_set_blob(h, s.nvsKey, s.saved, sizeof s.saved);
     nvs_commit(h);
     nvs_close(h);
 }
 
-void hidFail(const char *why, int rc)
+void hidFail(Slot &s, const char *why, int rc)
 {
-    ESP_LOGW(TAG, "keyboard: %s (rc=%d)", why, rc);
-    s_hidState = BleHid::State::Failed;
-    s_passkey = 0;
-    if (s_conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
+    ESP_LOGW(TAG, "%s: %s (rc=%d)", s.kind == BleHid::Kind::Mouse ? "mouse" : "keyboard", why, rc);
+    s.state = BleHid::State::Failed;
+    s.passkey = 0;
+    if (s.conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s.conn, BLE_ERR_REM_USER_CONN_TERM);
 }
 
-void handleReport(const uint8_t *d, size_t n)
+void handleKeyReport(Slot &s, const uint8_t *d, size_t n)
 {
-    if (n == 9 && !s_bootMode) {   // leading report ID
+    if (n == 9 && !s.bootMode) {   // leading report ID
         d++;
         n--;
     }
-    if (n < 8 || !s_keyFn) return;
+    if (n < 8 || !s.keyFn) return;
     const uint8_t mods = d[0];
     // Boot layout: mods, reserved, 6 keys. Some keyboards (11 bytes): mods, 10 keys without the reserved byte.
     const uint8_t *keys = n >= 11 ? d + 1 : d + 2;
     const int cnt = n >= 11 ? 10 : 6;
     for (int b = 0; b < 8; b++) {
         const uint8_t bit = (uint8_t)(1u << b);
-        if ((mods ^ s_prevMods) & bit) s_keyFn((uint8_t)(0xE0 + b), mods, (mods & bit) != 0);
+        if ((mods ^ s.prevMods) & bit) s.keyFn((uint8_t)(0xE0 + b), mods, (mods & bit) != 0);
     }
     for (int i = 0; i < kMaxKeys; i++) {
-        const uint8_t k = s_prevKeys[i];
+        const uint8_t k = s.prevKeys[i];
         if (!k) continue;
         bool still = false;
         for (int j = 0; j < cnt; j++) still = still || keys[j] == k;
-        if (!still) s_keyFn(k, mods, false);
+        if (!still) s.keyFn(k, mods, false);
     }
     for (int i = 0; i < cnt; i++) {
         const uint8_t k = keys[i];
         if (k < 4) continue;   // 0 = none, 1..3 = rollover/error
         bool had = false;
-        for (int j = 0; j < kMaxKeys; j++) had = had || s_prevKeys[j] == k;
-        if (!had) s_keyFn(k, mods, true);
+        for (int j = 0; j < kMaxKeys; j++) had = had || s.prevKeys[j] == k;
+        if (!had) s.keyFn(k, mods, true);
     }
-    s_prevMods = mods;
-    memset(s_prevKeys, 0, sizeof s_prevKeys);
-    memcpy(s_prevKeys, keys, cnt);
+    s.prevMods = mods;
+    memset(s.prevKeys, 0, sizeof s.prevKeys);
+    memcpy(s.prevKeys, keys, cnt);
+}
+
+int32_t getBits(const uint8_t *d, size_t n, int off, int size, bool sign)
+{
+    uint32_t v = 0;
+    for (int i = 0; i < size; i++) {
+        const int b = off + i;
+        if ((size_t)(b >> 3) >= n) break;
+        if (d[b >> 3] & (1u << (b & 7))) v |= 1u << i;
+    }
+    if (sign && size < 32 && (v & (1u << (size - 1)))) v |= ~0u << size;
+    return (int32_t)v;
+}
+
+void handleMouseReport(Slot &s, const uint8_t *d, size_t n)
+{
+    if (!s.ptrFn) return;
+    int dx = 0, dy = 0, wheel = 0;
+    uint8_t buttons = 0;
+    if (s.bootMode || !s.map.ok) {   // buttons, dx, dy, [wheel]
+        if (n < 3) return;
+        buttons = d[0] & 0x1F;
+        dx = (int8_t)d[1];
+        dy = (int8_t)d[2];
+        wheel = n >= 4 ? (int8_t)d[3] : 0;
+    } else {
+        const MouseMap &m = s.map;
+        if (m.hasId && n == (size_t)m.size + 1) {
+            d++;
+            n--;
+        }
+        if (n < m.size) return;
+        buttons = (uint8_t)(getBits(d, n, m.btnOff, m.btnCnt > 5 ? 5 : m.btnCnt, false) & 0x1F);
+        dx = getBits(d, n, m.xOff, m.xSz, true);
+        dy = getBits(d, n, m.yOff, m.ySz, true);
+        if (m.wOff >= 0) wheel = getBits(d, n, m.wOff, m.wSz, true);
+    }
+    s.ptrFn(dx, dy, wheel, buttons);
+}
+
+void handleReport(Slot &s, const uint8_t *d, size_t n)
+{
+    if (s.kind == BleHid::Kind::Mouse) handleMouseReport(s, d, n);
+    else handleKeyReport(s, d, n);
+}
+
+// Walks a HID report descriptor and records where the first mouse report keeps buttons, X, Y and the wheel.
+void parseMap(const uint8_t *p, size_t n, MouseMap &out)
+{
+    MouseMap cur;
+    uint16_t bitpos[32] = {};
+    uint32_t page = 0, rsize = 0, rcount = 0, rid = 0;
+    uint32_t usages[8];
+    int nu = 0;
+    bool haveMin = false, haveMax = false;
+    uint32_t umin = 0, umax = 0;
+    bool anyId = false;
+    size_t i = 0;
+    while (i < n) {
+        const uint8_t b = p[i++];
+        if (b == 0xFE) {   // long item
+            if (i >= n) break;
+            i += (size_t)p[i] + 2;
+            continue;
+        }
+        const int sz = (b & 3) == 3 ? 4 : (b & 3);
+        const int type = (b >> 2) & 3;
+        const int tag = b >> 4;
+        uint32_t v = 0;
+        for (int k = 0; k < sz && i + k < n; k++) v |= (uint32_t)p[i + k] << (8 * k);
+        i += sz;
+        if (type == 1) {
+            if (tag == 0) page = v;
+            else if (tag == 7) rsize = v;
+            else if (tag == 8) {
+                rid = v;
+                anyId = true;
+            } else if (tag == 9) rcount = v;
+        } else if (type == 2) {
+            if (tag == 0 && nu < 8) usages[nu++] = v;
+            else if (tag == 1) {
+                umin = v;
+                haveMin = true;
+            } else if (tag == 2) {
+                umax = v;
+                haveMax = true;
+            }
+        } else if (type == 0) {
+            if (tag == 8 && rid < 32) {   // Input
+                const bool constant = (v & 1) != 0;
+                const bool locked = cur.xOff >= 0 && cur.yOff >= 0 && cur.id != rid;
+                if (!constant && !locked) {
+                    if (cur.id != rid && !(cur.xOff >= 0 && cur.yOff >= 0)) cur = MouseMap();
+                    cur.id = (uint8_t)rid;
+                    for (uint32_t f = 0; f < rcount; f++) {
+                        uint32_t usage = 0;
+                        if (haveMin) usage = umin + f;
+                        else if (nu) usage = usages[f < (uint32_t)nu ? f : nu - 1];
+                        const int off = bitpos[rid] + (int)(f * rsize);
+                        if (page == 9) {
+                            if (!cur.btnCnt) cur.btnOff = (int16_t)off;
+                            cur.btnCnt++;
+                        } else if (page == 1) {
+                            if (usage == 0x30 && cur.xOff < 0) {
+                                cur.xOff = (int16_t)off;
+                                cur.xSz = (uint8_t)rsize;
+                            } else if (usage == 0x31 && cur.yOff < 0) {
+                                cur.yOff = (int16_t)off;
+                                cur.ySz = (uint8_t)rsize;
+                            } else if (usage == 0x38 && cur.wOff < 0) {
+                                cur.wOff = (int16_t)off;
+                                cur.wSz = (uint8_t)rsize;
+                            }
+                        }
+                    }
+                }
+                bitpos[rid] = (uint16_t)(bitpos[rid] + rsize * rcount);
+            }
+            if (tag == 8 || tag == 9 || tag == 0xB || tag == 0xA || tag == 0xC) {
+                nu = 0;
+                haveMin = haveMax = false;
+            }
+        }
+    }
+    (void)haveMax;
+    (void)umax;
+    if (cur.xOff >= 0 && cur.yOff >= 0 && cur.xSz && cur.ySz && cur.xSz <= 16 && cur.ySz <= 16) {
+        cur.ok = true;
+        cur.hasId = anyId && cur.id != 0;
+        cur.size = (uint8_t)((bitpos[cur.id] + 7) / 8);
+        if (cur.wSz > 16) cur.wOff = -1;
+        out = cur;
+    }
 }
 
 int onWrite(uint16_t, const ble_gatt_error *, ble_gatt_attr *, void *);
-void subscribeNext();
+void subscribeNext(Slot &s);
 
-int onDsc(uint16_t conn, const ble_gatt_error *err, uint16_t, const ble_gatt_dsc *dsc, void *)
+int onDsc(uint16_t conn, const ble_gatt_error *err, uint16_t, const ble_gatt_dsc *dsc, void *arg)
 {
+    Slot &s = *static_cast<Slot *>(arg);
     if (err->status == 0) {
         if (ble_uuid_u16(&dsc->uuid.u) == 0x2902) {
             static const uint8_t on[2] = {1, 0};
-            const int rc = ble_gattc_write_flat(conn, dsc->handle, on, sizeof on, onWrite, nullptr);
-            if (rc != 0) hidFail("cccd write", rc);
+            const int rc = ble_gattc_write_flat(conn, dsc->handle, on, sizeof on, onWrite, &s);
+            if (rc != 0) hidFail(s, "cccd write", rc);
             return BLE_HS_EDONE;
         }
         return 0;
     }
-    if (err->status != BLE_HS_EDONE) hidFail("descriptor discovery", err->status);
-    else hidFail("no CCCD", 0);
+    if (err->status != BLE_HS_EDONE) hidFail(s, "descriptor discovery", err->status);
+    else hidFail(s, "no CCCD", 0);
     return 0;
 }
 
-int onWrite(uint16_t, const ble_gatt_error *err, ble_gatt_attr *, void *)
+int onWrite(uint16_t, const ble_gatt_error *err, ble_gatt_attr *, void *arg)
 {
+    Slot &s = *static_cast<Slot *>(arg);
     if (err->status != 0) {
-        hidFail("subscribe", err->status);
+        hidFail(s, "subscribe", err->status);
         return 0;
     }
-    s_subNext++;
-    subscribeNext();
+    s.subNext++;
+    subscribeNext(s);
     return 0;
 }
 
-void subscribeNext()
+void subscribeNext(Slot &s)
 {
-    if (s_subNext >= s_subCount) {
-        s_hidState = BleHid::State::Ready;
-        s_passkey = 0;
-        ESP_LOGI(TAG, "keyboard ready (%d report(s)%s)", s_subCount, s_bootMode ? ", boot protocol" : "");
+    if (s.subNext >= s.subCount) {
+        s.state = BleHid::State::Ready;
+        s.passkey = 0;
+        ESP_LOGI(TAG, "%s ready (%d report(s)%s)", s.kind == BleHid::Kind::Mouse ? "mouse" : "keyboard", s.subCount,
+                 s.bootMode ? ", boot protocol" : "");
         return;
     }
-    const uint16_t val = s_sub[s_subNext];
-    uint16_t end = s_svcEnd;
-    for (int i = 0; i < s_chrCount; i++) {
-        if (s_chr[i].val == val) end = s_chr[i].end;
+    const uint16_t val = s.sub[s.subNext];
+    uint16_t end = s.svcEnd;
+    for (int i = 0; i < s.chrCount; i++) {
+        if (s.chr[i].val == val) end = s.chr[i].end;
     }
-    const int rc = ble_gattc_disc_all_dscs(s_conn, val, end, onDsc, nullptr);
-    if (rc != 0) hidFail("descriptor discovery start", rc);
+    const int rc = ble_gattc_disc_all_dscs(s.conn, val, end, onDsc, &s);
+    if (rc != 0) hidFail(s, "descriptor discovery start", rc);
 }
 
-int onChr(uint16_t, const ble_gatt_error *err, const ble_gatt_chr *chr, void *)
+int onMapRead(uint16_t, const ble_gatt_error *err, ble_gatt_attr *attr, void *arg)
 {
+    Slot &s = *static_cast<Slot *>(arg);
+    if (err->status == 0 && attr && attr->om) {
+        const size_t len = OS_MBUF_PKTLEN(attr->om);
+        if (s_mapLen + len <= kMapMax && os_mbuf_copydata(attr->om, 0, len, s_mapBuf + s_mapLen) == 0) s_mapLen += len;
+        return 0;
+    }
+    if (err->status == BLE_HS_EDONE) parseMap(s_mapBuf, s_mapLen, s.map);
+    else ESP_LOGW(TAG, "mouse: report map read failed (rc=%d)", err->status);
+    ESP_LOGI(TAG, "mouse map: %s id=%u size=%u x@%d/%u y@%d/%u wheel@%d btn@%d/%u", s.map.ok ? "ok" : "none",
+             (unsigned)s.map.id, (unsigned)s.map.size, s.map.xOff, (unsigned)s.map.xSz, s.map.yOff, (unsigned)s.map.ySz,
+             s.map.wOff, s.map.btnOff, (unsigned)s.map.btnCnt);
+    subscribeNext(s);
+    return 0;
+}
+
+int onChr(uint16_t, const ble_gatt_error *err, const ble_gatt_chr *chr, void *arg)
+{
+    Slot &s = *static_cast<Slot *>(arg);
     if (err->status == 0) {
-        if (s_chrCount < 10) {
-            Chr &c = s_chr[s_chrCount++];
+        if (s.chrCount < 10) {
+            Chr &c = s.chr[s.chrCount++];
             c.def = chr->def_handle;
             c.val = chr->val_handle;
-            c.end = s_svcEnd;
+            c.end = s.svcEnd;
             c.uuid = ble_uuid_u16(&chr->uuid.u);
             c.props = chr->properties;
-            if (s_chrCount > 1) s_chr[s_chrCount - 2].end = (uint16_t)(c.def - 1);
+            if (s.chrCount > 1) s.chr[s.chrCount - 2].end = (uint16_t)(c.def - 1);
         }
         return 0;
     }
     if (err->status != BLE_HS_EDONE) {
-        hidFail("characteristic discovery", err->status);
+        hidFail(s, "characteristic discovery", err->status);
         return 0;
     }
-    s_subCount = 0;
-    s_subNext = 0;
-    s_bootMode = false;
+    s.subCount = 0;
+    s.subNext = 0;
+    s.bootMode = false;
+    s.mapHandle = 0;
+    s.map = MouseMap();
+    const uint16_t bootUuid = s.kind == BleHid::Kind::Mouse ? 0x2A33 : 0x2A22;
     uint16_t protoMode = 0;
-    for (int i = 0; i < s_chrCount; i++) {
-        if (s_chr[i].uuid == 0x2A4E) protoMode = s_chr[i].val;
+    for (int i = 0; i < s.chrCount; i++) {
+        if (s.chr[i].uuid == 0x2A4E) protoMode = s.chr[i].val;
+        if (s.chr[i].uuid == 0x2A4B) s.mapHandle = s.chr[i].val;
     }
-    for (int i = 0; i < s_chrCount; i++) {
-        if (s_chr[i].uuid == 0x2A22) {
-            s_sub[0] = s_chr[i].val;
-            s_subCount = 1;
-            s_bootMode = true;
+    for (int i = 0; i < s.chrCount; i++) {
+        if (s.chr[i].uuid == bootUuid) {
+            s.sub[0] = s.chr[i].val;
+            s.subCount = 1;
+            s.bootMode = true;
         }
     }
-    if (s_bootMode && protoMode) {
+    if (s.bootMode && protoMode) {
         static const uint8_t boot = 0;
-        ble_gattc_write_no_rsp_flat(s_conn, protoMode, &boot, 1);
+        ble_gattc_write_no_rsp_flat(s.conn, protoMode, &boot, 1);
     }
-    if (!s_bootMode) {
-        for (int i = 0; i < s_chrCount && s_subCount < 3; i++) {
-            if (s_chr[i].uuid == 0x2A4D && (s_chr[i].props & BLE_GATT_CHR_PROP_NOTIFY)) {
-                s_sub[s_subCount++] = s_chr[i].val;
+    if (!s.bootMode) {
+        for (int i = 0; i < s.chrCount && s.subCount < kMaxSub; i++) {
+            if (s.chr[i].uuid == 0x2A4D && (s.chr[i].props & BLE_GATT_CHR_PROP_NOTIFY)) {
+                s.sub[s.subCount++] = s.chr[i].val;
             }
         }
     }
-    if (!s_subCount) {
-        hidFail("no HID input report", 0);
+    if (!s.subCount) {
+        hidFail(s, "no HID input report", 0);
         return 0;
     }
-    subscribeNext();
+    if (s.kind == BleHid::Kind::Mouse && !s.bootMode && s.mapHandle) {
+        s_mapLen = 0;
+        const int rc = ble_gattc_read_long(s.conn, s.mapHandle, 0, onMapRead, &s);
+        if (rc != 0) subscribeNext(s);
+        return 0;
+    }
+    subscribeNext(s);
     return 0;
 }
 
-int onSvc(uint16_t conn, const ble_gatt_error *err, const ble_gatt_svc *svc, void *)
+int onSvc(uint16_t conn, const ble_gatt_error *err, const ble_gatt_svc *svc, void *arg)
 {
+    Slot &s = *static_cast<Slot *>(arg);
     if (err->status == 0) {
-        s_svcStart = svc->start_handle;
-        s_svcEnd = svc->end_handle;
+        s.svcStart = svc->start_handle;
+        s.svcEnd = svc->end_handle;
         return 0;
     }
-    if (err->status != BLE_HS_EDONE || !s_svcStart) {
-        hidFail("no HID service", err->status);
+    if (err->status != BLE_HS_EDONE || !s.svcStart) {
+        hidFail(s, "no HID service", err->status);
         return 0;
     }
-    s_chrCount = 0;
-    const int rc = ble_gattc_disc_all_chrs(conn, s_svcStart, s_svcEnd, onChr, nullptr);
-    if (rc != 0) hidFail("characteristic discovery start", rc);
+    s.chrCount = 0;
+    const int rc = ble_gattc_disc_all_chrs(conn, s.svcStart, s.svcEnd, onChr, &s);
+    if (rc != 0) hidFail(s, "characteristic discovery start", rc);
     return 0;
 }
 
-void discover()
+void discover(Slot &s)
 {
-    s_hidState = BleHid::State::Discovering;
-    s_svcStart = s_svcEnd = 0;
-    memset(s_prevKeys, 0, sizeof s_prevKeys);
-    s_prevMods = 0;
+    s.state = BleHid::State::Discovering;
+    s.svcStart = s.svcEnd = 0;
+    memset(s.prevKeys, 0, sizeof s.prevKeys);
+    s.prevMods = 0;
     const ble_uuid16_t uuid = BLE_UUID16_INIT(UUID_HID);
-    const int rc = ble_gattc_disc_svc_by_uuid(s_conn, &uuid.u, onSvc, nullptr);
-    if (rc != 0) hidFail("service discovery start", rc);
+    const int rc = ble_gattc_disc_svc_by_uuid(s.conn, &uuid.u, onSvc, &s);
+    if (rc != 0) hidFail(s, "service discovery start", rc);
 }
 
 void beginScan();
-void connectTo(const uint8_t addr[6], uint8_t type);
+void resumeScan();
+void connectTo(Slot &s);
 
-int onConn(ble_gap_event *e, void *)
+void releaseAll(Slot &s)
 {
+    if (s.kind == BleHid::Kind::Mouse) {
+        if (s.ptrFn) s.ptrFn(0, 0, 0, 0);   // release buttons so a game does not see a stuck click
+        return;
+    }
+    if (s.keyFn) {   // release anything held so a game does not see stuck keys
+        for (int i = 0; i < kMaxKeys; i++) if (s.prevKeys[i]) s.keyFn(s.prevKeys[i], 0, false);
+        for (int b = 0; b < 8; b++) if (s.prevMods & (1u << b)) s.keyFn((uint8_t)(0xE0 + b), 0, false);
+    }
+    memset(s.prevKeys, 0, sizeof s.prevKeys);
+    s.prevMods = 0;
+}
+
+int onConn(ble_gap_event *e, void *arg)
+{
+    Slot &s = *static_cast<Slot *>(arg);
     switch (e->type) {
     case BLE_GAP_EVENT_CONNECT:
+        if (s_connecting == &s) s_connecting = nullptr;
         if (e->connect.status != 0) {
-            s_conn = BLE_HS_CONN_HANDLE_NONE;
-            if (s_wantAuto) beginScan();
-            else hidFail("connect", e->connect.status);
+            s.conn = BLE_HS_CONN_HANDLE_NONE;
+            if (s.wantAuto) {
+                s.state = BleHid::State::Searching;
+                resumeScan();
+            } else hidFail(s, "connect", e->connect.status);
             break;
         }
-        s_conn = e->connect.conn_handle;
-        s_hidState = BleHid::State::Pairing;
+        s.conn = e->connect.conn_handle;
+        s.state = BleHid::State::Pairing;
         {
-            const int rc = ble_gap_security_initiate(s_conn);
-            if (rc != 0) hidFail("security", rc);
+            const int rc = ble_gap_security_initiate(s.conn);
+            if (rc != 0) hidFail(s, "security", rc);
         }
+        resumeScan();   // the other device may still be waiting
         break;
     case BLE_GAP_EVENT_DISCONNECT:
-        s_conn = BLE_HS_CONN_HANDLE_NONE;
-        s_passkey = 0;
-        if (s_keyFn) {   // release anything held so a game does not see stuck keys
-            for (int i = 0; i < kMaxKeys; i++) if (s_prevKeys[i]) s_keyFn(s_prevKeys[i], 0, false);
-            for (int b = 0; b < 8; b++) if (s_prevMods & (1u << b)) s_keyFn((uint8_t)(0xE0 + b), 0, false);
-        }
-        memset(s_prevKeys, 0, sizeof s_prevKeys);
-        s_prevMods = 0;
-        if (s_wantAuto) {
-            s_hidState = BleHid::State::Searching;
-            beginScan();
-        } else if (s_hidState != BleHid::State::Failed && s_hidState != BleHid::State::Ready &&
-                   s_hidState != BleHid::State::Idle) {
-            s_hidState = BleHid::State::Failed;
+        s.conn = BLE_HS_CONN_HANDLE_NONE;
+        s.passkey = 0;
+        releaseAll(s);
+        if (s.retry) {
+            s.retry = false;
+            connectTo(s);
+        } else if (s.wantAuto) {
+            s.state = BleHid::State::Searching;
+            resumeScan();
+        } else if (s.state != BleHid::State::Failed && s.state != BleHid::State::Ready &&
+                   s.state != BleHid::State::Idle) {
+            s.state = BleHid::State::Failed;
         }
         break;
     case BLE_GAP_EVENT_ENC_CHANGE:
         if (e->enc_change.status == 0) {
             ble_gap_conn_desc desc;
-            if (ble_gap_conn_find(e->enc_change.conn_handle, &desc) == 0 && s_pairing) {
-                saveKeyboard(desc.peer_id_addr.val, desc.peer_id_addr.type);
+            if (ble_gap_conn_find(e->enc_change.conn_handle, &desc) == 0 && s.pairing) {
+                saveDevice(s, desc.peer_id_addr.val, desc.peer_id_addr.type);
             }
-            s_passkey = 0;
-            discover();
+            s.passkey = 0;
+            discover(s);
+        } else if (s.pairing && !s.retried && ble_hs_cfg.sm_sc) {
+            // Some keyboards (MX Keys) fail the Secure Connections passkey check: pair again with legacy pairing.
+            ESP_LOGW(TAG, "pairing failed (rc=%d), retrying without Secure Connections", e->enc_change.status);
+            s.retried = true;
+            s.retry = true;
+            s.passkey = 0;
+            s.state = BleHid::State::Connecting;
+            ble_hs_cfg.sm_sc = 0;
+            ble_addr_t peer;
+            peer.type = s.saved[6];
+            memcpy(peer.val, s.saved, 6);
+            ble_store_util_delete_peer(&peer);
+            ble_gap_terminate(e->enc_change.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         } else {
-            hidFail("encryption", e->enc_change.status);
+            hidFail(s, "encryption", e->enc_change.status);
         }
         break;
     case BLE_GAP_EVENT_PASSKEY_ACTION: {
@@ -321,14 +576,14 @@ int onConn(ble_gap_event *e, void *)
         pk.action = e->passkey.params.action;
         if (pk.action == BLE_SM_IOACT_DISP) {
             pk.passkey = esp_random() % 1000000;
-            s_passkey = pk.passkey ? pk.passkey : 1;
-            pk.passkey = s_passkey;
+            s.passkey = pk.passkey ? pk.passkey : 1;
+            pk.passkey = s.passkey;
             ble_sm_inject_io(e->passkey.conn_handle, &pk);
         } else if (pk.action == BLE_SM_IOACT_NUMCMP) {
             pk.numcmp_accept = 1;
             ble_sm_inject_io(e->passkey.conn_handle, &pk);
         } else {
-            hidFail("unsupported pairing method", pk.action);
+            hidFail(s, "unsupported pairing method", pk.action);
         }
         break;
     }
@@ -341,11 +596,14 @@ int onConn(ble_gap_event *e, void *)
         const uint16_t len = OS_MBUF_PKTLEN(e->notify_rx.om);
         uint8_t buf[24];
         if (len <= sizeof buf && os_mbuf_copydata(e->notify_rx.om, 0, len, buf) == 0) {
-            ESP_LOGI(TAG, "report h=%u len=%u: %02x %02x %02x %02x %02x %02x %02x %02x", (unsigned)e->notify_rx.attr_handle,
-                     (unsigned)len, buf[0], len > 1 ? buf[1] : 0, len > 2 ? buf[2] : 0, len > 3 ? buf[3] : 0,
-                     len > 4 ? buf[4] : 0, len > 5 ? buf[5] : 0, len > 6 ? buf[6] : 0, len > 7 ? buf[7] : 0);
-            for (int i = 0; i < s_subCount; i++) {
-                if (s_sub[i] == e->notify_rx.attr_handle) handleReport(buf, len);
+            if (s.kind == BleHid::Kind::Keyboard) {
+                ESP_LOGI(TAG, "report h=%u len=%u: %02x %02x %02x %02x %02x %02x %02x %02x",
+                         (unsigned)e->notify_rx.attr_handle, (unsigned)len, buf[0], len > 1 ? buf[1] : 0,
+                         len > 2 ? buf[2] : 0, len > 3 ? buf[3] : 0, len > 4 ? buf[4] : 0, len > 5 ? buf[5] : 0,
+                         len > 6 ? buf[6] : 0, len > 7 ? buf[7] : 0);
+            }
+            for (int i = 0; i < s.subCount; i++) {
+                if (s.sub[i] == e->notify_rx.attr_handle) handleReport(s, buf, len);
             }
         }
         break;
@@ -356,16 +614,20 @@ int onConn(ble_gap_event *e, void *)
     return 0;
 }
 
-void connectTo(const uint8_t addr[6], uint8_t type)
+void connectTo(Slot &s)
 {
     ble_addr_t peer;
-    peer.type = type;
-    memcpy(peer.val, addr, 6);
-    s_hidState = BleHid::State::Connecting;
-    const int rc = ble_gap_connect(s_ownAddrType, &peer, 8000, nullptr, onConn, nullptr);
+    peer.type = s.saved[6];
+    memcpy(peer.val, s.saved, 6);
+    s.state = BleHid::State::Connecting;
+    s_connecting = &s;
+    const int rc = ble_gap_connect(s_ownAddrType, &peer, 8000, nullptr, onConn, &s);
     if (rc != 0) {
-        if (s_wantAuto) beginScan();
-        else hidFail("ble_gap_connect", rc);
+        s_connecting = nullptr;
+        if (s.wantAuto) {
+            s.state = BleHid::State::Searching;
+            resumeScan();
+        } else hidFail(s, "ble_gap_connect", rc);
     }
 }
 
@@ -386,17 +648,27 @@ bool isHid(const ble_hs_adv_fields &f)
     return f.appearance_is_present && (f.appearance & 0xFFC0) == 0x03C0;
 }
 
+bool nameLooksLikeMouse(const char *n)
+{
+    return strcasestr(n, "mouse") || strcasestr(n, "mx master") || strcasestr(n, "mx anywhere") ||
+           strcasestr(n, "mx ergo") || strcasestr(n, "m720") || strcasestr(n, "m590") || strcasestr(n, "m585") ||
+           strcasestr(n, "lift") || strcasestr(n, "pebble");
+}
+
 void record(const ble_gap_disc_desc &d)
 {
     ble_hs_adv_fields f;
     memset(&f, 0, sizeof f);
     if (ble_hs_adv_parse_fields(&f, d.data, d.length_data) != 0) return;
+    const bool mouseApp = f.appearance_is_present && f.appearance == 0x03C2;
     for (int i = 0; i < s_count; i++) {
         if (memcmp(s_dev[i].addr, d.addr.val, 6) == 0) {
             if (!s_dev[i].name[0] && f.name && f.name_len) {
                 snprintf(s_dev[i].name, sizeof s_dev[i].name, "%.*s", (int)f.name_len, (const char *)f.name);
+                s_dev[i].mouse = s_dev[i].mouse || nameLooksLikeMouse(s_dev[i].name);
             }
             s_dev[i].hid = s_dev[i].hid || isHid(f);
+            s_dev[i].mouse = s_dev[i].mouse || mouseApp;
             s_dev[i].rssi = d.rssi;
             return;
         }
@@ -409,7 +681,16 @@ void record(const ble_gap_disc_desc &d)
     n.hid = isHid(f);
     n.name[0] = 0;
     if (f.name && f.name_len) snprintf(n.name, sizeof n.name, "%.*s", (int)f.name_len, (const char *)f.name);
+    n.mouse = mouseApp || nameLooksLikeMouse(n.name);
     s_count = s_count + 1;
+}
+
+bool needScan()
+{
+    for (const Slot &s : s_slots) {
+        if (s.wantAuto && s.state == BleHid::State::Searching && s.conn == BLE_HS_CONN_HANDLE_NONE) return true;
+    }
+    return false;
 }
 
 int onGap(ble_gap_event *e, void *)
@@ -417,9 +698,14 @@ int onGap(ble_gap_event *e, void *)
     switch (e->type) {
     case BLE_GAP_EVENT_DISC:
         if (s_mode == Mode::Auto) {
-            if (s_haveSaved && memcmp(s_saved, e->disc.addr.val, 6) == 0 && s_conn == BLE_HS_CONN_HANDLE_NONE) {
-                ble_gap_disc_cancel();
-                connectTo(s_saved, s_saved[6]);
+            if (s_connecting) break;
+            for (Slot &s : s_slots) {
+                if (s.wantAuto && s.haveSaved && s.state == BleHid::State::Searching &&
+                    s.conn == BLE_HS_CONN_HANDLE_NONE && memcmp(s.saved, e->disc.addr.val, 6) == 0) {
+                    ble_gap_disc_cancel();
+                    connectTo(s);
+                    break;
+                }
             }
             break;
         }
@@ -427,13 +713,13 @@ int onGap(ble_gap_event *e, void *)
         break;
     case BLE_GAP_EVENT_DISC_COMPLETE:
         if (s_mode == Mode::Auto) {
-            if (s_wantAuto && s_conn == BLE_HS_CONN_HANDLE_NONE && s_hidState == BleHid::State::Searching) beginScan();
+            resumeScan();
             break;
         }
         for (int i = 0; i < s_count; i++) {
             const Dev &d = s_dev[i];
             ESP_LOGI(TAG, "found %02X:%02X:%02X:%02X:%02X:%02X rssi %d%s \"%s\"", d.addr[5], d.addr[4], d.addr[3],
-                     d.addr[2], d.addr[1], d.addr[0], d.rssi, d.hid ? " HID" : "", d.name);
+                     d.addr[2], d.addr[1], d.addr[0], d.rssi, d.hid ? (d.mouse ? " HID(mouse)" : " HID") : "", d.name);
         }
         logMem("scan done");
         s_done = true;
@@ -454,11 +740,21 @@ void beginScan()
                                 nullptr);
     if (rc != 0) {
         ESP_LOGE(TAG, "ble_gap_disc failed: %d", rc);
-        if (s_mode == Mode::Auto) s_hidState = BleHid::State::Failed;
-        else s_done = true;
+        if (s_mode == Mode::Auto) {
+            for (Slot &s : s_slots) {
+                if (s.wantAuto && s.state == BleHid::State::Searching) s.state = BleHid::State::Failed;
+            }
+        } else s_done = true;
     } else {
         ESP_LOGI(TAG, "scanning %u ms", s_mode == Mode::Auto ? 0u : s_durationMs);
     }
+}
+
+// Auto mode: (re)start the endless scan while any remembered device is still missing and no connect is running.
+void resumeScan()
+{
+    if (s_mode != Mode::Auto || !s_synced || s_connecting || !needScan() || ble_gap_disc_active()) return;
+    beginScan();
 }
 
 void onSync()
@@ -466,15 +762,14 @@ void onSync()
     if (ble_hs_util_ensure_addr(0) != 0 || ble_hs_id_infer_auto(0, &s_ownAddrType) != 0) {
         ESP_LOGE(TAG, "no usable BLE address");
         s_done = true;
-        if (s_mode == Mode::Auto) s_hidState = BleHid::State::Failed;
+        for (Slot &s : s_slots) {
+            if (s_mode == Mode::Auto && s.wantAuto) s.state = BleHid::State::Failed;
+        }
         return;
     }
     s_synced = true;
-    if (s_mode == Mode::Auto) {
-        if (s_wantAuto) beginScan();
-    } else {
-        beginScan();
-    }
+    if (s_mode == Mode::Auto) resumeScan();
+    else beginScan();
 }
 
 void onReset(int reason)
@@ -490,6 +785,7 @@ void hostTask(void *)
 
 esp_err_t bringUp()
 {
+    initSlots();
     logMem("before BT");
     esp_hosted_bt_host_stack_cfg_t cfg = {};
     cfg.stack = ESP_HOSTED_BT_HOST_STACK_NIMBLE;
@@ -572,84 +868,133 @@ int hidDevice(int n, char *name, size_t cap)
     return -1;
 }
 
+bool isMouse(int scanIndex)
+{
+    return scanIndex >= 0 && scanIndex < s_count && s_dev[scanIndex].mouse;
+}
+
 }  // namespace BleScan
 
 namespace BleHid {
 
-esp_err_t pair(int scanIndex, KeyFn fn)
+namespace {
+
+esp_err_t pairSlot(BleScan::Slot &s, int scanIndex)
 {
     using namespace BleScan;
     if (scanIndex < 0 || scanIndex >= s_count || !s_stackUp || !s_synced || !s_done) return ESP_ERR_INVALID_STATE;
-    if (s_conn != BLE_HS_CONN_HANDLE_NONE) return ESP_ERR_INVALID_STATE;
-    s_keyFn = fn;
-    s_pairing = true;
-    s_wantAuto = false;
-    s_passkey = 0;
+    if (s.conn != BLE_HS_CONN_HANDLE_NONE || s_connecting) return ESP_ERR_INVALID_STATE;
+    s.pairing = true;
+    s.retried = false;
+    s.retry = false;
+    ble_hs_cfg.sm_sc = 1;
+    s.wantAuto = false;
+    s.passkey = 0;
     const Dev d = s_dev[scanIndex];
-    // Bonds from an earlier attempt would make the keyboard reject a fresh pairing.
+    // Bonds from an earlier attempt would make the device reject a fresh pairing.
     ble_addr_t peer;
     peer.type = d.addrType;
     memcpy(peer.val, d.addr, 6);
     ble_store_util_delete_peer(&peer);
-    connectTo(d.addr, d.addrType);
+    memcpy(s.saved, d.addr, 6);
+    s.saved[6] = d.addrType;
+    connectTo(s);
     return ESP_OK;
 }
 
-esp_err_t autoConnect(KeyFn fn)
+esp_err_t autoSlot(BleScan::Slot &s)
 {
     using namespace BleScan;
-    if (s_wantAuto) return ESP_OK;
+    if (s.wantAuto) return ESP_OK;
     s_mode = Mode::Auto;
-    s_keyFn = fn;
-    s_pairing = false;
-    s_wantAuto = true;
-    s_hidState = State::Searching;
+    s.pairing = false;
+    s.wantAuto = true;
+    s.state = State::Searching;
     if (!s_stackUp) {
-        const esp_err_t err = bringUp();   // loads the saved keyboard
+        const esp_err_t err = bringUp();   // loads the saved devices
         if (err != ESP_OK) {
-            s_hidState = State::Failed;
-            s_wantAuto = false;
+            s.state = State::Failed;
+            s.wantAuto = false;
             return err;
         }
     } else {
         loadSaved();
     }
-    if (!s_haveSaved) {
-        s_hidState = State::Failed;
-        s_wantAuto = false;
+    if (!s.haveSaved) {
+        s.state = State::Failed;
+        s.wantAuto = false;
         return ESP_ERR_NOT_FOUND;
     }
-    if (s_synced) beginScan();
+    if (s_synced) resumeScan();
     return ESP_OK;
 }
 
-void stop()
+void stopSlot(BleScan::Slot &s)
 {
     using namespace BleScan;
-    s_wantAuto = false;
-    s_keyFn = nullptr;
+    s.wantAuto = false;
+    s.keyFn = nullptr;
+    s.ptrFn = nullptr;
     if (s_stackUp && s_synced) {
-        ble_gap_disc_cancel();
-        if (s_conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s_conn, BLE_ERR_REM_USER_CONN_TERM);
+        bool other = false;
+        for (const Slot &o : s_slots) other = other || (&o != &s && o.wantAuto);
+        if (!other) ble_gap_disc_cancel();
+        if (s_connecting == &s) ble_gap_conn_cancel();
+        if (s.conn != BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(s.conn, BLE_ERR_REM_USER_CONN_TERM);
     }
-    s_hidState = State::Idle;
+    s.state = State::Idle;
 }
 
-State state()
+}  // namespace
+
+esp_err_t pair(int scanIndex, KeyFn fn)
 {
-    return BleScan::s_hidState;
+    BleScan::Slot &s = BleScan::slotOf(Kind::Keyboard);
+    s.keyFn = fn;
+    return pairSlot(s, scanIndex);
 }
 
-uint32_t passkey()
+esp_err_t pairMouse(int scanIndex, PointerFn fn)
 {
-    return BleScan::s_passkey;
+    BleScan::Slot &s = BleScan::slotOf(Kind::Mouse);
+    s.ptrFn = fn;
+    return pairSlot(s, scanIndex);
 }
 
-bool hasSaved()
+esp_err_t autoConnect(KeyFn fn)
+{
+    BleScan::Slot &s = BleScan::slotOf(Kind::Keyboard);
+    s.keyFn = fn;
+    return autoSlot(s);
+}
+
+esp_err_t autoConnectMouse(PointerFn fn)
+{
+    BleScan::Slot &s = BleScan::slotOf(Kind::Mouse);
+    s.ptrFn = fn;
+    return autoSlot(s);
+}
+
+void stop(Kind k)
+{
+    stopSlot(BleScan::slotOf(k));
+}
+
+State state(Kind k)
+{
+    return BleScan::slotOf(k).state;
+}
+
+uint32_t passkey(Kind k)
+{
+    return BleScan::slotOf(k).passkey;
+}
+
+bool hasSaved(Kind k)
 {
     using namespace BleScan;
     if (!s_stackUp) loadSaved();
-    return s_haveSaved;
+    return slotOf(k).haveSaved;
 }
 
 }  // namespace BleHid

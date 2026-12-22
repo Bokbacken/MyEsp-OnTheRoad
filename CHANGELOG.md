@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.42
+
+- BLE mouse support: a mouse is paired from the same Bluetooth scan (shown with "(mouse)") and remembered separately from the keyboard; both can be connected at once. Boot-protocol mice and mice with a report descriptor (buttons, X/Y, wheel) are handled. In Loom, Monkey Island, Indy, Zak and Tentacle the mouse moves the pointer and its left/right buttons click. Unverified on hardware.
+- BLE keyboard pairing: when Secure Connections pairing fails (MX Keys: peer reported DHKey check failed, rc=1291), pairing is retried once with legacy pairing. Unverified on hardware.
+
 ## 0.30.41
 
 - BLE keyboard now also works in the directly created character-wheel dialogs: Wi-Fi password and the Yatzy/ColorSort/player-name entry (TextInput::adopt). Owner report on 0.30.39: Wi-Fi password did not accept the keyboard because that screen does not use TextInput::open.

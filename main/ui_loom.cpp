@@ -1185,6 +1185,7 @@ void launch()
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
         BleHid::stop();
+        BleHid::stop(BleHid::Kind::Mouse);
         stopGame();
         freeBuffers();
     }, LV_EVENT_DELETE, timer);
@@ -1207,6 +1208,22 @@ void launch()
             }
             }
             if (key) OtrSky::pressKey(key);
+        });
+    }
+    if (BleHid::hasSaved(BleHid::Kind::Mouse)) {
+        // A paired BLE mouse moves the pointer like the touch pad and clicks with its left/right buttons
+        BleHid::autoConnectMouse([](int dx, int dy, int, uint8_t buttons) {
+            static uint8_t prev = 0;
+            if (dx || dy) {
+                s_ptrX = LV_CLAMP(0, s_ptrX + dx, SkyTouch::GAME_W - 1);
+                s_ptrY = LV_CLAMP(0, s_ptrY + dy, SkyTouch::GAME_H - 1);
+                s_ptrDirty = true;
+                OtrSky::pointerMove(s_ptrX, s_ptrY);
+            }
+            const uint8_t pressed = (uint8_t)(buttons & ~prev);
+            prev = buttons;
+            if (pressed & 1) padClick(false);
+            else if (pressed & 2) padClick(true);
         });
     }
 }

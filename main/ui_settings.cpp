@@ -66,6 +66,16 @@ static void showPage(Page page);
 static char s_kbText[48];
 static volatile uint8_t s_kbLast = 0;
 static volatile uint8_t s_kbCount = 0;
+static bool s_testMouse = false;   // the pairing/test dialog is for the mouse
+static int s_mouseX = 0, s_mouseY = 0;
+static void mouseTest(int dx, int dy, int wheel, uint8_t buttons)
+{
+    s_mouseX += dx;
+    s_mouseY += dy;
+    s_kbLast = buttons;
+    s_kbCount = (uint8_t)(s_kbCount + 1);
+    snprintf(s_kbText, sizeof s_kbText, "x=%d y=%d w=%d", s_mouseX, s_mouseY, wheel);
+}
 
 static void kbTestKey(uint8_t usage, uint8_t mods, bool down)
 {
@@ -1051,7 +1061,7 @@ static void showPage(Page page)
                 char nm[24];
                 const int idx = BleScan::hidDevice(n, nm, sizeof nm);
                 if (idx < 0) break;
-                snprintf(names[n], sizeof names[n], "%s %s", tr(Str::BLE_PAIR), nm);
+                snprintf(names[n], sizeof names[n], "%s %s%s", tr(Str::BLE_PAIR), nm, BleScan::isMouse(idx) ? tr(Str::BLE_MOUSE_TAG) : "");
                 lv_obj_t *b = lv_msgbox_add_footer_button(res, names[n]);
                 lv_obj_add_event_cb(b, [](lv_event_t *ev) {
                     const int scanIdx = (int)(intptr_t)lv_event_get_user_data(ev);
@@ -1059,13 +1069,17 @@ static void showPage(Page page)
                     s_kbText[0] = 0;
                     s_kbLast = 0;
                     s_kbCount = 0;
-                    if (pbox || BleHid::pair(scanIdx, kbTestKey) != ESP_OK) return;
+                    s_testMouse = BleScan::isMouse(scanIdx);
+                    s_mouseX = s_mouseY = 0;
+                    if (pbox) return;
+                    if ((s_testMouse ? BleHid::pairMouse(scanIdx, mouseTest) : BleHid::pair(scanIdx, kbTestKey)) != ESP_OK) return;
                     pbox = lv_msgbox_create(nullptr);
                     lv_msgbox_add_text(pbox, tr(Str::BLE_PAIRING));
                     Theme::msgboxFonts(pbox);
                     lv_timer_create([](lv_timer_t *t) {
-                        const BleHid::State st = BleHid::state();
-                        const uint32_t pk = BleHid::passkey();
+                        const BleHid::Kind kind = s_testMouse ? BleHid::Kind::Mouse : BleHid::Kind::Keyboard;
+                        const BleHid::State st = BleHid::state(kind);
+                        const uint32_t pk = BleHid::passkey(kind);
                         lv_obj_t *content = lv_msgbox_get_content(pbox);
                         lv_obj_t *lbl = content ? lv_obj_get_child(content, 0) : nullptr;
                         if (st == BleHid::State::Ready || st == BleHid::State::Failed || !lbl) {
@@ -1075,14 +1089,14 @@ static void showPage(Page page)
                             pbox = nullptr;
                             lv_obj_t *r = lv_msgbox_create(nullptr);
                             if (!ok) {
-                                BleHid::stop();
+                                BleHid::stop(kind);
                                 lv_msgbox_add_text(r, tr(Str::BLE_PAIR_FAIL));
                                 lv_msgbox_add_close_button(r);
                                 Theme::msgboxFonts(r);
                                 return;
                             }
                             // Stay connected so the user can type into the test box; closing it disconnects.
-                            lv_msgbox_add_text(r, tr(Str::BLE_TEST));
+                            lv_msgbox_add_text(r, tr(s_testMouse ? Str::BLE_MOUSE_TEST : Str::BLE_TEST));
                             lv_msgbox_add_text(r, "");
                             lv_msgbox_add_close_button(r);
                             Theme::msgboxFonts(r);
@@ -1091,13 +1105,13 @@ static void showPage(Page page)
                             lv_timer_t *tt = lv_timer_create([](lv_timer_t *t) {
                                 auto *l = static_cast<lv_obj_t *>(lv_timer_get_user_data(t));
                                 static char out[120];
-                                snprintf(out, sizeof out, "%s_\n(%u, 0x%02x)", s_kbText, (unsigned)s_kbCount,
-                                         (unsigned)s_kbLast);
+                                if (s_testMouse) snprintf(out, sizeof out, "%s\n(%u, btn 0x%02x)", s_kbText, (unsigned)s_kbCount, (unsigned)s_kbLast);
+                                else snprintf(out, sizeof out, "%s_\n(%u, 0x%02x)", s_kbText, (unsigned)s_kbCount, (unsigned)s_kbLast);
                                 lv_label_set_text(l, out);
                             }, 200, tlbl);
                             lv_obj_add_event_cb(r, [](lv_event_t *ev) {
                                 lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(ev)));
-                                BleHid::stop();
+                                BleHid::stop(s_testMouse ? BleHid::Kind::Mouse : BleHid::Kind::Keyboard);
                             }, LV_EVENT_DELETE, tt);
                             return;
                         }

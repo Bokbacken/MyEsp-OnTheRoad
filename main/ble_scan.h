@@ -17,6 +17,9 @@ int summary(char *out, size_t cap);
 // The n-th HID device of the finished scan (0-based). Returns its scan index, or -1; copies its name to `name`.
 int hidDevice(int n, char *name, size_t cap);
 
+// True when the scanned device looks like a mouse (appearance or name).
+bool isMouse(int scanIndex);
+
 }  // namespace BleScan
 
 namespace BleHid {
@@ -24,20 +27,25 @@ namespace BleHid {
 // Called from the NimBLE host task. `usage` is the HID usage (modifiers arrive as 0xE0..0xE7), `mods` the modifier
 // byte after the change.
 using KeyFn = void (*)(uint8_t usage, uint8_t mods, bool down);
+// Relative motion, wheel and button bits (bit 0 left, 1 right, 2 middle) per report.
+using PointerFn = void (*)(int dx, int dy, int wheel, uint8_t buttons);
 
 enum class State : uint8_t { Idle, Searching, Connecting, Pairing, Discovering, Ready, Failed };
+enum class Kind : uint8_t { Keyboard, Mouse };
 
-// Connects to the scanned device `scanIndex`, pairs (bonding is kept in NVS) and remembers it as the keyboard.
+// Connects to the scanned device `scanIndex`, pairs (bonding is kept in NVS) and remembers it as the keyboard / mouse.
 esp_err_t pair(int scanIndex, KeyFn fn);
+esp_err_t pairMouse(int scanIndex, PointerFn fn);
 
-// Reconnects to the remembered keyboard and keeps doing so until stop(). Needs no UI.
+// Reconnects to the remembered device and keeps doing so until stop(). Needs no UI. Keyboard and mouse run side by side.
 esp_err_t autoConnect(KeyFn fn);
+esp_err_t autoConnectMouse(PointerFn fn);
 
-void stop();
-State state();
+void stop(Kind k = Kind::Keyboard);
+State state(Kind k = Kind::Keyboard);
 
-// Non-zero while the keyboard must be told this 6-digit passkey (type it on the keyboard, then Enter).
-uint32_t passkey();
-bool hasSaved();
+// Non-zero while the device must be told this 6-digit passkey (type it on the keyboard, then Enter).
+uint32_t passkey(Kind k = Kind::Keyboard);
+bool hasSaved(Kind k = Kind::Keyboard);
 
 }  // namespace BleHid

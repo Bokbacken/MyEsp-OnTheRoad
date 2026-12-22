@@ -268,6 +268,8 @@
     X(BLE_PAIR_OK) \
     X(BLE_PAIR_FAIL) \
     X(BLE_TEST) \
+    X(BLE_MOUSE_TEST) \
+    X(BLE_MOUSE_TAG) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \

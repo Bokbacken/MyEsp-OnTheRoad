@@ -231,6 +231,8 @@ extern const Entry LANG_EN[] = {
     {Str::BLE_PAIR_OK, "Keyboard paired. It connects automatically in TIM."},
     {Str::BLE_PAIR_FAIL, "Pairing failed. Wake the keyboard and try again."},
     {Str::BLE_TEST, "Keyboard connected. Type something to test it:"},
+    {Str::BLE_MOUSE_TEST, "Mouse connected. Move it and click to test:"},
+    {Str::BLE_MOUSE_TAG, " (mouse)"},
     {Str::TIM_SUBTITLE, "Experimental DOS emulator: needs the game files on the SD card"},
     {Str::TIM_NO_DATA, "Missing game files. Copy the original The Incredible Machine files (TIM.EXE, RESOURCE.*, ...) into the game folder on the SD card."},
     {Str::KEEN1_TITLE, "Commander Keen 1"},
