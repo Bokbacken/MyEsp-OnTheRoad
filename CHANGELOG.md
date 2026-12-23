@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.62
+
+- Tim: faster frame conversion. The 0.30.61 log showed planar VGA access is only ~3 % of the instruction rate (about 33k writes and 30k reads per second at 1.1 MIPS), while publishing frames took about 230 ms/s (~33 ms per frame, 7 frames/s). `renderPlanar` now expands the four bit planes with a lookup table instead of per-pixel shifts (verified identical output in a host check). Expected effect: lower publish ms/s, more frames and more CPU time for the emulator; unmeasured on hardware.
+
 ## 0.30.61
 
 - Tim: profiling build. The MIPS log line now also shows frames published per second and planar VGA writes/reads per second, to find where the emulator spends its time. No behaviour change.
