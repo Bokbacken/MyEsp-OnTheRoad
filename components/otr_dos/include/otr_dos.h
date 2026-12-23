@@ -56,6 +56,7 @@ public:
     bool finished = false;
     int exitCode = 0;
     uint64_t instrCount = 0;
+    uint32_t vgaRdCount = 0;   // planar reads, for the Tim profiling log
     uint32_t ips = 3000000;   // emulated instructions per second (drives timers)
 
     otr_x86::Cpu cpu;

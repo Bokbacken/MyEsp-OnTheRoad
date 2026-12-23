@@ -95,7 +95,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0;
+        int64_t frameGap = 100000, pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -116,7 +116,7 @@ void taskMain(void *)
                     lastGen = gen;
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
-                    pubUs += cost;
+                    pubUs += cost; ++pubCnt;
                     // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
                     frameGap = cost * 4 > 100000 ? cost * 4 : 100000;
                     if (frameGap > 500000) frameGap = 500000;
@@ -126,8 +126,8 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s, frame gap %d ms", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), int(frameGap / 1000));
-                pubUs = 0;
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase));
+                pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
             }

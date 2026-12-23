@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.61
+
+- Tim: profiling build. The MIPS log line now also shows frames published per second and planar VGA writes/reads per second, to find where the emulator spends its time. No behaviour change.
+
 ## 0.30.60
 
 - Tim: the game never calls the motion counters, and the CRTC height changes during play (e.g. 400 rows) while its Y range stays 0..1916, so scaling Y by the frame height made its pointer drift low. The game's Y position now uses the same units-per-pixel as X. 0.30.59's motion-counter change is reverted. Unverified on hardware.

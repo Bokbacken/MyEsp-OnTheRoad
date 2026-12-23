@@ -66,6 +66,7 @@ void Dos::setPlanarMode() {
 }
 
 uint8_t Dos::vgaRd(uint32_t a) {
+    ++vgaRdCount;
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return 0xFF;
     for (int p = 0; p < 4; p++) latch_[p] = planes_[p * 0x10000 + o];
