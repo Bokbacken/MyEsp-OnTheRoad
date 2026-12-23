@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.52
+
+- Tim: BLE mouse support (relative motion moves the game pointer, left and
+  right buttons click; sensitivity is set under "Saved Bluetooth devices").
+  Unverified on hardware.
+
 ## 0.30.51
 
 - Mouse sensitivity slider (10-300 %) in "Saved Bluetooth devices"; it scales

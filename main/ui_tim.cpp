@@ -303,6 +303,7 @@ void show()
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
         BleHid::stop();
+        BleHid::stop(BleHid::Kind::Mouse);
         stopTim();
         Display::setLandscape(false);
         freeBuffers();
@@ -316,6 +317,14 @@ void show()
             if (BleHidMap::modifierScancode(usage, sc)) k = {sc, 0};
             else if (!BleHidMap::map(usage, mods, k)) return;
             OtrTim::key(k.scancode, k.ascii, down);
+        });
+    }
+    if (BleHid::hasSaved(BleHid::Kind::Mouse)) {
+        // Runs on the NimBLE task; the emulator takes absolute position and button bits, like the touchpad.
+        BleHid::autoConnectMouse([](int dx, int dy, int, uint8_t buttons) {
+            s_cx = fminf(fmaxf(s_cx + float(dx), 0.f), float(OtrTim::W - 1));
+            s_cy = fminf(fmaxf(s_cy + float(dy), 0.f), float(s_frameRows - 1));
+            OtrTim::mouse(int(s_cx), int(s_cy), (buttons & 1) ? 1 : (buttons & 2) ? 2 : 0);
         });
     }
 }
