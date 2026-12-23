@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.50
+
+- Settings: "Saved Bluetooth devices" lists the remembered keyboard and mouse
+  (name and address) with Forget buttons that disconnect, delete the bond and
+  the saved entry. The device name is stored at pairing. Unverified on
+  hardware.
+
 ## 0.30.49
 
 - Fix: BLE mouse reports without a leading report ID (as BLE notifications

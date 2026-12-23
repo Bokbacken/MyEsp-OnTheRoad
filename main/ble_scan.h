@@ -48,4 +48,10 @@ State state(Kind k = Kind::Keyboard);
 uint32_t passkey(Kind k = Kind::Keyboard);
 bool hasSaved(Kind k = Kind::Keyboard);
 
+// Name and address (AA:BB:..) of the remembered device, for the device manager. False when none is saved.
+bool savedInfo(Kind k, char *name, size_t nameCap, char *addr, size_t addrCap);
+
+// Forgets the remembered device: disconnects, deletes its bond and its NVS entry.
+void forget(Kind k);
+
 }  // namespace BleHid

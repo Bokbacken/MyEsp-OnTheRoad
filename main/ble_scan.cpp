@@ -83,6 +83,7 @@ struct Slot {
     volatile uint32_t passkey = 0;
     uint16_t conn = BLE_HS_CONN_HANDLE_NONE;
     uint8_t saved[7] = {};   // addr[6] + type
+    char name[24] = {};   // shown in the device manager
     bool haveSaved = false;
     bool wantAuto = false;
     bool pairing = false;
@@ -141,6 +142,11 @@ void loadSaved()
         if (!open) continue;
         size_t len = sizeof s.saved;
         s.haveSaved = nvs_get_blob(h, s.nvsKey, s.saved, &len) == ESP_OK && len == sizeof s.saved;
+        s.name[0] = 0;
+        char key[12];
+        snprintf(key, sizeof key, "%s_n", s.nvsKey);
+        size_t nlen = sizeof s.name;
+        if (s.haveSaved && nvs_get_str(h, key, s.name, &nlen) != ESP_OK) s.name[0] = 0;
     }
     if (open) nvs_close(h);
 }
@@ -153,6 +159,9 @@ void saveDevice(Slot &s, const uint8_t addr[6], uint8_t type)
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_set_blob(h, s.nvsKey, s.saved, sizeof s.saved);
+    char key[12];
+    snprintf(key, sizeof key, "%s_n", s.nvsKey);
+    nvs_set_str(h, key, s.name);
     nvs_commit(h);
     nvs_close(h);
 }
@@ -939,6 +948,7 @@ esp_err_t pairSlot(BleScan::Slot &s, int scanIndex)
     ble_store_util_delete_peer(&peer);
     memcpy(s.saved, d.addr, 6);
     s.saved[6] = d.addrType;
+    snprintf(s.name, sizeof s.name, "%s", d.name);
     connectTo(s);
     return ESP_OK;
 }
@@ -1036,6 +1046,41 @@ bool hasSaved(Kind k)
     using namespace BleScan;
     if (!s_stackUp) loadSaved();
     return slotOf(k).haveSaved;
+}
+
+bool savedInfo(Kind k, char *name, size_t nameCap, char *addr, size_t addrCap)
+{
+    using namespace BleScan;
+    if (!s_stackUp) loadSaved();
+    const Slot &s = slotOf(k);
+    if (!s.haveSaved) return false;
+    snprintf(name, nameCap, "%s", s.name[0] ? s.name : "-");
+    snprintf(addr, addrCap, "%02X:%02X:%02X:%02X:%02X:%02X", s.saved[5], s.saved[4], s.saved[3], s.saved[2], s.saved[1], s.saved[0]);
+    return true;
+}
+
+void forget(Kind k)
+{
+    using namespace BleScan;
+    Slot &s = slotOf(k);
+    if (!s_stackUp) loadSaved();
+    stopSlot(s);
+    if (s_stackUp && s.haveSaved) {
+        ble_addr_t peer;
+        peer.type = s.saved[6];
+        memcpy(peer.val, s.saved, 6);
+        ble_store_util_delete_peer(&peer);
+    }
+    s.haveSaved = false;
+    s.name[0] = 0;
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    char key[12];
+    snprintf(key, sizeof key, "%s_n", s.nvsKey);
+    nvs_erase_key(h, s.nvsKey);
+    nvs_erase_key(h, key);
+    nvs_commit(h);
+    nvs_close(h);
 }
 
 }  // namespace BleHid

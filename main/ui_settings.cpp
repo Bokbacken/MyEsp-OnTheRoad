@@ -1128,6 +1128,32 @@ static void showPage(Page page)
         }, 500, nullptr);
     }, LV_EVENT_CLICKED, nullptr);
 
+    lv_obj_t *bleManage = Theme::button(net, tr(Str::BLE_MANAGE_BTN), LV_PCT(100), 40, Theme::TEAL);
+    lv_obj_add_event_cb(bleManage, [](lv_event_t *) {
+        static char text[160];
+        static char btn[2][40];
+        text[0] = 0;
+        lv_obj_t *box = lv_msgbox_create(nullptr);
+        const BleHid::Kind kinds[2] = {BleHid::Kind::Keyboard, BleHid::Kind::Mouse};
+        bool any = false;
+        for (int i = 0; i < 2; i++) {
+            char nm[24], ad[20];
+            if (!BleHid::savedInfo(kinds[i], nm, sizeof nm, ad, sizeof ad)) continue;
+            any = true;
+            const size_t len = strlen(text);
+            snprintf(text + len, sizeof text - len, "%s: %s (%s)\n", tr(i ? Str::BLE_MOUSE : Str::BLE_KEYBOARD), nm, ad);
+            snprintf(btn[i], sizeof btn[i], "%s %s", tr(Str::BLE_FORGET), tr(i ? Str::BLE_MOUSE : Str::BLE_KEYBOARD));
+            lv_obj_t *b = lv_msgbox_add_footer_button(box, btn[i]);
+            lv_obj_add_event_cb(b, [](lv_event_t *ev) {
+                BleHid::forget(BleHid::Kind((int)(intptr_t)lv_event_get_user_data(ev)));
+                lv_msgbox_close_async(lv_obj_get_parent(lv_obj_get_parent(static_cast<lv_obj_t *>(lv_event_get_target(ev)))));
+            }, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        }
+        lv_msgbox_add_text(box, any ? text : tr(Str::BLE_MANAGE_NONE));
+        lv_msgbox_add_close_button(box);
+        Theme::msgboxFonts(box);
+    }, LV_EVENT_CLICKED, nullptr);
+
     lv_obj_t *restart = Theme::button(net, tr(Str::SET_REBOOT), LV_PCT(100), 40, Theme::MUTED);
     lv_obj_add_event_cb(restart, [](lv_event_t *) {
         lv_obj_t *box = lv_msgbox_create(nullptr);

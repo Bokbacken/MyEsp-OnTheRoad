@@ -270,6 +270,11 @@
     X(BLE_TEST) \
     X(BLE_MOUSE_TEST) \
     X(BLE_MOUSE_TAG) \
+    X(BLE_MANAGE_BTN) \
+    X(BLE_MANAGE_NONE) \
+    X(BLE_FORGET) \
+    X(BLE_KEYBOARD) \
+    X(BLE_MOUSE) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \
