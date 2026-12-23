@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.43
+
+- BLE keyboards now subscribe to the HID report characteristics (report mode)
+  and only fall back to the boot keyboard characteristic when none exists.
+  The MX Keys paired but delivered no keys through the boot characteristic.
+  Key reports are logged (`ble: key report ...`) to help diagnose this.
+  Unverified on hardware.
+
 ## 0.30.42
 
 - BLE mouse support: a mouse is paired from the same Bluetooth scan (shown with "(mouse)") and remembered separately from the keyboard; both can be connected at once. Boot-protocol mice and mice with a report descriptor (buttons, X/Y, wheel) are handled. In Loom, Monkey Island, Indy, Zak and Tentacle the mouse moves the pointer and its left/right buttons click. Unverified on hardware.

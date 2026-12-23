@@ -171,6 +171,7 @@ void handleKeyReport(Slot &s, const uint8_t *d, size_t n)
         d++;
         n--;
     }
+    ESP_LOGI(TAG, "key report n=%u b0=%02x b2=%02x", (unsigned)n, n > 0 ? d[0] : 0, n > 2 ? d[2] : 0);
     if (n < 8 || !s.keyFn) return;
     const uint8_t mods = d[0];
     // Boot layout: mods, reserved, 6 keys. Some keyboards (11 bytes): mods, 10 keys without the reserved byte.
@@ -429,7 +430,12 @@ int onChr(uint16_t, const ble_gatt_error *err, const ble_gatt_chr *chr, void *ar
         if (s.chr[i].uuid == 0x2A4E) protoMode = s.chr[i].val;
         if (s.chr[i].uuid == 0x2A4B) s.mapHandle = s.chr[i].val;
     }
+    const bool wantBoot = s.kind == BleHid::Kind::Mouse;   // keyboards: report mode first (MX Keys sends nothing in boot mode)
+    bool haveReport = false;
     for (int i = 0; i < s.chrCount; i++) {
+        if (s.chr[i].uuid == 0x2A4D && (s.chr[i].props & BLE_GATT_CHR_PROP_NOTIFY)) haveReport = true;
+    }
+    for (int i = 0; i < s.chrCount && (wantBoot || !haveReport); i++) {
         if (s.chr[i].uuid == bootUuid) {
             s.sub[0] = s.chr[i].val;
             s.subCount = 1;
