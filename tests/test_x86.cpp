@@ -27,7 +27,7 @@ static TestBus g_bus;
 static Cpu setup(const std::vector<uint8_t>& code) {
     memset(g_mem, 0, sizeof(g_mem));
     Cpu c;
-    c.mem = g_mem;
+    c.bindMem(g_mem);
     c.bus = &g_bus;
     c.reset();
     c.s[CS] = c.s[DS] = c.s[ES] = c.s[SS] = 0x1000;
