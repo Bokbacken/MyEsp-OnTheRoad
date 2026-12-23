@@ -10,10 +10,13 @@ a published GitHub Release.
 
 ## 0.30.45
 
-- BLE pairing: a device that needed the legacy fallback is remembered by
-  address, so the next pairing goes straight to legacy and asks for the
-  passkey once. The negotiated pairing method is logged
-  (`ble: pairing method: action=.. sc=..`). Unverified on hardware.
+- BLE pairing: Secure Connections always fails on the P4 with the C6 hosted
+  controller (DHKey check, esp-hosted-mcu#241), so pairing is now legacy
+  only and asks for the passkey once. The negotiated method is logged
+  (`ble: pairing method: action=.. sc=..`).
+- NimBLE bond store raised to 10 (`CONFIG_BT_NIMBLE_MAX_BONDS`); the earlier
+  `ble_store_config_write_our_sec rc=27` means the store was full, since
+  each pairing with a random address added a bond. Unverified on hardware.
 
 ## 0.30.44
 
