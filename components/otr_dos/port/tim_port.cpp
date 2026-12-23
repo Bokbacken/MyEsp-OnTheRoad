@@ -95,7 +95,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0;
+        int64_t frameGap = 100000, pubUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
