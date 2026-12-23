@@ -31,19 +31,20 @@ constexpr const char *kExe = "TIM.EXE";
 
 uint8_t *s_pix = nullptr;      // W*H palette indices
 uint8_t *s_pal = nullptr;      // 256 RGB triplets
-uint16_t *s_fb = nullptr;      // scaled RGB565 canvas buffer
+uint16_t *s_fb = nullptr;      // full-screen RGB565 landscape buffer, blitted by the PPA straight into the DPI framebuffer
 uint16_t *s_lut = nullptr;
 int *s_xmap = nullptr;
 int *s_ymap = nullptr;
-size_t s_stride = 0;
+int s_scrW = 0, s_scrH = 0, s_side = 0;
 int s_viewW = 0, s_viewH = 0;
 int s_rows = 0;                // source rows currently mapped by s_ymap
 int s_frameRows = 400;
 uint32_t s_seq = 0;
 bool s_ended = false;
 bool s_right = false;
-lv_obj_t *s_canvas = nullptr;
+lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
+lv_timer_t *s_cursorTimer = nullptr;
 
 void freeBuffers()
 {
@@ -57,7 +58,7 @@ void freeBuffers()
     s_fb = nullptr;
     s_lut = nullptr;
     s_xmap = s_ymap = nullptr;
-    s_canvas = s_status = nullptr;
+    s_pad = s_status = nullptr;
 }
 
 void stopTim()
@@ -94,7 +95,79 @@ void rebuildYMap(int rows)
     for (int y = 0; y < s_viewH; ++y) s_ymap[y] = y * rows / s_viewH;
 }
 
-// Nearest-neighbour scale of the palette frame into the RGB565 canvas.
+float s_cx = 320, s_cy = 200;
+
+// Pointer overlay drawn by us at display rate; the game draws its own pointer at the emulator's pace.
+constexpr int CUR_W = 11, CUR_H = 16;
+const char *const kCursor[CUR_H] = {
+    "#          ", "##         ", "#1#        ", "#11#       ", "#111#      ", "#1111#     ",
+    "#11111#    ", "#111111#   ", "#1111111#  ", "#11111#### ", "#11#11#    ", "#1# #11#   ",
+    "##  #11#   ", "#    #11#  ", "     #11#  ", "      ##   "};
+int s_curX = 0, s_curY = 0;
+bool s_curDrawn = false;
+int s_forceFull = 0;
+bool s_blitWarned = false;
+
+void blitView(int vx, int vy, int w, int h)
+{
+    if (vx < 0) { w += vx; vx = 0; }
+    if (vy < 0) { h += vy; vy = 0; }
+    if (vx + w > s_viewW) w = s_viewW - vx;
+    if (vy + h > s_viewH) h = s_viewH - vy;
+    if (w <= 0 || h <= 0) return;
+    if (!Display::videoBlit(s_fb, s_scrW, s_scrH, s_side + vx, vy, w, h) && !s_blitWarned) {
+        s_blitWarned = true;
+        ESP_LOGW(TAG, "video blit failed");
+    }
+}
+
+void scaleRect(int vx, int vy, int w, int h)
+{
+    for (int y = vy < 0 ? 0 : vy; y < vy + h && y < s_viewH; ++y) {
+        const uint8_t *src = s_pix + size_t(s_ymap[y]) * OtrTim::W;
+        uint16_t *dst = s_fb + size_t(y) * s_scrW + s_side;
+        for (int x = vx < 0 ? 0 : vx; x < vx + w && x < s_viewW; ++x) dst[x] = s_lut[src[s_xmap[x]]];
+    }
+}
+
+void cursorPos(int &vx, int &vy)
+{
+    vx = int(s_cx * float(s_viewW) / float(OtrTim::W));
+    vy = int(s_cy * float(s_viewH) / float(s_frameRows));
+}
+
+void paintCursor(int vx, int vy)
+{
+    for (int y = 0; y < CUR_H; ++y) {
+        if (vy + y < 0 || vy + y >= s_viewH) continue;
+        uint16_t *dst = s_fb + size_t(vy + y) * s_scrW + s_side;
+        for (int x = 0; x < CUR_W; ++x) {
+            const char c = kCursor[y][x];
+            if (c == ' ' || vx + x < 0 || vx + x >= s_viewW) continue;
+            dst[vx + x] = c == '#' ? 0x0000 : 0xFFFF;
+        }
+    }
+    s_curX = vx;
+    s_curY = vy;
+    s_curDrawn = true;
+}
+
+// Moves only the pointer: restores the pixels under the old one from the frame, paints the new one, and
+// blits the two small rectangles.
+void updateCursor()
+{
+    if (!s_fb) return;
+    int nx, ny;
+    cursorPos(nx, ny);
+    if (s_curDrawn && nx == s_curX && ny == s_curY) return;
+    const int ox = s_curX, oy = s_curY;
+    if (s_curDrawn) scaleRect(ox, oy, CUR_W, CUR_H);
+    paintCursor(nx, ny);
+    if (s_curDrawn) blitView(ox, oy, CUR_W, CUR_H);
+    blitView(nx, ny, CUR_W, CUR_H);
+}
+
+// Nearest-neighbour scale of the palette frame into the landscape buffer, then one PPA blit to the panel.
 void redraw()
 {
     if (!s_fb) return;
@@ -103,17 +176,15 @@ void redraw()
         s_lut[i] = uint16_t(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
     }
     if (s_frameRows != s_rows) rebuildYMap(s_frameRows);
-    for (int y = 0; y < s_viewH; ++y) {
-        const uint8_t *src = s_pix + size_t(s_ymap[y]) * OtrTim::W;
-        uint16_t *dst = s_fb + size_t(y) * s_stride;
-        for (int x = 0; x < s_viewW; ++x) dst[x] = s_lut[src[s_xmap[x]]];
-    }
-    lv_obj_invalidate(s_canvas);
+    scaleRect(0, 0, s_viewW, s_viewH);
+    int cx, cy;
+    cursorPos(cx, cy);
+    paintCursor(cx, cy);
+    blitView(0, 0, s_viewW, s_viewH);
 }
 
 // Touchpad: dragging on the picture moves the pointer relative to the finger, with speed-dependent gain.
 // A short tap clicks at the pointer; tap and then touch again within 350 ms holds the button while dragging.
-float s_cx = 320, s_cy = 200;
 int s_lastX = 0, s_lastY = 0;
 uint32_t s_lastT = 0, s_downT = 0, s_lastTapT = 0, s_clickEnd = 0;
 bool s_moved = false, s_dragHold = false, s_touching = false;
@@ -180,8 +251,11 @@ void tick(lv_timer_t *)
         pushMouse();
     }
     int rows = s_frameRows;
-    if (OtrTim::copyFrame(s_pix, s_pal, rows, s_seq)) {
-        s_frameRows = rows;
+    const bool fresh = OtrTim::copyFrame(s_pix, s_pal, rows, s_seq);
+    if (fresh) s_frameRows = rows;
+    // LVGL paints the screen on load; repaint the picture over it a few times.
+    if (fresh || s_forceFull > 0) {
+        if (s_forceFull > 0) --s_forceFull;
         redraw();
     }
     static int s_statTick = 0;
@@ -240,13 +314,15 @@ void show()
     s_viewW = s_viewH * OtrTim::W / 448;
     if (s_viewW > sw - colW - 8) s_viewW = sw - colW - 8;
     s_viewH = s_viewW * 448 / OtrTim::W;
-    s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
+    s_scrW = sw;
+    s_scrH = sh;
+    s_side = colW + 4;
     s_pix = static_cast<uint8_t *>(heap_caps_calloc(size_t(OtrTim::W) * OtrTim::H, 1, MALLOC_CAP_SPIRAM));
     s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
     s_lut = static_cast<uint16_t *>(heap_caps_calloc(256, sizeof(uint16_t), MALLOC_CAP_8BIT));
     s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
     s_ymap = static_cast<int *>(heap_caps_calloc(size_t(s_viewH), sizeof(int), MALLOC_CAP_8BIT));
-    s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, s_stride * s_viewH, 2, MALLOC_CAP_SPIRAM));
+    s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(s_scrW) * s_scrH, 2, MALLOC_CAP_SPIRAM));
     if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_fb) {
         stopTim();
         freeBuffers();
@@ -263,16 +339,21 @@ void show()
     s_cy = 200;
     s_touching = s_moved = s_dragHold = false;
     s_clickEnd = s_lastTapT = 0;
+    s_curDrawn = false;
+    s_forceFull = 10;
+    s_blitWarned = false;
+    for (int i = 0; i < 256; ++i) s_lut[i] = 0;
 
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    const int side = colW + 4;
-    s_canvas = lv_canvas_create(screen);
-    lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(s_canvas, side, 0);
-    lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(s_canvas, [](lv_event_t *e) {
+    // Invisible touch surface: the picture itself is blitted past LVGL, which must not draw here.
+    s_pad = lv_obj_create(screen);
+    lv_obj_remove_style_all(s_pad);
+    lv_obj_set_size(s_pad, s_viewW, s_viewH);
+    lv_obj_set_pos(s_pad, s_side, 0);
+    lv_obj_remove_flag(s_pad, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(s_pad, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_pad, [](lv_event_t *e) {
         padEvent(lv_event_get_code(e));
     }, LV_EVENT_ALL, nullptr);
 
@@ -299,9 +380,12 @@ void show()
     lv_obj_set_pos(s_status, 4, sh - 80);
 
     auto *timer = lv_timer_create(tick, 20, nullptr);
+    s_cursorTimer = lv_timer_create([](lv_timer_t *) { updateCursor(); }, 8, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
+        if (s_cursorTimer) lv_timer_delete(s_cursorTimer);
+        s_cursorTimer = nullptr;
         BleHid::stop();
         BleHid::stop(BleHid::Kind::Mouse);
         stopTim();

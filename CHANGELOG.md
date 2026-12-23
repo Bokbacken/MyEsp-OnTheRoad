@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.55
+
+- Tim: the picture is now scaled into a full-screen landscape buffer and blitted by the PPA straight
+  into the display framebuffer (same path as Supernova video), bypassing LVGL. A touch/mouse pointer
+  overlay is drawn at 8 ms intervals with only small rectangles re-blitted, independent of the emulator frame
+  rate. The game still draws its own (slower) pointer. The emulator task is back on core 1 -> core 0
+  (the 0.30.54 core-1 test showed no gain: 1.08 MIPS avg vs 0.96). Untested on hardware; check
+  edge noise at the picture's right/bottom edge (Supernova crops 16/6 px there).
+
 ## 0.30.54
 
 - Tim: the emulator task runs on core 1 (was core 0) to keep it away from the
