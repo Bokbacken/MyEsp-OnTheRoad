@@ -70,7 +70,10 @@ void publish(otr_dos::Dos &dos)
 void taskMain(void *)
 {
     // The emulator object is large (file handles, tables), keep it off the task stack.
-    void *raw = heap_caps_malloc(sizeof(otr_dos::Dos), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    // CPU registers and tables are hot: internal RAM keeps them out of the PSRAM cache that the 1 MB DOS memory thrashes.
+    void *raw = heap_caps_malloc(sizeof(otr_dos::Dos), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    ESP_LOGI(TAG, "emulator object %u bytes, %s RAM", (unsigned)sizeof(otr_dos::Dos), raw ? "internal" : "PSRAM");
+    if (!raw) raw = heap_caps_malloc(sizeof(otr_dos::Dos), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!raw) {
         strlcpy(s_msg, "out of memory", sizeof(s_msg));
         s_state = OtrTim::State::Failed;
@@ -177,6 +180,7 @@ bool start(const char *dataDir, const char *exe)
     static StaticTask_t tcb;
     static StackType_t *stack = nullptr;
     constexpr size_t kStack = 32 * 1024;
+    if (!stack) stack = static_cast<StackType_t *>(heap_caps_malloc(kStack, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (!stack) stack = static_cast<StackType_t *>(heap_caps_malloc(kStack, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!stack) {
         s_state = State::Failed;

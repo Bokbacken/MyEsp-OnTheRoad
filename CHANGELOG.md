@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.56
+
+- Tim (experiment): the emulator object (CPU registers/tables) and its 32 KB task stack are allocated in
+  internal RAM (PSRAM fallback) instead of PSRAM, ~35 KB of the ~170 KB free. The 1 MB DOS memory, VGA
+  planes and frame buffers stay in PSRAM. Logs `emulator object N bytes, internal RAM`. Compare MIPS with
+  0.30.55; unverified on hardware.
+
 ## 0.30.55
 
 - Tim: the picture is now scaled into a full-screen landscape buffer and blitted by the PPA straight
