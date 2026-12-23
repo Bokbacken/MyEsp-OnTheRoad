@@ -227,9 +227,12 @@ void handleMouseReport(Slot &s, const uint8_t *d, size_t n)
     } else {
         const MouseMap &m = s.map;
         if (m.hasId) {
-            if (n != (size_t)m.size + 1 || d[0] != m.id) return;   // other report (HID++, consumer)
-            d++;
-            n--;
+            if (n == (size_t)m.size + 1 && d[0] == m.id) {
+                d++;
+                n--;
+            } else if (n != (size_t)m.size) {
+                return;   // other report (HID++, consumer); notifications normally carry no report ID
+            }
         }
         if (n < m.size) return;
         buttons = (uint8_t)(getBits(d, n, m.btnOff, m.btnCnt > 5 ? 5 : m.btnCnt, false) & 0x1F);

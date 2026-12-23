@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.49
+
+- Fix: BLE mouse reports without a leading report ID (as BLE notifications
+  normally are) were discarded in 0.30.48. Unverified on hardware.
+
 ## 0.30.48
 
 - BLE mice now use report mode (with the HID Report Map) before the boot
