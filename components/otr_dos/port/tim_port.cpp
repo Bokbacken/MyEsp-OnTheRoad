@@ -182,7 +182,7 @@ bool start(const char *dataDir, const char *exe)
         s_state = State::Failed;
         return false;
     }
-    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 3, stack, &tcb, 0);
+    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 3, stack, &tcb, 1);   // core 1: core 0 carries the BLE/SDIO tasks
     if (!s_task) {
         s_state = State::Failed;
         return false;

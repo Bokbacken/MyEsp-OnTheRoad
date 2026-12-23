@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.54
+
+- Tim: the emulator task runs on core 1 (was core 0) to keep it away from the
+  Bluetooth/SDIO tasks. Experimental; compare the MIPS log with 0.30.53
+  (average 0.96). Unverified on hardware.
+
 ## 0.30.53
 
 - BLE auto-reconnect scan (used while a game runs and a saved device is
