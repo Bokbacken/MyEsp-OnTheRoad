@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.48
+
+- BLE mice now use report mode (with the HID Report Map) before the boot
+  mouse characteristic, like keyboards; reports with another report ID are
+  ignored. The MX Master 3 connected but sent nothing in boot mode.
+  Unverified on hardware.
+
 ## 0.30.47
 
 - BLE: the first 20 mouse reports are logged (`ble: report h=.. len=..`) to

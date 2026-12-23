@@ -226,7 +226,8 @@ void handleMouseReport(Slot &s, const uint8_t *d, size_t n)
         wheel = n >= 4 ? (int8_t)d[3] : 0;
     } else {
         const MouseMap &m = s.map;
-        if (m.hasId && n == (size_t)m.size + 1) {
+        if (m.hasId) {
+            if (n != (size_t)m.size + 1 || d[0] != m.id) return;   // other report (HID++, consumer)
             d++;
             n--;
         }
@@ -431,7 +432,7 @@ int onChr(uint16_t, const ble_gatt_error *err, const ble_gatt_chr *chr, void *ar
         if (s.chr[i].uuid == 0x2A4E) protoMode = s.chr[i].val;
         if (s.chr[i].uuid == 0x2A4B) s.mapHandle = s.chr[i].val;
     }
-    const bool wantBoot = s.kind == BleHid::Kind::Mouse;   // keyboards: report mode first (MX Keys sends nothing in boot mode)
+    const bool wantBoot = false;   // report mode first (MX Keys sends nothing in boot mode); boot only when no report exists
     bool haveReport = false;
     for (int i = 0; i < s.chrCount; i++) {
         if (s.chr[i].uuid == 0x2A4D && (s.chr[i].props & BLE_GATT_CHR_PROP_NOTIFY)) haveReport = true;
