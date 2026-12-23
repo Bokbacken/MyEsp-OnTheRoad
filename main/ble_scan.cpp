@@ -604,7 +604,8 @@ int onConn(ble_gap_event *e, void *arg)
         const uint16_t len = OS_MBUF_PKTLEN(e->notify_rx.om);
         uint8_t buf[24];
         if (len <= sizeof buf && os_mbuf_copydata(e->notify_rx.om, 0, len, buf) == 0) {
-            if (s.kind == BleHid::Kind::Keyboard) {
+            static int s_mouseLogged = 0;
+            if (s.kind == BleHid::Kind::Keyboard || s_mouseLogged++ < 20) {
                 ESP_LOGI(TAG, "report h=%u len=%u: %02x %02x %02x %02x %02x %02x %02x %02x",
                          (unsigned)e->notify_rx.attr_handle, (unsigned)len, buf[0], len > 1 ? buf[1] : 0,
                          len > 2 ? buf[2] : 0, len > 3 ? buf[3] : 0, len > 4 ? buf[4] : 0, len > 5 ? buf[5] : 0,

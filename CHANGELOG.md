@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.47
+
+- BLE: the first 20 mouse reports are logged (`ble: report h=.. len=..`) to
+  diagnose a mouse that connects but does not move the pointer.
+
 ## 0.30.46
 
 - BLE: stale bonds from earlier pairing attempts are removed when the
