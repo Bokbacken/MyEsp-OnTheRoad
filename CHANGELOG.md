@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.64
+
+- Tim: the CPU read path now goes through a 4 KB page table. The 24 hottest pages from the 0.30.63 heat map (stack, code and data, ~96 KB) are mirrored in internal RAM; writes go to both copies so host code stays coherent. The mirror is switched on/off every 30 s as an A/B test and each MIPS log line shows `[mirror on/off]`. Not hardware-verified; compare MIPS between the states in the log.
+
 ## 0.30.63
 
 - Tim: profiling build. Every 15 s the log prints a heat map of the emulated 1 MB DOS memory (sampled every 64th instruction): the hottest 4 KB pages for code fetches, stack and data operands, and how many pages cover 90 % of the hits. This tells whether the hot parts fit in internal RAM. No behaviour change apart from a small sampling cost.
