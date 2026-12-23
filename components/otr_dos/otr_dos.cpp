@@ -434,7 +434,9 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
 void Dos::mouse(int x, int y, int buttons) {
     // Map the frame position onto the range the game set with INT 33h 7/8 (640x480 by default in planar mode).
     int vx = std::clamp(mouseMinX_ + x * (mouseMaxX_ - mouseMinX_ + 1) / (int)width(), mouseMinX_, mouseMaxX_);
-    int vy = std::clamp(mouseMinY_ + y * (mouseMaxY_ - mouseMinY_ + 1) / (int)height(), mouseMinY_, mouseMaxY_);
+    // Default range is 480 rows even when the CRTC shows 400/448; scaling by the shown height pushed the game's pointer too low.
+    const int rowsY = (cpu.vgaPlanar && mouseMinY_ == 0 && mouseMaxY_ == 479) ? 480 : (int)height();
+    int vy = std::clamp(mouseMinY_ + y * (mouseMaxY_ - mouseMinY_ + 1) / rowsY, mouseMinY_, mouseMaxY_);
     int mask = 0;
     if (vx != mx_ || vy != my_) mask |= 1;
     if ((buttons & 1) && !(mb_ & 1)) mask |= 2;

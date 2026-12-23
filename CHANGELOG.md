@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.57
+
+- Tim: fixed the game's pointer sitting too low, growing toward the bottom. The mouse position was scaled
+  to the default 480-row INT 33h range using the CRTC height (400/448), so Y was stretched. Planar modes with the
+  default range now map Y 1:1. Owner-reported on 0.30.55; fix unverified.
+
 ## 0.30.56
 
 - Tim (experiment): the emulator object (CPU registers/tables) and its 32 KB task stack are allocated in
