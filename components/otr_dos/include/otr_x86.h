@@ -44,6 +44,9 @@ public:
     uint8_t faultOp = 0;
     uint32_t faultAt = 0;
     uint32_t pendingIrq = 0;  // bit n = hardware interrupt vector 8+n
+    // Profiling: sampled 4 KB page hits (every 64th instruction) for code, stack and the last memory operand.
+    uint32_t heat[3][256] = {{0}};
+    uint32_t lastEa = 0;
 
     void reset();
     // Executes up to maxInstr instructions (a REP string op counts as one). Returns the number executed.

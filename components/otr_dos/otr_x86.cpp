@@ -41,6 +41,11 @@ int Cpu::run(int maxInstr) {
             interrupt((uint8_t)(8 + line));
         }
         if (halted || fault) break;
+        if ((n & 63) == 0) {
+            ++heat[0][lin(s[CS], ip) >> 12];
+            ++heat[1][lin(s[SS], r[SP]) >> 12];
+            ++heat[2][lastEa >> 12];
+        }
         step();
         n++;
     }
@@ -72,6 +77,7 @@ void Cpu::modrm(M& m) {
     else if (m.mod == 2) off += f16();
     m.seg = s[seg_ >= 0 ? seg_ : dseg];
     m.off = off;
+    lastEa = lin(m.seg, off);
 }
 
 uint32_t Cpu::rdE(const M& m, int bits) {

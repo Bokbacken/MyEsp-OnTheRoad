@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.63
+
+- Tim: profiling build. Every 15 s the log prints a heat map of the emulated 1 MB DOS memory (sampled every 64th instruction): the hottest 4 KB pages for code fetches, stack and data operands, and how many pages cover 90 % of the hits. This tells whether the hot parts fit in internal RAM. No behaviour change apart from a small sampling cost.
+
 ## 0.30.62
 
 - Tim: faster frame conversion. The 0.30.61 log showed planar VGA access is only ~3 % of the instruction rate (about 33k writes and 30k reads per second at 1.1 MIPS), while publishing frames took about 230 ms/s (~33 ms per frame, 7 frames/s). `renderPlanar` now expands the four bit planes with a lookup table instead of per-pixel shifts (verified identical output in a host check). Expected effect: lower publish ms/s, more frames and more CPU time for the emulator; unmeasured on hardware.

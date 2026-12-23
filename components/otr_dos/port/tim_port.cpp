@@ -38,6 +38,39 @@ uint32_t s_phase = 0;
 void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 
+// Prints where the emulated program spends its time: the 4 KB pages (of the 1 MB DOS memory) hit most often.
+void logHeat(otr_x86::Cpu &cpu)
+{
+    static const char *const kName[3] = {"code", "stack", "data"};
+    for (int k = 0; k < 3; ++k) {
+        uint32_t *h = cpu.heat[k];
+        uint64_t total = 0;
+        for (int i = 0; i < 256; ++i) total += h[i];
+        if (!total) continue;
+        char line[160];
+        int len = snprintf(line, sizeof(line), "heat %s n=%u:", kName[k], (unsigned)total);
+        uint64_t cum = 0;
+        int pages = 0, p90 = 0, p32 = 0;
+        uint32_t tmp[256];
+        memcpy(tmp, h, sizeof(tmp));
+        for (int r = 0; r < 256; ++r) {
+            int best = 0;
+            for (int i = 1; i < 256; ++i) if (tmp[i] > tmp[best]) best = i;
+            if (!tmp[best]) break;
+            cum += tmp[best];
+            ++pages;
+            if (r < 5 && len < int(sizeof(line)) - 24)
+                len += snprintf(line + len, sizeof(line) - len, " %05X=%d%%", (unsigned)best << 12, int(tmp[best] * 100ull / total));
+            if (!p90 && cum * 100 >= total * 90) p90 = pages;
+            if (pages == 32) p32 = int(cum * 100 / total);
+            tmp[best] = 0;
+        }
+        snprintf(line + len, sizeof(line) - len, " | 90%% in %d pages, top32=%d%%", p90, p32);
+        ESP_LOGI(TAG, "%s", line);
+        memset(h, 0, 256 * sizeof(uint32_t));
+    }
+}
+
 void publish(otr_dos::Dos &dos)
 {
     int rows;
@@ -95,7 +128,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0;
+        int64_t frameGap = 100000, pubUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -130,6 +163,10 @@ void taskMain(void *)
                 pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
+                if (++heatTick >= 15) {
+                    heatTick = 0;
+                    logHeat(dos->cpu);
+                }
             }
         }
         if (dos->cpu.fault) {
