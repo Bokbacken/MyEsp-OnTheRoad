@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.44
+
+- BLE keyboards: reports of 7 bytes (modifiers plus six keys, no reserved
+  byte, as sent by the MX Keys) are now decoded. 0.30.43 received the keys but
+  read them at the wrong offset. Unverified on hardware.
+
 ## 0.30.43
 
 - BLE keyboards now subscribe to the HID report characteristics (report mode)

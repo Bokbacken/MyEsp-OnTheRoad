@@ -171,11 +171,12 @@ void handleKeyReport(Slot &s, const uint8_t *d, size_t n)
         d++;
         n--;
     }
-    ESP_LOGI(TAG, "key report n=%u b0=%02x b2=%02x", (unsigned)n, n > 0 ? d[0] : 0, n > 2 ? d[2] : 0);
-    if (n < 8 || !s.keyFn) return;
+    if (n < 7 || !s.keyFn) return;
     const uint8_t mods = d[0];
     // Boot layout: mods, reserved, 6 keys. Some keyboards (11 bytes): mods, 10 keys without the reserved byte.
-    const uint8_t *keys = n >= 11 ? d + 1 : d + 2;
+    // MX Keys (7 bytes): mods + 6 keys without the reserved byte.
+    const bool noRes = n >= 11 || n == 7;
+    const uint8_t *keys = noRes ? d + 1 : d + 2;
     const int cnt = n >= 11 ? 10 : 6;
     for (int b = 0; b < 8; b++) {
         const uint8_t bit = (uint8_t)(1u << b);
