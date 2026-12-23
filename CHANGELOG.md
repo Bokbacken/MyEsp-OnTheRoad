@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.53
+
+- BLE auto-reconnect scan (used while a game runs and a saved device is
+  missing) now runs at 10 % duty instead of continuously, to reduce load on
+  the C6 link; Tim measured 0.4-1.1 MIPS with BLE active versus ~1.7 before.
+  Whether the scan was the cause is unverified.
+
 ## 0.30.52
 
 - Tim: BLE mouse support (relative motion moves the game pointer, left and

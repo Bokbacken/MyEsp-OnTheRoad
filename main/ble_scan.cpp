@@ -771,6 +771,11 @@ void beginScan()
     memset(&p, 0, sizeof p);
     p.filter_duplicates = 1;
     p.passive = 0;
+    if (s_mode == Mode::Auto) {
+        // Waiting for a missing device while a game runs: 10 % duty (10 ms every 100 ms) keeps the C6 link and CPU quiet.
+        p.itvl = 160;
+        p.window = 16;
+    }
     const int rc = ble_gap_disc(s_ownAddrType, s_mode == Mode::Auto ? BLE_HS_FOREVER : (int32_t)s_durationMs, &p, onGap,
                                 nullptr);
     if (rc != 0) {
