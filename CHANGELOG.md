@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.59
+
+- Tim: the 0.30.58 log showed the game sets its mouse range to 0..2556 x 0..1916 (4 units per pixel) and frame rows 471, so the Y range was not the problem. INT 33h function 0Bh (motion counters) reported Y at twice the X rate (8/1 vs 8/2 mickeys per pixel); in planar modes Y now uses the same rate as X. Unverified on hardware.
+
 ## 0.30.58
 
 - Tim: diagnostic build. The emulator now logs the INT 33h mouse ranges (X/Y), set-position calls and frame rows, to find why the game's own pointer still sits lower than ours (0.30.57's 1:1 Y mapping did not fix it on hardware). No behaviour change.
