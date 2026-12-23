@@ -268,6 +268,14 @@
     X(BLE_PAIR_OK) \
     X(BLE_PAIR_FAIL) \
     X(BLE_TEST) \
+    X(BLE_MOUSE_TEST) \
+    X(BLE_MOUSE_TAG) \
+    X(BLE_MANAGE_BTN) \
+    X(BLE_MANAGE_NONE) \
+    X(BLE_FORGET) \
+    X(BLE_KEYBOARD) \
+    X(BLE_MOUSE) \
+    X(BLE_SENS) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \
@@ -399,6 +407,7 @@
     X(SET_DEFAULT_VARIANT) \
     X(SET_MAXI_SAVED) \
     X(SET_THROW_MODE) \
+    X(SET_ADV_FONT) \
     X(SET_THROW_CUP) \
     X(SET_THROW_BUTTON) \
     X(SET_CLOCK) \

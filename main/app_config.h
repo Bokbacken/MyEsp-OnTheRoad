@@ -50,6 +50,7 @@ struct AppConfig {
     uint16_t joyHoldMs;      // Hold time before auto-repeat, 100..600 ms (default 300)
     uint8_t joyDiag;         // Diagonal: 0 = dominant axis (default), 1 = alternate axes
     // v0.13.1: karaoke
+    char advFont[48];        // SoundFont for the adventure games ("" = default.sf2 / first)
     char karaFont[48];       // Default SoundFont file name in /sdcard/otr/sf2 ("" = default.sf2 / first)
     uint8_t karaFlip;        // Landscape direction: 0 = rotated 90 degrees (default), 1 = 270 degrees
     // v0.13.2: karaoke send effects (the song's CC91/CC93 decide how much each channel sends)

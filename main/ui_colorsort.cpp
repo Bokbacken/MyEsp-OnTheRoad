@@ -14,6 +14,7 @@
 #include "lang_game.h"
 #include "esp_heap_caps.h"
 #include "my_charwheel.h"
+#include "my_textinput.h"
 #include "my_storage.h"
 #include "my_sys.h"
 #include "my_theme.h"
@@ -31,9 +32,9 @@ using ColorSort::CAPACITY;
 
 constexpr uint32_t BG = 0x10202C, TUBE_FILL = 0x1C3142, TUBE_LINE = 0x6B7C8F, AMBER = 0xF59E0B, OK_GREEN = 0x3DBE6A;
 constexpr uint32_t COLORS[ColorSort::MAX_COLORS + 1] = {
-    // Okabe-Ito colour-blind-safe set (brightened blue for the dark background) plus purple, brown and
-    // light grey; patterns (see pattern()) separate the pairs that stay close.
-    0, 0xD55E00, 0xE69F00, 0xF0E442, 0xE3E8EC, 0x009E73, 0x56B4E9, 0x3B6FE0, 0x9B59B6, 0xCC79A7, 0x8D5B3A};
+    // Fully saturated, widely spaced hues for the dark background; patterns (see pattern()) still separate
+    // the pairs that stay close for colour-blind players.
+    0, 0xF02030, 0xFF8A00, 0xFFE600, 0xF4F4F4, 0x20D040, 0x00D0F0, 0x2860FF, 0xA845F0, 0xFF50B0, 0x9A5A2A};
 constexpr const char *UNDO_SYMBOL = "\xef\x83\xa2";
 
 ColorSort::Game s_game;
@@ -731,6 +732,7 @@ void showPlayers()
         if (s_wheel) return;
         s_wheel = CharWheel::create(lv_screen_active(), 0, 0, UiMetrics::screenW(), UiMetrics::screenH(), tr(Str::PICK_NEW),
                                     "", PLAYER_NAME_CAP - 1, false, newPlayerEntered, nullptr);
+        TextInput::adopt(s_wheel);
         lv_obj_add_event_cb(s_wheel, [](lv_event_t *) { s_wheel = nullptr; }, LV_EVENT_DELETE, nullptr);
     }, LV_EVENT_CLICKED, nullptr);
     auto *db = static_cast<PlayerDb *>(heap_caps_malloc(sizeof(PlayerDb), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -743,7 +745,7 @@ void showPlayers()
     heap_caps_free(idx);
     heap_caps_free(db);
     auto *back = Theme::screenBack(screen);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showPastimes(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
 }  // namespace
@@ -845,7 +847,7 @@ void show()
     auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::COLORSORT, show); }, LV_EVENT_CLICKED, nullptr);
     auto *back = Theme::screenBack(screen);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showPastimes(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
 }  // namespace UiColorSort

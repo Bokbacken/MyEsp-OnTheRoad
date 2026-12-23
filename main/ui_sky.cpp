@@ -88,7 +88,7 @@ bool pickFont(char *path, size_t cap)
         struct stat st;
         return stat(path, &st) == 0 && Sf::probeFile(path) == Sf::LoadErr::OK;
     };
-    if (tryName(Config::get().karaFont) || tryName("default.sf2")) return true;
+    if (tryName(Config::get().advFont) || tryName("default.sf2")) return true;
     DIR *d = opendir(DIR_SF2);
     if (!d) return false;
     std::vector<std::string> names;

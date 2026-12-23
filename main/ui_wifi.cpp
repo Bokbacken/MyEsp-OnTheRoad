@@ -8,6 +8,7 @@
 #include "app_config.h"
 #include "my_wifi.h"
 #include "my_charwheel.h"
+#include "my_textinput.h"
 #include "lang.h"
 #include "my_theme.h"
 #include "ui_metrics.h"
@@ -363,6 +364,7 @@ void showPassword(const char *ssid)
     static lv_obj_t *s_wheel;
     s_wheel = CharWheel::create(scr, 0, 0, UiMetrics::screenW(), UiMetrics::screenH(), label, s_pass, PASS_MAX, true,
                                 [](const char *t, bool ok, void *) { passEntered(t, ok, s_wheel); }, nullptr);
+    TextInput::adopt(s_wheel);
     memset(s_pass, 0, sizeof(s_pass));
     if (s_wheel && MyWifi::hasSavedCredentials() && CharWheel::text(s_wheel)[0])
         CharWheel::setHint(s_wheel, tr(Str::WIFI_SAVED_FILLED));

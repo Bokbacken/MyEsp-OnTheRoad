@@ -7,16 +7,12 @@
 
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
-// Internal RAM is faster, but only used with ample headroom: on the S3 the ~28 kB of delay lines
-// would starve SD DMA and Wi-Fi, so they go to PSRAM there.
-static constexpr size_t FX_INTERNAL_HEADROOM = 96 * 1024;
+// The delay lines (~30 kB) live in PSRAM: internal RAM is scarce (SD DMA, Wi-Fi, video) and the
+// cache handles these sequential accesses well. Internal RAM is only a fallback without PSRAM.
 static float *fxAlloc(int n)
 {
-    const size_t bytes = (size_t)n * sizeof(float);
-    void *p = nullptr;
-    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= bytes + FX_INTERNAL_HEADROOM)
-        p = heap_caps_calloc((size_t)n, sizeof(float), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!p) p = heap_caps_calloc((size_t)n, sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    void *p = heap_caps_calloc((size_t)n, sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) p = heap_caps_calloc((size_t)n, sizeof(float), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     return (float *)p;
 }
 static void fxFree(void *p) { heap_caps_free(p); }

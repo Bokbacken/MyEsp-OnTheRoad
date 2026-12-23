@@ -379,4 +379,23 @@ const char *text(lv_obj_t *wheel)
     return k && !k->closing ? k->core.text : nullptr;
 }
 
+bool feedKey(lv_obj_t *wheel, HwKey key, uint32_t cp)
+{
+    Wheel *k = get(wheel);
+    if (!k || k->closing) return false;
+    bool ok = true;
+    switch (key) {
+    case HwKey::Char:
+        ok = cp >= 32 && mypi_utf8_append(k->core.text, k->core.max_len + 1, cp);
+        if (!ok) setHint(k->root, "Maxlängd nådd");
+        else k->hintMessage = false;
+        break;
+    case HwKey::Backspace: k->hintMessage = false; mypi_kbd_delete_char(&k->core); break;
+    case HwKey::Enter: notify(k, true); return true;
+    case HwKey::Esc: notify(k, false); close(k->root); return true;
+    }
+    refresh(k);
+    return ok;
+}
+
 }  // namespace CharWheel

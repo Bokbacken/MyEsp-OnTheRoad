@@ -431,7 +431,7 @@ void show()
         lv_obj_add_event_cb(b, chooseLevel, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
     }
     auto *back = Theme::screenBack(screen);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showPastimes(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
 }  // namespace UiHitori

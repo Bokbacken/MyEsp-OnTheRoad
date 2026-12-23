@@ -1052,7 +1052,7 @@ void show()
     auto *settings = Theme::button(list, tr(Str::MENU_SETTINGS_GAME), LV_PCT(100), UiMetrics::buttonH(), Theme::TEAL);
     lv_obj_add_event_cb(settings, [](lv_event_t *) { UiSettings::showForGame(UiSettings::Game::SOLITAIRE, show); }, LV_EVENT_CLICKED, nullptr);
     auto *back = Theme::screenBack(screen);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showMenu(); }, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { UiYatzy::showPastimes(); }, LV_EVENT_CLICKED, nullptr);
     Theme::loadScreen(screen);
 }
 }  // namespace UiSolitaire

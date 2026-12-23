@@ -8,6 +8,155 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.60
+
+- Tim: the game never calls the motion counters, and the CRTC height changes during play (e.g. 400 rows) while its Y range stays 0..1916, so scaling Y by the frame height made its pointer drift low. The game's Y position now uses the same units-per-pixel as X. 0.30.59's motion-counter change is reverted. Unverified on hardware.
+
+## 0.30.59
+
+- Tim: the 0.30.58 log showed the game sets its mouse range to 0..2556 x 0..1916 (4 units per pixel) and frame rows 471, so the Y range was not the problem. INT 33h function 0Bh (motion counters) reported Y at twice the X rate (8/1 vs 8/2 mickeys per pixel); in planar modes Y now uses the same rate as X. Unverified on hardware.
+
+## 0.30.58
+
+- Tim: diagnostic build. The emulator now logs the INT 33h mouse ranges (X/Y), set-position calls and frame rows, to find why the game's own pointer still sits lower than ours (0.30.57's 1:1 Y mapping did not fix it on hardware). No behaviour change.
+
+## 0.30.57
+
+- Tim: fixed the game's pointer sitting too low, growing toward the bottom. The mouse position was scaled
+  to the default 480-row INT 33h range using the CRTC height (400/448), so Y was stretched. Planar modes with the
+  default range now map Y 1:1. Owner-reported on 0.30.55; fix unverified.
+
+## 0.30.56
+
+- Tim (experiment): the emulator object (CPU registers/tables) and its 32 KB task stack are allocated in
+  internal RAM (PSRAM fallback) instead of PSRAM, ~35 KB of the ~170 KB free. The 1 MB DOS memory, VGA
+  planes and frame buffers stay in PSRAM. Logs `emulator object N bytes, internal RAM`. Compare MIPS with
+  0.30.55; unverified on hardware.
+
+## 0.30.55
+
+- Tim: the picture is now scaled into a full-screen landscape buffer and blitted by the PPA straight
+  into the display framebuffer (same path as Supernova video), bypassing LVGL. A touch/mouse pointer
+  overlay is drawn at 8 ms intervals with only small rectangles re-blitted, independent of the emulator frame
+  rate. The game still draws its own (slower) pointer. The emulator task is back on core 1 -> core 0
+  (the 0.30.54 core-1 test showed no gain: 1.08 MIPS avg vs 0.96). Untested on hardware; check
+  edge noise at the picture's right/bottom edge (Supernova crops 16/6 px there).
+
+## 0.30.54
+
+- Tim: the emulator task runs on core 1 (was core 0) to keep it away from the
+  Bluetooth/SDIO tasks. Experimental; compare the MIPS log with 0.30.53
+  (average 0.96). Unverified on hardware.
+
+## 0.30.53
+
+- BLE auto-reconnect scan (used while a game runs and a saved device is
+  missing) now runs at 10 % duty instead of continuously, to reduce load on
+  the C6 link; Tim measured 0.4-1.1 MIPS with BLE active versus ~1.7 before.
+  Whether the scan was the cause is unverified.
+
+## 0.30.52
+
+- Tim: BLE mouse support (relative motion moves the game pointer, left and
+  right buttons click; sensitivity is set under "Saved Bluetooth devices").
+  Unverified on hardware.
+
+## 0.30.51
+
+- Mouse sensitivity slider (10-300 %) in "Saved Bluetooth devices"; it scales
+  all BLE mouse motion and is kept in NVS. Unverified on hardware.
+
+## 0.30.50
+
+- Settings: "Saved Bluetooth devices" lists the remembered keyboard and mouse
+  (name and address) with Forget buttons that disconnect, delete the bond and
+  the saved entry. The device name is stored at pairing. Unverified on
+  hardware.
+
+## 0.30.49
+
+- Fix: BLE mouse reports without a leading report ID (as BLE notifications
+  normally are) were discarded in 0.30.48. Unverified on hardware.
+
+## 0.30.48
+
+- BLE mice now use report mode (with the HID Report Map) before the boot
+  mouse characteristic, like keyboards; reports with another report ID are
+  ignored. The MX Master 3 connected but sent nothing in boot mode.
+  Unverified on hardware.
+
+## 0.30.47
+
+- BLE: the first 20 mouse reports are logged (`ble: report h=.. len=..`) to
+  diagnose a mouse that connects but does not move the pointer.
+
+## 0.30.46
+
+- BLE: stale bonds from earlier pairing attempts are removed when the
+  Bluetooth stack starts; only the saved keyboard and mouse are kept. The
+  controller could not restore all bonds' IRKs
+  (`failed to configure restored IRK`, `BLE_ERR_MEM_CAPACITY`).
+- The pairing dialog texts say "device" instead of "keyboard", as they are
+  also used for mice. Unverified on hardware.
+
+## 0.30.45
+
+- BLE pairing: Secure Connections always fails on the P4 with the C6 hosted
+  controller (DHKey check, esp-hosted-mcu#241), so pairing is now legacy
+  only and asks for the passkey once. The negotiated method is logged
+  (`ble: pairing method: action=.. sc=..`).
+- NimBLE bond store raised to 10 (`CONFIG_BT_NIMBLE_MAX_BONDS`); the earlier
+  `ble_store_config_write_our_sec rc=27` means the store was full, since
+  each pairing with a random address added a bond. Unverified on hardware.
+
+## 0.30.44
+
+- BLE keyboards: reports of 7 bytes (modifiers plus six keys, no reserved
+  byte, as sent by the MX Keys) are now decoded. 0.30.43 received the keys but
+  read them at the wrong offset. Unverified on hardware.
+
+## 0.30.43
+
+- BLE keyboards now subscribe to the HID report characteristics (report mode)
+  and only fall back to the boot keyboard characteristic when none exists.
+  The MX Keys paired but delivered no keys through the boot characteristic.
+  Key reports are logged (`ble: key report ...`) to help diagnose this.
+  Unverified on hardware.
+
+## 0.30.42
+
+- BLE mouse support: a mouse is paired from the same Bluetooth scan (shown with "(mouse)") and remembered separately from the keyboard; both can be connected at once. Boot-protocol mice and mice with a report descriptor (buttons, X/Y, wheel) are handled. In Loom, Monkey Island, Indy, Zak and Tentacle the mouse moves the pointer and its left/right buttons click. Unverified on hardware.
+- BLE keyboard pairing: when Secure Connections pairing fails (MX Keys: peer reported DHKey check failed, rc=1291), pairing is retried once with legacy pairing. Unverified on hardware.
+
+## 0.30.41
+
+- BLE keyboard now also works in the directly created character-wheel dialogs: Wi-Fi password and the Yatzy/ColorSort/player-name entry (TextInput::adopt). Owner report on 0.30.39: Wi-Fi password did not accept the keyboard because that screen does not use TextInput::open.
+- BLE keyboard in Loom/Monkey/Indy/Zak/Tentacle (SCUMM) as well as the AGI/SCI parser games; keys go to the game as typed. Unverified on hardware.
+
+## 0.30.40
+
+- Separate SoundFont for the adventure games (Loom/Tim/Sky): new "SoundFont för äventyrsspel" choice in the game settings (NVS `adv_sf2`; empty = `default.sf2` / first valid). It no longer follows the Karaoke font.
+- SoundFont reverb/chorus delay lines (~30 kB) are now allocated in PSRAM first instead of internal RAM, to stop the ~33 kB internal-RAM drop seen after the first Karaoke SF2 load. Unverified on hardware; compare the `heap` log before/after the first Karaoke font load.
+## 0.30.39
+
+- A paired BLE keyboard now also types into every text field that uses the shared text input (Wi-Fi password, names, file and chip passwords, search and so on), both in the QWERTY and the scroll-wheel layout. The saved keyboard reconnects when a field opens and disconnects when it closes; Enter confirms, Esc cancels, Backspace deletes. The touch keyboard stays. Characters follow the US layout, so Swedish letters still need the touch keyboard. Starting BLE on first use costs internal RAM only when a keyboard has been paired. Not yet verified on hardware.
+
+## 0.30.38
+
+- BLE keyboard in the Sierra parser games (AGI and SCI: SQ1-5, PQ1-3 and the others on the parser path). A keyboard paired in Administration reconnects automatically when the game starts and types into the parser; arrows walk, Enter, Backspace and Esc work, keypad 5 stops. The touch keyboard stays available. Keys are paced about 120 ms apart and a held key does not repeat. Not yet verified on hardware.
+
+## 0.30.37
+
+- Diagnostics: the periodic `heap` log line is now quiet while memory is stable. It is written when internal free, the largest block or the largest DMA block changes by 4 KB or more, on a new minimum, and at least every 10 minutes. The `meminv` task list now shows which CPU core each task is pinned to (`any` = not pinned). Not yet verified on hardware.
+
+## 0.30.36
+
+- Color Sort: clearer, fully saturated colours (red, orange, yellow, white, green, cyan, blue, purple, pink, brown). Symbols and stripe patterns are unchanged and still selectable. Not yet verified on hardware.
+
+## 0.30.35
+
+- Navigation: Yatzy, Pig, Farkle and Ship Captain Crew now have a back button at the top left of the game screen. It asks the same confirmation as the menu button and, when confirmed, returns to the dice-game list (it used to return to the home menu). Sudoku, Hitori, Solitaire and Color Sort now go back to the pastimes list instead of the home menu. Not yet verified on hardware.
+
 ## 0.30.34
 
 - Memory: the game state of Solitaire, Color Sort (score book) and Chip's Challenge (about 18.6 KB in total) now lives in PSRAM instead of static internal RAM (main/psram_static.h). Expected: internal free about 18 KB higher. Not yet verified on hardware: check meminv before/after, and that the three games start, save and load as before.

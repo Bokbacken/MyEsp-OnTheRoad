@@ -20,6 +20,8 @@
 #include "battery_math.h"
 #include "board_pins.h"
 #include "karaoke.h"
+#include <string>
+#include <vector>
 #include "my_wifi.h"
 #include "my_web.h"
 #include "my_ota.h"
@@ -64,6 +66,16 @@ static void showPage(Page page);
 static char s_kbText[48];
 static volatile uint8_t s_kbLast = 0;
 static volatile uint8_t s_kbCount = 0;
+static bool s_testMouse = false;   // the pairing/test dialog is for the mouse
+static int s_mouseX = 0, s_mouseY = 0;
+static void mouseTest(int dx, int dy, int wheel, uint8_t buttons)
+{
+    s_mouseX += dx;
+    s_mouseY += dy;
+    s_kbLast = buttons;
+    s_kbCount = (uint8_t)(s_kbCount + 1);
+    snprintf(s_kbText, sizeof s_kbText, "x=%d y=%d w=%d", s_mouseX, s_mouseY, wheel);
+}
 
 static void kbTestKey(uint8_t usage, uint8_t mods, bool down)
 {
@@ -506,6 +518,7 @@ static void leave(bool save)
         Config::get().joyFastMs = s_edit.joyFastMs;
         Config::get().joyHoldMs = s_edit.joyHoldMs;
         Config::get().joyDiag = s_edit.joyDiag;
+        snprintf(Config::get().advFont, sizeof(Config::get().advFont), "%s", s_edit.advFont);
         snprintf(Config::get().lang, sizeof(Config::get().lang), "%s", s_edit.lang);
         if (!Config::save()) {
             Config::get() = previous;
@@ -827,6 +840,21 @@ static void showPage(Page page)
     lv_obj_add_event_cb(tm, [](lv_event_t *e) {
         s_edit.throwMode = (uint8_t)lv_dropdown_get_selected(lv_event_get_target_obj(e));
     }, LV_EVENT_VALUE_CHANGED, nullptr);
+    Theme::label(game, tr(Str::SET_ADV_FONT), &my_font_14, Theme::MUTED);
+    static std::vector<Karaoke::FontFile> advFonts;
+    Karaoke::scanFonts(advFonts);
+    static std::string advOpts;
+    advOpts = tr(Str::KARA_FONT_AUTO);
+    uint32_t advSel = 0;
+    for (size_t i = 0; i < advFonts.size(); i++) {
+        advOpts += "\n" + advFonts[i].name;
+        if (advFonts[i].name == s_edit.advFont) advSel = (uint32_t)i + 1;
+    }
+    lv_obj_t *advDd = styledDropdown(game, advOpts.c_str(), advSel);
+    lv_obj_add_event_cb(advDd, [](lv_event_t *e) {
+        const uint32_t s = lv_dropdown_get_selected(lv_event_get_target_obj(e));
+        snprintf(s_edit.advFont, sizeof(s_edit.advFont), "%s", s == 0 || s > advFonts.size() ? "" : advFonts[s - 1].name.c_str());
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
 
     // Chip's Challenge joystick (main/otr_joystick.h)
     lv_obj_t *joy = Theme::card(body, LV_PCT(100), LV_SIZE_CONTENT);
@@ -1033,7 +1061,7 @@ static void showPage(Page page)
                 char nm[24];
                 const int idx = BleScan::hidDevice(n, nm, sizeof nm);
                 if (idx < 0) break;
-                snprintf(names[n], sizeof names[n], "%s %s", tr(Str::BLE_PAIR), nm);
+                snprintf(names[n], sizeof names[n], "%s %s%s", tr(Str::BLE_PAIR), nm, BleScan::isMouse(idx) ? tr(Str::BLE_MOUSE_TAG) : "");
                 lv_obj_t *b = lv_msgbox_add_footer_button(res, names[n]);
                 lv_obj_add_event_cb(b, [](lv_event_t *ev) {
                     const int scanIdx = (int)(intptr_t)lv_event_get_user_data(ev);
@@ -1041,13 +1069,17 @@ static void showPage(Page page)
                     s_kbText[0] = 0;
                     s_kbLast = 0;
                     s_kbCount = 0;
-                    if (pbox || BleHid::pair(scanIdx, kbTestKey) != ESP_OK) return;
+                    s_testMouse = BleScan::isMouse(scanIdx);
+                    s_mouseX = s_mouseY = 0;
+                    if (pbox) return;
+                    if ((s_testMouse ? BleHid::pairMouse(scanIdx, mouseTest) : BleHid::pair(scanIdx, kbTestKey)) != ESP_OK) return;
                     pbox = lv_msgbox_create(nullptr);
                     lv_msgbox_add_text(pbox, tr(Str::BLE_PAIRING));
                     Theme::msgboxFonts(pbox);
                     lv_timer_create([](lv_timer_t *t) {
-                        const BleHid::State st = BleHid::state();
-                        const uint32_t pk = BleHid::passkey();
+                        const BleHid::Kind kind = s_testMouse ? BleHid::Kind::Mouse : BleHid::Kind::Keyboard;
+                        const BleHid::State st = BleHid::state(kind);
+                        const uint32_t pk = BleHid::passkey(kind);
                         lv_obj_t *content = lv_msgbox_get_content(pbox);
                         lv_obj_t *lbl = content ? lv_obj_get_child(content, 0) : nullptr;
                         if (st == BleHid::State::Ready || st == BleHid::State::Failed || !lbl) {
@@ -1057,14 +1089,14 @@ static void showPage(Page page)
                             pbox = nullptr;
                             lv_obj_t *r = lv_msgbox_create(nullptr);
                             if (!ok) {
-                                BleHid::stop();
+                                BleHid::stop(kind);
                                 lv_msgbox_add_text(r, tr(Str::BLE_PAIR_FAIL));
                                 lv_msgbox_add_close_button(r);
                                 Theme::msgboxFonts(r);
                                 return;
                             }
                             // Stay connected so the user can type into the test box; closing it disconnects.
-                            lv_msgbox_add_text(r, tr(Str::BLE_TEST));
+                            lv_msgbox_add_text(r, tr(s_testMouse ? Str::BLE_MOUSE_TEST : Str::BLE_TEST));
                             lv_msgbox_add_text(r, "");
                             lv_msgbox_add_close_button(r);
                             Theme::msgboxFonts(r);
@@ -1073,13 +1105,13 @@ static void showPage(Page page)
                             lv_timer_t *tt = lv_timer_create([](lv_timer_t *t) {
                                 auto *l = static_cast<lv_obj_t *>(lv_timer_get_user_data(t));
                                 static char out[120];
-                                snprintf(out, sizeof out, "%s_\n(%u, 0x%02x)", s_kbText, (unsigned)s_kbCount,
-                                         (unsigned)s_kbLast);
+                                if (s_testMouse) snprintf(out, sizeof out, "%s\n(%u, btn 0x%02x)", s_kbText, (unsigned)s_kbCount, (unsigned)s_kbLast);
+                                else snprintf(out, sizeof out, "%s_\n(%u, 0x%02x)", s_kbText, (unsigned)s_kbCount, (unsigned)s_kbLast);
                                 lv_label_set_text(l, out);
                             }, 200, tlbl);
                             lv_obj_add_event_cb(r, [](lv_event_t *ev) {
                                 lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(ev)));
-                                BleHid::stop();
+                                BleHid::stop(s_testMouse ? BleHid::Kind::Mouse : BleHid::Kind::Keyboard);
                             }, LV_EVENT_DELETE, tt);
                             return;
                         }
@@ -1094,6 +1126,40 @@ static void showPage(Page page)
             lv_msgbox_add_close_button(res);
             Theme::msgboxFonts(res);
         }, 500, nullptr);
+    }, LV_EVENT_CLICKED, nullptr);
+
+    lv_obj_t *bleManage = Theme::button(net, tr(Str::BLE_MANAGE_BTN), LV_PCT(100), 40, Theme::TEAL);
+    lv_obj_add_event_cb(bleManage, [](lv_event_t *) {
+        static char text[160];
+        static char btn[2][40];
+        text[0] = 0;
+        lv_obj_t *box = lv_msgbox_create(nullptr);
+        const BleHid::Kind kinds[2] = {BleHid::Kind::Keyboard, BleHid::Kind::Mouse};
+        bool any = false;
+        for (int i = 0; i < 2; i++) {
+            char nm[24], ad[20];
+            if (!BleHid::savedInfo(kinds[i], nm, sizeof nm, ad, sizeof ad)) continue;
+            any = true;
+            const size_t len = strlen(text);
+            snprintf(text + len, sizeof text - len, "%s: %s (%s)\n", tr(i ? Str::BLE_MOUSE : Str::BLE_KEYBOARD), nm, ad);
+            snprintf(btn[i], sizeof btn[i], "%s %s", tr(Str::BLE_FORGET), tr(i ? Str::BLE_MOUSE : Str::BLE_KEYBOARD));
+            lv_obj_t *b = lv_msgbox_add_footer_button(box, btn[i]);
+            lv_obj_add_event_cb(b, [](lv_event_t *ev) {
+                BleHid::forget(BleHid::Kind((int)(intptr_t)lv_event_get_user_data(ev)));
+                lv_msgbox_close_async(lv_obj_get_parent(lv_obj_get_parent(static_cast<lv_obj_t *>(lv_event_get_target(ev)))));
+            }, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        }
+        lv_msgbox_add_text(box, any ? text : tr(Str::BLE_MANAGE_NONE));
+        lv_msgbox_add_text(box, tr(Str::BLE_SENS));
+        lv_obj_t *sens = lv_slider_create(lv_msgbox_get_content(box));
+        lv_obj_set_width(sens, LV_PCT(90));
+        lv_slider_set_range(sens, 10, 300);
+        lv_slider_set_value(sens, BleHid::sensitivity(), LV_ANIM_OFF);
+        lv_obj_add_event_cb(sens, [](lv_event_t *ev) {
+            BleHid::setSensitivity(lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(ev))));
+        }, LV_EVENT_RELEASED, nullptr);
+        lv_msgbox_add_close_button(box);
+        Theme::msgboxFonts(box);
     }, LV_EVENT_CLICKED, nullptr);
 
     lv_obj_t *restart = Theme::button(net, tr(Str::SET_REBOOT), LV_PCT(100), 40, Theme::MUTED);

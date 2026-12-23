@@ -82,6 +82,7 @@ lv_obj_t *create(lv_obj_t *, int32_t, int32_t, int32_t w, int32_t h,
 void close(lv_obj_t *) {}
 void setHint(lv_obj_t *, const char *) {}
 }
+namespace TextInput { void adopt(lv_obj_t *) {} }
 static YatzyVariant s_variant = YatzyVariant::STANDARD;
 static YatzyMode s_mode = YatzyMode::NORMAL;
 static char s_names[YATZY_MAX_PLAYERS][YATZY_NAME_CAP];
@@ -1075,7 +1076,8 @@ code = code.replace("@PICKER@", section("static PlayerDb *s_pickDb", "// =======
 code = code.replace("@OVERLAY_STATE@", section("static lv_obj_t *s_webBlock", "static void updateWebOverlay()\n{"))
 code = code.replace("@RESPONSIVE_LAYOUTS@", section("static constexpr uint32_t M_ROLL_MS", "static lv_obj_t *s_mDie"))
 code = code.replace("@RESPONSIVE_RESULTS@", section("struct ResultLayout {", "static void showResults(bool usePreferred)\n{"))
-code = code.replace("@MODALS@", section("static void onMenu(lv_event_t *)\n{", "// --- Web play") +
+code = code.replace("@MODALS@", section("static void onMenu(lv_event_t *);\nstatic void addGameBack(", "static lv_obj_t *plainBox(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h);") +
+                    section("static void onMenu(lv_event_t *)\n{", "// --- Web play") +
                     section("static void updateWebOverlay()\n{", "static void webWriteTimer") +
                     section("static void buildWebOverlay(lv_obj_t *scr)\n{", "static void showGame()\n{"))
 code = code.replace("@GAME_STATE@", section("static constexpr int32_t SCR_W", "// Current seat is played"))

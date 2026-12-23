@@ -11,6 +11,8 @@
 #include "board_audio.h"
 #include "esp_attr.h"
 #include "board_display.h"
+#include "ble_hid_map.h"
+#include "ble_scan.h"
 #include "board_sd.h"
 #include "game_mode.h"
 #include "game_players.h"
@@ -117,7 +119,7 @@ bool pickFont(char *path, size_t cap)
         struct stat st;
         return stat(path, &st) == 0 && Sf::probeFile(path) == Sf::LoadErr::OK;
     };
-    if (tryName(Config::get().karaFont) || tryName("default.sf2")) return true;
+    if (tryName(Config::get().advFont) || tryName("default.sf2")) return true;
     DIR *d = opendir(DIR_SF2);
     if (!d) return false;
     std::vector<std::string> names;
@@ -1182,11 +1184,48 @@ void launch()
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
         if (lv_event_get_code(event) != LV_EVENT_DELETE) return;
         lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(event)));
+        BleHid::stop();
+        BleHid::stop(BleHid::Kind::Mouse);
         stopGame();
         freeBuffers();
     }, LV_EVENT_DELETE, timer);
 
     Theme::loadScreen(screen);
+    if (BleHid::hasSaved()) {
+        // A paired BLE keyboard types into the parser (AGI/SCI) and plays Loom notes next to the touch input
+        BleHid::autoConnect([](uint8_t usage, uint8_t mods, bool down) {
+            if (!down) return;
+            int key = 0;
+            switch (usage) {
+            case 0x52: key = 17; break;   // Up
+            case 0x51: key = 18; break;   // Down
+            case 0x4F: key = 19; break;   // Right
+            case 0x50: key = 20; break;   // Left
+            case 0x5D: key = 21; break;   // Keypad 5 = stop
+            default: {
+                BleHidMap::XtKey k{};
+                if (BleHidMap::map(usage, mods & 0xEE, k) && k.ascii >= 8 && k.ascii < 127) key = k.ascii;
+            }
+            }
+            if (key) OtrSky::pressKey(key);
+        });
+    }
+    if (BleHid::hasSaved(BleHid::Kind::Mouse)) {
+        // A paired BLE mouse moves the pointer like the touch pad and clicks with its left/right buttons
+        BleHid::autoConnectMouse([](int dx, int dy, int, uint8_t buttons) {
+            static uint8_t prev = 0;
+            if (dx || dy) {
+                s_ptrX = LV_CLAMP(0, s_ptrX + dx, SkyTouch::GAME_W - 1);
+                s_ptrY = LV_CLAMP(0, s_ptrY + dy, SkyTouch::GAME_H - 1);
+                s_ptrDirty = true;
+                OtrSky::pointerMove(s_ptrX, s_ptrY);
+            }
+            const uint8_t pressed = (uint8_t)(buttons & ~prev);
+            prev = buttons;
+            if (pressed & 1) padClick(false);
+            else if (pressed & 2) padClick(true);
+        });
+    }
 }
 }  // namespace
 
