@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.58
+
+- Tim: diagnostic build. The emulator now logs the INT 33h mouse ranges (X/Y), set-position calls and frame rows, to find why the game's own pointer still sits lower than ours (0.30.57's 1:1 Y mapping did not fix it on hardware). No behaviour change.
+
 ## 0.30.57
 
 - Tim: fixed the game's pointer sitting too low, growing toward the bottom. The mouse position was scaled

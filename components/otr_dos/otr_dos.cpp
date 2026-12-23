@@ -722,10 +722,10 @@ void Dos::int33() {
         case 0x0001: mouseShown_ = true; break;
         case 0x0002: mouseShown_ = false; break;
         case 0x0003: cpu.r[BX] = (uint16_t)mb_; cpu.r[CX] = (uint16_t)mx_; cpu.r[DX] = (uint16_t)my_; break;
-        case 0x0004: mx_ = cpu.r[CX]; my_ = cpu.r[DX]; break;
+        case 0x0004: mx_ = cpu.r[CX]; my_ = cpu.r[DX]; if (warned_[0x33][1]++ < 6) log("mouse set pos %d,%d", mx_, my_); break;
         case 0x0005: case 0x0006: cpu.r[AX] = (uint16_t)mb_; cpu.r[BX] = 0; cpu.r[CX] = (uint16_t)mx_; cpu.r[DX] = (uint16_t)my_; break;
-        case 0x0007: mouseMinX_ = (int16_t)cpu.r[CX]; mouseMaxX_ = (int16_t)cpu.r[DX]; break;
-        case 0x0008: mouseMinY_ = (int16_t)cpu.r[CX]; mouseMaxY_ = (int16_t)cpu.r[DX]; break;
+        case 0x0007: mouseMinX_ = (int16_t)cpu.r[CX]; mouseMaxX_ = (int16_t)cpu.r[DX]; log("mouse X range %d..%d", mouseMinX_, mouseMaxX_); break;
+        case 0x0008: mouseMinY_ = (int16_t)cpu.r[CX]; mouseMaxY_ = (int16_t)cpu.r[DX]; log("mouse Y range %d..%d, frame rows %d", mouseMinY_, mouseMaxY_, (int)height()); break;
         case 0x000B: cpu.r[CX] = (uint16_t)((mx_ - mouseLastX_) * 8 / 2); cpu.r[DX] = (uint16_t)((my_ - mouseLastY_) * 8 / 1); mouseLastX_ = mx_; mouseLastY_ = my_; break;
         case 0x000C:
             mouseMask_ = cpu.r[CX];
