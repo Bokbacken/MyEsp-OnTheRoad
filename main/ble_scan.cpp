@@ -791,6 +791,31 @@ void hostTask(void *)
     nimble_port_freertos_deinit();
 }
 
+// Stale bonds (random addresses from earlier attempts) fill the controller's resolving list: keep only the saved devices.
+struct PruneList {
+    ble_addr_t addr[16];
+    int n = 0;
+};
+
+int pruneCb(int objType, union ble_store_value *val, void *arg)
+{
+    if (objType != BLE_STORE_OBJ_TYPE_PEER_SEC) return 0;
+    for (const Slot &s : s_slots) {
+        if (s.haveSaved && val->sec.peer_addr.type == s.saved[6] && memcmp(val->sec.peer_addr.val, s.saved, 6) == 0) return 0;
+    }
+    PruneList *l = static_cast<PruneList *>(arg);
+    if (l->n < 16) l->addr[l->n++] = val->sec.peer_addr;
+    return 0;
+}
+
+void pruneBonds()
+{
+    static PruneList list;
+    list.n = 0;
+    ble_store_iterate(BLE_STORE_OBJ_TYPE_PEER_SEC, pruneCb, &list);
+    for (int i = 0; i < list.n; i++) ble_store_util_delete_peer(&list.addr[i]);
+    if (list.n) ESP_LOGI(TAG, "removed %d stale bond(s)", list.n);
+}
 esp_err_t bringUp()
 {
     initSlots();
@@ -812,6 +837,7 @@ esp_err_t bringUp()
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
     ble_store_config_init();
     loadSaved();
+    pruneBonds();
     nimble_port_freertos_init(hostTask);
     s_stackUp = true;
     logMem("after BT init");

@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.46
+
+- BLE: stale bonds from earlier pairing attempts are removed when the
+  Bluetooth stack starts; only the saved keyboard and mouse are kept. The
+  controller could not restore all bonds' IRKs
+  (`failed to configure restored IRK`, `BLE_ERR_MEM_CAPACITY`).
+- The pairing dialog texts say "device" instead of "keyboard", as they are
+  also used for mice. Unverified on hardware.
+
 ## 0.30.45
 
 - BLE pairing: Secure Connections always fails on the P4 with the C6 hosted
