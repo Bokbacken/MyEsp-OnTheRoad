@@ -434,9 +434,8 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
 void Dos::mouse(int x, int y, int buttons) {
     // Map the frame position onto the range the game set with INT 33h 7/8 (640x480 by default in planar mode).
     int vx = std::clamp(mouseMinX_ + x * (mouseMaxX_ - mouseMinX_ + 1) / (int)width(), mouseMinX_, mouseMaxX_);
-    // Default range is 480 rows even when the CRTC shows 400/448; scaling by the shown height pushed the game's pointer too low.
-    const int rowsY = (cpu.vgaPlanar && mouseMinY_ == 0 && mouseMaxY_ == 479) ? 480 : (int)height();
-    int vy = std::clamp(mouseMinY_ + y * (mouseMaxY_ - mouseMinY_ + 1) / rowsY, mouseMinY_, mouseMaxY_);
+    // Use the same units-per-pixel as X so the game's pointer lands under ours even when the CRTC height (400/448/471/480) differs from its Y range.
+    const int vy = std::clamp(mouseMinY_ + y * (mouseMaxX_ - mouseMinX_ + 1) / (int)width(), mouseMinY_, mouseMaxY_);
     int mask = 0;
     if (vx != mx_ || vy != my_) mask |= 1;
     if ((buttons & 1) && !(mb_ & 1)) mask |= 2;
@@ -726,7 +725,7 @@ void Dos::int33() {
         case 0x0005: case 0x0006: cpu.r[AX] = (uint16_t)mb_; cpu.r[BX] = 0; cpu.r[CX] = (uint16_t)mx_; cpu.r[DX] = (uint16_t)my_; break;
         case 0x0007: mouseMinX_ = (int16_t)cpu.r[CX]; mouseMaxX_ = (int16_t)cpu.r[DX]; log("mouse X range %d..%d", mouseMinX_, mouseMaxX_); break;
         case 0x0008: mouseMinY_ = (int16_t)cpu.r[CX]; mouseMaxY_ = (int16_t)cpu.r[DX]; log("mouse Y range %d..%d, frame rows %d", mouseMinY_, mouseMaxY_, (int)height()); break;
-        case 0x000B: cpu.r[CX] = (uint16_t)((mx_ - mouseLastX_) * 8 / 2); cpu.r[DX] = (uint16_t)((my_ - mouseLastY_) * 8 / (cpu.vgaPlanar ? 2 : 1)); mouseLastX_ = mx_; mouseLastY_ = my_; break;
+        case 0x000B: cpu.r[CX] = (uint16_t)((mx_ - mouseLastX_) * 8 / 2); cpu.r[DX] = (uint16_t)((my_ - mouseLastY_) * 8 / 1); mouseLastX_ = mx_; mouseLastY_ = my_; break;
         case 0x000C:
             mouseMask_ = cpu.r[CX];
             mouseHandlerSeg_ = cpu.s[ES];

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.60
+
+- Tim: the game never calls the motion counters, and the CRTC height changes during play (e.g. 400 rows) while its Y range stays 0..1916, so scaling Y by the frame height made its pointer drift low. The game's Y position now uses the same units-per-pixel as X. 0.30.59's motion-counter change is reverted. Unverified on hardware.
+
 ## 0.30.59
 
 - Tim: the 0.30.58 log showed the game sets its mouse range to 0..2556 x 0..1916 (4 units per pixel) and frame rows 471, so the Y range was not the problem. INT 33h function 0Bh (motion counters) reported Y at twice the X rate (8/1 vs 8/2 mickeys per pixel); in planar modes Y now uses the same rate as X. Unverified on hardware.
