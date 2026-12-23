@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.51
+
+- Mouse sensitivity slider (10-300 %) in "Saved Bluetooth devices"; it scales
+  all BLE mouse motion and is kept in NVS. Unverified on hardware.
+
 ## 0.30.50
 
 - Settings: "Saved Bluetooth devices" lists the remembered keyboard and mouse

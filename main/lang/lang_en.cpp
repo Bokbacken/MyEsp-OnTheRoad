@@ -238,6 +238,7 @@ extern const Entry LANG_EN[] = {
     {Str::BLE_FORGET, "Forget"},
     {Str::BLE_KEYBOARD, "Keyboard"},
     {Str::BLE_MOUSE, "Mouse"},
+    {Str::BLE_SENS, "Mouse sensitivity"},
     {Str::TIM_SUBTITLE, "Experimental DOS emulator: needs the game files on the SD card"},
     {Str::TIM_NO_DATA, "Missing game files. Copy the original The Incredible Machine files (TIM.EXE, RESOURCE.*, ...) into the game folder on the SD card."},
     {Str::KEEN1_TITLE, "Commander Keen 1"},

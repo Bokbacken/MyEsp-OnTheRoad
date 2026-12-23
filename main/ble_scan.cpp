@@ -132,11 +132,18 @@ Slot *slotByConn(uint16_t conn)
     return nullptr;
 }
 
+int s_sensPct = 100;   // mouse sensitivity, percent
+int s_accX = 0, s_accY = 0;   // sub-count remainders so slow motion is not lost
+
 void loadSaved()
 {
     initSlots();
     nvs_handle_t h;
     const bool open = nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK;
+    if (open) {
+        int32_t v = 100;
+        if (nvs_get_i32(h, "sens", &v) == ESP_OK && v >= 10 && v <= 400) s_sensPct = (int)v;
+    }
     for (Slot &s : s_slots) {
         s.haveSaved = false;
         if (!open) continue;
@@ -249,6 +256,12 @@ void handleMouseReport(Slot &s, const uint8_t *d, size_t n)
         dy = getBits(d, n, m.yOff, m.ySz, true);
         if (m.wOff >= 0) wheel = getBits(d, n, m.wOff, m.wSz, true);
     }
+    int t = dx * s_sensPct + s_accX;
+    dx = t / 100;
+    s_accX = t % 100;
+    t = dy * s_sensPct + s_accY;
+    dy = t / 100;
+    s_accY = t % 100;
     s.ptrFn(dx, dy, wheel, buttons);
 }
 
@@ -1057,6 +1070,24 @@ bool savedInfo(Kind k, char *name, size_t nameCap, char *addr, size_t addrCap)
     snprintf(name, nameCap, "%s", s.name[0] ? s.name : "-");
     snprintf(addr, addrCap, "%02X:%02X:%02X:%02X:%02X:%02X", s.saved[5], s.saved[4], s.saved[3], s.saved[2], s.saved[1], s.saved[0]);
     return true;
+}
+
+int sensitivity()
+{
+    using namespace BleScan;
+    if (!s_stackUp) loadSaved();
+    return s_sensPct;
+}
+
+void setSensitivity(int pct)
+{
+    using namespace BleScan;
+    s_sensPct = pct < 10 ? 10 : pct > 400 ? 400 : pct;
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_i32(h, "sens", s_sensPct);
+    nvs_commit(h);
+    nvs_close(h);
 }
 
 void forget(Kind k)

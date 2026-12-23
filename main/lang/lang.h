@@ -275,6 +275,7 @@
     X(BLE_FORGET) \
     X(BLE_KEYBOARD) \
     X(BLE_MOUSE) \
+    X(BLE_SENS) \
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \

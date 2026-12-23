@@ -51,6 +51,10 @@ bool hasSaved(Kind k = Kind::Keyboard);
 // Name and address (AA:BB:..) of the remembered device, for the device manager. False when none is saved.
 bool savedInfo(Kind k, char *name, size_t nameCap, char *addr, size_t addrCap);
 
+// Mouse sensitivity in percent (10..400, default 100), kept in NVS.
+int sensitivity();
+void setSensitivity(int pct);
+
 // Forgets the remembered device: disconnects, deletes its bond and its NVS entry.
 void forget(Kind k);
 

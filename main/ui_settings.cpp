@@ -1150,6 +1150,14 @@ static void showPage(Page page)
             }, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         }
         lv_msgbox_add_text(box, any ? text : tr(Str::BLE_MANAGE_NONE));
+        lv_msgbox_add_text(box, tr(Str::BLE_SENS));
+        lv_obj_t *sens = lv_slider_create(lv_msgbox_get_content(box));
+        lv_obj_set_width(sens, LV_PCT(90));
+        lv_slider_set_range(sens, 10, 300);
+        lv_slider_set_value(sens, BleHid::sensitivity(), LV_ANIM_OFF);
+        lv_obj_add_event_cb(sens, [](lv_event_t *ev) {
+            BleHid::setSensitivity(lv_slider_get_value(static_cast<lv_obj_t *>(lv_event_get_target(ev))));
+        }, LV_EVENT_RELEASED, nullptr);
         lv_msgbox_add_close_button(box);
         Theme::msgboxFonts(box);
     }, LV_EVENT_CLICKED, nullptr);

@@ -238,6 +238,7 @@ extern const Entry LANG_SV[] = {
     {Str::BLE_FORGET, "Glöm"},
     {Str::BLE_KEYBOARD, "Tangentbord"},
     {Str::BLE_MOUSE, "Mus"},
+    {Str::BLE_SENS, "Musens känslighet"},
     {Str::TIM_SUBTITLE, "Experimentell DOS-emulator: kräver spelfilerna på SD-kortet"},
     {Str::TIM_NO_DATA, "Spelfiler saknas. Kopiera originalfilerna för The Incredible Machine (TIM.EXE, RESOURCE.* m.fl.) till spelmappen på SD-kortet."},
     {Str::KEEN1_TITLE, "Commander Keen 1"},
