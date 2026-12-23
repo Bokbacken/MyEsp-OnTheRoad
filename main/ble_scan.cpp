@@ -157,6 +157,34 @@ void saveDevice(Slot &s, const uint8_t addr[6], uint8_t type)
     nvs_close(h);
 }
 
+// Devices whose Secure Connections pairing failed and that paired with legacy pairing: remembered by address so
+// the next pairing goes straight to legacy (one passkey instead of two).
+void legacyKey(const Slot &s, char *out) { snprintf(out, 16, "%s_leg", s.nvsKey); }
+
+bool wantsLegacy(const Slot &s, const uint8_t addr[6])
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) return false;
+    char k[16];
+    legacyKey(s, k);
+    uint8_t v[6];
+    size_t len = sizeof v;
+    const bool ok = nvs_get_blob(h, k, v, &len) == ESP_OK && len == sizeof v && memcmp(v, addr, 6) == 0;
+    nvs_close(h);
+    return ok;
+}
+
+void rememberLegacy(const Slot &s, const uint8_t addr[6])
+{
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+    char k[16];
+    legacyKey(s, k);
+    nvs_set_blob(h, k, addr, 6);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
 void hidFail(Slot &s, const char *why, int rc)
 {
     ESP_LOGW(TAG, "%s: %s (rc=%d)", s.kind == BleHid::Kind::Mouse ? "mouse" : "keyboard", why, rc);
@@ -557,6 +585,7 @@ int onConn(ble_gap_event *e, void *arg)
             ble_gap_conn_desc desc;
             if (ble_gap_conn_find(e->enc_change.conn_handle, &desc) == 0 && s.pairing) {
                 saveDevice(s, desc.peer_id_addr.val, desc.peer_id_addr.type);
+                if (s.retried) rememberLegacy(s, desc.peer_id_addr.val);
             }
             s.passkey = 0;
             discover(s);
@@ -581,6 +610,7 @@ int onConn(ble_gap_event *e, void *arg)
         ble_sm_io pk;
         memset(&pk, 0, sizeof pk);
         pk.action = e->passkey.params.action;
+        ESP_LOGI(TAG, "pairing method: action=%d sc=%d", (int)pk.action, (int)ble_hs_cfg.sm_sc);
         if (pk.action == BLE_SM_IOACT_DISP) {
             pk.passkey = esp_random() % 1000000;
             s.passkey = pk.passkey ? pk.passkey : 1;
@@ -894,10 +924,15 @@ esp_err_t pairSlot(BleScan::Slot &s, int scanIndex)
     s.pairing = true;
     s.retried = false;
     s.retry = false;
-    ble_hs_cfg.sm_sc = 1;
     s.wantAuto = false;
     s.passkey = 0;
     const Dev d = s_dev[scanIndex];
+    if (wantsLegacy(s, d.addr)) {
+        ble_hs_cfg.sm_sc = 0;
+        s.retried = true;
+    } else {
+        ble_hs_cfg.sm_sc = 1;
+    }
     // Bonds from an earlier attempt would make the device reject a fresh pairing.
     ble_addr_t peer;
     peer.type = d.addrType;

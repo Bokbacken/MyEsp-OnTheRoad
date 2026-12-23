@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.45
+
+- BLE pairing: a device that needed the legacy fallback is remembered by
+  address, so the next pairing goes straight to legacy and asks for the
+  passkey once. The negotiated pairing method is logged
+  (`ble: pairing method: action=.. sc=..`). Unverified on hardware.
+
 ## 0.30.44
 
 - BLE keyboards: reports of 7 bytes (modifiers plus six keys, no reserved
