@@ -4,6 +4,8 @@
 
 namespace otr_x86 {
 
+static inline uint32_t cycles() { return cpuCycles(); }
+
 static inline uint32_t maskOf(int bits) { return bits == 8 ? 0xFFu : 0xFFFFu; }
 static inline uint32_t signOf(int bits) { return bits == 8 ? 0x80u : 0x8000u; }
 static inline int32_t sx(uint32_t v, int bits) { return bits == 8 ? (int32_t)(int8_t)v : (int32_t)(int16_t)v; }
@@ -33,6 +35,7 @@ void Cpu::divError() { interrupt(0); }
 
 int Cpu::run(int maxInstr) {
     int n = 0;
+    const uint32_t c0 = cycles();
     while (n < maxInstr) {
         if (pendingIrq && (fl & F_IF)) {
             int line = __builtin_ctz(pendingIrq);
@@ -41,9 +44,20 @@ int Cpu::run(int maxInstr) {
             interrupt((uint8_t)(8 + line));
         }
         if (halted || fault) break;
-        step();
+        if (fast) { n += fastRun(maxInstr - n); continue; }
+        if ((n & 63) == 0) {
+            const uint8_t op = mem[lin(s[CS], ip)];
+            const uint32_t t0 = cycles();
+            step();
+            opCyc[op] += cycles() - t0;
+            ++opCnt[op];
+        } else {
+            step();
+        }
         n++;
     }
+    runCyc += (uint32_t)(cycles() - c0);
+    steps += n;
     return n;
 }
 
@@ -312,6 +326,7 @@ void Cpu::strop(uint8_t op) {
             default: out(r[DX], rd(src, r[SI]), bits); r[SI] += stp; break;
         }
         if (rep_) {
+            ++repOps;
             r[CX]--;
             if (isCmp) {
                 if (rep_ == 1 && !(fl & F_ZF)) break;
@@ -614,4 +629,414 @@ int Cpu::step() {
     return 1;
 }
 
+// ---- Fast path -------------------------------------------------------------------------------------------
+// Threaded interpreter in front of step(), after tiny386's "fast" path: the code is read through a host
+// pointer into a window around CS:IP (no per-byte lin()), every handler dispatches the next instruction
+// itself (computed goto, no prefix loop), operands are reached through direct host pointers, and the
+// arithmetic flags are lazy (operands and result are kept, flags are only computed when read).
+// Anything uncommon (string ops, INT, I/O, ADC/SBB, VGA memory, wrap-arounds, ...) hands the instruction to
+// step() before any state has changed, so the behaviour is identical by construction. tests/test_x86_fast.cpp
+// compares both paths on random code.
+
+namespace {
+
+enum : int { L_ADD = 0, L_SUB = 2, L_LOG = 4, L_INC = 6, L_DEC = 8, L_NONE = 99 };
+constexpr uint16_t kLazyMask = F_CF | F_PF | F_AF | F_ZF | F_SF | F_OF;
+
+inline uint16_t calcFl(int op, uint32_t a, uint32_t b, uint32_t r, uint32_t cf) {
+    const uint32_t sb = (op & 1) ? 0x8000u : 0x80u;
+    uint32_t f = 0;
+    switch (op >> 1) {
+        case 0: case 3:
+            if (op >> 1 == 0 ? r < a : cf) f |= F_CF;
+            if (~(a ^ b) & (a ^ r) & sb) f |= F_OF;
+            if ((a ^ b ^ r) & 0x10) f |= F_AF;
+            break;
+        case 1: case 4:
+            if (op >> 1 == 1 ? a < b : cf) f |= F_CF;
+            if ((a ^ b) & (a ^ r) & sb) f |= F_OF;
+            if ((a ^ b ^ r) & 0x10) f |= F_AF;
+            break;
+        default: break;
+    }
+    if (r == 0) f |= F_ZF;
+    if (r & sb) f |= F_SF;
+    if (!__builtin_parity(r & 0xFF)) f |= F_PF;
+    return (uint16_t)f;
+}
+
+inline bool condBase(int n, uint32_t fl) {
+    switch (n) {
+        case 0: return (fl & F_OF) != 0;
+        case 1: return (fl & F_CF) != 0;
+        case 2: return (fl & F_ZF) != 0;
+        case 3: return (fl & (F_CF | F_ZF)) != 0;
+        case 4: return (fl & F_SF) != 0;
+        case 5: return (fl & F_PF) != 0;
+        case 6: return ((fl & F_SF) != 0) != ((fl & F_OF) != 0);
+        default: return (fl & F_ZF) || (((fl & F_SF) != 0) != ((fl & F_OF) != 0));
+    }
+}
+
+constexpr int lopBase(int k) { return k == 0 ? L_ADD : (k == 5 || k == 7) ? L_SUB : L_LOG; }
+
+inline uint32_t aluRes(int k, uint32_t a, uint32_t b) {
+    switch (k) {
+        case 0: return a + b;
+        case 1: return a | b;
+        case 4: return a & b;
+        case 5: case 7: return a - b;
+        default: return a ^ b;
+    }
+}
+
+// Offset of a 16-bit ModRM memory operand (mod != 3); consumes the displacement.
+inline uint16_t ea16(const uint16_t* r, const uint8_t*& pc, uint8_t mb, int& dseg) {
+    const unsigned mod = mb >> 6;
+    uint16_t off;
+    dseg = DS;
+    switch (mb & 7) {
+        case 0: off = (uint16_t)(r[BX] + r[SI]); break;
+        case 1: off = (uint16_t)(r[BX] + r[DI]); break;
+        case 2: off = (uint16_t)(r[BP] + r[SI]); dseg = SS; break;
+        case 3: off = (uint16_t)(r[BP] + r[DI]); dseg = SS; break;
+        case 4: off = r[SI]; break;
+        case 5: off = r[DI]; break;
+        case 6:
+            if (mod == 0) { off = (uint16_t)(pc[0] | (pc[1] << 8)); pc += 2; }
+            else { off = r[BP]; dseg = SS; }
+            break;
+        default: off = r[BX]; break;
+    }
+    if (mod == 1) off = (uint16_t)(off + (int16_t)(int8_t)*pc++);
+    else if (mod == 2) { off = (uint16_t)(off + (pc[0] | (pc[1] << 8))); pc += 2; }
+    return off;
+}
+
+}  // namespace
+
+#define UNLIKELY(x) __builtin_expect(!!(x), 0)
+
+int Cpu::fastRun(int maxInstr) {
+    static const void* tab[256];
+    static bool tabInit = false;
+    uint8_t* const M = mem;
+    int left = maxInstr;
+    const uint8_t* pc = nullptr;
+    const uint8_t* cbp = nullptr;    // host address of CS:0
+    const uint8_t* wend = nullptr;   // instructions starting below this lie inside the code window
+    const uint8_t* ins = nullptr;    // start of the current instruction (including prefixes)
+    int sgo = -1;                    // segment override
+    int lop = L_NONE;                // lazy flags: operation, operands, result, saved CF (INC/DEC)
+    uint32_t la = 0, lb = 0, lr = 0, lcf = 0;
+
+#define MAT() do { if (lop != L_NONE) { fl = (uint16_t)((fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)); lop = L_NONE; } } while (0)
+#define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : (uint32_t)((calcFl(lop, la, lb, lr, lcf) & F_CF) != 0))
+#define NEXT() do { \
+        if (UNLIKELY(--left <= 0)) goto out; \
+        if (UNLIKELY(pendingIrq && (fl & F_IF))) goto out; \
+        if (UNLIKELY(pc >= wend)) goto refill; \
+        ins = pc; sgo = -1; goto *tab[*pc++]; \
+    } while (0)
+#define FETCH16() (pc += 2, (uint32_t)(pc[-2] | (pc[-1] << 8)))
+#define SETL(k, w, x, y, res) do { lop = lopBase(k) + (w); la = (x); lb = (y); lr = (res); } while (0)
+#define GETRM(W) \
+    const uint8_t mb = *pc++; const unsigned mreg = (mb >> 3) & 7; (void)mreg; uint8_t* mp = nullptr; \
+    if ((mb >> 6) != 3) { \
+        int dsg; const uint16_t off = ea16(r, pc, mb, dsg); \
+        const uint32_t a = ((((uint32_t)s[sgo >= 0 ? sgo : dsg]) << 4) + off) & 0xFFFFF; \
+        if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
+        if ((W) && a == 0xFFFFF) goto bail; \
+        mp = M + a; \
+    }
+#define RM_RD8() (mp ? (uint32_t)*mp : (uint32_t)r8(mb & 7))
+#define RM_RD16() (mp ? (uint32_t)(mp[0] | (mp[1] << 8)) : (uint32_t)r[mb & 7])
+#define RM_WR8(v) do { if (mp) *mp = (uint8_t)(v); else r8(mb & 7) = (uint8_t)(v); } while (0)
+#define RM_WR16(v) do { if (mp) { mp[0] = (uint8_t)(v); mp[1] = (uint8_t)((v) >> 8); } else r[mb & 7] = (uint16_t)(v); } while (0)
+#define STK(a, sp) \
+    const uint32_t a = ((((uint32_t)s[SS]) << 4) + (sp)) & 0xFFFFF; \
+    if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
+    if (a == 0xFFFFF) goto bail;
+#define PUSH16(val) do { \
+        const uint16_t pv_ = (uint16_t)(val); const uint16_t nsp_ = (uint16_t)(r[SP] - 2); \
+        STK(pa_, nsp_) M[pa_] = (uint8_t)pv_; M[pa_ + 1] = (uint8_t)(pv_ >> 8); r[SP] = nsp_; \
+    } while (0)
+#define POP16(var) uint16_t var; { STK(pa_, r[SP]) var = (uint16_t)(M[pa_] | (M[pa_ + 1] << 8)); r[SP] = (uint16_t)(r[SP] + 2); }
+#define IPNOW() ((uint16_t)(pc - cbp))
+#define JABS(t) do { pc = cbp + (uint16_t)(t); } while (0)
+#define JREL(d) do { pc = cbp + (uint16_t)((uint32_t)(pc - cbp) + (uint32_t)(int32_t)(d)); } while (0)
+#define ADDR(a, sg, off, W) \
+    const uint32_t a = ((((uint32_t)s[sg]) << 4) + (uint16_t)(off)) & 0xFFFFF; \
+    if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
+    if ((W) && a == 0xFFFFF) goto bail;
+
+#define ALU_HANDLERS(K) \
+    L_alu_##K##_0: { GETRM(0) const uint32_t x = RM_RD8(), y = r8(mreg); const uint32_t res = aluRes(K, x, y) & 0xFF; \
+        SETL(K, 0, x, y, res); if ((K) != 7) RM_WR8(res); NEXT(); } \
+    L_alu_##K##_1: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; const uint32_t res = aluRes(K, x, y) & 0xFFFF; \
+        SETL(K, 1, x, y, res); if ((K) != 7) RM_WR16(res); NEXT(); } \
+    L_alu_##K##_2: { GETRM(0) const uint32_t x = r8(mreg), y = RM_RD8(); const uint32_t res = aluRes(K, x, y) & 0xFF; \
+        SETL(K, 0, x, y, res); if ((K) != 7) r8(mreg) = (uint8_t)res; NEXT(); } \
+    L_alu_##K##_3: { GETRM(1) const uint32_t x = r[mreg], y = RM_RD16(); const uint32_t res = aluRes(K, x, y) & 0xFFFF; \
+        SETL(K, 1, x, y, res); if ((K) != 7) r[mreg] = (uint16_t)res; NEXT(); } \
+    L_alu_##K##_4: { const uint32_t x = r8(0), y = *pc++; const uint32_t res = aluRes(K, x, y) & 0xFF; \
+        SETL(K, 0, x, y, res); if ((K) != 7) r8(0) = (uint8_t)res; NEXT(); } \
+    L_alu_##K##_5: { const uint32_t x = r[AX], y = FETCH16(); const uint32_t res = aluRes(K, x, y) & 0xFFFF; \
+        SETL(K, 1, x, y, res); if ((K) != 7) r[AX] = (uint16_t)res; NEXT(); }
+#define SET_ALU(K) tab[(K) * 8 + 0] = &&L_alu_##K##_0; tab[(K) * 8 + 1] = &&L_alu_##K##_1; tab[(K) * 8 + 2] = &&L_alu_##K##_2; \
+    tab[(K) * 8 + 3] = &&L_alu_##K##_3; tab[(K) * 8 + 4] = &&L_alu_##K##_4; tab[(K) * 8 + 5] = &&L_alu_##K##_5;
+
+    if (!tabInit) {
+        for (int i = 0; i < 256; i++) tab[i] = &&L_bail;
+        SET_ALU(0) SET_ALU(1) SET_ALU(4) SET_ALU(5) SET_ALU(6) SET_ALU(7)
+        tab[0x26] = tab[0x2E] = tab[0x36] = tab[0x3E] = &&L_prefix;
+        for (int i = 0; i < 8; i++) {
+            tab[0x40 + i] = &&L_inc16; tab[0x48 + i] = &&L_dec16;
+            tab[0x50 + i] = &&L_push_r; tab[0x58 + i] = &&L_pop_r;
+            tab[0xB0 + i] = &&L_mov_r8_imm; tab[0xB8 + i] = &&L_mov_r16_imm;
+            if (i) tab[0x90 + i] = &&L_xchg_ax;
+        }
+        tab[0x54] = &&L_bail; tab[0x5C] = &&L_bail;
+        for (int i = 0; i < 16; i++) tab[0x70 + i] = &&L_jcc;
+        tab[0x06] = tab[0x0E] = tab[0x16] = tab[0x1E] = &&L_push_s;
+        tab[0x07] = tab[0x17] = tab[0x1F] = &&L_pop_s;
+        tab[0x80] = tab[0x82] = &&L_grp1_8; tab[0x81] = &&L_grp1_16; tab[0x83] = &&L_grp1_s8;
+        tab[0x84] = &&L_test8; tab[0x85] = &&L_test16;
+        tab[0x88] = &&L_mov_rm8_r; tab[0x89] = &&L_mov_rm16_r; tab[0x8A] = &&L_mov_r_rm8; tab[0x8B] = &&L_mov_r_rm16;
+        tab[0x8C] = &&L_mov_rm_s; tab[0x8D] = &&L_lea; tab[0x8E] = &&L_mov_s_rm;
+        tab[0x90] = &&L_nop; tab[0x98] = &&L_cbw; tab[0x99] = &&L_cwd;
+        tab[0xA0] = &&L_mov_al_m; tab[0xA1] = &&L_mov_ax_m; tab[0xA2] = &&L_mov_m_al; tab[0xA3] = &&L_mov_m_ax;
+        tab[0xA8] = &&L_test_al; tab[0xA9] = &&L_test_ax;
+        tab[0xC0] = tab[0xD0] = tab[0xD2] = &&L_shift8; tab[0xC1] = tab[0xD1] = tab[0xD3] = &&L_shift16;
+        tab[0xC2] = &&L_ret_n; tab[0xC3] = &&L_ret;
+        tab[0xC6] = &&L_mov_rm8_imm; tab[0xC7] = &&L_mov_rm16_imm;
+        tab[0xE2] = &&L_loop; tab[0xE3] = &&L_jcxz;
+        tab[0xE8] = &&L_call; tab[0xE9] = &&L_jmp; tab[0xEB] = &&L_jmp_s;
+        tab[0xF5] = &&L_cmc; tab[0xF8] = &&L_clc; tab[0xF9] = &&L_stc;
+        tab[0xFA] = &&L_cli; tab[0xFB] = &&L_sti; tab[0xFC] = &&L_cld; tab[0xFD] = &&L_std;
+        tab[0xFE] = &&L_grp_fe; tab[0xFF] = &&L_grp_ff;
+        tabInit = true;
+    }
+
+reload:
+    {
+        const uint32_t cb = (uint32_t)s[CS] << 4;
+        uint32_t cap;
+        if (cb < 0xA0000u) cap = 0xA0000u;
+        else if (cb >= 0xC0000u) cap = 0x100000u;
+        else goto slowstep;
+        uint32_t segEnd = cb + 0x10000u;
+        if (segEnd > cap) segEnd = cap;
+        if (cb + ip + 15u >= segEnd) goto slowstep;
+        cbp = M + cb;
+        wend = M + segEnd - 15;
+        pc = cbp + ip;
+    }
+    ins = pc; sgo = -1;
+    goto *tab[*pc++];
+
+    ALU_HANDLERS(0) ALU_HANDLERS(1) ALU_HANDLERS(4) ALU_HANDLERS(5) ALU_HANDLERS(6) ALU_HANDLERS(7)
+
+L_prefix:
+    sgo = (pc[-1] >> 3) & 3;
+    if (UNLIKELY(pc >= wend)) goto bail;
+    goto *tab[*pc++];
+
+L_inc16: {
+    const unsigned i = pc[-1] & 7;
+    const uint32_t cf = CURCF(), x = r[i], res = (x + 1) & 0xFFFF;
+    lop = L_INC + 1; la = x; lb = 1; lr = res; lcf = cf;
+    r[i] = (uint16_t)res;
+    NEXT();
+}
+L_dec16: {
+    const unsigned i = pc[-1] & 7;
+    const uint32_t cf = CURCF(), x = r[i], res = (x - 1) & 0xFFFF;
+    lop = L_DEC + 1; la = x; lb = 1; lr = res; lcf = cf;
+    r[i] = (uint16_t)res;
+    NEXT();
+}
+L_push_r: { const unsigned i = pc[-1] & 7; PUSH16(r[i]); NEXT(); }
+L_pop_r: { const unsigned i = pc[-1] & 7; POP16(v) r[i] = v; NEXT(); }
+L_push_s: { const unsigned i = (pc[-1] >> 3) & 3; PUSH16(s[i]); NEXT(); }
+L_pop_s: {
+    const unsigned i = (pc[-1] >> 3) & 3;
+    POP16(v) s[i] = v;
+    NEXT();
+}
+L_mov_r8_imm: { const unsigned i = pc[-1] & 7; r8(i) = *pc++; NEXT(); }
+L_mov_r16_imm: { const unsigned i = pc[-1] & 7; r[i] = (uint16_t)FETCH16(); NEXT(); }
+L_xchg_ax: { const unsigned i = pc[-1] & 7; const uint16_t t = r[AX]; r[AX] = r[i]; r[i] = t; NEXT(); }
+L_nop: NEXT();
+L_cbw: { r[AX] = (uint16_t)(int16_t)(int8_t)r8(0); NEXT(); }
+L_cwd: { r[DX] = (r[AX] & 0x8000) ? 0xFFFF : 0; NEXT(); }
+
+L_jcc: {
+    const unsigned cc = pc[-1] & 15;
+    const int8_t d = (int8_t)*pc++;
+    bool c;
+    switch (cc >> 1) {
+        case 2: c = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; break;
+        case 1:
+            if (lop == L_NONE) c = (fl & F_CF) != 0;
+            else if ((lop >> 1) == 1) c = la < lb;
+            else c = (calcFl(lop, la, lb, lr, lcf) & F_CF) != 0;
+            break;
+        default:
+            if (lop != L_NONE && (lop >> 1) == 1) {
+                const bool w = lop & 1;
+                const int32_t sa = w ? (int16_t)la : (int8_t)la, sb = w ? (int16_t)lb : (int8_t)lb;
+                switch (cc >> 1) {
+                    case 3: c = la <= lb; break;
+                    case 6: c = sa < sb; break;
+                    case 7: c = sa <= sb; break;
+                    default: c = condBase(cc >> 1, (fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)); break;
+                }
+            } else {
+                c = condBase(cc >> 1, lop == L_NONE ? fl : (uint32_t)((fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)));
+            }
+            break;
+    }
+    if ((cc & 1) ? !c : c) JREL(d);
+    NEXT();
+}
+
+L_grp1_8: {
+    GETRM(0)
+    const unsigned k = mreg;
+    if (k == 2 || k == 3) goto bail;
+    const uint32_t x = RM_RD8(), y = *pc++, res = aluRes((int)k, x, y) & 0xFF;
+    lop = lopBase((int)k); la = x; lb = y; lr = res;
+    if (k != 7) RM_WR8(res);
+    NEXT();
+}
+L_grp1_16: {
+    GETRM(1)
+    const unsigned k = mreg;
+    if (k == 2 || k == 3) goto bail;
+    const uint32_t x = RM_RD16(), y = FETCH16(), res = aluRes((int)k, x, y) & 0xFFFF;
+    lop = lopBase((int)k) + 1; la = x; lb = y; lr = res;
+    if (k != 7) RM_WR16(res);
+    NEXT();
+}
+L_grp1_s8: {
+    GETRM(1)
+    const unsigned k = mreg;
+    if (k == 2 || k == 3) goto bail;
+    const uint32_t x = RM_RD16(), y = (uint16_t)(int16_t)(int8_t)*pc++, res = aluRes((int)k, x, y) & 0xFFFF;
+    lop = lopBase((int)k) + 1; la = x; lb = y; lr = res;
+    if (k != 7) RM_WR16(res);
+    NEXT();
+}
+L_test8: { GETRM(0) const uint32_t x = RM_RD8(), y = r8(mreg); SETL(4, 0, x, y, x & y); NEXT(); }
+L_test16: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; SETL(4, 1, x, y, x & y); NEXT(); }
+L_test_al: { const uint32_t x = r8(0), y = *pc++; SETL(4, 0, x, y, x & y); NEXT(); }
+L_test_ax: { const uint32_t x = r[AX], y = FETCH16(); SETL(4, 1, x, y, x & y); NEXT(); }
+
+L_mov_rm8_r: { GETRM(0) RM_WR8(r8(mreg)); NEXT(); }
+L_mov_rm16_r: { GETRM(1) RM_WR16(r[mreg]); NEXT(); }
+L_mov_r_rm8: { GETRM(0) r8(mreg) = (uint8_t)RM_RD8(); NEXT(); }
+L_mov_r_rm16: { GETRM(1) r[mreg] = (uint16_t)RM_RD16(); NEXT(); }
+L_mov_rm_s: { GETRM(1) RM_WR16(s[mreg & 3]); NEXT(); }
+L_mov_s_rm: { GETRM(1) if ((mreg & 3) == CS) goto bail; s[mreg & 3] = (uint16_t)RM_RD16(); NEXT(); }
+L_lea: {
+    const uint8_t mb = *pc;
+    if ((mb >> 6) == 3) goto bail;
+    pc++;
+    int dsg;
+    r[(mb >> 3) & 7] = ea16(r, pc, mb, dsg);
+    NEXT();
+}
+L_mov_rm8_imm: { GETRM(0) RM_WR8(*pc++); NEXT(); }
+L_mov_rm16_imm: { GETRM(1) const uint32_t v = FETCH16(); RM_WR16(v); NEXT(); }
+L_mov_al_m: { const uint32_t o = FETCH16(); ADDR(a, sgo >= 0 ? sgo : DS, o, 0) r8(0) = M[a]; NEXT(); }
+L_mov_ax_m: { const uint32_t o = FETCH16(); ADDR(a, sgo >= 0 ? sgo : DS, o, 1) r[AX] = (uint16_t)(M[a] | (M[a + 1] << 8)); NEXT(); }
+L_mov_m_al: { const uint32_t o = FETCH16(); ADDR(a, sgo >= 0 ? sgo : DS, o, 0) M[a] = r8(0); NEXT(); }
+L_mov_m_ax: { const uint32_t o = FETCH16(); ADDR(a, sgo >= 0 ? sgo : DS, o, 1) M[a] = (uint8_t)r[AX]; M[a + 1] = (uint8_t)(r[AX] >> 8); NEXT(); }
+
+L_shift8: {
+    const uint8_t op = pc[-1];
+    GETRM(0)
+    MAT();
+    const uint32_t v = RM_RD8();
+    const int cnt = op == 0xD0 ? 1 : op == 0xD2 ? r8(1) : *pc++;
+    const uint32_t res = shift((int)mreg, v, cnt, 8); RM_WR8(res);
+    NEXT();
+}
+L_shift16: {
+    const uint8_t op = pc[-1];
+    GETRM(1)
+    MAT();
+    const uint32_t v = RM_RD16();
+    const int cnt = op == 0xD1 ? 1 : op == 0xD3 ? r8(1) : *pc++;
+    const uint32_t res = shift((int)mreg, v, cnt, 16); RM_WR16(res);
+    NEXT();
+}
+
+L_ret: { POP16(t) JABS(t); NEXT(); }
+L_ret_n: { const uint32_t n = FETCH16(); POP16(t) JABS(t); r[SP] = (uint16_t)(r[SP] + n); NEXT(); }
+L_call: { const int16_t d = (int16_t)FETCH16(); PUSH16(IPNOW()); JREL(d); NEXT(); }
+L_jmp: { const int16_t d = (int16_t)FETCH16(); JREL(d); NEXT(); }
+L_jmp_s: { const int8_t d = (int8_t)*pc++; JREL(d); NEXT(); }
+L_loop: { const int8_t d = (int8_t)*pc++; if (--r[CX]) JREL(d); NEXT(); }
+L_jcxz: { const int8_t d = (int8_t)*pc++; if (!r[CX]) JREL(d); NEXT(); }
+
+L_cmc: { MAT(); fl ^= F_CF; NEXT(); }
+L_clc: { MAT(); fl &= ~F_CF; NEXT(); }
+L_stc: { MAT(); fl |= F_CF; NEXT(); }
+L_cli: { fl &= ~F_IF; NEXT(); }
+L_sti: { fl |= F_IF; NEXT(); }
+L_cld: { fl &= ~F_DF; NEXT(); }
+L_std: { fl |= F_DF; NEXT(); }
+
+L_grp_fe: {
+    GETRM(0)
+    if (mreg > 1) goto bail;
+    const uint32_t cf = CURCF(), x = RM_RD8();
+    const uint32_t res = (mreg ? x - 1 : x + 1) & 0xFF;
+    lop = (mreg ? L_DEC : L_INC); la = x; lb = 1; lr = res; lcf = cf;
+    RM_WR8(res);
+    NEXT();
+}
+L_grp_ff: {
+    GETRM(1)
+    switch (mreg) {
+        case 0: case 1: {
+            const uint32_t cf = CURCF(), x = RM_RD16();
+            const uint32_t res = (mreg ? x - 1 : x + 1) & 0xFFFF;
+            lop = (mreg ? L_DEC : L_INC) + 1; la = x; lb = 1; lr = res; lcf = cf;
+            RM_WR16(res);
+            break;
+        }
+        case 2: { const uint16_t t = (uint16_t)RM_RD16(); PUSH16(IPNOW()); JABS(t); break; }
+        case 4: { const uint16_t t = (uint16_t)RM_RD16(); JABS(t); break; }
+        case 6: { const uint16_t v = (uint16_t)RM_RD16(); PUSH16(v); break; }
+        default: goto bail;
+    }
+    NEXT();
+}
+
+L_bail:
+bail:
+    bails++;
+    bailOp[*ins]++;
+    ip = (uint16_t)(ins - cbp);
+    MAT();
+    goto slowstep;
+
+refill:
+    ip = IPNOW();
+    MAT();
+slowstep:
+    step();
+    --left;
+    if (halted || fault || left <= 0) return maxInstr - left;
+    if (pendingIrq && (fl & F_IF)) return maxInstr - left;
+    goto reload;
+
+out:
+    ip = IPNOW();
+    MAT();
+    return maxInstr - left;
+}
 }  // namespace otr_x86

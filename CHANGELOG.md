@@ -8,6 +8,45 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.68
+
+- **Tim: fast interpreter path (tiny386-style).** New \Cpu::fastRun\ in front of the old \step()\: threaded dispatch (computed goto, one handler per opcode that dispatches the next one), instruction bytes read through a host pointer into the CS window, direct host pointers for memory operands, and lazy arithmetic flags (operands and result kept, flags computed only when read; Jcc after CMP/SUB/TEST decide straight from the operands). Covers ALU, group 80-83, TEST, INC/DEC, MOV forms, LEA, XCHG, PUSH/POP, segment push/pop, Jcc, JMP/CALL/RET, LOOP/JCXZ, shifts, FF /0-/6 and flag instructions. Everything else (INT, I/O, string ops, ADC/SBB, PUSHF/POPF, VGA memory, segment wrap-arounds, \F1\ host calls) is handed to the old interpreter before any state changes, so behaviour is identical.
+- The emulated clock cap is raised from 1.5 to 3.0 MIPS so a faster interpreter shows up in game speed.
+- New host test \	ests/test_x86_fast.cpp\ runs both paths on random code and compares registers, flags and memory (1.8 M instructions, identical).
+- Log: the start-up \ench\ runs with the fast path off and on; \prof fast\ / \prof bail\ show the share of instructions that fall back and which opcodes. **Speed gain on hardware is not yet measured.**
+
+## 0.30.67
+
+- Tim: DOS file opens were the biggest single host cost in the 0.30.66 profile (INT 21h/3Dh about 3 Mcyc per call, 44-59 % of host-INT time, plus seek and read). Read-only files are now kept open after close and reused on the next open (max 4, flushed on any write/create/delete/rename/reset); `SEEK_CUR 0` and no-op seeks skip `fseek`.
+- Tim: the interpreter is compiled with jump tables enabled (ESP-IDF default is compare chains for `switch`). Experiment; effect is measured by the MIPS line, not assumed. No hardware verification yet.
+
+## 0.30.66
+
+- Tim: removed the IRAM placement of the interpreter from 0.30.65. It gave no speed-up (1.12 MIPS versus 1.15) and cost about 22 KB of internal RAM (largest free block 122880 -> 102400 bytes), which also affected the non-game modes.
+- Tim profiling: the 0.30.65 log showed about 300 cycles per instruction for even simple opcodes and 10-20 % of CPU time in host-handled INTs (opcode F1). New in the log: a start-up micro benchmark (cycles per NOP, MOV imm, MOV reg/mem, raw PSRAM versus internal reads, cost of the cycle counter) and cycles per host INT and per INT 21h function. Not hardware-verified.
+
+## 0.30.65
+
+- Tim: removed the 0.30.64 internal-RAM page mirror. The owner's log showed no gain (about 1.05 MIPS with the mirror on versus 1.15 off; scenes differed between samples), so the hot memory is already served by the cache.
+- Tim: the CPU interpreter (`step()` and its helpers) now runs from internal IRAM instead of cache-mapped flash, to test whether instruction-cache misses limit speed. Compare MIPS against 0.30.64 (about 1.15).
+- Tim: profiling log every 15 s: cycles per emulated instruction (overall and sampled), REP element operations per instruction and the 8 opcodes that cost the most CPU cycles (`prof` lines). Not hardware-verified.
+
+## 0.30.64
+
+- Tim: the CPU read path now goes through a 4 KB page table. The 24 hottest pages from the 0.30.63 heat map (stack, code and data, ~96 KB) are mirrored in internal RAM; writes go to both copies so host code stays coherent. The mirror is switched on/off every 30 s as an A/B test and each MIPS log line shows `[mirror on/off]`. Not hardware-verified; compare MIPS between the states in the log.
+
+## 0.30.63
+
+- Tim: profiling build. Every 15 s the log prints a heat map of the emulated 1 MB DOS memory (sampled every 64th instruction): the hottest 4 KB pages for code fetches, stack and data operands, and how many pages cover 90 % of the hits. This tells whether the hot parts fit in internal RAM. No behaviour change apart from a small sampling cost.
+
+## 0.30.62
+
+- Tim: faster frame conversion. The 0.30.61 log showed planar VGA access is only ~3 % of the instruction rate (about 33k writes and 30k reads per second at 1.1 MIPS), while publishing frames took about 230 ms/s (~33 ms per frame, 7 frames/s). `renderPlanar` now expands the four bit planes with a lookup table instead of per-pixel shifts (verified identical output in a host check). Expected effect: lower publish ms/s, more frames and more CPU time for the emulator; unmeasured on hardware.
+
+## 0.30.61
+
+- Tim: profiling build. The MIPS log line now also shows frames published per second and planar VGA writes/reads per second, to find where the emulator spends its time. No behaviour change.
+
 ## 0.30.60
 
 - Tim: the game never calls the motion counters, and the CRTC height changes during play (e.g. 400 rows) while its Y range stays 0..1916, so scaling Y by the frame height made its pointer drift low. The game's Y position now uses the same units-per-pixel as X. 0.30.59's motion-counter change is reverted. Unverified on hardware.

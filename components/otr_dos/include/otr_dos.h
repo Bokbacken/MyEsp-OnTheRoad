@@ -56,6 +56,7 @@ public:
     bool finished = false;
     int exitCode = 0;
     uint64_t instrCount = 0;
+    uint32_t vgaRdCount = 0;   // planar reads, for the Tim profiling log
     uint32_t ips = 3000000;   // emulated instructions per second (drives timers)
 
     otr_x86::Cpu cpu;
@@ -64,12 +65,20 @@ public:
     uint8_t in8(uint16_t port) override;
     void out8(uint16_t port, uint8_t v) override;
     void hle(otr_x86::Cpu& c, uint8_t n) override;
+    void hleRun(otr_x86::Cpu& c, uint8_t n);
+    // Profiling: cycles spent in host-handled interrupts (per INT number, and per INT 21h function).
+    uint64_t hleCyc[256] = {0}, dosCyc[256] = {0};
+    uint32_t hleCnt[256] = {0}, dosCnt[256] = {0};
     uint8_t vgaRd(uint32_t a) override;
     void vgaWr(uint32_t a, uint8_t v) override;
 
 private:
     struct Block { uint16_t seg, paras; bool used; };
-    struct Handle { FILE* f = nullptr; bool dev = false; };
+    struct Handle { FILE* f = nullptr; bool dev = false; bool ro = false; std::string key; };
+    // Read-only files kept open after INT 21h/3Eh so a re-open (Tim does this constantly) skips the slow FAT open.
+    struct CachedFile { std::string key; FILE* f; };
+    std::vector<CachedFile> fileCache_;
+    void flushFileCache();
 
     std::string root_;
     std::string cwd_;           // DOS-relative directory, no drive, no leading/trailing slash

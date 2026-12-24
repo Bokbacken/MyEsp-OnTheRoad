@@ -38,6 +38,125 @@ uint32_t s_phase = 0;
 void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 
+// Prints where the CPU cycles go: per-instruction average and the opcodes that cost the most (sampled every 64th step).
+void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t total)
+{
+    if (!total) return;
+    uint64_t tmp[256];
+    memcpy(tmp, cyc, sizeof(tmp));
+    char line[200];
+    int len = snprintf(line, sizeof(line), "%s:", tag);
+    for (int r = 0; r < 5; ++r) {
+        int best = 0;
+        for (int i = 1; i < 256; ++i) if (tmp[i] > tmp[best]) best = i;
+        if (!tmp[best]) break;
+        len += snprintf(line + len, sizeof(line) - len, " %02X=%d%%(%uk cyc/call, n%u)", best, int(tmp[best] * 100 / total), (unsigned)(tmp[best] / cnt[best] / 1000), (unsigned)cnt[best]);
+        tmp[best] = 0;
+    }
+    ESP_LOGI(TAG, "%s", line);
+}
+
+void logHeat(otr_dos::Dos &dos)
+{
+    otr_x86::Cpu &cpu = dos.cpu;
+    uint64_t hleTotal = 0;
+    for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];
+    ESP_LOGI(TAG, "prof: host-handled INT total %u Mcyc (of ~%u Mcyc in run)", (unsigned)(hleTotal / 1000000), (unsigned)(cpu.runCyc / 1000000));
+    logTop("prof INT", dos.hleCyc, dos.hleCnt, hleTotal);
+    logTop("prof INT21 AH", dos.dosCyc, dos.dosCnt, dos.hleCyc[0x21]);
+    memset(dos.hleCyc, 0, sizeof(dos.hleCyc));
+    memset(dos.hleCnt, 0, sizeof(dos.hleCnt));
+    memset(dos.dosCyc, 0, sizeof(dos.dosCyc));
+    memset(dos.dosCnt, 0, sizeof(dos.dosCnt));
+    uint64_t sampledCyc = 0, sampledCnt = 0;
+    for (int i = 0; i < 256; ++i) { sampledCyc += cpu.opCyc[i]; sampledCnt += cpu.opCnt[i]; }
+    if (!cpu.steps) return;
+    if (!sampledCnt) {
+        uint64_t bt = cpu.bails;
+        ESP_LOGI(TAG, "prof fast: %u cyc/instr overall, %.1f%% of instructions handed to step()", (unsigned)(cpu.runCyc / cpu.steps), 100.0 * double(bt) / double(cpu.steps));
+        uint32_t tb[256]; memcpy(tb, cpu.bailOp, sizeof(tb));
+        char bl[200]; int bn = snprintf(bl, sizeof(bl), "prof bail:");
+        for (int q = 0; q < 8; ++q) { int b = 0; for (int i = 1; i < 256; ++i) if (tb[i] > tb[b]) b = i; if (!tb[b]) break; bn += snprintf(bl + bn, sizeof(bl) - bn, " %02X=%u", b, (unsigned)tb[b]); tb[b] = 0; }
+        ESP_LOGI(TAG, "%s", bl);
+        memset(cpu.bailOp, 0, sizeof(cpu.bailOp)); cpu.bails = 0; cpu.runCyc = 0; cpu.steps = 0; cpu.repOps = 0;
+        return;
+    }
+    ESP_LOGI(TAG, "prof: %u cyc/instr overall, %u cyc/step sampled, REP element ops %.2f per instr",
+             (unsigned)(cpu.runCyc / cpu.steps), (unsigned)(sampledCyc / sampledCnt), double(cpu.repOps) / double(cpu.steps));
+    uint32_t tmp[256];
+    memcpy(tmp, cpu.opCyc, sizeof(tmp));
+    char line[200];
+    int len = snprintf(line, sizeof(line), "prof top:");
+    for (int r = 0; r < 8; ++r) {
+        int best = 0;
+        for (int i = 1; i < 256; ++i) if (tmp[i] > tmp[best]) best = i;
+        if (!tmp[best]) break;
+        len += snprintf(line + len, sizeof(line) - len, " %02X=%d%%(%ucyc,n%u)", best, int(tmp[best] * 100ull / sampledCyc),
+                        (unsigned)(tmp[best] / cpu.opCnt[best]), (unsigned)cpu.opCnt[best]);
+        tmp[best] = 0;
+    }
+    ESP_LOGI(TAG, "%s", line);
+    memset(cpu.opCyc, 0, sizeof(cpu.opCyc));
+    memset(cpu.opCnt, 0, sizeof(cpu.opCnt));
+    cpu.runCyc = 0;
+    cpu.steps = 0;
+    cpu.repOps = 0;
+}
+// Start-up micro benchmark: how many CPU cycles one emulated instruction and one memory read cost on this device.
+void bench(otr_dos::Dos &dos)
+{
+    otr_x86::Cpu &c = dos.cpu;
+    uint8_t *base = c.mem + 0x20000;
+    auto timeRun = [&](const char *name, int n) {
+        c.reset();
+        c.s[otr_x86::CS] = 0x2000;
+        c.s[otr_x86::DS] = 0x2000;
+        c.r[otr_x86::BX] = 0x8000;
+        c.ip = 0;
+        const uint32_t t0 = otr_x86::cpuCycles();
+        const int done = c.run(n);
+        const uint32_t dt = otr_x86::cpuCycles() - t0;
+        ESP_LOGI(TAG, "bench %s: %u cyc/instr (%d instr)", name, (unsigned)(done ? dt / done : 0), done);
+    };
+    memset(base, 0x90, 0x10000);
+    for (int pass = 0; pass < 2; ++pass) {
+    c.fast = pass == 1;
+    ESP_LOGI(TAG, "bench: fast path %s", c.fast ? "on" : "off");
+    memset(base, 0x90, 0x10000);
+    timeRun("NOP", 30000);
+    for (int i = 0; i + 3 <= 0x10000; i += 3) { base[i] = 0xB8; base[i + 1] = 0x34; base[i + 2] = 0x12; }
+    timeRun("MOV AX,imm", 20000);
+    for (int i = 0; i + 2 <= 0x8000; i += 2) { base[i] = 0x8B; base[i + 1] = 0x07; }   // MOV AX,[BX]
+    memset(base + 0x8000, 0, 0x8000);
+    timeRun("MOV AX,[BX]", 16000);
+    for (int i = 0; i + 2 <= 0x8000; i += 2) { base[i] = 0x89; base[i + 1] = 0x07; }   // MOV [BX],AX
+    timeRun("MOV [BX],AX", 16000);
+    }
+    c.fast = true;
+    memset(base, 0, 0x10000);
+    c.reset();
+
+    // Raw read cost: PSRAM (the DOS memory) versus internal RAM, dependent loads over 32 KB.
+    uint8_t *ram = static_cast<uint8_t *>(heap_caps_malloc(32768, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    if (ram) {
+        memset(ram, 1, 32768);
+        volatile uint32_t sink = 0;
+        uint32_t t0 = otr_x86::cpuCycles();
+        uint32_t idx = 0;
+        for (int i = 0; i < 100000; ++i) { idx = (idx + 4093 + ram[idx]) & 0x7FFF; }
+        const uint32_t dtRam = otr_x86::cpuCycles() - t0;
+        volatile uint8_t *ps = base;   // zero-filled PSRAM, same access pattern
+        t0 = otr_x86::cpuCycles();
+        idx = 0;
+        for (int i = 0; i < 100000; ++i) { idx = (idx + 4093 + ps[idx]) & 0x7FFF; }
+        const uint32_t dtPs = otr_x86::cpuCycles() - t0;
+        t0 = otr_x86::cpuCycles();
+        for (int i = 0; i < 1000; ++i) sink = sink + otr_x86::cpuCycles();
+        const uint32_t dtCnt = otr_x86::cpuCycles() - t0;
+        ESP_LOGI(TAG, "bench reads: internal %u cyc/read, PSRAM %u cyc/read (idx %u); cycle counter call %u cyc", (unsigned)(dtRam / 100000), (unsigned)(dtPs / 100000), (unsigned)idx, (unsigned)(dtCnt / 1000));
+        heap_caps_free(ram);
+    }
+}
 void publish(otr_dos::Dos &dos)
 {
     int rows;
@@ -85,7 +204,8 @@ void taskMain(void *)
     dos->logCb = logLine;
     dos->speakerCb = speaker;
     dos->init(s_mem, s_dir);
-    dos->ips = 1500000;   // emulated clock the device can sustain, so game timers run in real time
+    bench(*dos);
+    dos->ips = 3000000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
@@ -95,7 +215,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0;
+        int64_t frameGap = 100000, pubUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -116,7 +236,7 @@ void taskMain(void *)
                     lastGen = gen;
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
-                    pubUs += cost;
+                    pubUs += cost; ++pubCnt;
                     // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
                     frameGap = cost * 4 > 100000 ? cost * 4 : 100000;
                     if (frameGap > 500000) frameGap = 500000;
@@ -126,10 +246,14 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s, frame gap %d ms", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), int(frameGap / 1000));
-                pubUs = 0;
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase));
+                pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
+                if (++heatTick >= 15) {
+                    heatTick = 0;
+                    logHeat(*dos);
+                }
             }
         }
         if (dos->cpu.fault) {

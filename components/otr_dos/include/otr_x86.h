@@ -3,7 +3,20 @@
 #include <cstdint>
 #include <cstddef>
 
+#ifdef ESP_PLATFORM
+#include "esp_cpu.h"
+#endif
+
 namespace otr_x86 {
+
+// CPU cycle counter for the profiling logs (0 on the host).
+inline uint32_t cpuCycles() {
+#ifdef ESP_PLATFORM
+    return esp_cpu_get_cycle_count();
+#else
+    return 0;
+#endif
+}
 
 enum : uint16_t {
     F_CF = 0x0001, F_PF = 0x0004, F_AF = 0x0010, F_ZF = 0x0040, F_SF = 0x0080,
@@ -44,6 +57,15 @@ public:
     uint8_t faultOp = 0;
     uint32_t faultAt = 0;
     uint32_t pendingIrq = 0;  // bit n = hardware interrupt vector 8+n
+    // Profiling: CPU cycles spent in step() per opcode, sampled every 64th instruction, plus totals.
+    uint32_t opCyc[256] = {0};
+    uint32_t opCnt[256] = {0};
+    uint64_t runCyc = 0;      // cycles spent inside run()
+    uint64_t steps = 0;       // instructions executed
+    uint64_t repOps = 0;      // element iterations of REP string instructions
+    bool fast = true;         // use the threaded fast path (fastRun) in front of step()
+    uint64_t bails = 0;       // instructions the fast path handed to step()
+    uint32_t bailOp[256] = {0};
 
     void reset();
     // Executes up to maxInstr instructions (a REP string op counts as one). Returns the number executed.
@@ -97,6 +119,7 @@ private:
     void group3(int bits);
     void strop(uint8_t op);
     int step();
+    int fastRun(int maxInstr);
     uint32_t in(uint16_t port, int bits);
     void out(uint16_t port, uint32_t v, int bits);
     void divError();
