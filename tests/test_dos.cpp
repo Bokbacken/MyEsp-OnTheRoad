@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include <vector>
 #ifdef _WIN32
 #include <direct.h>
 #define MKDIR(p) _mkdir(p)
@@ -55,6 +56,27 @@ int main() {
         char b[4] = {0};
         CHECK(fread(b, 1, 2, o) == 2 && b[0] == 'H' && b[1] == 'I');
         fclose(o);
+    }
+    // Incremental planar redraw must equal a full redraw.
+    {
+        otr_dos::Dos pd;
+        pd.init(g_mem, root.c_str());
+        pd.cpu.vgaPlanar = true;
+        const int H = pd.planarHeight();
+        std::vector<uint8_t> inc(640 * 480, 0), ref(640 * 480, 0);
+        std::vector<uint32_t> seen(80 * 480, 0);
+        int y0, y1;
+        pd.renderPlanar(inc.data(), 640, seen.data(), true, &y0, &y1);
+        for (int i = 0; i < 3000; i++) {
+            pd.vgaWr(0xA0000 + (uint32_t)((i * 977) % (80 * H)), (uint8_t)(i * 37));
+            if (i % 50 == 0) {
+                pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
+                pd.renderPlanar(ref.data(), 640);
+                CHECK(memcmp(inc.data(), ref.data(), size_t(640) * H) == 0);
+            }
+        }
+        pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
+        CHECK(y1 < y0);
     }
     CHECK_DONE();
 }

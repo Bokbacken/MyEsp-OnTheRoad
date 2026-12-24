@@ -27,6 +27,9 @@ QueueHandle_t s_keys = nullptr;
 uint8_t *s_mem = nullptr;    // DOS memory + VGA planes
 uint8_t *s_work = nullptr;   // frame being rendered by the task
 uint8_t *s_pix = nullptr;    // published frame
+uint32_t *s_seen = nullptr;   // plane bytes behind each 8-pixel group of s_work, for incremental planar redraw
+uint32_t s_seenKey = 0;
+bool s_seenValid = false;
 uint8_t s_pal[768];
 int s_rows = 400;
 uint32_t s_seq = 0;
@@ -160,21 +163,30 @@ void bench(otr_dos::Dos &dos)
 void publish(otr_dos::Dos &dos)
 {
     int rows;
+    int y0 = 0, y1 = -1;   // rows of s_work that changed
     if (dos.planar()) {
-        dos.renderPlanar(s_work, OtrTim::W);
         rows = dos.height();
+        const uint32_t key = dos.planarKey();
+        const bool full = !s_seenValid || key != s_seenKey || !s_seen;
+        dos.renderPlanar(s_work, OtrTim::W, s_seen, full, &y0, &y1);
+        if (full) { y0 = 0; y1 = rows - 1; }
+        s_seenKey = key;
+        s_seenValid = s_seen != nullptr;
     } else if (dos.videoMode == 0x13) {
+        s_seenValid = false;
         const uint8_t *v = dos.vram();
         for (int y = 0; y < 200; ++y) {
             uint8_t *d = s_work + size_t(y) * OtrTim::W;
             for (int x = 0; x < 320; ++x) d[2 * x] = d[2 * x + 1] = v[y * 320 + x];
         }
         rows = 200;
+        y0 = 0; y1 = 199;
     } else {
         return;   // text and CGA modes are not shown
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    memcpy(s_pix, s_work, size_t(OtrTim::W) * rows);
+    if (rows != s_rows) { y0 = 0; y1 = rows - 1; }
+    if (y1 >= y0) memcpy(s_pix + size_t(y0) * OtrTim::W, s_work + size_t(y0) * OtrTim::W, size_t(OtrTim::W) * (y1 - y0 + 1));
     for (int i = 0; i < 256; ++i) {
         for (int c = 0; c < 3; ++c) {
             const uint8_t v = dos.pal[i][c] & 0x3F;   // 6-bit DAC to 8-bit
@@ -282,6 +294,8 @@ bool start(const char *dataDir, const char *exe)
     if (!s_mem) s_mem = static_cast<uint8_t *>(heap_caps_malloc(otr_dos::Dos::kTotalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pix) s_pix = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_work) s_work = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!s_seen) s_seen = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    s_seenValid = false;
     if (!s_mem || !s_pix || !s_work) {
         strlcpy(s_msg, "out of memory", sizeof(s_msg));
         return false;

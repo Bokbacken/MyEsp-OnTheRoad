@@ -126,7 +126,17 @@ uint8_t Dos::planarPixel(int x, int y) const {
     return ac_[c] & 0x3F;
 }
 
-void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
+uint32_t Dos::planarKey() const {
+    uint32_t k = 2166136261u;
+    auto mix = [&](uint32_t v) { k = (k ^ v) * 16777619u; };
+    mix(((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]);
+    mix(vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3));
+    mix(planarHeight());
+    for (int c = 0; c < 16; c++) mix(ac_[c]);
+    return k;
+}
+
+void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, int* yMin, int* yMax) const {
     const int h = planarHeight();
     const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
     const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
@@ -142,17 +152,28 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
         }
         spreadInit = true;
     }
+    int lo = h, hi = -1;
     for (int y = 0; y < h; y++) {
         uint8_t* d = out + (size_t)y * pitch;
         const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
         for (int bx = 0; bx < 80; bx++, d += 8) {
             const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
             const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
+            if (seen) {
+                const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+                uint32_t& sw = seen[y * 80 + bx];
+                if (!full && sw == word) continue;
+                sw = word;
+                if (y < lo) lo = y;
+                hi = y;
+            }
             // One bit per byte lane for each plane, combined into 4-bit pixel indices, then mapped through the palette.
             const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
             for (int i = 0; i < 8; i++) d[i] = lut[(v >> (8 * i)) & 0xF];
         }
     }
+    if (yMin) *yMin = seen ? lo : 0;
+    if (yMax) *yMax = seen ? hi : h - 1;
 }
 void Dos::flushFileCache() {
     for (auto& e : fileCache_) fclose(e.f);
