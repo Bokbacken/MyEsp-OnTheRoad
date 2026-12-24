@@ -90,6 +90,15 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
     uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;
     uint8_t bm = gc[8];
+    if (wm == 0 && rot == 0 && fn == 0 && bm == 0xFF) {
+        // Common case: plain write, no rotate, no logic op, full bit mask.
+        const uint8_t sre = gc[1], sr = gc[0];
+        for (int p = 0; p < 4; p++) {
+            if (!(mapMask & (1 << p))) continue;
+            planes_[p * 0x10000 + o] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
+        }
+        return;
+    }
     if (wm == 3) bm &= rv;
     for (int p = 0; p < 4; p++) {
         if (!(mapMask & (1 << p))) continue;

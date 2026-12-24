@@ -217,7 +217,7 @@ void taskMain(void *)
     dos->speakerCb = speaker;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 3000000;   // emulated clock the device can sustain, so game timers run in real time
+    dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
@@ -227,7 +227,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
+        int64_t frameGap = 50000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -241,7 +241,10 @@ void taskMain(void *)
             const int64_t now = esp_timer_get_time();
             // Never run faster than the emulated clock; a slower device simply runs below real time.
             const int64_t ahead = int64_t(dos->instrCount * 1000000 / dos->ips) - (now - t0);
-            if (ahead > 2000) vTaskDelay(pdMS_TO_TICKS(ahead / 1000));
+            if (ahead > 2000) {
+                vTaskDelay(pdMS_TO_TICKS(ahead / 1000));
+                sleepUs += esp_timer_get_time() - now;
+            }
             if (now - lastFrame >= frameGap) {
                 const uint32_t gen = dos->vgaGen;
                 if (gen != lastGen || now - lastFrame >= 500000 || !dos->planar()) {
@@ -250,7 +253,7 @@ void taskMain(void *)
                     const int64_t cost = esp_timer_get_time() - now;
                     pubUs += cost; ++pubCnt;
                     // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
-                    frameGap = cost * 4 > 100000 ? cost * 4 : 100000;
+                    frameGap = cost * 4 > 50000 ? cost * 4 : 50000;
                     if (frameGap > 500000) frameGap = 500000;
                 }
                 lastFrame = now;
@@ -258,8 +261,8 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase));
-                pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
                 if (++heatTick >= 15) {
