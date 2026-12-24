@@ -727,6 +727,7 @@ int Cpu::fastRun(int maxInstr) {
     const uint8_t* wend = nullptr;   // instructions starting below this lie inside the code window
     const uint8_t* ins = nullptr;    // start of the current instruction (including prefixes)
     int sgo = -1;                    // segment override
+    int rep = 0;                     // 0 none, 1 REP/REPE, 2 REPNE
     int lop = L_NONE;                // lazy flags: operation, operands, result, saved CF (INC/DEC)
     uint32_t la = 0, lb = 0, lr = 0, lcf = 0;
 
@@ -736,14 +737,14 @@ int Cpu::fastRun(int maxInstr) {
         if (UNLIKELY(--left <= 0)) goto out; \
         if (UNLIKELY(pendingIrq && (fl & F_IF))) goto out; \
         if (UNLIKELY(pc >= wend)) goto refill; \
-        ins = pc; sgo = -1; goto *tab[*pc++]; \
+        ins = pc; sgo = -1; rep = 0; goto *tab[*pc++]; \
     } while (0)
 #define FETCH16() (pc += 2, (uint32_t)(pc[-2] | (pc[-1] << 8)))
 #define SETL(k, w, x, y, res) do { lop = lopBase(k) + (w); la = (x); lb = (y); lr = (res); } while (0)
 #define GETRM(W) \
-    const uint8_t mb = *pc++; const unsigned mreg = (mb >> 3) & 7; (void)mreg; uint8_t* mp = nullptr; \
+    const uint8_t mb = *pc++; const unsigned mreg = (mb >> 3) & 7; (void)mreg; uint8_t* mp = nullptr; uint16_t moff = 0; (void)moff; \
     if ((mb >> 6) != 3) { \
-        int dsg; const uint16_t off = ea16(r, pc, mb, dsg); \
+        int dsg; const uint16_t off = ea16(r, pc, mb, dsg); moff = off; \
         const uint32_t a = ((((uint32_t)s[sgo >= 0 ? sgo : dsg]) << 4) + off) & 0xFFFFF; \
         if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
         if ((W) && a == 0xFFFFF) goto bail; \
@@ -783,12 +784,19 @@ int Cpu::fastRun(int maxInstr) {
         SETL(K, 0, x, y, res); if ((K) != 7) r8(0) = (uint8_t)res; NEXT(); } \
     L_alu_##K##_5: { const uint32_t x = r[AX], y = FETCH16(); const uint32_t res = aluRes(K, x, y) & 0xFFFF; \
         SETL(K, 1, x, y, res); if ((K) != 7) r[AX] = (uint16_t)res; NEXT(); }
+#define ALUC_HANDLERS(K) \
+    L_alu_##K##_0: { GETRM(0) MAT(); const uint32_t res = alu(K, RM_RD8(), r8(mreg), 8); RM_WR8(res); NEXT(); } \
+    L_alu_##K##_1: { GETRM(1) MAT(); const uint32_t res = alu(K, RM_RD16(), r[mreg], 16); RM_WR16(res); NEXT(); } \
+    L_alu_##K##_2: { GETRM(0) MAT(); const uint32_t res = alu(K, r8(mreg), RM_RD8(), 8); r8(mreg) = (uint8_t)res; NEXT(); } \
+    L_alu_##K##_3: { GETRM(1) MAT(); const uint32_t res = alu(K, r[mreg], RM_RD16(), 16); r[mreg] = (uint16_t)res; NEXT(); } \
+    L_alu_##K##_4: { MAT(); const uint32_t y = *pc++; const uint32_t res = alu(K, r8(0), y, 8); r8(0) = (uint8_t)res; NEXT(); } \
+    L_alu_##K##_5: { MAT(); const uint32_t y = FETCH16(); const uint32_t res = alu(K, r[AX], y, 16); r[AX] = (uint16_t)res; NEXT(); }
 #define SET_ALU(K) tab[(K) * 8 + 0] = &&L_alu_##K##_0; tab[(K) * 8 + 1] = &&L_alu_##K##_1; tab[(K) * 8 + 2] = &&L_alu_##K##_2; \
     tab[(K) * 8 + 3] = &&L_alu_##K##_3; tab[(K) * 8 + 4] = &&L_alu_##K##_4; tab[(K) * 8 + 5] = &&L_alu_##K##_5;
 
     if (!tabInit) {
         for (int i = 0; i < 256; i++) tab[i] = &&L_bail;
-        SET_ALU(0) SET_ALU(1) SET_ALU(4) SET_ALU(5) SET_ALU(6) SET_ALU(7)
+        SET_ALU(0) SET_ALU(1) SET_ALU(4) SET_ALU(5) SET_ALU(6) SET_ALU(7) SET_ALU(2) SET_ALU(3)
         tab[0x26] = tab[0x2E] = tab[0x36] = tab[0x3E] = &&L_prefix;
         for (int i = 0; i < 8; i++) {
             tab[0x40 + i] = &&L_inc16; tab[0x48 + i] = &&L_dec16;
@@ -815,8 +823,17 @@ int Cpu::fastRun(int maxInstr) {
         tab[0xF5] = &&L_cmc; tab[0xF8] = &&L_clc; tab[0xF9] = &&L_stc;
         tab[0xFA] = &&L_cli; tab[0xFB] = &&L_sti; tab[0xFC] = &&L_cld; tab[0xFD] = &&L_std;
         tab[0xFE] = &&L_grp_fe; tab[0xFF] = &&L_grp_ff;
-        tabInit = true;
-    }
+        tab[0xF0] = &&L_lock; tab[0xF2] = tab[0xF3] = &&L_rep;
+        tab[0xA4] = tab[0xA5] = tab[0xA6] = tab[0xA7] = tab[0xAA] = tab[0xAB] = tab[0xAC] = tab[0xAD] = tab[0xAE] = tab[0xAF] = &&L_str;
+        tab[0xE4] = &&L_in_i8; tab[0xE5] = &&L_in_i16; tab[0xE6] = &&L_out_i8; tab[0xE7] = &&L_out_i16;
+        tab[0xEC] = &&L_in_dx8; tab[0xED] = &&L_in_dx16; tab[0xEE] = &&L_out_dx8; tab[0xEF] = &&L_out_dx16;
+        tab[0xF1] = &&L_hle; tab[0xCD] = &&L_int; tab[0xCC] = &&L_int3; tab[0xCE] = &&L_into; tab[0xCF] = &&L_iret;
+        tab[0xCA] = &&L_retf_n; tab[0xCB] = &&L_retf; tab[0x9A] = &&L_callf; tab[0xEA] = &&L_jmpf; tab[0xF4] = &&L_hlt;
+        tab[0x9C] = &&L_pushf; tab[0x9D] = &&L_popf; tab[0x9E] = &&L_sahf; tab[0x9F] = &&L_lahf;
+        tab[0xC4] = tab[0xC5] = &&L_les; tab[0xF6] = &&L_grp3_8; tab[0xF7] = &&L_grp3_16;
+        tab[0x68] = &&L_push_i16; tab[0x6A] = &&L_push_i8; tab[0xC9] = &&L_leave; tab[0x8F] = &&L_pop_rm;
+        tab[0x86] = &&L_xchg8; tab[0x87] = &&L_xchg16; tab[0xD7] = &&L_xlat; tab[0xE0] = &&L_loopne; tab[0xE1] = &&L_loope;
+        tabInit = true;    }
 
 reload:
     {
@@ -832,10 +849,11 @@ reload:
         wend = M + segEnd - 15;
         pc = cbp + ip;
     }
-    ins = pc; sgo = -1;
+    ins = pc; sgo = -1; rep = 0;
     goto *tab[*pc++];
 
     ALU_HANDLERS(0) ALU_HANDLERS(1) ALU_HANDLERS(4) ALU_HANDLERS(5) ALU_HANDLERS(6) ALU_HANDLERS(7)
+    ALUC_HANDLERS(2) ALUC_HANDLERS(3)
 
 L_prefix:
     sgo = (pc[-1] >> 3) & 3;
@@ -904,7 +922,7 @@ L_jcc: {
 L_grp1_8: {
     GETRM(0)
     const unsigned k = mreg;
-    if (k == 2 || k == 3) goto bail;
+    if (k == 2 || k == 3) { MAT(); const uint32_t y8 = *pc++; const uint32_t r8v = alu((int)k, RM_RD8(), y8, 8); RM_WR8(r8v); NEXT(); }
     const uint32_t x = RM_RD8(), y = *pc++, res = aluRes((int)k, x, y) & 0xFF;
     lop = lopBase((int)k); la = x; lb = y; lr = res;
     if (k != 7) RM_WR8(res);
@@ -913,7 +931,7 @@ L_grp1_8: {
 L_grp1_16: {
     GETRM(1)
     const unsigned k = mreg;
-    if (k == 2 || k == 3) goto bail;
+    if (k == 2 || k == 3) { MAT(); const uint32_t y16 = FETCH16(); const uint32_t r16v = alu((int)k, RM_RD16(), y16, 16); RM_WR16(r16v); NEXT(); }
     const uint32_t x = RM_RD16(), y = FETCH16(), res = aluRes((int)k, x, y) & 0xFFFF;
     lop = lopBase((int)k) + 1; la = x; lb = y; lr = res;
     if (k != 7) RM_WR16(res);
@@ -922,7 +940,7 @@ L_grp1_16: {
 L_grp1_s8: {
     GETRM(1)
     const unsigned k = mreg;
-    if (k == 2 || k == 3) goto bail;
+    if (k == 2 || k == 3) { MAT(); const uint32_t y16 = (uint16_t)(int16_t)(int8_t)*pc++; const uint32_t r16v = alu((int)k, RM_RD16(), y16, 16); RM_WR16(r16v); NEXT(); }
     const uint32_t x = RM_RD16(), y = (uint16_t)(int16_t)(int8_t)*pc++, res = aluRes((int)k, x, y) & 0xFFFF;
     lop = lopBase((int)k) + 1; la = x; lb = y; lr = res;
     if (k != 7) RM_WR16(res);
@@ -1016,10 +1034,222 @@ L_grp_ff: {
     NEXT();
 }
 
+L_rep: rep = (pc[-1] == 0xF3) ? 1 : 2; if (UNLIKELY(pc >= wend)) goto bail; goto *tab[*pc++];
+L_lock: if (UNLIKELY(pc >= wend)) goto bail; goto *tab[*pc++];
+
+L_str: {
+    const uint8_t op = pc[-1];
+    const unsigned w = op & 1;
+    const int sz = 1 + (int)w;
+    const int st = (fl & F_DF) ? -sz : sz;
+    const bool useSrc = op == 0xA4 || op == 0xA5 || op == 0xA6 || op == 0xA7 || op == 0xAC || op == 0xAD;
+    const bool useDst = op < 0xAC || op >= 0xAE;
+    uint32_t cnt = 1;
+    if (rep) { cnt = r[CX]; if (cnt == 0) NEXT(); }
+    const int32_t span = (int32_t)(cnt - 1) * st;
+    const uint32_t total = cnt * (uint32_t)sz;
+    uint8_t* ps = nullptr;
+    uint8_t* pd = nullptr;
+    // Every address must be a plain, contiguous, non-wrapping, non-VGA range; otherwise step() does it.
+    if (useSrc) {
+        const int32_t o0 = r[SI], o1 = o0 + span;
+        if (o1 < 0 || o1 > 0xFFFF) goto bail;
+        const uint32_t base = ((uint32_t)s[sgo >= 0 ? sgo : DS] << 4) + (uint32_t)o0, last = base + (uint32_t)span;
+        const uint32_t lo = base < last ? base : last, hi = (base > last ? base : last) + (uint32_t)sz - 1;
+        if (hi > 0xFFFFFu) goto bail;
+        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) goto bail;
+        ps = M + base;
+    }
+    if (useDst) {
+        const int32_t o0 = r[DI], o1 = o0 + span;
+        if (o1 < 0 || o1 > 0xFFFF) goto bail;
+        const uint32_t base = ((uint32_t)s[ES] << 4) + (uint32_t)o0, last = base + (uint32_t)span;
+        const uint32_t lo = base < last ? base : last, hi = (base > last ? base : last) + (uint32_t)sz - 1;
+        if (hi > 0xFFFFFu) goto bail;
+        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) goto bail;
+        pd = M + base;
+    }
+    uint32_t done = cnt;
+    switch (op) {
+        case 0xA4: case 0xA5: {
+            const bool fwd = st > 0;
+            if (cnt > 1 && (fwd ? (pd <= ps || pd >= ps + total) : (pd >= ps || pd + total <= ps))) {
+                memmove(fwd ? pd : pd + span, fwd ? ps : ps + span, total);
+            } else {
+                for (uint32_t i = 0; i < cnt; i++, ps += st, pd += st) {
+                    if (w) { const uint8_t b0 = ps[0], b1 = ps[1]; pd[0] = b0; pd[1] = b1; } else *pd = *ps;
+                }
+            }
+            break;
+        }
+        case 0xAA: case 0xAB: {
+            const uint8_t lo8 = (uint8_t)r[AX], hi8 = (uint8_t)(r[AX] >> 8);
+            if (!w || lo8 == hi8) memset(st > 0 ? pd : pd + span, lo8, total);
+            else for (uint32_t i = 0; i < cnt; i++, pd += st) { pd[0] = lo8; pd[1] = hi8; }
+            break;
+        }
+        case 0xAC: case 0xAD: {
+            const uint8_t* q = ps + span;
+            if (w) r[AX] = (uint16_t)(q[0] | (q[1] << 8)); else r8(0) = q[0];
+            break;
+        }
+        default: {   // CMPS / SCAS
+            const bool cmps = op < 0xA8;
+            uint32_t x = 0, y = 0, i = 0;
+            while (i < cnt) {
+                if (cmps) x = w ? (uint32_t)(ps[0] | (ps[1] << 8)) : ps[0]; else x = w ? r[AX] : r8(0);
+                y = w ? (uint32_t)(pd[0] | (pd[1] << 8)) : pd[0];
+                if (cmps) ps += st;
+                pd += st;
+                ++i;
+                if (!rep) break;
+                const bool z = x == y;
+                if ((rep == 1 && !z) || (rep == 2 && z)) break;
+            }
+            done = i;
+            lop = L_SUB + (int)w; la = x; lb = y; lr = (x - y) & (w ? 0xFFFFu : 0xFFu);
+            break;
+        }
+    }
+    if (useSrc) r[SI] = (uint16_t)(r[SI] + (int32_t)done * st);
+    if (useDst) r[DI] = (uint16_t)(r[DI] + (int32_t)done * st);
+    if (rep) { r[CX] = (uint16_t)(r[CX] - done); repOps += done; }
+    NEXT();
+}
+
+L_in_i8: { const uint8_t pt = *pc++; ip = IPNOW(); const uint32_t v = in(pt, 8); r8(0) = (uint8_t)v; NEXT(); }
+L_in_i16: { const uint8_t pt = *pc++; ip = IPNOW(); const uint32_t v = in(pt, 16); r[AX] = (uint16_t)v; NEXT(); }
+L_out_i8: { const uint8_t pt = *pc++; ip = IPNOW(); out(pt, r8(0), 8); NEXT(); }
+L_out_i16: { const uint8_t pt = *pc++; ip = IPNOW(); out(pt, r[AX], 16); NEXT(); }
+L_in_dx8: { ip = IPNOW(); const uint32_t v = in(r[DX], 8); r8(0) = (uint8_t)v; NEXT(); }
+L_in_dx16: { ip = IPNOW(); const uint32_t v = in(r[DX], 16); r[AX] = (uint16_t)v; NEXT(); }
+L_out_dx8: { ip = IPNOW(); out(r[DX], r8(0), 8); NEXT(); }
+L_out_dx16: { ip = IPNOW(); out(r[DX], r[AX], 16); NEXT(); }
+
+// Control transfers and host calls change CS or run host code: sync the state, use the members, reload the window.
+L_hle: { const uint8_t n = *pc++; ip = IPNOW(); MAT(); bus->hle(*this, n); goto afterop; }
+L_int: { const uint8_t n = *pc++; ip = IPNOW(); MAT(); interrupt(n); goto afterop; }
+L_int3: { ip = IPNOW(); MAT(); interrupt(3); goto afterop; }
+L_into: { ip = IPNOW(); MAT(); if (fl & F_OF) interrupt(4); goto afterop; }
+L_iret: { ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); fl = (pop() & 0x0FD5) | 0x0002; goto afterop; }
+L_retf: { ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); goto afterop; }
+L_retf_n: { const uint32_t n = FETCH16(); ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); r[SP] = (uint16_t)(r[SP] + n); goto afterop; }
+L_callf: { const uint32_t o = FETCH16(); const uint32_t sg = FETCH16(); ip = IPNOW(); MAT(); push(s[CS]); push(ip); ip = (uint16_t)o; s[CS] = (uint16_t)sg; goto afterop; }
+L_jmpf: { const uint32_t o = FETCH16(); const uint32_t sg = FETCH16(); ip = (uint16_t)o; s[CS] = (uint16_t)sg; MAT(); goto afterop; }
+L_hlt: { ip = IPNOW(); MAT(); halted = true; goto afterop; }
+
+L_pushf: { MAT(); PUSH16(fl); NEXT(); }
+L_popf: { MAT(); POP16(v) fl = (uint16_t)((v & 0x0FD5) | 0x0002); NEXT(); }
+L_sahf: { MAT(); fl = (uint16_t)((fl & 0xFF00) | (r8(4) & 0xD5) | 0x02); NEXT(); }
+L_lahf: { MAT(); r8(4) = (uint8_t)(fl | 0x02); NEXT(); }
+
+L_les: {
+    const bool isLds = pc[-1] == 0xC5;
+    GETRM(1)
+    if (!mp || moff > 0xFFFB) goto bail;
+    const uint32_t a0 = (uint32_t)(mp - M);
+    if (a0 > 0xFFFFCu || (UNLIKELY(vgaPlanar) && a0 + 3 >= 0xA0000u && a0 < 0xC0000u)) goto bail;
+    const uint16_t o = (uint16_t)(mp[0] | (mp[1] << 8)), sg = (uint16_t)(mp[2] | (mp[3] << 8));
+    r[mreg] = o;
+    s[isLds ? DS : ES] = sg;
+    NEXT();
+}
+L_grp3_8: {
+    GETRM(0)
+    const uint32_t v = RM_RD8();
+    switch (mreg) {
+        case 0: case 1: { const uint32_t y = *pc++; SETL(4, 0, v, y, v & y); break; }
+        case 2: { const uint32_t nv = ~v & 0xFF; RM_WR8(nv); break; }
+        case 3: { const uint32_t nv = (0u - v) & 0xFF; SETL(5, 0, 0u, v, nv); RM_WR8(nv); break; }
+        case 4: {
+            MAT();
+            const uint32_t pr = (uint32_t)r8(0) * v;
+            r[AX] = (uint16_t)pr;
+            fl = (uint16_t)((fl & ~(F_CF | F_OF)) | ((pr >> 8) ? (F_CF | F_OF) : 0));
+            break;
+        }
+        case 5: {
+            MAT();
+            const int32_t pr = (int32_t)(int8_t)r8(0) * (int32_t)(int8_t)v;
+            r[AX] = (uint16_t)pr;
+            fl = (uint16_t)((fl & ~(F_CF | F_OF)) | (pr != (int8_t)pr ? (F_CF | F_OF) : 0));
+            break;
+        }
+        case 6: {
+            if (v == 0) goto bail;
+            const uint32_t q = r[AX] / v, rem = r[AX] % v;
+            if (q > 0xFF) goto bail;
+            r8(0) = (uint8_t)q; r8(4) = (uint8_t)rem;
+            break;
+        }
+        default: {
+            const int32_t d = (int8_t)v;
+            if (d == 0) goto bail;
+            const int32_t n = (int16_t)r[AX], q = n / d, rem = n % d;
+            if (q > 127 || q < -128) goto bail;
+            r8(0) = (uint8_t)q; r8(4) = (uint8_t)rem;
+            break;
+        }
+    }
+    NEXT();
+}
+L_grp3_16: {
+    GETRM(1)
+    const uint32_t v = RM_RD16();
+    switch (mreg) {
+        case 0: case 1: { const uint32_t y = FETCH16(); SETL(4, 1, v, y, v & y); break; }
+        case 2: { const uint32_t nv = ~v & 0xFFFF; RM_WR16(nv); break; }
+        case 3: { const uint32_t nv = (0u - v) & 0xFFFF; SETL(5, 1, 0u, v, nv); RM_WR16(nv); break; }
+        case 4: {
+            MAT();
+            const uint32_t pr = (uint32_t)r[AX] * v;
+            r[AX] = (uint16_t)pr; r[DX] = (uint16_t)(pr >> 16);
+            fl = (uint16_t)((fl & ~(F_CF | F_OF)) | ((pr >> 16) ? (F_CF | F_OF) : 0));
+            break;
+        }
+        case 5: {
+            MAT();
+            const int32_t pr = (int32_t)(int16_t)r[AX] * (int32_t)(int16_t)v;
+            r[AX] = (uint16_t)pr; r[DX] = (uint16_t)((uint32_t)pr >> 16);
+            fl = (uint16_t)((fl & ~(F_CF | F_OF)) | (pr != (int16_t)pr ? (F_CF | F_OF) : 0));
+            break;
+        }
+        case 6: {
+            if (v == 0) goto bail;
+            const uint32_t n = ((uint32_t)r[DX] << 16) | r[AX], q = n / v, rem = n % v;
+            if (q > 0xFFFF) goto bail;
+            r[AX] = (uint16_t)q; r[DX] = (uint16_t)rem;
+            break;
+        }
+        default: {
+            const int32_t d = (int16_t)v;
+            if (d == 0) goto bail;
+            const int64_t n = (int32_t)(((uint32_t)r[DX] << 16) | r[AX]), q = n / d, rem = n % d;
+            if (q > 32767 || q < -32768) goto bail;
+            r[AX] = (uint16_t)q; r[DX] = (uint16_t)rem;
+            break;
+        }
+    }
+    NEXT();
+}
+
+L_push_i16: { const uint32_t v = FETCH16(); PUSH16(v); NEXT(); }
+L_push_i8: { const uint16_t v = (uint16_t)(int16_t)(int8_t)*pc++; PUSH16(v); NEXT(); }
+L_leave: { STK(pa, r[BP]) const uint16_t v = (uint16_t)(M[pa] | (M[pa + 1] << 8)); r[SP] = (uint16_t)(r[BP] + 2); r[BP] = v; NEXT(); }
+L_pop_rm: { GETRM(1) POP16(v) RM_WR16(v); NEXT(); }
+L_xchg8: { GETRM(0) const uint32_t x = RM_RD8(), y = r8(mreg); RM_WR8(y); r8(mreg) = (uint8_t)x; NEXT(); }
+L_xchg16: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; RM_WR16(y); r[mreg] = (uint16_t)x; NEXT(); }
+L_xlat: { ADDR(a, sgo >= 0 ? sgo : DS, r[BX] + r8(0), 0) r8(0) = M[a]; NEXT(); }
+L_loopne: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && !z) JREL(d); NEXT(); }
+L_loope: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && z) JREL(d); NEXT(); }
 L_bail:
 bail:
     bails++;
-    bailOp[*ins]++;
+    {
+        const uint8_t* q = ins;
+        while (q < ins + 4 && (*q == 0x26 || *q == 0x2E || *q == 0x36 || *q == 0x3E || *q == 0xF0 || *q == 0xF2 || *q == 0xF3)) ++q;
+        bailOp[*q]++;
+    }
     ip = (uint16_t)(ins - cbp);
     MAT();
     goto slowstep;
@@ -1029,6 +1259,7 @@ refill:
     MAT();
 slowstep:
     step();
+afterop:
     --left;
     if (halted || fault || left <= 0) return maxInstr - left;
     if (pendingIrq && (fl & F_IF)) return maxInstr - left;

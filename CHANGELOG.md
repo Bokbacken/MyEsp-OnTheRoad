@@ -8,6 +8,18 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.69
+
+- Tim (DOS emulator): the fast interpreter path now also handles string
+  instructions with REP/REPE/REPNE (block copy/fill/compare), ADC/SBB, IN/OUT,
+  INT/IRET/RETF/far call and jump, PUSHF/POPF/SAHF/LAHF, LES/LDS, group 3
+  (NOT/NEG/MUL/IMUL/DIV/IDIV), PUSH imm, LEAVE, POP r/m, XCHG r/m, XLAT and
+  LOOPE/LOOPNE. Unsupported cases (VGA planar ranges, wrapping offsets, divide
+  errors) still fall back to the slow interpreter. The bail statistics now
+  record the opcode after prefixes.
+- Verification: automated host differential test only (fast vs slow path,
+  identical registers/memory/flags); no hardware measurement yet.
+
 ## 0.30.68
 
 - **Tim: fast interpreter path (tiny386-style).** New \Cpu::fastRun\ in front of the old \step()\: threaded dispatch (computed goto, one handler per opcode that dispatches the next one), instruction bytes read through a host pointer into the CS window, direct host pointers for memory operands, and lazy arithmetic flags (operands and result kept, flags computed only when read; Jcc after CMP/SUB/TEST decide straight from the operands). Covers ALU, group 80-83, TEST, INC/DEC, MOV forms, LEA, XCHG, PUSH/POP, segment push/pop, Jcc, JMP/CALL/RET, LOOP/JCXZ, shifts, FF /0-/6 and flag instructions. Everything else (INT, I/O, string ops, ADC/SBB, PUSHF/POPF, VGA memory, segment wrap-arounds, \F1\ host calls) is handed to the old interpreter before any state changes, so behaviour is identical.
