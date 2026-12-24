@@ -227,7 +227,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u;
-        int64_t frameGap = 50000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
+        int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -253,7 +253,7 @@ void taskMain(void *)
                     const int64_t cost = esp_timer_get_time() - now;
                     pubUs += cost; ++pubCnt;
                     // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
-                    frameGap = cost * 4 > 50000 ? cost * 4 : 50000;
+                    frameGap = cost * 5 > 100000 ? cost * 5 : 100000;
                     if (frameGap > 500000) frameGap = 500000;
                 }
                 lastFrame = now;

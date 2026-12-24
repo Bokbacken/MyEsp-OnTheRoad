@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.73
+
+- Tim: the 0.30.72 log showed idle 0 ms/s (CPU-bound, not clock-limited), publishing costing 150-220 ms/s at a 50 ms frame gap, and INT 21h open (AH=3D) taking about 3.3 Mcyc per call (11 % of all cycles; the 4-file cache missed). The read-only file cache now holds 12 files (a failed open still flushes it and retries), and the minimum frame gap is back to 100 ms with the publish budget at about 1/6 of the time.
+
 ## 0.30.72
 
 - Tim: planar write fast path for the plain case (write mode 0, no rotate/logic op, full bit mask). Emulated clock raised from 3.0 to 4.0 MIPS and minimum frame gap lowered from 100 to 50 ms now that publishing is incremental. The 1 s log line shows `idle` ms/s (time the CPU was throttled by the emulated clock), so spare capacity can be read directly. Not yet verified on hardware.

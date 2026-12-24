@@ -951,7 +951,7 @@ void Dos::int21() {
             int h = c.r[BX];
             if (h >= 5 && h < 32 && h_[h].f) {
                 if (h_[h].ro) {
-                    if (fileCache_.size() >= 4) { fclose(fileCache_.front().f); fileCache_.erase(fileCache_.begin()); }
+                    if (fileCache_.size() >= 12) { fclose(fileCache_.front().f); fileCache_.erase(fileCache_.begin()); }
                     fileCache_.push_back(CachedFile{h_[h].key, h_[h].f});
                 } else {
                     fclose(h_[h].f);
