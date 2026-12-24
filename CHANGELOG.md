@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.66
+
+- Tim: removed the IRAM placement of the interpreter from 0.30.65. It gave no speed-up (1.12 MIPS versus 1.15) and cost about 22 KB of internal RAM (largest free block 122880 -> 102400 bytes), which also affected the non-game modes.
+- Tim profiling: the 0.30.65 log showed about 300 cycles per instruction for even simple opcodes and 10-20 % of CPU time in host-handled INTs (opcode F1). New in the log: a start-up micro benchmark (cycles per NOP, MOV imm, MOV reg/mem, raw PSRAM versus internal reads, cost of the cycle counter) and cycles per host INT and per INT 21h function. Not hardware-verified.
+
 ## 0.30.65
 
 - Tim: removed the 0.30.64 internal-RAM page mirror. The owner's log showed no gain (about 1.05 MIPS with the mirror on versus 1.15 off; scenes differed between samples), so the hot memory is already served by the cache.

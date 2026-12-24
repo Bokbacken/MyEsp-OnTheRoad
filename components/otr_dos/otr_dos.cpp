@@ -591,6 +591,16 @@ int Dos::allocHandle() {
 }
 
 void Dos::hle(Cpu& c, uint8_t n) {
+    const uint32_t t0 = otr_x86::cpuCycles();
+    const uint8_t ah = c.r8(4);
+    hleRun(c, n);
+    const uint32_t dt = otr_x86::cpuCycles() - t0;
+    hleCyc[n] += dt;
+    ++hleCnt[n];
+    if (n == 0x21) { dosCyc[ah] += dt; ++dosCnt[ah]; }
+}
+
+void Dos::hleRun(Cpu& c, uint8_t n) {
     if (n == 0xFE) {
         c.r[AX] = (uint16_t)mousePendingMask_;
         c.r[BX] = (uint16_t)mb_;

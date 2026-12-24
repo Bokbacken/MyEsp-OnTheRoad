@@ -2,20 +2,9 @@
 
 #include <cstring>
 
-#ifdef ESP_PLATFORM
-#include "esp_attr.h"
-#include "esp_cpu.h"
-#else
-#define IRAM_ATTR
-#endif
-
 namespace otr_x86 {
 
-#ifdef ESP_PLATFORM
-static inline uint32_t cycles() { return esp_cpu_get_cycle_count(); }
-#else
-static inline uint32_t cycles() { return 0; }
-#endif
+static inline uint32_t cycles() { return cpuCycles(); }
 
 static inline uint32_t maskOf(int bits) { return bits == 8 ? 0xFFu : 0xFFFFu; }
 static inline uint32_t signOf(int bits) { return bits == 8 ? 0x80u : 0x8000u; }
@@ -33,7 +22,7 @@ void Cpu::reset() {
     rep_ = 0;
 }
 
-void IRAM_ATTR Cpu::interrupt(uint8_t n) {
+void Cpu::interrupt(uint8_t n) {
     push(fl);
     push(s[CS]);
     push(ip);
@@ -44,7 +33,7 @@ void IRAM_ATTR Cpu::interrupt(uint8_t n) {
 
 void Cpu::divError() { interrupt(0); }
 
-int IRAM_ATTR Cpu::run(int maxInstr) {
+int Cpu::run(int maxInstr) {
     int n = 0;
     const uint32_t c0 = cycles();
     while (n < maxInstr) {
@@ -71,7 +60,7 @@ int IRAM_ATTR Cpu::run(int maxInstr) {
     return n;
 }
 
-void IRAM_ATTR Cpu::modrm(M& m) {
+void Cpu::modrm(M& m) {
     uint8_t b = f8();
     m.mod = b >> 6;
     m.reg = (b >> 3) & 7;
@@ -98,26 +87,26 @@ void IRAM_ATTR Cpu::modrm(M& m) {
     m.off = off;
 }
 
-uint32_t IRAM_ATTR Cpu::rdE(const M& m, int bits) {
+uint32_t Cpu::rdE(const M& m, int bits) {
     if (m.mod == 3) return bits == 8 ? r8(m.rm) : r[m.rm];
     return bits == 8 ? rd8(m.seg, m.off) : rd16(m.seg, m.off);
 }
 
-void IRAM_ATTR Cpu::wrE(const M& m, int bits, uint32_t v) {
+void Cpu::wrE(const M& m, int bits, uint32_t v) {
     if (m.mod == 3) {
         if (bits == 8) r8(m.rm) = (uint8_t)v; else r[m.rm] = (uint16_t)v;
     } else if (bits == 8) wr8(m.seg, m.off, (uint8_t)v);
     else wr16(m.seg, m.off, (uint16_t)v);
 }
 
-void IRAM_ATTR Cpu::szp(uint32_t v, int bits) {
+void Cpu::szp(uint32_t v, int bits) {
     v &= maskOf(bits);
     setFlag(F_ZF, v == 0);
     setFlag(F_SF, (v & signOf(bits)) != 0);
     setFlag(F_PF, __builtin_parity(v & 0xFF) == 0);
 }
 
-uint32_t IRAM_ATTR Cpu::alu(int op, uint32_t a, uint32_t b, int bits) {
+uint32_t Cpu::alu(int op, uint32_t a, uint32_t b, int bits) {
     uint32_t m = maskOf(bits), sb = signOf(bits), res;
     uint32_t c = (fl & F_CF) ? 1 : 0;
     a &= m;
@@ -149,7 +138,7 @@ uint32_t IRAM_ATTR Cpu::alu(int op, uint32_t a, uint32_t b, int bits) {
     return res;
 }
 
-uint32_t IRAM_ATTR Cpu::shift(int op, uint32_t v, int cnt, int bits) {
+uint32_t Cpu::shift(int op, uint32_t v, int cnt, int bits) {
     cnt &= 31;
     if (!cnt) return v;
     uint32_t m = maskOf(bits), sb = signOf(bits);
@@ -216,7 +205,7 @@ uint32_t IRAM_ATTR Cpu::shift(int op, uint32_t v, int cnt, int bits) {
     }
 }
 
-bool IRAM_ATTR Cpu::cond(int n) const {
+bool Cpu::cond(int n) const {
     bool r;
     switch (n >> 1) {
         case 0: r = (fl & F_OF) != 0; break;
@@ -242,7 +231,7 @@ void Cpu::out(uint16_t port, uint32_t v, int bits) {
     if (bits == 16) bus->out8(port + 1, (uint8_t)(v >> 8));
 }
 
-void IRAM_ATTR Cpu::group3(int bits) {
+void Cpu::group3(int bits) {
     M m;
     modrm(m);
     uint32_t mk = maskOf(bits);
@@ -314,7 +303,7 @@ void IRAM_ATTR Cpu::group3(int bits) {
     }
 }
 
-void IRAM_ATTR Cpu::strop(uint8_t op) {
+void Cpu::strop(uint8_t op) {
     int bits = (op & 1) ? 16 : 8;
     int stp = (fl & F_DF) ? -(bits / 8) : (bits / 8);
     uint16_t src = s[seg_ >= 0 ? seg_ : DS];
@@ -346,7 +335,7 @@ void IRAM_ATTR Cpu::strop(uint8_t op) {
     } while (rep_ && r[CX]);
 }
 
-int IRAM_ATTR Cpu::step() {
+int Cpu::step() {
     seg_ = -1;
     rep_ = 0;
     uint16_t startIp = ip;

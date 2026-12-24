@@ -3,7 +3,20 @@
 #include <cstdint>
 #include <cstddef>
 
+#ifdef ESP_PLATFORM
+#include "esp_cpu.h"
+#endif
+
 namespace otr_x86 {
+
+// CPU cycle counter for the profiling logs (0 on the host).
+inline uint32_t cpuCycles() {
+#ifdef ESP_PLATFORM
+    return esp_cpu_get_cycle_count();
+#else
+    return 0;
+#endif
+}
 
 enum : uint16_t {
     F_CF = 0x0001, F_PF = 0x0004, F_AF = 0x0010, F_ZF = 0x0040, F_SF = 0x0080,
