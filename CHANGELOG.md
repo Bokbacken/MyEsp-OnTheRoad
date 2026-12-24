@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.65
+
+- Tim: removed the 0.30.64 internal-RAM page mirror. The owner's log showed no gain (about 1.05 MIPS with the mirror on versus 1.15 off; scenes differed between samples), so the hot memory is already served by the cache.
+- Tim: the CPU interpreter (`step()` and its helpers) now runs from internal IRAM instead of cache-mapped flash, to test whether instruction-cache misses limit speed. Compare MIPS against 0.30.64 (about 1.15).
+- Tim: profiling log every 15 s: cycles per emulated instruction (overall and sampled), REP element operations per instruction and the 8 opcodes that cost the most CPU cycles (`prof` lines). Not hardware-verified.
+
 ## 0.30.64
 
 - Tim: the CPU read path now goes through a 4 KB page table. The 24 hottest pages from the 0.30.63 heat map (stack, code and data, ~96 KB) are mirrored in internal RAM; writes go to both copies so host code stays coherent. The mirror is switched on/off every 30 s as an A/B test and each MIPS log line shows `[mirror on/off]`. Not hardware-verified; compare MIPS between the states in the log.

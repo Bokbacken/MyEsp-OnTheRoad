@@ -38,39 +38,33 @@ uint32_t s_phase = 0;
 void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 
-// Prints where the emulated program spends its time: the 4 KB pages (of the 1 MB DOS memory) hit most often.
+// Prints where the CPU cycles go: per-instruction average and the opcodes that cost the most (sampled every 64th step).
 void logHeat(otr_x86::Cpu &cpu)
 {
-    static const char *const kName[3] = {"code", "stack", "data"};
-    for (int k = 0; k < 3; ++k) {
-        uint32_t *h = cpu.heat[k];
-        uint64_t total = 0;
-        for (int i = 0; i < 256; ++i) total += h[i];
-        if (!total) continue;
-        char line[160];
-        int len = snprintf(line, sizeof(line), "heat %s n=%u:", kName[k], (unsigned)total);
-        uint64_t cum = 0;
-        int pages = 0, p90 = 0, p32 = 0;
-        uint32_t tmp[256];
-        memcpy(tmp, h, sizeof(tmp));
-        for (int r = 0; r < 256; ++r) {
-            int best = 0;
-            for (int i = 1; i < 256; ++i) if (tmp[i] > tmp[best]) best = i;
-            if (!tmp[best]) break;
-            cum += tmp[best];
-            ++pages;
-            if (r < 5 && len < int(sizeof(line)) - 24)
-                len += snprintf(line + len, sizeof(line) - len, " %05X=%d%%", (unsigned)best << 12, int(tmp[best] * 100ull / total));
-            if (!p90 && cum * 100 >= total * 90) p90 = pages;
-            if (pages == 32) p32 = int(cum * 100 / total);
-            tmp[best] = 0;
-        }
-        snprintf(line + len, sizeof(line) - len, " | 90%% in %d pages, top32=%d%%", p90, p32);
-        ESP_LOGI(TAG, "%s", line);
-        memset(h, 0, 256 * sizeof(uint32_t));
+    uint64_t sampledCyc = 0, sampledCnt = 0;
+    for (int i = 0; i < 256; ++i) { sampledCyc += cpu.opCyc[i]; sampledCnt += cpu.opCnt[i]; }
+    if (!sampledCnt || !cpu.steps) return;
+    ESP_LOGI(TAG, "prof: %u cyc/instr overall, %u cyc/step sampled, REP element ops %.2f per instr",
+             (unsigned)(cpu.runCyc / cpu.steps), (unsigned)(sampledCyc / sampledCnt), double(cpu.repOps) / double(cpu.steps));
+    uint32_t tmp[256];
+    memcpy(tmp, cpu.opCyc, sizeof(tmp));
+    char line[200];
+    int len = snprintf(line, sizeof(line), "prof top:");
+    for (int r = 0; r < 8; ++r) {
+        int best = 0;
+        for (int i = 1; i < 256; ++i) if (tmp[i] > tmp[best]) best = i;
+        if (!tmp[best]) break;
+        len += snprintf(line + len, sizeof(line) - len, " %02X=%d%%(%ucyc,n%u)", best, int(tmp[best] * 100ull / sampledCyc),
+                        (unsigned)(tmp[best] / cpu.opCnt[best]), (unsigned)cpu.opCnt[best]);
+        tmp[best] = 0;
     }
+    ESP_LOGI(TAG, "%s", line);
+    memset(cpu.opCyc, 0, sizeof(cpu.opCyc));
+    memset(cpu.opCnt, 0, sizeof(cpu.opCnt));
+    cpu.runCyc = 0;
+    cpu.steps = 0;
+    cpu.repOps = 0;
 }
-
 void publish(otr_dos::Dos &dos)
 {
     int rows;
@@ -118,18 +112,6 @@ void taskMain(void *)
     dos->logCb = logLine;
     dos->speakerCb = speaker;
     dos->init(s_mem, s_dir);
-    // Hottest 4 KB pages from the 0.30.63 heat map, mirrored in internal RAM (A/B-switched below to measure the gain).
-    static const uint8_t kHot[] = {0x3E, 0x21, 0x43, 0x32, 0x33, 0x0B, 0x0C, 0x44, 0x42, 0x22, 0x01, 0x0D, 0x1D, 0x0E, 0x34, 0x35, 0x37, 0x39, 0x3A, 0x06, 0x07, 0x1F, 0x23, 0x31};
-    int shPages = 0;
-    for (uint8_t pg : kHot) {
-        if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < 90 * 1024) break;
-        uint8_t *b = static_cast<uint8_t *>(heap_caps_malloc(4096, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-        if (!b) break;
-        dos->cpu.shBuf[pg] = b;
-        ++shPages;
-    }
-    ESP_LOGI(TAG, "internal RAM page mirrors: %d x 4 KB, %u KB internal free", shPages, (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
-    int shTick = 0;
     dos->ips = 1500000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
@@ -171,14 +153,10 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "[mirror %s] %d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s", dos->cpu.shadowOn ? "on" : "off", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase));
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase));
                 pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
-                if (shPages && ++shTick >= 30) {
-                    shTick = 0;
-                    dos->cpu.shadowEnable(!dos->cpu.shadowOn);
-                }
                 if (++heatTick >= 15) {
                     heatTick = 0;
                     logHeat(dos->cpu);
@@ -193,7 +171,6 @@ void taskMain(void *)
         }
     }
     s_hz = 0;
-    for (uint8_t *b : dos->cpu.shBuf) heap_caps_free(b);
     dos->~Dos();
     heap_caps_free(dos);
     ESP_LOGI(TAG, "emulator finished");

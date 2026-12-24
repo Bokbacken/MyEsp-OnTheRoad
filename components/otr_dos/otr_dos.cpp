@@ -170,7 +170,7 @@ void Dos::log(const char* fmt, ...) {
 
 void Dos::init(uint8_t* mem, const char* rootDir) {
     memset(mem, 0, kTotalSize);
-    cpu.bindMem(mem);
+    cpu.mem = mem;
     planes_ = mem + kMemSize;
     cpu.bus = this;
     root_ = rootDir ? rootDir : "";
