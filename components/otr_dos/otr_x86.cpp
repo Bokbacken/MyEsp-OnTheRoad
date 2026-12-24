@@ -315,7 +315,7 @@ void Cpu::strop(uint8_t op) {
         if (rep_ && r[CX] == 0) break;
         switch (op) {
             case 0xA4: case 0xA5: wr(s[ES], r[DI], rd(src, r[SI])); r[SI] += stp; r[DI] += stp; break;
-            case 0xA6: case 0xA7: alu(7, rd(src, r[SI]), rd(s[ES], r[DI]), bits); r[SI] += stp; r[DI] += stp; break;
+            case 0xA6: case 0xA7: { const uint32_t cs_ = rd(src, r[SI]); const uint32_t cd_ = rd(s[ES], r[DI]); alu(7, cs_, cd_, bits); } r[SI] += stp; r[DI] += stp; break;
             case 0xAA: case 0xAB: wr(s[ES], r[DI], r[AX]); r[DI] += stp; break;
             case 0xAC: case 0xAD:
                 if (bits == 8) r8(0) = (uint8_t)rd(src, r[SI]); else r[AX] = (uint16_t)rd(src, r[SI]);
@@ -742,18 +742,19 @@ int Cpu::fastRun(int maxInstr) {
 #define FETCH16() (pc += 2, (uint32_t)(pc[-2] | (pc[-1] << 8)))
 #define SETL(k, w, x, y, res) do { lop = lopBase(k) + (w); la = (x); lb = (y); lr = (res); } while (0)
 #define GETRM(W) \
-    const uint8_t mb = *pc++; const unsigned mreg = (mb >> 3) & 7; (void)mreg; uint8_t* mp = nullptr; uint16_t moff = 0; (void)moff; \
+    const uint8_t mb = *pc++; const unsigned mreg = (mb >> 3) & 7; (void)mreg; uint8_t* mp = nullptr; uint16_t moff = 0; uint32_t mv = 0; (void)moff; \
     if ((mb >> 6) != 3) { \
         int dsg; const uint16_t off = ea16(r, pc, mb, dsg); moff = off; \
         const uint32_t a = ((((uint32_t)s[sgo >= 0 ? sgo : dsg]) << 4) + off) & 0xFFFFF; \
-        if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
-        if ((W) && a == 0xFFFFF) goto bail; \
+        if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) { if ((W) && a - 0xA0000u >= 0x1FFFFu) goto bail; mv = a; } \
+        else if ((W) && a == 0xFFFFF) goto bail; \
         mp = M + a; \
     }
-#define RM_RD8() (mp ? (uint32_t)*mp : (uint32_t)r8(mb & 7))
-#define RM_RD16() (mp ? (uint32_t)(mp[0] | (mp[1] << 8)) : (uint32_t)r[mb & 7])
-#define RM_WR8(v) do { if (mp) *mp = (uint8_t)(v); else r8(mb & 7) = (uint8_t)(v); } while (0)
-#define RM_WR16(v) do { if (mp) { mp[0] = (uint8_t)(v); mp[1] = (uint8_t)((v) >> 8); } else r[mb & 7] = (uint16_t)(v); } while (0)
+// Planar VGA operands go through the bus (mv = linear address), everything else touches memory directly.
+#define RM_RD8() (mp ? (UNLIKELY(mv) ? (uint32_t)bus->vgaRd(mv) : (uint32_t)*mp) : (uint32_t)r8(mb & 7))
+#define RM_RD16() (mp ? (UNLIKELY(mv) ? (uint32_t)(bus->vgaRd(mv) | (bus->vgaRd(mv + 1) << 8)) : (uint32_t)(mp[0] | (mp[1] << 8))) : (uint32_t)r[mb & 7])
+#define RM_WR8(v) do { if (mp) { if (UNLIKELY(mv)) bus->vgaWr(mv, (uint8_t)(v)); else *mp = (uint8_t)(v); } else r8(mb & 7) = (uint8_t)(v); } while (0)
+#define RM_WR16(v) do { if (mp) { if (UNLIKELY(mv)) { bus->vgaWr(mv, (uint8_t)(v)); bus->vgaWr(mv + 1, (uint8_t)((v) >> 8)); } else { mp[0] = (uint8_t)(v); mp[1] = (uint8_t)((v) >> 8); } } else r[mb & 7] = (uint16_t)(v); } while (0)
 #define STK(a, sp) \
     const uint32_t a = ((((uint32_t)s[SS]) << 4) + (sp)) & 0xFFFFF; \
     if (UNLIKELY(vgaPlanar) && a - 0xA0000u < 0x20000u) goto bail; \
@@ -1026,9 +1027,9 @@ L_grp_ff: {
             RM_WR16(res);
             break;
         }
-        case 2: { const uint16_t t = (uint16_t)RM_RD16(); PUSH16(IPNOW()); JABS(t); break; }
+        case 2: { if (mv) goto bail; const uint16_t t = (uint16_t)RM_RD16(); PUSH16(IPNOW()); JABS(t); break; }
         case 4: { const uint16_t t = (uint16_t)RM_RD16(); JABS(t); break; }
-        case 6: { const uint16_t v = (uint16_t)RM_RD16(); PUSH16(v); break; }
+        case 6: { if (mv) goto bail; const uint16_t v = (uint16_t)RM_RD16(); PUSH16(v); break; }
         default: goto bail;
     }
     NEXT();
@@ -1050,6 +1051,7 @@ L_str: {
     const uint32_t total = cnt * (uint32_t)sz;
     uint8_t* ps = nullptr;
     uint8_t* pd = nullptr;
+    bool vga = false;
     // Every address must be a plain, contiguous, non-wrapping, non-VGA range; otherwise step() does it.
     if (useSrc) {
         const int32_t o0 = r[SI], o1 = o0 + span;
@@ -1057,7 +1059,7 @@ L_str: {
         const uint32_t base = ((uint32_t)s[sgo >= 0 ? sgo : DS] << 4) + (uint32_t)o0, last = base + (uint32_t)span;
         const uint32_t lo = base < last ? base : last, hi = (base > last ? base : last) + (uint32_t)sz - 1;
         if (hi > 0xFFFFFu) goto bail;
-        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) goto bail;
+        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) vga = true;
         ps = M + base;
     }
     if (useDst) {
@@ -1066,11 +1068,39 @@ L_str: {
         const uint32_t base = ((uint32_t)s[ES] << 4) + (uint32_t)o0, last = base + (uint32_t)span;
         const uint32_t lo = base < last ? base : last, hi = (base > last ? base : last) + (uint32_t)sz - 1;
         if (hi > 0xFFFFFu) goto bail;
-        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) goto bail;
+        if (UNLIKELY(vgaPlanar) && hi >= 0xA0000u && lo < 0xC0000u) vga = true;
         pd = M + base;
     }
     uint32_t done = cnt;
-    switch (op) {
+    if (UNLIKELY(vga)) {
+        // Some element lies in the planar VGA window: go element by element through the bus.
+        uint32_t sa = ps ? (uint32_t)(ps - M) : 0, da = pd ? (uint32_t)(pd - M) : 0;
+        auto rb = [&](uint32_t a) -> uint32_t { return (a - 0xA0000u < 0x20000u) ? bus->vgaRd(a) : M[a]; };
+        auto wb = [&](uint32_t a, uint32_t v) { if (a - 0xA0000u < 0x20000u) bus->vgaWr(a, (uint8_t)v); else M[a] = (uint8_t)v; };
+        auto rd = [&](uint32_t a) -> uint32_t { return w ? (rb(a) | (rb(a + 1) << 8)) : rb(a); };
+        auto wr = [&](uint32_t a, uint32_t v) { wb(a, v); if (w) wb(a + 1, v >> 8); };
+        uint32_t x = 0, y = 0, i = 0;
+        while (i < cnt) {
+            switch (op) {
+                case 0xA4: case 0xA5: x = rd(sa); wr(da, x); break;
+                case 0xAA: case 0xAB: wr(da, r[AX]); break;
+                case 0xAC: case 0xAD: x = rd(sa); if (w) r[AX] = (uint16_t)x; else r8(0) = (uint8_t)x; break;
+                case 0xA6: case 0xA7: x = rd(sa); y = rd(da); break;
+                default: x = w ? r[AX] : r8(0); y = rd(da); break;
+            }
+            if (useSrc) sa = (uint32_t)((int32_t)sa + st);
+            if (useDst) da = (uint32_t)((int32_t)da + st);
+            ++i;
+            if (!rep) break;
+            if (op == 0xA6 || op == 0xA7 || op == 0xAE || op == 0xAF) {
+                const bool z = x == y;
+                if ((rep == 1 && !z) || (rep == 2 && z)) break;
+            }
+        }
+        done = i;
+        if (op == 0xA6 || op == 0xA7 || op == 0xAE || op == 0xAF) { lop = L_SUB + (int)w; la = x; lb = y; lr = (x - y) & (w ? 0xFFFFu : 0xFFu); }
+        goto strdone;
+    }    switch (op) {
         case 0xA4: case 0xA5: {
             const bool fwd = st > 0;
             if (cnt > 1 && (fwd ? (pd <= ps || pd >= ps + total) : (pd >= ps || pd + total <= ps))) {
@@ -1111,6 +1141,7 @@ L_str: {
             break;
         }
     }
+strdone:
     if (useSrc) r[SI] = (uint16_t)(r[SI] + (int32_t)done * st);
     if (useDst) r[DI] = (uint16_t)(r[DI] + (int32_t)done * st);
     if (rep) { r[CX] = (uint16_t)(r[CX] - done); repOps += done; }
@@ -1146,7 +1177,7 @@ L_lahf: { MAT(); r8(4) = (uint8_t)(fl | 0x02); NEXT(); }
 L_les: {
     const bool isLds = pc[-1] == 0xC5;
     GETRM(1)
-    if (!mp || moff > 0xFFFB) goto bail;
+    if (!mp || mv || moff > 0xFFFB) goto bail;
     const uint32_t a0 = (uint32_t)(mp - M);
     if (a0 > 0xFFFFCu || (UNLIKELY(vgaPlanar) && a0 + 3 >= 0xA0000u && a0 < 0xC0000u)) goto bail;
     const uint16_t o = (uint16_t)(mp[0] | (mp[1] << 8)), sg = (uint16_t)(mp[2] | (mp[3] << 8));
@@ -1156,6 +1187,7 @@ L_les: {
 }
 L_grp3_8: {
     GETRM(0)
+    if (mv && mreg >= 6) goto bail;
     const uint32_t v = RM_RD8();
     switch (mreg) {
         case 0: case 1: { const uint32_t y = *pc++; SETL(4, 0, v, y, v & y); break; }
@@ -1195,6 +1227,7 @@ L_grp3_8: {
 }
 L_grp3_16: {
     GETRM(1)
+    if (mv && mreg >= 6) goto bail;
     const uint32_t v = RM_RD16();
     switch (mreg) {
         case 0: case 1: { const uint32_t y = FETCH16(); SETL(4, 1, v, y, v & y); break; }
@@ -1236,7 +1269,7 @@ L_grp3_16: {
 L_push_i16: { const uint32_t v = FETCH16(); PUSH16(v); NEXT(); }
 L_push_i8: { const uint16_t v = (uint16_t)(int16_t)(int8_t)*pc++; PUSH16(v); NEXT(); }
 L_leave: { STK(pa, r[BP]) const uint16_t v = (uint16_t)(M[pa] | (M[pa + 1] << 8)); r[SP] = (uint16_t)(r[BP] + 2); r[BP] = v; NEXT(); }
-L_pop_rm: { GETRM(1) POP16(v) RM_WR16(v); NEXT(); }
+L_pop_rm: { GETRM(1) if (mv) goto bail; POP16(v) RM_WR16(v); NEXT(); }
 L_xchg8: { GETRM(0) const uint32_t x = RM_RD8(), y = r8(mreg); RM_WR8(y); r8(mreg) = (uint8_t)x; NEXT(); }
 L_xchg16: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; RM_WR16(y); r[mreg] = (uint16_t)x; NEXT(); }
 L_xlat: { ADDR(a, sgo >= 0 ? sgo : DS, r[BX] + r8(0), 0) r8(0) = M[a]; NEXT(); }
