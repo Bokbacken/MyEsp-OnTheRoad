@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.75
+
+- Tim: the first three `prof pc` reports are followed by `code ADDR:` lines with the raw bytes of the three hottest code blocks (256 bytes each), for offline disassembly of the hot loops. Diagnostic build; not yet verified on hardware.
+
 ## 0.30.74
 
 - Tim: program-counter profile. The CPU now runs in 2000-instruction slices and the code address is sampled after each slice. Every 15 s the log shows the eight hottest 128-byte code blocks (linear address and share of samples, `prof pc`), to find where the interpreted program spends its time before deciding between basic blocks and a code cache. Diagnostic build; not yet verified on hardware.
