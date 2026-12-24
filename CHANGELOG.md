@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.76
+
+- Tim: the `prof pc` report now also shows the average CPU cycles per instruction of the slices that ended in each hot block, and a new `prof ops` line counts port accesses and far calls per report. The code byte dump is kept. Diagnostic build; not yet verified on hardware.
+
 ## 0.30.75
 
 - Tim: the first three `prof pc` reports are followed by `code ADDR:` lines with the raw bytes of the three hottest code blocks (256 bytes each), for offline disassembly of the hot loops. Diagnostic build; not yet verified on hardware.

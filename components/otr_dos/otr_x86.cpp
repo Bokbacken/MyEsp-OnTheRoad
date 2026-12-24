@@ -222,12 +222,14 @@ bool Cpu::cond(int n) const {
 }
 
 uint32_t Cpu::in(uint16_t port, int bits) {
+    ++ioOps;
     uint32_t v = bus->in8(port);
     if (bits == 16) v |= (uint32_t)bus->in8(port + 1) << 8;
     return v;
 }
 
 void Cpu::out(uint16_t port, uint32_t v, int bits) {
+    ++ioOps;
     bus->out8(port, (uint8_t)v);
     if (bits == 16) bus->out8(port + 1, (uint8_t)(v >> 8));
 }
@@ -1165,7 +1167,7 @@ L_into: { ip = IPNOW(); MAT(); if (fl & F_OF) interrupt(4); goto afterop; }
 L_iret: { ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); fl = (pop() & 0x0FD5) | 0x0002; goto afterop; }
 L_retf: { ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); goto afterop; }
 L_retf_n: { const uint32_t n = FETCH16(); ip = IPNOW(); MAT(); ip = pop(); s[CS] = pop(); r[SP] = (uint16_t)(r[SP] + n); goto afterop; }
-L_callf: { const uint32_t o = FETCH16(); const uint32_t sg = FETCH16(); ip = IPNOW(); MAT(); push(s[CS]); push(ip); ip = (uint16_t)o; s[CS] = (uint16_t)sg; goto afterop; }
+L_callf: { ++farCalls; const uint32_t o = FETCH16(); const uint32_t sg = FETCH16(); ip = IPNOW(); MAT(); push(s[CS]); push(ip); ip = (uint16_t)o; s[CS] = (uint16_t)sg; goto afterop; }
 L_jmpf: { const uint32_t o = FETCH16(); const uint32_t sg = FETCH16(); ip = (uint16_t)o; s[CS] = (uint16_t)sg; MAT(); goto afterop; }
 L_hlt: { ip = IPNOW(); MAT(); halted = true; goto afterop; }
 
