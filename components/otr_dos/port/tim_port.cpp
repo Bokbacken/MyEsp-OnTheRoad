@@ -79,14 +79,29 @@ void logPc()
     if (!s_pcTotal) return;
     char line[240];
     int len = snprintf(line, sizeof(line), "prof pc (%u samples):", (unsigned)s_pcTotal);
+    static int dumps = 0;
+    uint32_t hot[3] = {0, 0, 0};
     for (int r = 0; r < 8; ++r) {
         int b = -1;
         for (int i = 0; i < kPcSlots; ++i) if (s_pcKey[i] && (b < 0 || s_pcCnt[i] > s_pcCnt[b])) b = i;
         if (b < 0 || !s_pcCnt[b]) break;
+        if (r < 3) hot[r] = (s_pcKey[b] - 1) << 7;
         len += snprintf(line + len, sizeof(line) - len, " %05X=%u%%", (unsigned)((s_pcKey[b] - 1) << 7), (unsigned)(s_pcCnt[b] * 100ull / s_pcTotal));
         s_pcCnt[b] = 0;
     }
     ESP_LOGI(TAG, "%s", line);
+    // Raw bytes of the three hottest blocks (plus the following block) for offline disassembly.
+    if (dumps < 3 && s_mem) {
+        ++dumps;
+        for (int r = 0; r < 3 && hot[r]; ++r) {
+            for (uint32_t o = 0; o < 256; o += 32) {
+                char hx[100];
+                int n = snprintf(hx, sizeof(hx), "code %05X:", (unsigned)(hot[r] + o));
+                for (int k = 0; k < 32; ++k) n += snprintf(hx + n, sizeof(hx) - n, "%02X", s_mem[hot[r] + o + k]);
+                ESP_LOGI(TAG, "%s", hx);
+            }
+        }
+    }
     memset(s_pcKey, 0, sizeof(s_pcKey));
     memset(s_pcCnt, 0, sizeof(s_pcCnt));
     s_pcTotal = 0;
