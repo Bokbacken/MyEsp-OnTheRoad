@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <cstring>
 #include <string>
 #include <vector>
 #ifdef _WIN32
