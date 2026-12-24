@@ -63,6 +63,9 @@ public:
     uint64_t runCyc = 0;      // cycles spent inside run()
     uint64_t steps = 0;       // instructions executed
     uint64_t repOps = 0;      // element iterations of REP string instructions
+    bool fast = true;         // use the threaded fast path (fastRun) in front of step()
+    uint64_t bails = 0;       // instructions the fast path handed to step()
+    uint32_t bailOp[256] = {0};
 
     void reset();
     // Executes up to maxInstr instructions (a REP string op counts as one). Returns the number executed.
@@ -116,6 +119,7 @@ private:
     void group3(int bits);
     void strop(uint8_t op);
     int step();
+    int fastRun(int maxInstr);
     uint32_t in(uint16_t port, int bits);
     void out(uint16_t port, uint32_t v, int bits);
     void divError();

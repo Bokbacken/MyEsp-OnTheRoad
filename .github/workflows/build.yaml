@@ -203,6 +203,8 @@ jobs:
           /tmp/test_game_stats
           g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/otr_dos/include tests/test_x86.cpp components/otr_dos/otr_x86.cpp -o /tmp/test_x86
           /tmp/test_x86
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Icomponents/otr_dos/include tests/test_x86_fast.cpp components/otr_dos/otr_x86.cpp -o /tmp/test_x86_fast
+          /tmp/test_x86_fast
           g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/otr_dos/include -Itests tests/test_dos.cpp components/otr_dos/otr_dos.cpp components/otr_dos/otr_x86.cpp -o /tmp/test_dos
           /tmp/test_dos
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath

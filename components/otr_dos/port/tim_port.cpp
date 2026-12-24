@@ -70,7 +70,17 @@ void logHeat(otr_dos::Dos &dos)
     memset(dos.dosCnt, 0, sizeof(dos.dosCnt));
     uint64_t sampledCyc = 0, sampledCnt = 0;
     for (int i = 0; i < 256; ++i) { sampledCyc += cpu.opCyc[i]; sampledCnt += cpu.opCnt[i]; }
-    if (!sampledCnt || !cpu.steps) return;
+    if (!cpu.steps) return;
+    if (!sampledCnt) {
+        uint64_t bt = cpu.bails;
+        ESP_LOGI(TAG, "prof fast: %u cyc/instr overall, %.1f%% of instructions handed to step()", (unsigned)(cpu.runCyc / cpu.steps), 100.0 * double(bt) / double(cpu.steps));
+        uint32_t tb[256]; memcpy(tb, cpu.bailOp, sizeof(tb));
+        char bl[200]; int bn = snprintf(bl, sizeof(bl), "prof bail:");
+        for (int q = 0; q < 8; ++q) { int b = 0; for (int i = 1; i < 256; ++i) if (tb[i] > tb[b]) b = i; if (!tb[b]) break; bn += snprintf(bl + bn, sizeof(bl) - bn, " %02X=%u", b, (unsigned)tb[b]); tb[b] = 0; }
+        ESP_LOGI(TAG, "%s", bl);
+        memset(cpu.bailOp, 0, sizeof(cpu.bailOp)); cpu.bails = 0; cpu.runCyc = 0; cpu.steps = 0; cpu.repOps = 0;
+        return;
+    }
     ESP_LOGI(TAG, "prof: %u cyc/instr overall, %u cyc/step sampled, REP element ops %.2f per instr",
              (unsigned)(cpu.runCyc / cpu.steps), (unsigned)(sampledCyc / sampledCnt), double(cpu.repOps) / double(cpu.steps));
     uint32_t tmp[256];
@@ -109,6 +119,10 @@ void bench(otr_dos::Dos &dos)
         ESP_LOGI(TAG, "bench %s: %u cyc/instr (%d instr)", name, (unsigned)(done ? dt / done : 0), done);
     };
     memset(base, 0x90, 0x10000);
+    for (int pass = 0; pass < 2; ++pass) {
+    c.fast = pass == 1;
+    ESP_LOGI(TAG, "bench: fast path %s", c.fast ? "on" : "off");
+    memset(base, 0x90, 0x10000);
     timeRun("NOP", 30000);
     for (int i = 0; i + 3 <= 0x10000; i += 3) { base[i] = 0xB8; base[i + 1] = 0x34; base[i + 2] = 0x12; }
     timeRun("MOV AX,imm", 20000);
@@ -117,6 +131,8 @@ void bench(otr_dos::Dos &dos)
     timeRun("MOV AX,[BX]", 16000);
     for (int i = 0; i + 2 <= 0x8000; i += 2) { base[i] = 0x89; base[i + 1] = 0x07; }   // MOV [BX],AX
     timeRun("MOV [BX],AX", 16000);
+    }
+    c.fast = true;
     memset(base, 0, 0x10000);
     c.reset();
 
@@ -189,7 +205,7 @@ void taskMain(void *)
     dos->speakerCb = speaker;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 1500000;   // emulated clock the device can sustain, so game timers run in real time
+    dos->ips = 3000000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;

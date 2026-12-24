@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.68
+
+- **Tim: fast interpreter path (tiny386-style).** New \Cpu::fastRun\ in front of the old \step()\: threaded dispatch (computed goto, one handler per opcode that dispatches the next one), instruction bytes read through a host pointer into the CS window, direct host pointers for memory operands, and lazy arithmetic flags (operands and result kept, flags computed only when read; Jcc after CMP/SUB/TEST decide straight from the operands). Covers ALU, group 80-83, TEST, INC/DEC, MOV forms, LEA, XCHG, PUSH/POP, segment push/pop, Jcc, JMP/CALL/RET, LOOP/JCXZ, shifts, FF /0-/6 and flag instructions. Everything else (INT, I/O, string ops, ADC/SBB, PUSHF/POPF, VGA memory, segment wrap-arounds, \F1\ host calls) is handed to the old interpreter before any state changes, so behaviour is identical.
+- The emulated clock cap is raised from 1.5 to 3.0 MIPS so a faster interpreter shows up in game speed.
+- New host test \	ests/test_x86_fast.cpp\ runs both paths on random code and compares registers, flags and memory (1.8 M instructions, identical).
+- Log: the start-up \ench\ runs with the fast path off and on; \prof fast\ / \prof bail\ show the share of instructions that fall back and which opcodes. **Speed gain on hardware is not yet measured.**
+
 ## 0.30.67
 
 - Tim: DOS file opens were the biggest single host cost in the 0.30.66 profile (INT 21h/3Dh about 3 Mcyc per call, 44-59 % of host-INT time, plus seek and read). Read-only files are now kept open after close and reused on the next open (max 4, flushed on any write/create/delete/rename/reset); `SEEK_CUR 0` and no-op seeks skip `fseek`.
