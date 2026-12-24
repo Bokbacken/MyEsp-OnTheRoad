@@ -15,6 +15,10 @@ struct NullBus : Bus {
     uint8_t in8(uint16_t p) override { return (uint8_t)(p * 7 + 3); }
     void out8(uint16_t, uint8_t) override {}
     void hle(Cpu& c, uint8_t n) override { c.r[AX] ^= n; }
+    // Order-sensitive planar model: every read/write folds into a hash that both paths must reproduce.
+    uint32_t h = 0;
+    uint8_t vgaRd(uint32_t a) override { h = h * 31 + a + 1; return (uint8_t)(h >> 5); }
+    void vgaWr(uint32_t a, uint8_t v) override { h = h * 131 + a * 7 + v + 3; }
 };
 
 static uint64_t rs = 0x9E3779B97F4A7C15ull;
@@ -47,14 +51,14 @@ static uint8_t lastB[8];
 int main() {
     static uint8_t ma[Cpu::kMemSize], mb[Cpu::kMemSize];
     static const uint16_t segs[] = {0x0000, 0x1000, 0x2345, 0x9FF0, 0x9000, 0xB800, 0xF000, 0xFFFF, 0xFFF0, 0xC000, 0xA000};
-    NullBus bus;
     int bad = 0;
     uint64_t total = 0, bails = 0;
     for (uint32_t iter = 0; iter < 3000 && bad < 5; iter++) {
         fill(ma, iter);
         memcpy(mb, ma, sizeof(ma));
         Cpu a, b;
-        a.mem = ma; b.mem = mb; a.bus = b.bus = &bus;
+        NullBus bus, bus2;
+        a.mem = ma; b.mem = mb; a.bus = &bus; b.bus = &bus2;
         a.reset(); b.reset();
         a.fast = false; b.fast = true;
         for (int i = 0; i < 8; i++) a.r[i] = b.r[i] = (uint16_t)((rnd() & 1) ? rnd() : (rnd() % 0x300));
@@ -62,7 +66,7 @@ int main() {
         if (rnd() & 1) a.s[CS] = b.s[CS] = 0x1000;
         a.ip = b.ip = (uint16_t)((rnd() & 3) ? (rnd() % 0x400) : rnd());
         a.fl = b.fl = (uint16_t)(0x0002 | (rnd() & (F_CF | F_PF | F_AF | F_ZF | F_SF | F_OF | F_DF | F_IF)));
-        a.vgaPlanar = b.vgaPlanar = false;
+        a.vgaPlanar = b.vgaPlanar = (iter & 1) != 0;
         for (int slice = 0; slice < (getenv("ONE") ? 300 : 40); slice++) {
             uint8_t pre[8]; { const uint32_t q = (((uint32_t)a.s[CS] << 4) + a.ip) & 0xFFFFF; for (int k = 0; k < 8; k++) pre[k] = ma[(q + k) & 0xFFFFF]; }
             memcpy(lastB, pre, 8);
@@ -70,7 +74,7 @@ int main() {
             const int da = a.run(n), db = b.run(n);
             total += db;
             bool ok = da == db && !memcmp(a.r, b.r, sizeof(a.r)) && !memcmp(a.s, b.s, sizeof(a.s)) && a.ip == b.ip &&
-                      a.fl == b.fl && a.halted == b.halted && a.fault == b.fault && !memcmp(ma, mb, sizeof(ma));
+                      a.fl == b.fl && a.halted == b.halted && a.fault == b.fault && bus.h == bus2.h && !memcmp(ma, mb, sizeof(ma));
             if (!ok) {
                 printf("MISMATCH iter %u slice %d n=%d: done %d/%d ip %04X/%04X fl %04X/%04X CS %04X/%04X halted %d/%d fault %d/%d\n", iter,
                        slice, n, da, db, a.ip, b.ip, a.fl, b.fl, a.s[CS], b.s[CS], a.halted, b.halted, a.fault, b.fault);

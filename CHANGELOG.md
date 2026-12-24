@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.70
+
+- Tim: the fast interpreter path now handles planar VGA operands (memory
+  moves, ALU, STOS/MOVS/LODS/CMPS/SCAS in the A0000-BFFFF window) through the
+  VGA bus instead of handing them to the slow interpreter. CMPS now reads the
+  source before the destination in the slow path as well.
+- Verification: automated host differential test only (now also with a
+  planar bus model comparing read/write order); no hardware measurement yet.
+
 ## 0.30.69
 
 - Tim (DOS emulator): the fast interpreter path now also handles string
