@@ -213,9 +213,22 @@ void bench(otr_dos::Dos &dos)
         ESP_LOGI(TAG, "bench reads: internal %u cyc/read, PSRAM %u cyc/read (idx %u); cycle counter call %u cyc", (unsigned)(dtRam / 100000), (unsigned)(dtPs / 100000), (unsigned)idx, (unsigned)(dtCnt / 1000));
         heap_caps_free(ram);
     }
+    // Working-set sweep over the DOS memory: dependent loads with a pseudo-random stride show where the PSRAM cache starts to miss.
+    {
+        volatile uint8_t *ps = base;
+        static const uint32_t kSizes[] = {16384, 65536, 131072, 262144, 524288, 1048576};
+        for (uint32_t sz : kSizes) {
+            const uint32_t mask = sz - 1;
+            uint32_t idx = 0;
+            for (uint32_t i = 0; i < sz; i += 4) (void)ps[(i * 2654435761u) & mask];   // warm up
+            uint32_t t0 = otr_x86::cpuCycles();
+            for (int i = 0; i < 50000; ++i) idx = (idx * 1103515245u + 12345u + ps[idx & mask]) >> 3;
+            const uint32_t dt = otr_x86::cpuCycles() - t0;
+            ESP_LOGI(TAG, "bench sweep %u KB: %u cyc/read (idx %u)", (unsigned)(sz >> 10), (unsigned)(dt / 50000), (unsigned)idx);
+        }
+    }
 }
-void publish(otr_dos::Dos &dos)
-{
+void publish(otr_dos::Dos &dos){
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
     if (dos.planar()) {

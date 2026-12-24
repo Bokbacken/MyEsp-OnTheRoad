@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.77
+
+- Tim: ESP32-P4 L2 cache raised to 256 KB with 128-byte lines (`sdkconfig.defaults.esp32p4`) to reduce PSRAM misses for the 1 MB guest memory; the start-up bench logs `bench sweep` cycles per read for 16 KB to 1 MB working sets. Not yet verified on hardware; check that Wi-Fi/LCD still work with the smaller internal RAM.
+
 ## 0.30.76
 
 - Tim: the `prof pc` report now also shows the average CPU cycles per instruction of the slices that ended in each hot block, and a new `prof ops` line counts port accesses and far calls per report. The code byte dump is kept. Diagnostic build; not yet verified on hardware.
