@@ -74,7 +74,11 @@ public:
 
 private:
     struct Block { uint16_t seg, paras; bool used; };
-    struct Handle { FILE* f = nullptr; bool dev = false; };
+    struct Handle { FILE* f = nullptr; bool dev = false; bool ro = false; std::string key; };
+    // Read-only files kept open after INT 21h/3Eh so a re-open (Tim does this constantly) skips the slow FAT open.
+    struct CachedFile { std::string key; FILE* f; };
+    std::vector<CachedFile> fileCache_;
+    void flushFileCache();
 
     std::string root_;
     std::string cwd_;           // DOS-relative directory, no drive, no leading/trailing slash

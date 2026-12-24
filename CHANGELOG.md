@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.67
+
+- Tim: DOS file opens were the biggest single host cost in the 0.30.66 profile (INT 21h/3Dh about 3 Mcyc per call, 44-59 % of host-INT time, plus seek and read). Read-only files are now kept open after close and reused on the next open (max 4, flushed on any write/create/delete/rename/reset); `SEEK_CUR 0` and no-op seeks skip `fseek`.
+- Tim: the interpreter is compiled with jump tables enabled (ESP-IDF default is compare chains for `switch`). Experiment; effect is measured by the MIPS line, not assumed. No hardware verification yet.
+
 ## 0.30.66
 
 - Tim: removed the IRAM placement of the interpreter from 0.30.65. It gave no speed-up (1.12 MIPS versus 1.15) and cost about 22 KB of internal RAM (largest free block 122880 -> 102400 bytes), which also affected the non-game modes.

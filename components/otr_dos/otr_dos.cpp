@@ -154,7 +154,13 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch) const {
         }
     }
 }
+void Dos::flushFileCache() {
+    for (auto& e : fileCache_) fclose(e.f);
+    fileCache_.clear();
+}
+
 Dos::~Dos() {
+    flushFileCache();
     for (auto& h : h_) if (h.f) fclose(h.f);
 }
 
@@ -307,6 +313,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     cpu.reset();
     blocks_.clear();
     blocks_.push_back(Block{0x0100, (uint16_t)(kTopSeg - 0x0100), false});
+    flushFileCache();
     for (auto& h : h_) { if (h.f) fclose(h.f); h = Handle(); }
     h_[0].dev = h_[1].dev = h_[2].dev = h_[3].dev = h_[4].dev = true;
     finished = false;
@@ -878,10 +885,26 @@ void Dos::int21() {
             int h = allocHandle();
             if (h < 0) { dosError(4); break; }
             FILE* f = nullptr;
-            if (ah == 0x3C) f = fopen(p.c_str(), "w+b");
-            else {
-                f = (al & 3) == 0 ? fopen(p.c_str(), "rb") : fopen(p.c_str(), "r+b");
-                if (!f && (al & 3) != 0) f = fopen(p.c_str(), "rb");
+            const bool readOnly = ah == 0x3D && (al & 3) == 0;
+            if (readOnly) {
+                for (size_t i = 0; i < fileCache_.size(); i++) {
+                    if (fileCache_[i].key != p) continue;
+                    f = fileCache_[i].f;
+                    fileCache_.erase(fileCache_.begin() + i);
+                    if (ftell(f) != 0) fseek(f, 0, SEEK_SET);
+                    break;
+                }
+            } else {
+                flushFileCache();   // a writer may change cached files
+            }
+            if (!f) {
+                if (ah == 0x3C) f = fopen(p.c_str(), "w+b");
+                else {
+                    f = readOnly ? fopen(p.c_str(), "rb") : fopen(p.c_str(), "r+b");
+                    if (!f && !readOnly) f = fopen(p.c_str(), "rb");
+                }
+                if (!f && readOnly && !fileCache_.empty()) { flushFileCache(); f = fopen(p.c_str(), "rb"); }
+                if (f && readOnly) setvbuf(f, nullptr, _IOFBF, 4096);
             }
             if (!f) {
                 if (dosTrace_) log("open %s -> not found", dp.c_str());
@@ -889,12 +912,23 @@ void Dos::int21() {
                 break;
             }
             h_[h].f = f;
+            h_[h].ro = readOnly;
+            h_[h].key = readOnly ? p : std::string();
             c.r[AX] = (uint16_t)h;
             break;
         }
         case 0x3E: {
             int h = c.r[BX];
-            if (h >= 5 && h < 32 && h_[h].f) { fclose(h_[h].f); h_[h].f = nullptr; }
+            if (h >= 5 && h < 32 && h_[h].f) {
+                if (h_[h].ro) {
+                    if (fileCache_.size() >= 4) { fclose(fileCache_.front().f); fileCache_.erase(fileCache_.begin()); }
+                    fileCache_.push_back(CachedFile{h_[h].key, h_[h].f});
+                } else {
+                    fclose(h_[h].f);
+                }
+                h_[h].f = nullptr;
+                h_[h].ro = false;
+            }
             break;
         }
         case 0x3F: {
@@ -927,6 +961,7 @@ void Dos::int21() {
         }
         case 0x41: {
             std::string p = hostPath(readDosString(c.s[DS], c.r[DX]).c_str());
+            flushFileCache();
             if (remove(p.c_str()) != 0) dosError(2);
             break;
         }
@@ -935,8 +970,13 @@ void Dos::int21() {
             if (h < 5 || h >= 32 || !h_[h].f) { dosError(6); break; }
             long off = (long)(((uint32_t)c.r[CX] << 16) | c.r[DX]);
             int whence = al == 0 ? SEEK_SET : al == 1 ? SEEK_CUR : SEEK_END;
-            if (fseek(h_[h].f, off, whence) != 0) { dosError(25); break; }
             long pos = ftell(h_[h].f);
+            // Skip the (slow) fseek when the file is already there, e.g. the get-position idiom SEEK_CUR 0.
+            const long target = whence == SEEK_SET ? off : whence == SEEK_CUR ? pos + off : -1;
+            if (target != pos) {
+                if (fseek(h_[h].f, off, whence) != 0) { dosError(25); break; }
+                pos = ftell(h_[h].f);
+            }
             c.r[AX] = (uint16_t)pos;
             c.r[DX] = (uint16_t)((uint32_t)pos >> 16);
             break;
@@ -985,6 +1025,7 @@ void Dos::int21() {
         case 0x56: {
             std::string a = hostPath(readDosString(c.s[DS], c.r[DX]).c_str());
             std::string b = hostPath(readDosString(c.s[ES], c.r[DI]).c_str());
+            flushFileCache();
             if (rename(a.c_str(), b.c_str()) != 0) dosError(5);
             break;
         }

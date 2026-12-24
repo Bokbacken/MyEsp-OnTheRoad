@@ -6,3 +6,6 @@ idf_component_register(
 
 # The interpreter loop is the hot path.
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
+# ESP-IDF builds with -fno-jump-tables, which turns the opcode switch into compare chains; the tables live in cache-mapped
+# rodata like the rest of the code, so allow them for the interpreter.
+set_source_files_properties(otr_x86.cpp PROPERTIES COMPILE_OPTIONS "-fjump-tables;-ftree-switch-conversion")
