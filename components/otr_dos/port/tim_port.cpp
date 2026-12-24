@@ -59,8 +59,42 @@ void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t 
     ESP_LOGI(TAG, "%s", line);
 }
 
+// Program-counter sampling: one sample per short run slice, bucketed by 128-byte code block.
+constexpr int kPcSlots = 1024;
+uint32_t s_pcKey[kPcSlots];
+uint32_t s_pcCnt[kPcSlots];
+uint32_t s_pcTotal = 0;
+
+void pcSample(const otr_x86::Cpu &cpu)
+{
+    const uint32_t key = (((uint32_t(cpu.s[otr_x86::CS]) << 4) + cpu.ip) >> 7) + 1;
+    uint32_t i = (key * 2654435761u) >> 22;
+    for (int n = 0; n < kPcSlots; ++n, i = (i + 1) & (kPcSlots - 1)) {
+        if (s_pcKey[i] == key || !s_pcKey[i]) { s_pcKey[i] = key; ++s_pcCnt[i]; ++s_pcTotal; return; }
+    }
+}
+
+void logPc()
+{
+    if (!s_pcTotal) return;
+    char line[240];
+    int len = snprintf(line, sizeof(line), "prof pc (%u samples):", (unsigned)s_pcTotal);
+    for (int r = 0; r < 8; ++r) {
+        int b = -1;
+        for (int i = 0; i < kPcSlots; ++i) if (s_pcKey[i] && (b < 0 || s_pcCnt[i] > s_pcCnt[b])) b = i;
+        if (b < 0 || !s_pcCnt[b]) break;
+        len += snprintf(line + len, sizeof(line) - len, " %05X=%u%%", (unsigned)((s_pcKey[b] - 1) << 7), (unsigned)(s_pcCnt[b] * 100ull / s_pcTotal));
+        s_pcCnt[b] = 0;
+    }
+    ESP_LOGI(TAG, "%s", line);
+    memset(s_pcKey, 0, sizeof(s_pcKey));
+    memset(s_pcCnt, 0, sizeof(s_pcCnt));
+    s_pcTotal = 0;
+}
+
 void logHeat(otr_dos::Dos &dos)
 {
+    logPc();
     otr_x86::Cpu &cpu = dos.cpu;
     uint64_t hleTotal = 0;
     for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];
@@ -237,7 +271,8 @@ void taskMain(void *)
                 lastMy = s_my;
                 dos->mouse(lastMx, lastMy, lastMouse);
             }
-            if (!dos->run(20000)) break;
+            if (!dos->run(2000)) break;
+            pcSample(dos->cpu);
             const int64_t now = esp_timer_get_time();
             // Never run faster than the emulated clock; a slower device simply runs below real time.
             const int64_t ahead = int64_t(dos->instrCount * 1000000 / dos->ips) - (now - t0);

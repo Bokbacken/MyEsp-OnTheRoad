@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.74
+
+- Tim: program-counter profile. The CPU now runs in 2000-instruction slices and the code address is sampled after each slice. Every 15 s the log shows the eight hottest 128-byte code blocks (linear address and share of samples, `prof pc`), to find where the interpreted program spends its time before deciding between basic blocks and a code cache. Diagnostic build; not yet verified on hardware.
+
 ## 0.30.73
 
 - Tim: the 0.30.72 log showed idle 0 ms/s (CPU-bound, not clock-limited), publishing costing 150-220 ms/s at a 50 ms frame gap, and INT 21h open (AH=3D) taking about 3.3 Mcyc per call (11 % of all cycles; the 4-file cache missed). The read-only file cache now holds 12 files (a failed open still flushes it and retries), and the minimum frame gap is back to 100 ms with the publish budget at about 1/6 of the time.
