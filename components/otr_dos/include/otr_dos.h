@@ -50,7 +50,11 @@ public:
     // Mode 12h (640x480x16 planar): returns the DAC index of a pixel, honouring the attribute palette and CRTC start.
     uint8_t planarPixel(int x, int y) const;
     // Writes planarHeight() rows of 640 DAC indices (0..63, look up in pal) at the given pitch.
-    void renderPlanar(uint8_t* out, size_t pitch) const;
+    // Draws the planar screen into out. With seen (80 words per row) only 8-pixel groups whose four plane bytes changed
+    // are redrawn, unless full; yMin/yMax return the changed row range (yMin > yMax when nothing changed).
+    void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr) const;
+    // Changes whenever the planar picture needs a full redraw (display start, line compare, height, colour map).
+    uint32_t planarKey() const;
     bool planar() const { return cpu.vgaPlanar; }
 
     bool finished = false;

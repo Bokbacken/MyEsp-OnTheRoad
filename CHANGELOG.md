@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.71
+
+- Tim: incremental planar publishing, idea from tiny386. The renderer keeps the four plane bytes behind every 8-pixel group and redraws only changed groups; only changed rows are copied to the published frame. A full redraw happens on display start, line compare, height or colour map changes. Host test checks incremental output equals a full render. Not yet verified on hardware.
+
 ## 0.30.70
 
 - Tim: the fast interpreter path now handles planar VGA operands (memory
