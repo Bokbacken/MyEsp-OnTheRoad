@@ -809,7 +809,24 @@ void Dos::int10() {
             else log("set video mode %02X", mode);
             break;
         }
-        case 0x02: case 0x05: case 0x06: case 0x07: case 0x0B:
+        case 0x05: {
+            // Select active display page: games (Cosmo) draw on the hidden page and flip with this call instead of the CRTC.
+            uint32_t pageSize = 0;
+            switch (videoMode) {
+                case 0x0D: pageSize = 0x2000; break;
+                case 0x0E: pageSize = 0x4000; break;
+                case 0x10: pageSize = 0x8000; break;
+                default: break;
+            }
+            if (pageSize) {
+                const uint32_t start = (uint32_t)al * pageSize;
+                vgaRegs_[2][0x0C] = (uint8_t)(start >> 8);
+                vgaRegs_[2][0x0D] = (uint8_t)start;
+                ++frameEvt; ++vgaGen; ++startWrites;
+            } else if (warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
+            break;
+        }
+        case 0x02: case 0x06: case 0x07: case 0x0B:
             if (warned_[0x10][2]++ < 12) log("INT 10h AH=%02X AL=%02X BX=%04X (ignored)", ah, al, cpu.r[BX]);
             break;
         case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;

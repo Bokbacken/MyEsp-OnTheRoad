@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.97
+
+- Cosmo's Cosmic Adventure: INT 10h AH=05 (select active display page) is now implemented for EGA modes 0Dh/0Eh/10h by setting the CRTC start address (page x 2000h/4000h/8000h bytes). Cosmo draws each frame on the hidden page and flips with this call; it was ignored before, so the emulator always showed page 0. This is the likely cause of the invisible Cosmo and the missing hints seen since the first Cosmo build. The CC1 log shows AL=0/1 alternating with no CRTC start writes. Not yet verified on hardware.
+
 ## 0.30.96
 
 - The DOS emulation task (Tim, Cosmo) moved from core 0 to core 1. With sound on (0.30.91+) Tim cost 173-220 cycles/instruction (was ~130 in 0.30.92 without sound) because the audio mixer (priority 6, OPL synth and PCM) runs on core 0 and preempts the emulator and its cache. Expected effect, not measured: back to about 130 cycles/instruction with sound. Not yet verified on hardware.
