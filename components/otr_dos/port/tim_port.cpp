@@ -482,7 +482,7 @@ bool start(const char *dataDir, const char *exe)
         s_state = State::Failed;
         return false;
     }
-    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 3, stack, &tcb, 0);
+    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 3, stack, &tcb, 1);   // core 1: core 0 carries the audio mixer (prio 6, OPL synth), Wi-Fi and the UI; sharing it cost about 35 % emulation speed
     if (!s_task) {
         s_state = State::Failed;
         return false;

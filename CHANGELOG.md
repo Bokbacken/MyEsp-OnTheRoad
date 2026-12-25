@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.96
+
+- The DOS emulation task (Tim, Cosmo) moved from core 0 to core 1. With sound on (0.30.91+) Tim cost 173-220 cycles/instruction (was ~130 in 0.30.92 without sound) because the audio mixer (priority 6, OPL synth and PCM) runs on core 0 and preempts the emulator and its cache. Expected effect, not measured: back to about 130 cycles/instruction with sound. Not yet verified on hardware.
+
 ## 0.30.95
 
 - Frees 16 KB of internal RAM: the Sound Blaster PCM ring (16 KB, added in 0.30.91) moved from a static array in internal RAM to PSRAM. This explains the drop in total internal RAM from 404 859 to 388 459 B between 0.30.90 and 0.30.91. Not yet verified on hardware.
