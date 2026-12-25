@@ -66,6 +66,8 @@ uint32_t *s_pcKey = nullptr;
 uint32_t *s_pcCnt = nullptr;
 uint64_t *s_pcCyc = nullptr;   // CPU cycles of the slices that ended in each block
 uint32_t s_pcTotal = 0;
+// Which 64 KB blocks of guest memory the sampled registers point into: code, stack, data (DS:SI and ES:DI).
+uint32_t s_blk[4][16] = {};
 
 void pcSample(const otr_x86::Cpu &cpu, uint32_t sliceCyc)
 {
@@ -75,6 +77,10 @@ void pcSample(const otr_x86::Cpu &cpu, uint32_t sliceCyc)
         s_pcCyc = static_cast<uint64_t *>(heap_caps_calloc(kPcSlots, sizeof(uint64_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!s_pcKey || !s_pcCnt || !s_pcCyc) { s_pcTotal = 0; return; }
     }
+    ++s_blk[0][cpu.lin(cpu.s[otr_x86::CS], cpu.ip) >> 16];
+    ++s_blk[1][cpu.lin(cpu.s[otr_x86::SS], cpu.r[otr_x86::SP]) >> 16];
+    ++s_blk[2][cpu.lin(cpu.s[otr_x86::DS], cpu.r[otr_x86::SI]) >> 16];
+    ++s_blk[3][cpu.lin(cpu.s[otr_x86::ES], cpu.r[otr_x86::DI]) >> 16];
     const uint32_t key = (((uint32_t(cpu.s[otr_x86::CS]) << 4) + cpu.ip) >> 7) + 1;
     uint32_t i = (key * 2654435761u) >> 22;
     for (int n = 0; n < kPcSlots; ++n, i = (i + 1) & (kPcSlots - 1)) {
@@ -99,6 +105,16 @@ void logPc()
         s_pcCnt[b] = 0;
     }
     ESP_LOGI(TAG, "%s", line);
+    static const char *const kBlkName[4] = {"code", "stack", "ds:si", "es:di"};
+    for (int c = 0; c < 4; ++c) {
+        char bl[200];
+        int bn = snprintf(bl, sizeof(bl), "prof blk %s (64K blocks %%):", kBlkName[c]);
+        for (int k = 0; k < 16; ++k) {
+            if (s_blk[c][k] * 100ull / s_pcTotal) bn += snprintf(bl + bn, sizeof(bl) - bn, " %X=%u", k, (unsigned)(s_blk[c][k] * 100ull / s_pcTotal));
+        }
+        ESP_LOGI(TAG, "%s", bl);
+    }
+    memset(s_blk, 0, sizeof(s_blk));
     // Raw bytes of the three hottest blocks (plus the following block) for offline disassembly.
     if (dumps < 1 && s_mem) {
         ++dumps;

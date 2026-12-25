@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.79
+
+- Tim: profilern loggar vilka 64 KB-block av gästminnet kod (CS:IP), stack (SS:SP) och data (DS:SI, ES:DI) pekar in i (`prof blk ...`), för att välja vad som ska ligga i intern SRAM. Minnessvepet i 0.30.78 visade 9 cyc/läsning upp till 64 KB men 82-178 över 256 KB i PSRAM. Ej hårdvaruverifierat.
+
 ## 0.30.78
 
 - Tim: the 256 KB L2 cache setting from 0.30.77 is removed (it broke the boot, see below); the default cache is kept.
