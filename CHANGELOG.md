@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.104
+
+- Diagnostic build: the start-up CPU bench now also runs tiny386's x86 core (`components/tiny386_bench`, vendored from hchunhui/tiny386, BSD-3-Clause, fast path without pre-decoding) on the same instruction mixes as our interpreter and logs `bench tiny386 ...: N cyc/instr`. Compare with the `bench` lines above them. The core's static TLB costs roughly 25 KB of internal RAM; the bench is to be removed once the comparison is done. Not hardware-verified.
+
 ## 0.30.103
 
 - DOS/Cosmo: INT 10h AH=05 page select is ignored again (flag `Dos::honorPageSelect`, default off), as before 0.30.97. Cosmo is then sometimes invisible for a moment and hints are not always shown, but the visible frames no longer lag; the owner found 0.30.97+ unplayable. The proper fix is a later task.
