@@ -348,7 +348,7 @@ void taskMain(void *)
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
+        uint32_t prevEvt = 0, vrBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
         int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0, swBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
@@ -371,11 +371,15 @@ void taskMain(void *)
             }
             const uint32_t genNow = dos->vgaGen;
             if (genNow == prevGen) { if (quietRun < 1000) ++quietRun; } else { prevGen = genNow; quietRun = 0; }
-            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000)) {
+            // A retrace poll that hits the vertical-retrace window (or a CRTC start flip) marks a frame boundary even when the
+            // game redraws continuously and VRAM never goes quiet.
+            const bool retrace = dos->frameEvt != prevEvt;
+            prevEvt = dos->frameEvt;
+            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000) || (retrace && now - lastFrame >= 50000)) {
                 const uint32_t gen = dos->vgaGen;
                 // EGA games draw sprites straight into the visible page; publish only when VRAM has been quiet for a few
                 // slices (frame finished), or after 250 ms, so a half-drawn frame is not shown.
-                const bool quiet = quietRun >= 4;
+                const bool quiet = quietRun >= 4 || retrace;
                 const bool settled = dos->videoMode != 0x0D || quiet || now - lastPubT >= 250000;
                 if (settled && (gen != lastGen || now - lastFrame >= 500000 || !dos->planar())) {
                     lastGen = gen;
@@ -394,8 +398,8 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
-                swBase = dos->startWrites;
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, vr polls %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)(dos->vrPolls - vrBase), (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                swBase = dos->startWrites; vrBase = dos->vrPolls;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;

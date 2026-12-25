@@ -48,6 +48,7 @@ public:
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
     uint32_t startWrites = 0;   // CRTC start-address register writes (page flips), diagnostics only
+    uint32_t vrPolls = 0;   // reads of port 3DA (retrace polling), diagnostics
     uint32_t frameEvt = 0;   // bumped when the game reaches vertical retrace or flips the CRTC start address: a finished frame
     uint32_t vgaGen = 0;   // bumped on every planar VRAM write, lets the port skip unchanged frames
     uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }

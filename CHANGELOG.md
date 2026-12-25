@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.92
+
+- Tim/Cosmo: a retrace poll (port 3DA) or CRTC start flip now counts as a frame boundary for publishing, so games that redraw continuously (the Cosmo hint box) are no longer sampled mid-redraw only by the 250 ms timeout. The stat line gains `vr polls`. Hypothesis from the 0.30.91 log; not yet verified on hardware. No VRAM-path speed optimisation in this build.
+
 ## 0.30.91
 
 - Tim/DOS: Sound Blaster 16 emulation (DSP at 220h, IRQ 5, DMA 1/5, `BLASTER=A220 I5 D1 H5 T6`) with an 8237 DMA controller. Supports 8/16-bit single-cycle and auto-init playback, direct DAC, time constant and sample-rate commands, DSP version 4.05 and a minimal mixer. PCM is resampled to 22050 Hz with a small buffer in the audio task. Playback is paced by emulated time. Not implemented: ADPCM, recording, stereo mixer modes, MPU-401.

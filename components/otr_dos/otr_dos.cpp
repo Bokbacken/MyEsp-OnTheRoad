@@ -578,6 +578,7 @@ uint8_t Dos::in8(uint16_t port) {
         case 0x3C7: return 0x03;
         case 0x3DA: {
             instrCount += 30;
+            ++vrPolls;
             uint64_t period = std::max<uint64_t>(1, ips / 70);
             uint64_t ph = instrCount % period;
             bool vr = ph * 100 / period > 90;
