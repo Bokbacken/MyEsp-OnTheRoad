@@ -43,10 +43,14 @@ void Dos::setPlanarMode() {
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
+    ac_[0x13] = 0;
     // Default VGA DAC entries used by the EGA-compatible palette.
     static const uint8_t kBase[8][3] = {{0, 0, 0}, {0, 0, 42}, {0, 42, 0}, {0, 42, 42}, {42, 0, 0}, {42, 0, 42}, {42, 21, 0}, {42, 42, 42}};
     for (int i = 0; i < 8; i++) memcpy(pal[i], kBase[i], 3);
     memcpy(pal[0x14], kBase[6], 3);
+    // DAC 8-15 hold the bright colours of the standard VGA 16-colour set; programs that write ac[i]=i rely on them.
+    for (int i = 8; i < 16; i++)
+        for (int k = 0; k < 3; k++) pal[i][k] = (uint8_t)((((i & 7) >> (2 - k)) & 1) ? 63 : 21);
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
@@ -116,6 +120,7 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
 }
 
 uint16_t Dos::planarHeight() const {
+    if (videoMode == 0x0D) return 200;
     const uint8_t* c = vgaRegs_[2];
     uint16_t vde = (uint16_t)((c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1);
     uint16_t vbs = (uint16_t)(c[0x15] | ((c[7] & 8) << 5) | ((c[9] & 0x20) << 4));
@@ -141,6 +146,9 @@ uint32_t Dos::planarKey() const {
     mix(((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]);
     mix(vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3));
     mix(planarHeight());
+    mix(videoMode);
+    mix(ac_[0x13]);
+    mix(vgaRegs_[2][0x13]);
     for (int c = 0; c < 16; c++) mix(ac_[c]);
     return k;
 }
@@ -162,6 +170,36 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         spreadInit = true;
     }
     int lo = h, hi = -1;
+    if (videoMode == 0x0D) {
+        // EGA 320x200x16: CRTC offset gives the row stride, the attribute pel-panning register scrolls by whole pixels,
+        // and each pixel is doubled to fill the 640-wide frame.
+        const uint32_t stride = vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40;
+        const int pan = ac_[0x13] & 7;
+        for (int y = 0; y < h; y++) {
+            const uint32_t row = (y * 2 > (int)lc) ? (uint32_t)(y * 2 - lc - 1) / 2 * stride : start + (uint32_t)y * stride;
+            uint8_t px[41 * 8];
+            bool changed = !seen || full;
+            for (int bx = 0; bx < 41; bx++) {
+                const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+                const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
+                if (seen) {
+                    const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+                    uint32_t& sw = seen[y * 80 + bx];
+                    if (sw != word) { sw = word; changed = true; }
+                }
+                const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
+                for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
+            }
+            if (!changed) continue;
+            uint8_t* d = out + (size_t)y * pitch;
+            for (int x = 0; x < 320; x++) d[2 * x] = d[2 * x + 1] = px[x + pan];
+            if (y < lo) lo = y;
+            hi = y;
+        }
+        if (yMin) *yMin = seen ? lo : 0;
+        if (yMax) *yMax = seen ? hi : h - 1;
+        return;
+    }
     for (int y = 0; y < h; y++) {
         uint8_t* d = out + (size_t)y * pitch;
         const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
@@ -710,12 +748,16 @@ void Dos::int10() {
             videoMode = mode;
             cpu.mem[0x449] = mode;
             if (mode == 0x12) setPlanarMode();
-            else {
+            else if (mode == 0x0D) {
+                setPlanarMode();
+                vgaRegs_[2][0x13] = 20;
+                mouseMaxX_ = 639; mouseMaxY_ = 199;
+            } else {
                 cpu.vgaPlanar = false;
                 mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
                 if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
             }
-            if (mode != 0x13 && mode != 3 && mode != 0x12) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && mode != 3 && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }

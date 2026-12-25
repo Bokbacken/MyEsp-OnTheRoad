@@ -8,6 +8,32 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.81
+
+- TIM/Cosmo emulator: the default VGA DAC entries 8-15 (dark grey and the bright colours) were black after a planar mode set. Programs that map attribute palette i to DAC i (Cosmo's Cosmic Adventure) therefore showed bright colours, such as white hint text, as black. They now hold the standard VGA colours. Needs on-device verification.
+- Cosmo's Cosmic Adventure uses a Keen-style touch layout: mirrored columns (Menu/Esc, Up, Down, Bomb, Jump, Enter, Left/Right) read through two simultaneous contacts, with a cheat strip: Life (C+0+F10), Debug (Tab+F12+Del), God (F10+G) and Warp (F10+W). TIM keeps its touchpad layout. Not hardware-verified.
+
+## 0.30.80
+
+- Cosmos Cosmic Adventure 1-3 (experimentellt): menyposter för mapparna `/sdcard/otr/cc1`, `cc2`, `cc3` (COSMO1.EXE, COSMO2.EXE, COSMO3.EXE) som körs i DOS-emulatorn via samma skärm som Tim. Emulatorn stöder nu EGA-läge 0Dh (320x200, 16 färger, planar) med CRTC-offset och pel panning. Ingen touch-/tangentmappning än (BLE-tangentbord fungerar). Host-test OK; ej testat på hårdvara. Skicka loggen för att se vad som saknas (INT, portar, instruktioner).
+
+## 0.30.79
+
+- Tim: profilern loggar vilka 64 KB-block av gästminnet kod (CS:IP), stack (SS:SP) och data (DS:SI, ES:DI) pekar in i (`prof blk ...`), för att välja vad som ska ligga i intern SRAM. Minnessvepet i 0.30.78 visade 9 cyc/läsning upp till 64 KB men 82-178 över 256 KB i PSRAM. Ej hårdvaruverifierat.
+
+## 0.30.78
+
+- Tim: the 256 KB L2 cache setting from 0.30.77 is removed (it broke the boot, see below); the default cache is kept.
+- Tim: the PC-profiler tables (16 KB since 0.30.76) moved from internal RAM to PSRAM, giving back the internal RAM the profiler had been using. Not yet verified on hardware.
+
+## 0.30.77
+
+- Tim: the start-up bench logs `bench sweep` cycles per read for 16 KB to 1 MB working sets. A 256 KB / 128-byte-line L2 cache setting was tried but made the boot fail (`Could not reserve internal/DMA pool`, rolled back to the previous firmware by the bootloader), so it was removed again in 0.30.78.
+
+## 0.30.76
+
+- Tim: the `prof pc` report now also shows the average CPU cycles per instruction of the slices that ended in each hot block, and a new `prof ops` line counts port accesses and far calls per report. The code byte dump is kept. Diagnostic build; not yet verified on hardware.
+
 ## 0.30.75
 
 - Tim: the first three `prof pc` reports are followed by `code ADDR:` lines with the raw bytes of the three hottest code blocks (256 bytes each), for offline disassembly of the hot loops. Diagnostic build; not yet verified on hardware.

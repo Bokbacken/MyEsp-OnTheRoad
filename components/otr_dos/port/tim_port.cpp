@@ -61,22 +61,36 @@ void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t 
 
 // Program-counter sampling: one sample per short run slice, bucketed by 128-byte code block.
 constexpr int kPcSlots = 1024;
-uint32_t s_pcKey[kPcSlots];
-uint32_t s_pcCnt[kPcSlots];
+// The tables live in PSRAM (allocated on first use) so the profiler costs no internal RAM.
+uint32_t *s_pcKey = nullptr;
+uint32_t *s_pcCnt = nullptr;
+uint64_t *s_pcCyc = nullptr;   // CPU cycles of the slices that ended in each block
 uint32_t s_pcTotal = 0;
+// Which 64 KB blocks of guest memory the sampled registers point into: code, stack, data (DS:SI and ES:DI).
+uint32_t s_blk[4][16] = {};
 
-void pcSample(const otr_x86::Cpu &cpu)
+void pcSample(const otr_x86::Cpu &cpu, uint32_t sliceCyc)
 {
+    if (!s_pcKey) {
+        s_pcKey = static_cast<uint32_t *>(heap_caps_calloc(kPcSlots, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        s_pcCnt = static_cast<uint32_t *>(heap_caps_calloc(kPcSlots, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        s_pcCyc = static_cast<uint64_t *>(heap_caps_calloc(kPcSlots, sizeof(uint64_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!s_pcKey || !s_pcCnt || !s_pcCyc) { s_pcTotal = 0; return; }
+    }
+    ++s_blk[0][cpu.lin(cpu.s[otr_x86::CS], cpu.ip) >> 16];
+    ++s_blk[1][cpu.lin(cpu.s[otr_x86::SS], cpu.r[otr_x86::SP]) >> 16];
+    ++s_blk[2][cpu.lin(cpu.s[otr_x86::DS], cpu.r[otr_x86::SI]) >> 16];
+    ++s_blk[3][cpu.lin(cpu.s[otr_x86::ES], cpu.r[otr_x86::DI]) >> 16];
     const uint32_t key = (((uint32_t(cpu.s[otr_x86::CS]) << 4) + cpu.ip) >> 7) + 1;
     uint32_t i = (key * 2654435761u) >> 22;
     for (int n = 0; n < kPcSlots; ++n, i = (i + 1) & (kPcSlots - 1)) {
-        if (s_pcKey[i] == key || !s_pcKey[i]) { s_pcKey[i] = key; ++s_pcCnt[i]; ++s_pcTotal; return; }
+        if (s_pcKey[i] == key || !s_pcKey[i]) { s_pcKey[i] = key; ++s_pcCnt[i]; s_pcCyc[i] += sliceCyc; ++s_pcTotal; return; }
     }
 }
 
 void logPc()
 {
-    if (!s_pcTotal) return;
+    if (!s_pcTotal || !s_pcKey) return;
     char line[240];
     int len = snprintf(line, sizeof(line), "prof pc (%u samples):", (unsigned)s_pcTotal);
     static int dumps = 0;
@@ -87,11 +101,22 @@ void logPc()
         if (b < 0 || !s_pcCnt[b]) break;
         if (r < 3) hot[r] = (s_pcKey[b] - 1) << 7;
         len += snprintf(line + len, sizeof(line) - len, " %05X=%u%%", (unsigned)((s_pcKey[b] - 1) << 7), (unsigned)(s_pcCnt[b] * 100ull / s_pcTotal));
+        len += snprintf(line + len, sizeof(line) - len, "(%uc)", (unsigned)(s_pcCyc[b] / s_pcCnt[b] / 2000));
         s_pcCnt[b] = 0;
     }
     ESP_LOGI(TAG, "%s", line);
+    static const char *const kBlkName[4] = {"code", "stack", "ds:si", "es:di"};
+    for (int c = 0; c < 4; ++c) {
+        char bl[200];
+        int bn = snprintf(bl, sizeof(bl), "prof blk %s (64K blocks %%):", kBlkName[c]);
+        for (int k = 0; k < 16; ++k) {
+            if (s_blk[c][k] * 100ull / s_pcTotal) bn += snprintf(bl + bn, sizeof(bl) - bn, " %X=%u", k, (unsigned)(s_blk[c][k] * 100ull / s_pcTotal));
+        }
+        ESP_LOGI(TAG, "%s", bl);
+    }
+    memset(s_blk, 0, sizeof(s_blk));
     // Raw bytes of the three hottest blocks (plus the following block) for offline disassembly.
-    if (dumps < 3 && s_mem) {
+    if (dumps < 1 && s_mem) {
         ++dumps;
         for (int r = 0; r < 3 && hot[r]; ++r) {
             for (uint32_t o = 0; o < 256; o += 32) {
@@ -102,14 +127,17 @@ void logPc()
             }
         }
     }
-    memset(s_pcKey, 0, sizeof(s_pcKey));
-    memset(s_pcCnt, 0, sizeof(s_pcCnt));
+    memset(s_pcKey, 0, kPcSlots * sizeof(uint32_t));
+    memset(s_pcCnt, 0, kPcSlots * sizeof(uint32_t));
+    memset(s_pcCyc, 0, kPcSlots * sizeof(uint64_t));
     s_pcTotal = 0;
 }
 
 void logHeat(otr_dos::Dos &dos)
 {
     logPc();
+    ESP_LOGI(TAG, "prof ops: %u port accesses, %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
+    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0;
     otr_x86::Cpu &cpu = dos.cpu;
     uint64_t hleTotal = 0;
     for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];
@@ -208,9 +236,22 @@ void bench(otr_dos::Dos &dos)
         ESP_LOGI(TAG, "bench reads: internal %u cyc/read, PSRAM %u cyc/read (idx %u); cycle counter call %u cyc", (unsigned)(dtRam / 100000), (unsigned)(dtPs / 100000), (unsigned)idx, (unsigned)(dtCnt / 1000));
         heap_caps_free(ram);
     }
+    // Working-set sweep over the DOS memory: dependent loads with a pseudo-random stride show where the PSRAM cache starts to miss.
+    {
+        volatile uint8_t *ps = base;
+        static const uint32_t kSizes[] = {16384, 65536, 131072, 262144, 524288, 1048576};
+        for (uint32_t sz : kSizes) {
+            const uint32_t mask = sz - 1;
+            uint32_t idx = 0;
+            for (uint32_t i = 0; i < sz; i += 4) (void)ps[(i * 2654435761u) & mask];   // warm up
+            uint32_t t0 = otr_x86::cpuCycles();
+            for (int i = 0; i < 50000; ++i) idx = (idx * 1103515245u + 12345u + ps[idx & mask]) >> 3;
+            const uint32_t dt = otr_x86::cpuCycles() - t0;
+            ESP_LOGI(TAG, "bench sweep %u KB: %u cyc/read (idx %u)", (unsigned)(sz >> 10), (unsigned)(dt / 50000), (unsigned)idx);
+        }
+    }
 }
-void publish(otr_dos::Dos &dos)
-{
+void publish(otr_dos::Dos &dos){
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
     if (dos.planar()) {
@@ -286,8 +327,9 @@ void taskMain(void *)
                 lastMy = s_my;
                 dos->mouse(lastMx, lastMy, lastMouse);
             }
+            const uint32_t cyc0 = otr_x86::cpuCycles();
             if (!dos->run(2000)) break;
-            pcSample(dos->cpu);
+            pcSample(dos->cpu, otr_x86::cpuCycles() - cyc0);
             const int64_t now = esp_timer_get_time();
             // Never run faster than the emulated clock; a slower device simply runs below real time.
             const int64_t ahead = int64_t(dos->instrCount * 1000000 / dos->ips) - (now - t0);

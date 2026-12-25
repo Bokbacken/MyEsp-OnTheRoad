@@ -279,6 +279,11 @@
     X(TIM_TITLE) \
     X(TIM_SUBTITLE) \
     X(TIM_NO_DATA) \
+    X(COSMO1_TITLE) \
+    X(COSMO2_TITLE) \
+    X(COSMO3_TITLE) \
+    X(COSMO_SUBTITLE) \
+    X(COSMO_NO_DATA) \
     X(KEEN1_TITLE) \
     X(KEEN2_TITLE) \
     X(KEEN3_TITLE) \
