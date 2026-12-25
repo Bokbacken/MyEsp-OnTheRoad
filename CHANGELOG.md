@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.100
+
+- P4: L2 cache raised from 128 KB to 256 KB (`CONFIG_CACHE_L2_CACHE_256KB`). The 0.30.99 CC1 log showed PSRAM reads costing 84 cyc above 128 KB and Cosmo running at ~2.8 MIPS. This costs 128 KB of internal RAM (free internal after boot was ~199 KB), so check the free-memory lines in the boot log. Not hardware-verified.
+
 ## 0.30.99
 
 - Tim/Cosmo: forward `REP MOVSB` between VRAM ranges in latch-copy mode and `REP STOSB` in plain write mode now run as per-plane `memmove`/`memset` instead of one bus call per byte. Other VGA states keep the byte path. Host-tested only; speed gain not hardware-verified.
