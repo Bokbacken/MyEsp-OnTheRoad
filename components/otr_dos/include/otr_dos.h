@@ -114,6 +114,7 @@ private:
     uint8_t port61_ = 0;
     uint8_t scancode_ = 0;
     std::vector<uint8_t> scanQ_;  // scancodes waiting behind the one on port 60h (an IRQ1 handler sees one per interrupt)
+    uint8_t shiftFlags_ = 0;      // BIOS shift state (0040:0017): 1 RShift, 2 LShift, 4 Ctrl, 8 Alt
     bool kbdPending_ = false;     // a scancode was raised on IRQ1 and port 60h has not been read yet
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;

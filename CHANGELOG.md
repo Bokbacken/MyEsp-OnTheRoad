@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.108
+
+- Tim/Cosmo: the BIOS shift state (0040:0017 and INT 16h AH=02/12) now follows the Shift/Ctrl/Alt scancodes. It was always 0, so a game that tests the shift flag for the capital G (God mode, F10+Shift+G) never saw Shift held, whether from the touch button or a BT keyboard. Not hardware-verified.
+
 ## 0.30.107
 
 - Tim/Cosmo: keyboard events that arrive before the game's INT 9 handler has run are queued and delivered one scancode per IRQ1/port 60h read. Previously only the latest survived, so a jump press pressed together with left/right was lost. Not hardware-verified.

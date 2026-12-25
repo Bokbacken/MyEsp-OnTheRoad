@@ -92,6 +92,14 @@ int main() {
         kd.key(0x4D, 0, false);
         CHECK(kd.in8(0x60) == 0xCD);
     }
+    {
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        sd.key(0x2A, 0, true);
+        CHECK(sd.cpu.rd8(0x40, 0x17) == 2);
+        sd.key(0x2A, 0, false);
+        CHECK(sd.cpu.rd8(0x40, 0x17) == 0);
+    }
     // EGA mode 0Dh: 320x200 doubled to 640 wide, pel panning shifts the picture left, incremental == full.
     {
         otr_dos::Dos ed;

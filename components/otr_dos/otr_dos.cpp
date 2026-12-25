@@ -581,6 +581,11 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
     const uint8_t base = scancode & 0x7F;
     const bool modifier = base == 0x1D || base == 0x2A || base == 0x36 || base == 0x38 || base == 0x3A;
     if (down && kbd_.size() < 16 && (ascii || !modifier)) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
+    uint8_t flag = base == 0x36 ? 1 : base == 0x2A ? 2 : base == 0x1D ? 4 : base == 0x38 ? 8 : 0;
+    if (flag) {
+        shiftFlags_ = down ? (shiftFlags_ | flag) : (shiftFlags_ & ~flag);
+        cpu.wr8(0x40, 0x17, shiftFlags_);
+    }
     uint32_t vec = cpu.rd16(0, 9 * 4) | ((uint32_t)cpu.rd16(0, 9 * 4 + 2) << 16);
     if (vec == (((uint32_t)kRomSeg << 16) | 9 * 8)) {
         scancode_ = code;
@@ -832,7 +837,7 @@ void Dos::int16() {
         case 1: case 0x11:
             if (kbd_.empty()) cpu.fl |= F_ZF; else { cpu.fl &= ~F_ZF; cpu.r[AX] = kbd_.front(); }
             break;
-        case 2: case 0x12: cpu.r[AX] = 0; break;
+        case 2: case 0x12: cpu.r[AX] = shiftFlags_; break;
         default: break;
     }
 }
