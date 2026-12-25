@@ -330,7 +330,7 @@ void taskMain(void *)
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
         uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
-        int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
+        int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0, swBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -374,7 +374,8 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, pub quiet %u timeout %u", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)pubQuiet, (unsigned)pubTimeout);
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, pub quiet %u timeout %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                swBase = dos->startWrites;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;

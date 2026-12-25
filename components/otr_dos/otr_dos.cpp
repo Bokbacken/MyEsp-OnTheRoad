@@ -664,7 +664,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
-            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; }
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; ++startWrites; }
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:

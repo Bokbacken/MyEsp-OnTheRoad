@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.90
+
+- Tim/Cosmo diagnostik: statusraden visar CRTC-startadress, antal startadress-skrivningar per sekund och pel-pan, för att se hur Cosmo växlar sida när spelaren/hint-rutan inte syns.
+
 ## 0.30.89
 
 - Tim/Cosmo: EGA-bilder publiceras nu när VRAM varit tyst några tidssteg (eller efter 250 ms) i stället för vid retrace-läsning, så sprites och hint-rutan inte fångas halvritade. Statusraden visar `pub quiet/timeout`. Ej verifierat på hårdvara.
