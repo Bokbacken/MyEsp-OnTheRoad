@@ -35,6 +35,8 @@ bool s_cosmo = false;   // the folder is a Cosmo game: another data-missing mess
 uint8_t *s_pix = nullptr;      // W*H palette indices
 uint8_t *s_pal = nullptr;      // 256 RGB triplets
 uint16_t *s_fb = nullptr;      // full-screen RGB565 landscape buffer, blitted by the PPA straight into the DPI framebuffer
+uint16_t *s_src = nullptr;     // native-size RGB565 frame; the PPA scales and rotates it into the panel
+bool s_ppa = true;             // false after the PPA refused a scaled blit: software scaling through s_fb
 uint16_t *s_lut = nullptr;
 int *s_xmap = nullptr;
 int *s_ymap = nullptr;
@@ -65,11 +67,13 @@ void freeBuffers()
     heap_caps_free(s_pix);
     heap_caps_free(s_pal);
     heap_caps_free(s_fb);
+    heap_caps_free(s_src);
     heap_caps_free(s_lut);
     heap_caps_free(s_xmap);
     heap_caps_free(s_ymap);
     s_pix = s_pal = nullptr;
     s_fb = nullptr;
+    s_src = nullptr;
     s_lut = nullptr;
     s_xmap = s_ymap = nullptr;
     s_pad = s_status = nullptr;
@@ -169,8 +173,10 @@ void paintCursor(int vx, int vy)
 
 // Moves only the pointer: restores the pixels under the old one from the frame, paints the new one, and
 // blits the two small rectangles.
+void updateCursorPpa();
 void updateCursor()
 {
+    if (s_ppa) { updateCursorPpa(); return; }
     if (!s_fb || s_cosmo) return;
     int nx, ny;
     cursorPos(nx, ny);
@@ -182,14 +188,97 @@ void updateCursor()
     blitView(nx, ny, CUR_W, CUR_H);
 }
 
-// Nearest-neighbour scale of the palette frame into the landscape buffer, then one PPA blit to the panel.
+// PPA path: the palette frame is converted to native-size RGB565 (no per-pixel scaling on the CPU), then the PPA scales
+// it by a multiple of 1/16 and rotates it into the panel. The picture is centred in the layout box.
+void convertRows(int y0, int y1, int x0, int x1)
+{
+    for (int y = y0; y < y1; ++y) {
+        const uint8_t *src = s_pix + size_t(y) * OtrTim::W;
+        uint16_t *dst = s_src + size_t(y) * OtrTim::W;
+        for (int x = x0; x < x1; ++x) dst[x] = s_lut[src[x]];
+    }
+}
+
+void paintCursorSrc()
+{
+    const int cx = int(s_cx), cy = int(s_cy);
+    for (int y = 0; y < CUR_H; ++y) {
+        if (cy + y >= s_frameRows) break;
+        for (int x = 0; x < CUR_W; ++x) {
+            const char c = kCursor[y][x];
+            if (c == ' ' || cx + x >= OtrTim::W) continue;
+            s_src[size_t(cy + y) * OtrTim::W + cx + x] = c == '#' ? 0x0000 : 0xFFFF;
+        }
+    }
+    s_curX = cx;
+    s_curY = cy;
+    s_curDrawn = true;
+}
+
+// Returns false (and switches to software scaling) when the PPA cannot do it.
+bool presentPpa()
+{
+    const int rows = s_frameRows;
+    const int kx = s_viewW * 16 / OtrTim::W;
+    int ky = s_viewH * 16 / rows;
+    if (s_cosmo) {
+        const int k43 = (kx * OtrTim::W / 16 * 3 / 4 * 16 + rows / 2) / rows;   // keep the 4:3 picture shape
+        if (k43 < ky) ky = k43;
+    }
+    if (kx < 1 || ky < 1) return false;
+    const int dw = OtrTim::W * kx / 16, dh = rows * ky / 16;
+    const int64_t t0 = esp_timer_get_time();
+    const bool ok = Display::videoBlitScaled(s_src, OtrTim::W, rows, s_side + (s_viewW - dw) / 2, (s_viewH - dh) / 2, kx, ky);
+    static int64_t s_acc = 0;
+    static int s_n = 0;
+    s_acc += esp_timer_get_time() - t0;
+    if (++s_n >= 100) {
+        ESP_LOGI(TAG, "ppa blit %d us avg (%dx%d -> %dx%d, k %d/16 %d/16)", int(s_acc / s_n), OtrTim::W, rows, dw, dh, kx, ky);
+        s_acc = 0;
+        s_n = 0;
+    }
+    return ok;
+}
+
+void fallbackSoftware()
+{
+    ESP_LOGW(TAG, "scaled PPA blit failed, using software scaling");
+    s_ppa = false;
+    if (!s_fb) s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(s_scrW) * s_scrH, 2, MALLOC_CAP_SPIRAM));
+    s_rows = 0;
+    s_curDrawn = false;
+    s_forceFull = 3;
+}
+
+void updateCursorPpa()
+{
+    if (!s_src || s_cosmo) return;
+    if (s_curDrawn && int(s_cx) == s_curX && int(s_cy) == s_curY) return;
+    if (s_curDrawn) {
+        const int x1 = s_curX + CUR_W < OtrTim::W ? s_curX + CUR_W : OtrTim::W;
+        const int y1 = s_curY + CUR_H < s_frameRows ? s_curY + CUR_H : s_frameRows;
+        for (int y = s_curY; y < y1; ++y) {
+            const uint8_t *src = s_pix + size_t(y) * OtrTim::W;
+            for (int x = s_curX; x < x1; ++x) s_src[size_t(y) * OtrTim::W + x] = s_lut[src[x]];
+        }
+    }
+    paintCursorSrc();
+    if (!presentPpa()) fallbackSoftware();
+}
+
 void redraw()
 {
-    if (!s_fb) return;
     for (int i = 0; i < 256; ++i) {
         const uint8_t r = s_pal[i * 3], g = s_pal[i * 3 + 1], b = s_pal[i * 3 + 2];
         s_lut[i] = uint16_t(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
     }
+    if (s_ppa && s_src) {
+        convertRows(0, s_frameRows, 0, OtrTim::W);
+        if (!s_cosmo) paintCursorSrc();
+        if (presentPpa()) return;
+        fallbackSoftware();
+    }
+    if (!s_fb) return;
     if (s_frameRows != s_rows) rebuildYMap(s_frameRows);
     scaleRect(0, 0, s_viewW, s_viewH);
     if (!s_cosmo) {
@@ -457,8 +546,9 @@ void showGame(const char *id, const char *dir, const char *exe)
     s_lut = static_cast<uint16_t *>(heap_caps_calloc(256, sizeof(uint16_t), MALLOC_CAP_8BIT));
     s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
     s_ymap = static_cast<int *>(heap_caps_calloc(size_t(s_viewH), sizeof(int), MALLOC_CAP_8BIT));
-    s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(s_scrW) * s_scrH, 2, MALLOC_CAP_SPIRAM));
-    if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_fb) {
+    s_src = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(OtrTim::W) * OtrTim::H, 2, MALLOC_CAP_SPIRAM));
+    s_ppa = true;
+    if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_src) {
         stopTim();
         freeBuffers();
         Display::setLandscape(false);

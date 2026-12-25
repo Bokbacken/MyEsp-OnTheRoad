@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.111
+
+- Tim and Cosmo: the picture is no longer scaled pixel by pixel on the CPU. The UI converts the palette frame to native-size RGB565 and the PPA scales it (steps of 1/16) and rotates it straight into the panel framebuffer; the pointer is painted into the native frame. The picture is slightly smaller than before (for example 680 instead of 685 px wide) because the scale is quantised. If the PPA refuses a scaled blit the old software path takes over (log line scaled PPA blit failed). The log shows `ppa blit N us avg` every 100 frames. Not yet verified on hardware.
+
 ## 0.30.110
 
 - Tim: the tiny386 core bench is removed (about 25 KB internal RAM back). On the same device it was not faster than our interpreter: single pass NOP 23 / MOV AX,imm 28 / MOV AX,[BX] 91 / MOV [BX],AX 88 cycles per instruction against our 23 / 31 / 65 / 71; with FAST_PD pre-decoding and repeated loops 46 / 61 / 114 / 113. Our own CPU core stays.
