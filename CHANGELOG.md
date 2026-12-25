@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.102
+
+- DOS: VGA planes are stored interleaved (one 32-bit word per address), so latch loads, latch copies and the renderer touch one cache line instead of four 64 KB-apart ones. Behaviour is unchanged; host tests cover it. Not hardware-verified.
+
 ## 0.30.101
 
 - Reverts the 256 KB L2 cache experiment from 0.30.100: in game mode only ~125 KB of internal RAM is free, so 128 KB more cache does not fit. The default 128 KB L2 cache stays.

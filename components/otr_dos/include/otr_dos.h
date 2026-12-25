@@ -120,7 +120,7 @@ private:
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
     // One bit per 64 plane offsets written since the last renderPlanar() with a change map; lets it skip untouched memory.
     mutable uint32_t dirty_[32] = {};
-    uint8_t* planes_ = nullptr;  // 4 x 64 KB, placed after the 1 MB in the caller's buffer
+    uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();
     int portWarn_ = 0;
