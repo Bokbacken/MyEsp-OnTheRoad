@@ -79,6 +79,19 @@ int main() {
         pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
         CHECK(y1 < y0);
     }
+    // Keys pressed before the game's INT 9 handler runs are all delivered in order, one per port 60h read.
+    {
+        otr_dos::Dos kd;
+        kd.init(g_mem, root.c_str());
+        kd.cpu.wr16(0, 9 * 4, 0x1234); kd.cpu.wr16(0, 9 * 4 + 2, 0x2000);
+        kd.key(0x48, 0, true); kd.key(0x4D, 0, true); kd.key(0x48, 0, false);
+        CHECK(kd.in8(0x60) == 0x48);
+        CHECK(kd.in8(0x60) == 0x4D);
+        CHECK(kd.in8(0x60) == 0xC8);
+        CHECK(kd.in8(0x60) == 0xC8);
+        kd.key(0x4D, 0, false);
+        CHECK(kd.in8(0x60) == 0xCD);
+    }
     // EGA mode 0Dh: 320x200 doubled to 640 wide, pel panning shifts the picture left, incremental == full.
     {
         otr_dos::Dos ed;

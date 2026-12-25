@@ -113,6 +113,8 @@ private:
     uint64_t biosTickAcc_ = 0;  // PIT counts accumulated toward the 18.2 Hz BIOS tick
     uint8_t port61_ = 0;
     uint8_t scancode_ = 0;
+    std::vector<uint8_t> scanQ_;  // scancodes waiting behind the one on port 60h (an IRQ1 handler sees one per interrupt)
+    bool kbdPending_ = false;     // a scancode was raised on IRQ1 and port 60h has not been read yet
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
     uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;

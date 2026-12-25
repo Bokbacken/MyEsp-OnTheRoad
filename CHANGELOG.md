@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.107
+
+- Tim/Cosmo: keyboard events that arrive before the game's INT 9 handler has run are queued and delivered one scancode per IRQ1/port 60h read. Previously only the latest survived, so a jump press pressed together with left/right was lost. Not hardware-verified.
+
 ## 0.30.106
 
 - Cosmo: INT 10h AH=05 page select is honoured again, so Cosmo and the hints are always visible. It was disabled in 0.30.103 while the lag was unexplained; the lag turned out to be the emulation task starving lvgl (fixed in 0.30.105). Not hardware-verified.

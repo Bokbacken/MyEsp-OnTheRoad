@@ -576,13 +576,25 @@ bool Dos::run(int instr) {
 // ---- keyboard / mouse input ---------------------------------------------------------------
 
 void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
-    scancode_ = down ? scancode : (uint8_t)(scancode | 0x80);
+    const uint8_t code = down ? scancode : (uint8_t)(scancode | 0x80);
     // Modifier keys only update port 60h; queuing them would hand the program a bare scancode with AL=0.
     const uint8_t base = scancode & 0x7F;
     const bool modifier = base == 0x1D || base == 0x2A || base == 0x36 || base == 0x38 || base == 0x3A;
     if (down && kbd_.size() < 16 && (ascii || !modifier)) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
     uint32_t vec = cpu.rd16(0, 9 * 4) | ((uint32_t)cpu.rd16(0, 9 * 4 + 2) << 16);
-    if (vec != (((uint32_t)kRomSeg << 16) | 9 * 8)) cpu.raiseIrq(1);
+    if (vec == (((uint32_t)kRomSeg << 16) | 9 * 8)) {
+        scancode_ = code;
+        scanQ_.clear();
+        kbdPending_ = false;
+    } else if (!kbdPending_) {
+        scancode_ = code;
+        kbdPending_ = true;
+        cpu.raiseIrq(1);
+    } else {
+        // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).
+        if (scanQ_.size() >= 32) scanQ_.erase(scanQ_.begin());
+        scanQ_.push_back(code);
+    }
 }
 
 void Dos::mouse(int x, int y, int buttons) {
@@ -612,7 +624,14 @@ uint8_t Dos::in8(uint16_t port) {
             pitHiNext_[ch] = !pitHiNext_[ch];
             return pitHiNext_[ch] ? (uint8_t)cnt : (uint8_t)(cnt >> 8);
         }
-        case 0x60: return scancode_;
+        case 0x60: {
+            const uint8_t v = scancode_;
+            if (kbdPending_) {
+                if (scanQ_.empty()) kbdPending_ = false;
+                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); cpu.raiseIrq(1); }
+            }
+            return v;
+        }
         case 0x61: return port61_ | (uint8_t)(((instrCount >> 5) & 1) << 4);
         case 0x64: return 0;
         case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
