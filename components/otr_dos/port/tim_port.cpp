@@ -12,6 +12,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "otr_dos.h"
+#include "otr_opl.h"
 
 namespace {
 const char *TAG = "tim";
@@ -37,9 +38,20 @@ volatile int s_mx = 0, s_my = 0, s_mb = 0;
 volatile uint32_t s_hz = 0;
 volatile int s_mips10 = 0;
 uint32_t s_phase = 0;
+void *s_opl = nullptr;   // AdLib OPL2 core; created per run, guarded by s_oplLock
+SemaphoreHandle_t s_oplLock = nullptr;
+volatile uint32_t s_oplWrites = 0;
 
 void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
+void oplWrite(void *, uint8_t reg, uint8_t val)
+{
+    ++s_oplWrites;
+    if (s_oplLock && xSemaphoreTake(s_oplLock, pdMS_TO_TICKS(5)) == pdTRUE) {
+        otrOplWrite(s_opl, reg, val);
+        xSemaphoreGive(s_oplLock);
+    }
+}
 
 // Prints where the CPU cycles go: per-instruction average and the opcodes that cost the most (sampled every 64th step).
 void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t total)
@@ -305,6 +317,7 @@ void taskMain(void *)
     otr_dos::Dos *dos = new (raw) otr_dos::Dos();
     dos->logCb = logLine;
     dos->speakerCb = speaker;
+    dos->oplCb = oplWrite;
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
@@ -358,7 +371,7 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites);
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
@@ -376,6 +389,13 @@ void taskMain(void *)
         }
     }
     s_hz = 0;
+    if (s_oplLock) {
+        xSemaphoreTake(s_oplLock, portMAX_DELAY);
+        void *opl = s_opl;
+        s_opl = nullptr;
+        xSemaphoreGive(s_oplLock);
+        otrOplDestroy(opl);
+    }
     dos->~Dos();
     heap_caps_free(dos);
     ESP_LOGI(TAG, "emulator finished");
@@ -412,6 +432,13 @@ bool start(const char *dataDir, const char *exe)
     s_mb = 0;
     s_hz = 0;
     s_phase = 0;
+    s_oplWrites = 0;
+    if (!s_oplLock) s_oplLock = xSemaphoreCreateMutex();
+    if (s_oplLock) {
+        xSemaphoreTake(s_oplLock, portMAX_DELAY);
+        if (!s_opl) s_opl = otrOplCreate(22050);
+        xSemaphoreGive(s_oplLock);
+    }
     strlcpy(s_dir, dataDir, sizeof(s_dir));
     strlcpy(s_exe, exe, sizeof(s_exe));
     s_state = State::Running;
@@ -475,6 +502,16 @@ void key(uint8_t scancode, uint8_t ascii, bool down)
 
 void audioRender(int32_t *acc, int n, int gainQ8)
 {
+    if (s_state == State::Running && s_oplWrites && s_oplLock && xSemaphoreTake(s_oplLock, 0) == pdTRUE) {
+        int32_t tmp[256];
+        for (int done = 0; s_opl && done < n;) {
+            const int k = n - done > 256 ? 256 : n - done;
+            otrOplGenerate(s_opl, tmp, k);
+            for (int i = 0; i < k; ++i) acc[done + i] += (tmp[i] * gainQ8) >> 9;
+            done += k;
+        }
+        xSemaphoreGive(s_oplLock);
+    }
     const uint32_t hz = s_hz;
     if (s_state != State::Running || hz == 0) {
         s_phase = 0;

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.88
+
+- Tim: AdLib/OPL2 music. Writes to ports 0x388/0x389 now drive the DOSBox DBOPL core (shared with the ScummVM port via a small wrapper in otr_scumm) and are mixed into the audio output; before, only the PC speaker was audible. The status line in the serial log shows opl wr N. Built only by CI; sound quality, CPU cost and whether Cosmo detects AdLib are unverified on hardware. Sound Blaster (DSP/DMA) is still not emulated.
+
 ## 0.30.87
 
 - Tim (Cosmo): God/Warp buttons now hold Shift (F10 + Shift + G/W); owner confirmed God mode needs the capital G on the keyboard. Warp with Shift is the same assumption and unverified.
