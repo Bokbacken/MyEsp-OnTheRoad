@@ -316,7 +316,7 @@ void taskMain(void *)
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t lastGen = ~0u;
+        uint32_t lastGen = ~0u, lastEvt = 0; int64_t lastPubT = 0;
         int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
@@ -339,8 +339,13 @@ void taskMain(void *)
             }
             if (now - lastFrame >= frameGap) {
                 const uint32_t gen = dos->vgaGen;
-                if (gen != lastGen || now - lastFrame >= 500000 || !dos->planar()) {
+                // EGA games draw sprites straight into the visible page; publish only once the game reaches retrace
+                // (frame finished), otherwise a half-drawn frame shows sprites missing.
+                const bool settled = dos->videoMode != 0x0D || dos->frameEvt != lastEvt || now - lastPubT >= 250000;
+                if (settled && (gen != lastGen || now - lastFrame >= 500000 || !dos->planar())) {
                     lastGen = gen;
+                    lastEvt = dos->frameEvt;
+                    lastPubT = now;
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
                     pubUs += cost; ++pubCnt;

@@ -574,6 +574,7 @@ uint8_t Dos::in8(uint16_t port) {
             uint64_t period = std::max<uint64_t>(1, ips / 70);
             uint64_t ph = instrCount % period;
             bool vr = ph * 100 / period > 90;
+            if (vr) ++frameEvt;
             bool hr = ((instrCount >> 4) & 1) != 0;
             attrFlip_ = 0;
             return (uint8_t)((vr ? 8 : 0) | ((vr || hr) ? 1 : 0));
@@ -656,6 +657,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) ++frameEvt;
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:

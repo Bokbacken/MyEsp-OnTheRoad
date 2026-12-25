@@ -42,6 +42,7 @@ public:
     uint8_t videoMode = 3;
     uint8_t pal[256][3] = {{0}};  // 6-bit DAC values
     bool paletteDirty = false;
+    uint32_t frameEvt = 0;   // bumped when the game reaches vertical retrace or flips the CRTC start address: a finished frame
     uint32_t vgaGen = 0;   // bumped on every planar VRAM write, lets the port skip unchanged frames
     uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
     uint16_t height() const { return cpu.vgaPlanar ? planarHeight() : videoMode == 0x13 ? 200 : 480; }
