@@ -435,7 +435,7 @@ void showGame(const char *id, const char *dir, const char *exe)
     if (s_cosmo) {
         // 4:3 picture centred between two button columns, with a strip for the cheat buttons below it.
         s_frameRows = 200;
-        s_viewH = sh - 80;
+        s_viewH = sh - 100;
         s_viewW = s_viewH * 4 / 3;
         if (s_viewW > sw - 160) {
             s_viewW = sw - 160;
@@ -522,7 +522,7 @@ void showGame(const char *id, const char *dir, const char *exe)
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
     if (s_cosmo) {
         lv_obj_set_width(s_status, s_viewW - 16);
-        lv_obj_set_pos(s_status, s_side + 8, s_viewH - 60);
+        lv_obj_set_pos(s_status, s_side + 8, s_viewH + 2);
     } else {
         lv_obj_set_pos(s_status, 4, sh - 80);
     }
