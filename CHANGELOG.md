@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.30.112
 
-- Tim and Cosmo: every run writes its own performance log to /sdcard/otr/perf/<game>/<firmware>_<date-time>.log (download it from the web file manager): header with version and start time, one line per second (MIPS, publish ms/s, planar writes/reads, idle), the emulator log lines and the PPA blit time, and a summary footer with the median/p90 MIPS. Not yet verified on hardware.
+- Tim and Cosmo: every run writes its own performance log to /sdcard/otr/perf/<game>_<firmware>_<date-time>.log (one flat folder, so downloads are self-describing) (download it from the web file manager): header with version and start time, one line per second (MIPS, publish ms/s, planar writes/reads, idle), the emulator log lines and the PPA blit time, and a summary footer with the median/p90 MIPS. Not yet verified on hardware.
 
 ## 0.30.111
 

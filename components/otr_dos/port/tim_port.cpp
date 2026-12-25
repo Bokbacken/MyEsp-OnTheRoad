@@ -81,8 +81,6 @@ void perfOpen()
     char path[160];
     mkdir("/sdcard/otr", 0775);
     mkdir("/sdcard/otr/perf", 0775);
-    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s", game);
-    mkdir(path, 0775);
     const esp_app_desc_t *app = esp_app_get_description();
     const char *ver = app ? app->version : "unknown";
     char stamp[32];
@@ -90,7 +88,7 @@ void perfOpen()
     struct tm tmv;
     if (now > 1700000000 && localtime_r(&now, &tmv)) strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
     else snprintf(stamp, sizeof(stamp), "up%07u", (unsigned)(esp_timer_get_time() / 1000000));
-    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s/%s_%s.log", game, ver, stamp);
+    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s_%s_%s.log", game, ver, stamp);
     FILE *f = fopen(path, "w");
     if (!f) { ESP_LOGW(TAG, "perf log: cannot create %s", path); return; }
     ESP_LOGI(TAG, "perf log: %s", path);

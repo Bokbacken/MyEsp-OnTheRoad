@@ -1,5 +1,5 @@
 # Moves Tim/Cosmo performance logs downloaded from the device web file manager
-# (/otr/perf/<game>/<version>_<date-time>.log) into docs\perf-logs\<game>\ and
+# (/otr/perf/<game>_<version>_<date-time>.log) into docs\perf-logs\<game>\ and
 # rebuilds docs\perf-logs\SUMMARY.md from the "# summary" footers.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\collect_perf.ps1
@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 # Files are recognised by name (<version>_<stamp>.log) and by the "# perf log" header.
 $moved = 0
 Get-ChildItem -Path $Source -Filter '*.log' -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^\d+\.\d+\.\d+_(\d{8}-\d{6}|up\d+)(\s\(\d+\))?\.log$' } |
+    Where-Object { $_.Name -match '^.+_\d+\.\d+\.\d+_(\d{8}-\d{6}|up\d+)(\s\(\d+\))?\.log$' } |
     ForEach-Object {
         $head = Get-Content -LiteralPath $_.FullName -TotalCount 4
         if ($head[0] -ne '# perf log') { return }
@@ -34,7 +34,8 @@ Write-Host "Moved $moved log(s) to $dest"
 $rows = foreach ($f in Get-ChildItem -Path $dest -Recurse -Filter '*.log' -File | Sort-Object FullName) {
     $sum = (Get-Content -LiteralPath $f.FullName | Where-Object { $_ -like '# summary:*' } | Select-Object -Last 1)
     $ppa = (Get-Content -LiteralPath $f.FullName | Where-Object { $_ -like 'ppa blit*' } | Select-Object -Last 1)
-    $ver, $stamp = $f.BaseName -split '_', 2
+    $null = $f.BaseName -match '^.+?_(\d+\.\d+\.\d+)_(.+)$'
+    $ver = $Matches[1]; $stamp = $Matches[2]
     '| {0} | {1} | {2} | {3} | {4} |' -f $f.Directory.Name, $ver, $stamp, ($sum -replace '^# summary: ', ''), ($ppa -replace '^ppa blit ', '')
 }
 $md = @('# Performance logs', '',
