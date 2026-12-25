@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.106
+
+- Cosmo: INT 10h AH=05 page select is honoured again, so Cosmo and the hints are always visible. It was disabled in 0.30.103 while the lag was unexplained; the lag turned out to be the emulation task starving lvgl (fixed in 0.30.105). Not hardware-verified.
+
 ## 0.30.105
 
 - Tim/Cosmo: the emulation task runs at priority 1 instead of 3. Since 0.30.96 it shares core 1 with the lvgl task (priority 2) and, being CPU bound, starved it, so the picture lagged far behind the game (emulation speed itself was unchanged at ~3.5 MIPS). Not hardware-verified.
