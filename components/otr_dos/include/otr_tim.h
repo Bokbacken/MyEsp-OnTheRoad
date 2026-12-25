@@ -29,4 +29,7 @@ void audioRender(int32_t *acc, int n, int gainQ8);
 // Emulated MIPS over the last second, for the status line.
 int mips10();
 
+// Appends one line to this run's performance log (/sdcard/otr/perf/<game>/<version>_<date-time>.log); no-op when no log is open.
+void perfNote(const char *line);
+
 }  // namespace OtrTim

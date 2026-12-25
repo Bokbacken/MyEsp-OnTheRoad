@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.112
+
+- Tim and Cosmo: every run writes its own performance log to /sdcard/otr/perf/<game>/<firmware>_<date-time>.log (download it from the web file manager): header with version and start time, one line per second (MIPS, publish ms/s, planar writes/reads, idle), the emulator log lines and the PPA blit time, and a summary footer with the median/p90 MIPS. Not yet verified on hardware.
+
 ## 0.30.111
 
 - Tim and Cosmo: the picture is no longer scaled pixel by pixel on the CPU. The UI converts the palette frame to native-size RGB565 and the PPA scales it (steps of 1/16) and rotates it straight into the panel framebuffer; the pointer is painted into the native frame. The picture is slightly smaller than before (for example 680 instead of 685 px wide) because the scale is quantised. If the PPA refuses a scaled blit the old software path takes over (log line scaled PPA blit failed). The log shows `ppa blit N us avg` every 100 frames. Not yet verified on hardware.

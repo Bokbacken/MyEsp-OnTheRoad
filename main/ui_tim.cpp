@@ -233,7 +233,10 @@ bool presentPpa()
     static int s_n = 0;
     s_acc += esp_timer_get_time() - t0;
     if (++s_n >= 100) {
-        ESP_LOGI(TAG, "ppa blit %d us avg (%dx%d -> %dx%d, k %d/16 %d/16)", int(s_acc / s_n), OtrTim::W, rows, dw, dh, kx, ky);
+        char pl[120];
+        snprintf(pl, sizeof(pl), "ppa blit %d us avg (%dx%d -> %dx%d, k %d/16 %d/16)", int(s_acc / s_n), OtrTim::W, rows, dw, dh, kx, ky);
+        ESP_LOGI(TAG, "%s", pl);
+        OtrTim::perfNote(pl);
         s_acc = 0;
         s_n = 0;
     }

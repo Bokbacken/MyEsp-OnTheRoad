@@ -3,8 +3,12 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <algorithm>
+#include <ctime>
+#include <sys/stat.h>
 
 #include "esp_heap_caps.h"
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -49,7 +53,77 @@ volatile uint32_t s_pcmRate = 0;
 uint32_t s_pcmFrac = 0;
 int32_t s_pcmLast = 0;
 
-void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
+// Per-run performance log on the SD card: header, one line per second, summary footer.
+FILE *s_perf = nullptr;
+SemaphoreHandle_t s_perfLock = nullptr;
+constexpr int kPerfMax = 1800;
+uint16_t s_perfMips[kPerfMax], s_perfPub[kPerfMax];
+int s_perfN = 0;
+int64_t s_perfStart = 0;
+
+void perfWrite(const char *line)
+{
+    if (!s_perf || !s_perfLock) return;
+    xSemaphoreTake(s_perfLock, portMAX_DELAY);
+    if (s_perf) fprintf(s_perf, "%s\n", line);
+    xSemaphoreGive(s_perfLock);
+}
+
+void perfOpen()
+{
+    s_perfN = 0;
+    s_perfStart = esp_timer_get_time();
+    if (!s_perfLock) s_perfLock = xSemaphoreCreateMutex();
+    const char *slash = strrchr(s_dir, '/');
+    char game[40];
+    strlcpy(game, slash && slash[1] ? slash + 1 : "game", sizeof(game));
+    for (char *c = game; *c; ++c) if (*c == ' ' || *c == '\\') *c = '_';
+    char path[160];
+    mkdir("/sdcard/otr", 0775);
+    mkdir("/sdcard/otr/perf", 0775);
+    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s", game);
+    mkdir(path, 0775);
+    const esp_app_desc_t *app = esp_app_get_description();
+    const char *ver = app ? app->version : "unknown";
+    char stamp[32];
+    const time_t now = time(nullptr);
+    struct tm tmv;
+    if (now > 1700000000 && localtime_r(&now, &tmv)) strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
+    else snprintf(stamp, sizeof(stamp), "up%07u", (unsigned)(esp_timer_get_time() / 1000000));
+    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s/%s_%s.log", game, ver, stamp);
+    FILE *f = fopen(path, "w");
+    if (!f) { ESP_LOGW(TAG, "perf log: cannot create %s", path); return; }
+    ESP_LOGI(TAG, "perf log: %s", path);
+    fprintf(f, "# perf log\n# firmware %s\n# game %s (%s)\n# started %s\n", ver, game, s_exe, stamp);
+    fflush(f);
+    s_perf = f;
+}
+
+void perfClose()
+{
+    if (!s_perf) return;
+    const int n = s_perfN < kPerfMax ? s_perfN : kPerfMax;
+    auto pct = [&](uint16_t *a, int pc) {
+        if (n <= 0) return 0;
+        std::sort(a, a + n);
+        return int(a[(n - 1) * pc / 100]);
+    };
+    const int mm = pct(s_perfMips, 50), m90 = pct(s_perfMips, 90), pm = pct(s_perfPub, 50);
+    char line[200];
+    snprintf(line, sizeof(line), "# summary: %d s, MIPS median %d.%d p90 %d.%d, publish median %d ms/s", int((esp_timer_get_time() - s_perfStart) / 1000000), mm / 10, mm % 10, m90 / 10, m90 % 10, pm);
+    xSemaphoreTake(s_perfLock, portMAX_DELAY);
+    fprintf(s_perf, "%s\n", line);
+    fclose(s_perf);
+    s_perf = nullptr;
+    xSemaphoreGive(s_perfLock);
+    ESP_LOGI(TAG, "%s", line);
+}
+
+void logLine(void *, const char *line)
+{
+    ESP_LOGI(TAG, "%s", line);
+    perfWrite(line);
+}
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
 {
@@ -347,6 +421,7 @@ void taskMain(void *)
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
     } else {
+        perfOpen();
         const int64_t t0 = esp_timer_get_time();
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
@@ -402,6 +477,14 @@ void taskMain(void *)
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
                 ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, vr polls %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)(dos->vrPolls - vrBase), (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                if (s_perfN < kPerfMax) { s_perfMips[s_perfN] = uint16_t(s_mips10); s_perfPub[s_perfN] = uint16_t(pubUs / 1000); }
+                ++s_perfN;
+                if (s_perf) {
+                    char pl[160];
+                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                    perfWrite(pl);
+                    if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
+                }
                 swBase = dos->startWrites; vrBase = dos->vrPolls;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
@@ -420,6 +503,7 @@ void taskMain(void *)
         }
     }
     s_hz = 0;
+    perfClose();
     if (s_oplLock) {
         xSemaphoreTake(s_oplLock, portMAX_DELAY);
         void *opl = s_opl;
@@ -579,5 +663,7 @@ void audioRender(int32_t *acc, int n, int gainQ8)
 }
 
 int mips10() { return s_mips10; }
+
+void perfNote(const char *line) { perfWrite(line); }
 
 }  // namespace OtrTim
