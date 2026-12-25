@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.105
+
+- Tim/Cosmo: the emulation task runs at priority 1 instead of 3. Since 0.30.96 it shares core 1 with the lvgl task (priority 2) and, being CPU bound, starved it, so the picture lagged far behind the game (emulation speed itself was unchanged at ~3.5 MIPS). Not hardware-verified.
+
 ## 0.30.104
 
 - Diagnostic build: the start-up CPU bench now also runs tiny386's x86 core (`components/tiny386_bench`, vendored from hchunhui/tiny386, BSD-3-Clause, fast path without pre-decoding) on the same instruction mixes as our interpreter and logs `bench tiny386 ...: N cyc/instr`. Compare with the `bench` lines above them. The core's static TLB costs roughly 25 KB of internal RAM; the bench is to be removed once the comparison is done. Not hardware-verified.
