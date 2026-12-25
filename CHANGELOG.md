@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.78
+
+- Tim: the PC-profiler tables (24 KB since 0.30.76) moved from internal RAM to PSRAM, giving back the internal RAM the profiler had been using. Not yet verified on hardware.
+
 ## 0.30.77
 
 - Tim: ESP32-P4 L2 cache raised to 256 KB with 128-byte lines (`sdkconfig.defaults.esp32p4`) to reduce PSRAM misses for the 1 MB guest memory; the start-up bench logs `bench sweep` cycles per read for 16 KB to 1 MB working sets. Not yet verified on hardware; check that Wi-Fi/LCD still work with the smaller internal RAM.

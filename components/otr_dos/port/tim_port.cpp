@@ -61,13 +61,20 @@ void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t 
 
 // Program-counter sampling: one sample per short run slice, bucketed by 128-byte code block.
 constexpr int kPcSlots = 1024;
-uint32_t s_pcKey[kPcSlots];
-uint32_t s_pcCnt[kPcSlots];
-uint64_t s_pcCyc[kPcSlots];   // CPU cycles of the slices that ended in each block
+// The tables live in PSRAM (allocated on first use) so the profiler costs no internal RAM.
+uint32_t *s_pcKey = nullptr;
+uint32_t *s_pcCnt = nullptr;
+uint64_t *s_pcCyc = nullptr;   // CPU cycles of the slices that ended in each block
 uint32_t s_pcTotal = 0;
 
 void pcSample(const otr_x86::Cpu &cpu, uint32_t sliceCyc)
 {
+    if (!s_pcKey) {
+        s_pcKey = static_cast<uint32_t *>(heap_caps_calloc(kPcSlots, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        s_pcCnt = static_cast<uint32_t *>(heap_caps_calloc(kPcSlots, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        s_pcCyc = static_cast<uint64_t *>(heap_caps_calloc(kPcSlots, sizeof(uint64_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!s_pcKey || !s_pcCnt || !s_pcCyc) { s_pcTotal = 0; return; }
+    }
     const uint32_t key = (((uint32_t(cpu.s[otr_x86::CS]) << 4) + cpu.ip) >> 7) + 1;
     uint32_t i = (key * 2654435761u) >> 22;
     for (int n = 0; n < kPcSlots; ++n, i = (i + 1) & (kPcSlots - 1)) {
@@ -77,7 +84,7 @@ void pcSample(const otr_x86::Cpu &cpu, uint32_t sliceCyc)
 
 void logPc()
 {
-    if (!s_pcTotal) return;
+    if (!s_pcTotal || !s_pcKey) return;
     char line[240];
     int len = snprintf(line, sizeof(line), "prof pc (%u samples):", (unsigned)s_pcTotal);
     static int dumps = 0;
@@ -104,9 +111,9 @@ void logPc()
             }
         }
     }
-    memset(s_pcKey, 0, sizeof(s_pcKey));
-    memset(s_pcCnt, 0, sizeof(s_pcCnt));
-    memset(s_pcCyc, 0, sizeof(s_pcCyc));
+    memset(s_pcKey, 0, kPcSlots * sizeof(uint32_t));
+    memset(s_pcCnt, 0, kPcSlots * sizeof(uint32_t));
+    memset(s_pcCyc, 0, kPcSlots * sizeof(uint64_t));
     s_pcTotal = 0;
 }
 
