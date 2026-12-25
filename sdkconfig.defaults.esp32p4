@@ -5,8 +5,6 @@ CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_400=y
 CONFIG_ESPTOOLPY_FLASHSIZE_32MB=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.esp32p4.csv"
 CONFIG_SPIRAM_SPEED_200M=y
-# 256 KB L2 cache (default 128 KB): the DOS emulator's working set is larger than 128 KB and PSRAM misses cost 80-190 cycles.
-CONFIG_CACHE_L2_CACHE_256KB=y
 # Keep the DPI frame DMA restarting while OTA/FFat operations disable the flash cache.
 CONFIG_LCD_DSI_ISR_CACHE_SAFE=y
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=10240
