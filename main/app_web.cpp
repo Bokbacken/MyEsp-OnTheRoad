@@ -1529,7 +1529,7 @@ void prepareRestart()
     OtrTim::stop();
     OtrKeen::stop();
     OtrSky::stop();
-    BoardAudio::stopMusic();
+    Audio::stopMusic();
     MyLog::setEventFile(nullptr);
     esp_wifi_stop();
     vTaskDelay(pdMS_TO_TICKS(1500));
