@@ -120,5 +120,37 @@ int main() {
         ld.vgaWr(0xA0002, 0x00);
         CHECK(ld.planarPixel(16, 0) == 15);
     }
+    // Sound Blaster: reset handshake, DSP version, and 8-bit single-cycle DMA playback with IRQ 5.
+    {
+        FILE* lf = fopen((root + "/LOOP.COM").c_str(), "wb");
+        const uint8_t loop[] = {0xEB, 0xFE};
+        fwrite(loop, 1, 2, lf);
+        fclose(lf);
+        static int16_t got[64]; static int gotN = 0; static uint32_t gotRate = 0;
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        sd.pcmCb = [](void*, const int16_t* s, int n, uint32_t r) { for (int i = 0; i < n && gotN < 64; i++) got[gotN++] = s[i]; gotRate = r; };
+        CHECK(sd.load("LOOP.COM"));
+        sd.out8(0x226, 1); sd.out8(0x226, 0);
+        CHECK(sd.in8(0x22E) & 0x80);
+        CHECK(sd.in8(0x22A) == 0xAA);
+        sd.out8(0x22C, 0xE1);
+        CHECK(sd.in8(0x22A) == 4 && sd.in8(0x22A) == 5);
+        sd.out8(0x22C, 0xE0); sd.out8(0x22C, 0x5A);
+        CHECK(sd.in8(0x22A) == 0xA5);
+        const uint32_t buf = 0x20000;
+        for (int i = 0; i < 8; i++) g_mem[buf + i] = (uint8_t)(128 + i * 8);
+        sd.out8(0x0A, 5); sd.out8(0x0C, 0); sd.out8(0x0B, 0x49);
+        sd.out8(0x02, 0x00); sd.out8(0x02, 0x00);   // address 0000
+        sd.out8(0x83, 0x02);                        // page 2 -> 20000h
+        sd.out8(0x03, 7); sd.out8(0x03, 0);         // 8 bytes
+        sd.out8(0x0A, 1);
+        sd.out8(0x22C, 0x40); sd.out8(0x22C, 0xB0);   // time constant 176 = 12500 Hz
+        sd.out8(0x22C, 0x14); sd.out8(0x22C, 7); sd.out8(0x22C, 0);
+        for (int i = 0; i < 20; i++) sd.run(2000);
+        CHECK(gotN == 8 && gotRate == 12500);
+        CHECK(gotN == 8 && got[0] == 0 && got[7] == 56 * 256);
+        CHECK(sd.sbIrqCount == 1);
+    }
     CHECK_DONE();
 }

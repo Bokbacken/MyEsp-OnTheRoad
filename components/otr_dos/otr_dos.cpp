@@ -410,7 +410,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     bool isExe = size >= 0x1C && img[0] == 'M' && img[1] == 'Z';
     uint16_t envSeg = alloc(0x20, nullptr);
     {
-        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0\0\x01\0C:\\GAME.EXE";
+        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0BLASTER=A220 I5 D1 H5 T6\0\0\x01\0C:\\GAME.EXE";
         memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnv, sizeof(kEnv));  // sizeof includes the final NUL
     }
 
@@ -512,6 +512,7 @@ bool Dos::run(int instr) {
         instrCount += (uint64_t)n;
         left -= n;
         advanceTime();
+        sbAdvance();
         checkMouseCallback();
     }
     if (cpu.fault) {
@@ -565,7 +566,7 @@ uint8_t Dos::in8(uint16_t port) {
         case 0x64: return 0;
         case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
         case 0x201: return 0xFF;
-        case 0x388: return oplStatus_;
+        case 0x388: case 0x220: case 0x228: return oplStatus_;
         case 0x3C9: {
             uint8_t v = pal[dacReadIndex_][dacReadPhase_];
             if (++dacReadPhase_ == 3) { dacReadPhase_ = 0; dacReadIndex_++; }
@@ -587,7 +588,15 @@ uint8_t Dos::in8(uint16_t port) {
         }
         default:
             if (port >= 0x3C0 && port < 0x3E0) return 0;
-            if (port >= 0x220 && port < 0x240) return 0xFF;
+            if (port >= 0x220 && port < 0x240) {
+                uint8_t r = 0xFF;
+                if (port < 0x230 && sbIn(port, r)) return r;
+                return 0xFF;
+            }
+            if (port < 0x10 || (port >= 0x80 && port <= 0x8F) || (port >= 0xC0 && port <= 0xDF)) {
+                uint8_t r;
+                if (dmaIn(port, r)) return r;
+            }
             if (portWarn_ < 40) { portWarn_++; log("IN  %04X (unhandled)", port); }
             return 0xFF;
     }
@@ -622,8 +631,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             port61_ = v & 0x03;
             if (speakerCb) speakerCb(soundUser, (port61_ & 3) == 3 && pitDiv_[2] ? kPitHz / pitDiv_[2] : 0);
             break;
-        case 0x388: oplAddr_ = v; break;
-        case 0x389:
+        case 0x388: case 0x220: case 0x228: oplAddr_ = v; break;
+        case 0x389: case 0x221: case 0x229:
             if (oplAddr_ == 4) {
                 if (v & 0x80) oplStatus_ = 0;
                 else {
@@ -669,7 +678,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;
-            if (port >= 0x220 && port < 0x240) break;
+            if (port >= 0x220 && port < 0x240) { if (port < 0x230) sbOutPort(port, v); break; }
+            if (port < 0x10 || (port >= 0x80 && port <= 0x8F) || (port >= 0xC0 && port <= 0xDF)) { if (dmaOut(port, v)) break; }
             if (portWarn_ < 40) { portWarn_++; log("OUT %04X=%02X (unhandled)", port, v); }
             break;
     }
@@ -1151,4 +1161,233 @@ void Dos::int21() {
     }
 }
 
+// ---- Sound Blaster 16 / DMA ---------------------------------------------------------------
+// Reimplemented from the public SB DSP command set; DMA transfers are paced by emulated time (instrCount / ips).
+
+static const int kSbIrq = 5;
+
+bool Dos::dmaIn(uint16_t port, uint8_t& v) {
+    int ctl = -1, ch = 0, reg = 0;
+    if (port <= 0x07) { ctl = 0; ch = port >> 1; reg = port & 1; }
+    else if (port >= 0xC0 && port <= 0xCE && !(port & 1)) { const int k = (port - 0xC0) >> 1; ctl = 1; ch = 4 + (k >> 1); reg = k & 1; }
+    if (ctl >= 0) {
+        const DmaCh& d = dma_[ch];
+        const uint16_t val = reg ? d.curCnt : d.cur;
+        v = dmaFlip_[ctl] ? (uint8_t)(val >> 8) : (uint8_t)val;
+        dmaFlip_[ctl] = !dmaFlip_[ctl];
+        return true;
+    }
+    if (port == 0x08 || port == 0xD0) { v = 0; return true; }
+    return false;
+}
+
+bool Dos::dmaOut(uint16_t port, uint8_t v) {
+    int ctl = -1, ch = 0, reg = 0;
+    if (port <= 0x07) { ctl = 0; ch = port >> 1; reg = port & 1; }
+    else if (port >= 0xC0 && port <= 0xCE && !(port & 1)) { const int k = (port - 0xC0) >> 1; ctl = 1; ch = 4 + (k >> 1); reg = k & 1; }
+    if (ctl >= 0) {
+        DmaCh& d = dma_[ch];
+        uint16_t& r = reg ? d.baseCnt : d.base;
+        r = dmaFlip_[ctl] ? (uint16_t)((r & 0x00FF) | (v << 8)) : (uint16_t)((r & 0xFF00) | v);
+        dmaFlip_[ctl] = !dmaFlip_[ctl];
+        if (reg) d.curCnt = d.baseCnt; else d.cur = d.base;
+        if (sbLog_ < 80) { sbLog_++; log("DMA ch%d %s=%04X", ch, reg ? "count" : "addr", r); }
+        return true;
+    }
+    switch (port) {
+        case 0x0A: dma_[v & 3].masked = (v & 4) != 0; return true;
+        case 0xD4: dma_[4 + (v & 3)].masked = (v & 4) != 0; return true;
+        case 0x0B: dma_[v & 3].mode = v; if (sbLog_ < 80) { sbLog_++; log("DMA ch%d mode=%02X", v & 3, v); } return true;
+        case 0xD6: dma_[4 + (v & 3)].mode = v; if (sbLog_ < 80) { sbLog_++; log("DMA ch%d mode=%02X", 4 + (v & 3), v); } return true;
+        case 0x0C: dmaFlip_[0] = false; return true;
+        case 0xD8: dmaFlip_[1] = false; return true;
+        case 0x0D: case 0xDA: case 0x0E: case 0x0F: case 0xDC: case 0xDE: return true;
+        case 0x87: dma_[0].page = v; return true;
+        case 0x83: dma_[1].page = v; return true;
+        case 0x81: dma_[2].page = v; return true;
+        case 0x82: dma_[3].page = v; return true;
+        case 0x8B: dma_[5].page = v; return true;
+        case 0x89: dma_[6].page = v; return true;
+        case 0x8A: dma_[7].page = v; return true;
+        default: return false;
+    }
+}
+
+uint16_t Dos::dmaNext(int ch, uint16_t neutral) {
+    DmaCh& d = dma_[ch];
+    if (d.masked) return neutral;
+    uint16_t v;
+    if (ch < 4) {
+        v = cpu.mem[(((uint32_t)d.page << 16) | d.cur) & 0xFFFFF];
+    } else {
+        const uint32_t p = ((((uint32_t)d.page & 0xFE) << 16) | ((uint32_t)d.cur << 1)) & 0xFFFFF;
+        v = (uint16_t)(cpu.mem[p] | (cpu.mem[(p + 1) & 0xFFFFF] << 8));
+    }
+    d.cur = (uint16_t)(d.cur + 1);
+    if (d.curCnt == 0) {
+        if (d.mode & 0x10) { d.cur = d.base; d.curCnt = d.baseCnt; }
+        else { d.curCnt = 0xFFFF; d.masked = true; }
+    } else {
+        d.curCnt = (uint16_t)(d.curCnt - 1);
+    }
+    return v;
+}
+
+void Dos::sbReset() {
+    sbPlay_ = sbPaused_ = sbAuto_ = sbSilent_ = false;
+    sbIrq8_ = sbIrq16_ = false;
+    sbNeed_ = sbHave_ = 0;
+    sbOutN_ = 0;
+    sbOut_[sbOutN_++] = 0xAA;
+    sbRate_ = 22050;
+    for (int i = 0x04; i <= 0x2E; i++) sbMix_[i] = 0xCC;
+}
+
+void Dos::sbRaise(bool is16, bool force) {
+    bool& flag = is16 ? sbIrq16_ : sbIrq8_;
+    if (flag && !force) return;
+    flag = true;
+    ++sbIrqCount;
+    cpu.raiseIrq(kSbIrq);
+}
+
+bool Dos::sbIn(uint16_t port, uint8_t& v) {
+    if (sbLog_ < 120 && port != 0x22C && port != 0x22E && port != 0x22A) { sbLog_++; log("SB in %03X", port); }
+    switch (port) {
+        case 0x224: v = sbMixIdx_; return true;
+        case 0x225:
+            switch (sbMixIdx_) {
+                case 0x80: v = 0x02; break;   // IRQ 5
+                case 0x81: v = 0x22; break;   // DMA 1 + 5
+                case 0x82: v = (uint8_t)((sbIrq8_ ? 1 : 0) | (sbIrq16_ ? 2 : 0)); break;
+                default: v = sbMix_[sbMixIdx_]; break;
+            }
+            return true;
+        case 0x22A:
+            if (sbOutN_ > 0) { v = sbOut_[0]; memmove(sbOut_, sbOut_ + 1, (size_t)--sbOutN_); }
+            else v = 0;
+            return true;
+        case 0x22C: v = 0x7F; return true;
+        case 0x22E: v = sbOutN_ > 0 ? 0xFF : 0x7F; sbIrq8_ = false; return true;
+        case 0x22F: v = 0xFF; sbIrq16_ = false; return true;
+        default: return false;
+    }
+}
+
+void Dos::sbOutPort(uint16_t port, uint8_t v) {
+    if (sbLog_ < 120) { sbLog_++; log("SB out %03X=%02X", port, v); }
+    switch (port) {
+        case 0x224: sbMixIdx_ = v; break;
+        case 0x225:
+            if (sbMixIdx_ == 0) { memset(sbMix_, 0, sizeof(sbMix_)); for (int i = 0x04; i <= 0x2E; i++) sbMix_[i] = 0xCC; }
+            else sbMix_[sbMixIdx_] = v;
+            break;
+        case 0x226:
+            if (v == 1) sbResetArm_ = true;
+            else if (v == 0 && sbResetArm_) { sbResetArm_ = false; sbReset(); }
+            break;
+        case 0x22C: sbWrite(v); break;
+        default: break;
+    }
+}
+
+void Dos::sbWrite(uint8_t v) {
+    if (sbNeed_ > 0) {
+        sbArg_[sbHave_++] = v;
+        if (sbHave_ >= sbNeed_) { sbNeed_ = 0; sbExec(); }
+        return;
+    }
+    sbCmd_ = v;
+    sbHave_ = 0;
+    if (v == 0x10 || v == 0x40 || v == 0xE0 || v == 0xE4) sbNeed_ = 1;
+    else if (v == 0x14 || v == 0x41 || v == 0x42 || v == 0x48 || v == 0x80 || v == 0x24) sbNeed_ = 2;
+    else if (v >= 0xB0 && v <= 0xCF) sbNeed_ = 3;
+    if (sbNeed_ == 0) sbExec();
+}
+
+void Dos::sbStart(bool is16, bool autoInit, uint32_t units) {
+    sbIs16_ = is16;
+    sbAuto_ = autoInit;
+    sbBlockLen_ = sbLeft_ = units ? units : 1;
+    sbSilent_ = false;
+    sbPaused_ = false;
+    sbPlay_ = true;
+    sbLast_ = instrCount;
+    sbAcc_ = 0;
+}
+
+void Dos::sbExec() {
+    const uint8_t c = sbCmd_;
+    if (sbLog_ < 120) { sbLog_++; log("SB cmd %02X args %02X %02X %02X rate %u", c, sbArg_[0], sbArg_[1], sbArg_[2], (unsigned)sbRate_); }
+    const uint32_t w01 = (uint32_t)sbArg_[0] | ((uint32_t)sbArg_[1] << 8);
+    switch (c) {
+        case 0x10: {
+            const int16_t s = (int16_t)(((int)sbArg_[0] - 128) << 8);
+            if (pcmCb) pcmCb(soundUser, &s, 1, sbRate_);
+            break;
+        }
+        case 0x14: sbSigned_ = false; sbStereo_ = false; sbStart(false, false, w01 + 1); break;
+        case 0x1C: case 0x90: sbSigned_ = false; sbStereo_ = false; sbStart(false, true, sbBlock8_); break;
+        case 0x91: sbSigned_ = false; sbStereo_ = false; sbStart(false, false, sbBlock8_); break;
+        case 0x48: sbBlock8_ = w01 + 1; break;
+        case 0x40: sbRate_ = 1000000u / (256u - sbArg_[0]); break;
+        case 0x41: case 0x42: sbRate_ = ((uint32_t)sbArg_[0] << 8) | sbArg_[1]; if (!sbRate_) sbRate_ = 22050; break;
+        case 0x80: sbStart(false, false, w01 + 1); sbSilent_ = true; break;
+        case 0xD0: case 0xD5: sbPaused_ = true; break;
+        case 0xD4: case 0xD6: sbPaused_ = false; sbLast_ = instrCount; sbAcc_ = 0; break;
+        case 0xD1: sbSpeaker_ = true; break;
+        case 0xD3: sbSpeaker_ = false; break;
+        case 0xD8: if (sbOutN_ < 16) sbOut_[sbOutN_++] = sbSpeaker_ ? 0xFF : 0x00; break;
+        case 0xD9: case 0xDA: sbAuto_ = false; break;
+        case 0xE0: if (sbOutN_ < 16) sbOut_[sbOutN_++] = (uint8_t)~sbArg_[0]; break;
+        case 0xE1: if (sbOutN_ < 15) { sbOut_[sbOutN_++] = 4; sbOut_[sbOutN_++] = 5; } break;
+        case 0xE4: sbTest_ = sbArg_[0]; break;
+        case 0xE8: if (sbOutN_ < 16) sbOut_[sbOutN_++] = sbTest_; break;
+        case 0xF2: sbRaise(false, true); break;
+        case 0xF3: sbRaise(true, true); break;
+        default:
+            if ((c & 0xF0) == 0xB0 || (c & 0xF0) == 0xC0) {
+                if (c & 8) break;   // recording is not supported
+                sbSigned_ = (sbArg_[0] & 0x10) != 0;
+                sbStereo_ = (sbArg_[0] & 0x20) != 0;
+                sbStart((c & 0xF0) == 0xB0, (c & 4) != 0, ((uint32_t)sbArg_[1] | ((uint32_t)sbArg_[2] << 8)) + 1);
+            }
+            break;
+    }
+}
+
+void Dos::sbAdvance() {
+    if (!sbPlay_ || sbPaused_) { sbLast_ = instrCount; return; }
+    sbAcc_ += (instrCount - sbLast_) * sbRate_;
+    sbLast_ = instrCount;
+    uint64_t n = sbAcc_ / ips;
+    sbAcc_ -= n * ips;
+    if (n > 4096) n = 4096;
+    const int ch = sbIs16_ ? 5 : 1;
+    int16_t buf[256];
+    int k = 0;
+    auto unit = [&]() -> int32_t {
+        if (sbSilent_) return 0;
+        if (sbIs16_) {
+            const uint16_t w = dmaNext(ch, sbSigned_ ? 0 : 0x8000);
+            return sbSigned_ ? (int16_t)w : (int32_t)w - 32768;
+        }
+        const uint8_t b = (uint8_t)dmaNext(ch, sbSigned_ ? 0 : 0x80);
+        return sbSigned_ ? (int32_t)(int8_t)b * 256 : ((int32_t)b - 128) * 256;
+    };
+    while (n--) {
+        int32_t s = unit();
+        uint32_t used = 1;
+        if (sbStereo_) { s = (s + unit()) / 2; used = 2; }
+        buf[k++] = (int16_t)s;
+        if (k == 256) { if (pcmCb) pcmCb(soundUser, buf, k, sbRate_); sbSamples += (uint32_t)k; k = 0; }
+        sbLeft_ = sbLeft_ > used ? sbLeft_ - used : 0;
+        if (sbLeft_ == 0) {
+            sbRaise(sbIs16_, false);
+            if (sbAuto_) sbLeft_ = sbBlockLen_;
+            else { sbPlay_ = false; break; }
+        }
+    }
+    if (k) { if (pcmCb) pcmCb(soundUser, buf, k, sbRate_); sbSamples += (uint32_t)k; }
+}
 }  // namespace otr_dos

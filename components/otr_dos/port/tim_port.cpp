@@ -41,9 +41,27 @@ uint32_t s_phase = 0;
 void *s_opl = nullptr;   // AdLib OPL2 core; created per run, guarded by s_oplLock
 SemaphoreHandle_t s_oplLock = nullptr;
 volatile uint32_t s_oplWrites = 0;
+// Sound Blaster PCM: single producer (emulation task) and single consumer (audio task).
+constexpr uint32_t kPcmRing = 8192;
+int16_t s_pcm[kPcmRing];
+volatile uint32_t s_pcmHead = 0, s_pcmTail = 0;
+volatile uint32_t s_pcmRate = 0;
+uint32_t s_pcmFrac = 0;
+int32_t s_pcmLast = 0;
 
 void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
+void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
+{
+    s_pcmRate = rate;
+    uint32_t h = s_pcmHead;
+    for (int i = 0; i < n; ++i) {
+        if (h - s_pcmTail >= kPcmRing) break;
+        s_pcm[h % kPcmRing] = s[i];
+        h = h + 1;
+    }
+    s_pcmHead = h;
+}
 void oplWrite(void *, uint8_t reg, uint8_t val)
 {
     s_oplWrites = s_oplWrites + 1;
@@ -318,6 +336,7 @@ void taskMain(void *)
     dos->logCb = logLine;
     dos->speakerCb = speaker;
     dos->oplCb = oplWrite;
+    dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
@@ -374,7 +393,7 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, pub quiet %u timeout %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
                 swBase = dos->startWrites;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
@@ -437,6 +456,7 @@ bool start(const char *dataDir, const char *exe)
     s_hz = 0;
     s_phase = 0;
     s_oplWrites = 0;
+    s_pcmHead = 0; s_pcmTail = 0; s_pcmRate = 0; s_pcmFrac = 0; s_pcmLast = 0;
     if (!s_oplLock) s_oplLock = xSemaphoreCreateMutex();
     if (s_oplLock) {
         xSemaphoreTake(s_oplLock, portMAX_DELAY);
@@ -515,6 +535,26 @@ void audioRender(int32_t *acc, int n, int gainQ8)
             done += k;
         }
         xSemaphoreGive(s_oplLock);
+    }
+    if (s_state == State::Running && s_pcmRate) {
+        // Resample to 22050 Hz; slow down slightly when the buffer runs low so a sub-real-time emulator does not gap.
+        const uint32_t tail0 = s_pcmTail, head = s_pcmHead;
+        int32_t avail = (int32_t)(head - tail0);
+        int scale = avail * 256 / 1200;
+        scale = scale < 128 ? 128 : (scale > 288 ? 288 : scale);
+        const uint32_t step = (uint32_t)(((uint64_t)s_pcmRate << 16) / 22050) * scale / 256;
+        uint32_t tail = tail0;
+        for (int i = 0; i < n; ++i) {
+            if (head - tail == 0) break;
+            acc[i] += (s_pcmLast * gainQ8) >> 9;
+            s_pcmFrac += step;
+            while (s_pcmFrac >= 0x10000 && head != tail) {
+                s_pcmFrac -= 0x10000;
+                s_pcmLast = s_pcm[tail % kPcmRing];
+                tail = tail + 1;
+            }
+        }
+        s_pcmTail = tail;
     }
     const uint32_t hz = s_hz;
     if (s_state != State::Running || hz == 0) {
