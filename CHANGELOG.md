@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.94
+
+- OTA restart is quieter: before the restart the emulators (Tim/Keen/Sky) and audio are stopped, Wi-Fi is stopped and the device waits 1.5 s so DMA/SD traffic ends. Applies to both the web upload and the on-device update. Background: after an OTA restart the owner saw an early-boot Store access fault (in xTaskCreatePinnedToCore, before app_main) twice in a row; the rollback then restored the old version. The root cause is not confirmed; the quiesce is a mitigation, not verified on hardware.
+
 ## 0.30.93
 
 - DOS engine speed: the fast CPU path now handles `imul` with immediate (69/6B), `enter` level 0/1 (C8) and indirect far `call`/`jmp` (FF /3, /5), which were the top bail-outs in the Cosmo and Tim profiles. The planar renderer tracks which 64-byte VRAM chunks were written and only rescans those, cutting the cost of each published frame (Tim spent ~25 ms per frame). Checked by the host tests and the fast-vs-step differential test; speed gains not yet measured on hardware.
