@@ -282,7 +282,7 @@ void pollButtons()
 }
 
 // Holds a key combination (Cosmo reads cheats from held keys). The emulated keyboard has one scancode register
-// per IRQ, so the keys are pressed and released one at a time, 40 ms apart.
+// per IRQ, so the keys are pressed and released one at a time, 80 ms apart.
 lv_timer_t *s_pulse = nullptr;
 int s_pulseStep = 0;
 
@@ -295,7 +295,7 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
     s_pulseStep = 0;
     s_pulse = lv_timer_create([](lv_timer_t *tm) {
         const int n = s_cheatKeys[2] ? 3 : 2;
-        const int hold = 8;
+        const int hold = 12;
         const int st = s_pulseStep++;
         if (st < n) OtrTim::key(s_cheatKeys[st], 0, true);
         else if (st >= n + hold && st < 2 * n + hold) OtrTim::key(s_cheatKeys[st - n - hold], 0, false);
@@ -303,7 +303,7 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
             s_pulse = nullptr;
             lv_timer_delete(tm);
         }
-    }, 40, nullptr);
+    }, 80, nullptr);
 }
 
 void addBtn(lv_obj_t *screen, uint8_t sc, const char *text, uint32_t color, int x, int y, int w, int h)

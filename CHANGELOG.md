@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.83
+
+- Cosmo's Cosmic Adventure: the game maps colours 8-15 to attribute palette registers 0x10-0x17 (seen in the 0.30.82 log), whose DAC entries were black. In EGA mode 0Dh they now hold the bright colours, which should fix the black sky and invisible menu text. Needs on-device verification.
+- Cosmo cheat buttons: keys are now pressed 80 ms apart and held about 1 s. Debug worked in 0.30.82; God, Warp and Life did not. Life (C+0+F10) may only work in the registered version, and God/Warp need Debug first.
+
 ## 0.30.82
 
 - Cosmo cheat buttons (Life, Debug, God, Warp) did nothing on 0.30.81: the three keys were queued back to back and the emulated keyboard keeps one scancode per IRQ, so only the last key reached the game. The keys are now pressed and released one at a time, 40 ms apart. Needs on-device verification.
