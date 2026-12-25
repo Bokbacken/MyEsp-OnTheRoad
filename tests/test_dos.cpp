@@ -120,6 +120,26 @@ int main() {
         ld.vgaWr(0xA0002, 0x00);
         CHECK(ld.planarPixel(16, 0) == 15);
     }
+    // Bulk REP STOSB / MOVSB helpers match the per-byte VGA path.
+    {
+        otr_dos::Dos a, b;
+        for (otr_dos::Dos* d : {&a, &b}) {
+            d->init(g_mem, root.c_str());
+            d->cpu.vgaPlanar = true;
+            d->videoMode = 0x0D;
+            d->out8(0x3CE, 8); d->out8(0x3CF, 0xFF);
+            d->out8(0x3C4, 2); d->out8(0x3C5, 0x0F);
+        }
+        for (uint32_t i = 0; i < 40; i++) { a.vgaWr(0xA0000 + i, (uint8_t)(i * 3)); b.vgaWr(0xA0000 + i, (uint8_t)(i * 3)); }
+        CHECK(a.vgaFill(0xA0100, 24, 0x5A));
+        for (uint32_t i = 0; i < 24; i++) b.vgaWr(0xA0100 + i, 0x5A);
+        for (otr_dos::Dos* d : {&a, &b}) { d->out8(0x3CE, 5); d->out8(0x3CF, 1); }
+        CHECK(a.vgaCopy(0xA0200, 0xA0000, 40));
+        for (uint32_t i = 0; i < 40; i++) { b.vgaRd(0xA0000 + i); b.vgaWr(0xA0200 + i, 0); }
+        CHECK(!a.vgaCopy(0xA0001, 0xA0000, 8));   // dst above src overlaps: left to the byte path
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 320; x++) CHECK(a.planarPixel(x, y) == b.planarPixel(x, y));
+    }
     // Sound Blaster: reset handshake, DSP version, and 8-bit single-cycle DMA playback with IRQ 5.
     {
         FILE* lf = fopen((root + "/LOOP.COM").c_str(), "wb");

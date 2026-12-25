@@ -1094,6 +1094,10 @@ L_str: {
         auto wb = [&](uint32_t a, uint32_t v) { if (a - 0xA0000u < 0x20000u) bus->vgaWr(a, (uint8_t)v); else M[a] = (uint8_t)v; };
         auto rd = [&](uint32_t a) -> uint32_t { return w ? (rb(a) | (rb(a + 1) << 8)) : rb(a); };
         auto wr = [&](uint32_t a, uint32_t v) { wb(a, v); if (w) wb(a + 1, v >> 8); };
+        if (rep && st > 0) {
+            if (op == 0xA4 && bus->vgaCopy(da, sa, total)) { done = cnt; goto strdone; }
+            if ((op == 0xAA || (op == 0xAB && (uint8_t)r[AX] == (uint8_t)(r[AX] >> 8))) && bus->vgaFill(da, total, (uint8_t)r[AX])) { done = cnt; goto strdone; }
+        }
         uint32_t x = 0, y = 0, i = 0;
         while (i < cnt) {
             switch (op) {

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.99
+
+- Tim/Cosmo: forward `REP MOVSB` between VRAM ranges in latch-copy mode and `REP STOSB` in plain write mode now run as per-plane `memmove`/`memset` instead of one bus call per byte. Other VGA states keep the byte path. Host-tested only; speed gain not hardware-verified.
+
 ## 0.30.98
 
 - Tim/Cosmo: a page flip (INT 10h AH=05 / CRTC start) is published after at least 30 ms instead of 50 ms, and the publish sampling offset is skipped on flips, so more of the flips reach the display. Cosmo's own frame rate is CPU bound (about 3.3 MIPS measured); not hardware-verified.

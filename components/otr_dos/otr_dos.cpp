@@ -140,6 +140,42 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     }
 }
 
+static inline void markDirty(uint32_t* dirty, uint32_t o, uint32_t n) {
+    for (uint32_t c = o >> 6, e = (o + n - 1) >> 6; c <= e; c++) dirty[c >> 5] |= 1u << (c & 31);
+}
+
+// Latch copy (write mode 1, all planes) between VRAM ranges, as used by REP MOVSB; forward, non-overlapping or dst < src only.
+bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
+    uint32_t d = da - 0xA0000, s = sa - 0xA0000;
+    if (!planes_ || n == 0 || d >= 0x10000 || s >= 0x10000 || d + n > 0x10000 || s + n > 0x10000) return false;
+    if ((vgaRegs_[1][5] & 3) != 1 || vgaRegs_[0][2] != 0x0F || (d > s && d < s + n)) return false;
+    vgaGen += n;
+    vgaRdCount += n;
+    for (int p = 0; p < 4; p++) {
+        uint8_t* pl = planes_ + p * 0x10000;
+        memmove(pl + d, pl + s, n);
+        latch_[p] = pl[s + n - 1];
+    }
+    markDirty(dirty_, d, n);
+    return true;
+}
+
+// REP STOSB in plain write mode 0 (no rotate, no logic op, full bit mask).
+bool Dos::vgaFill(uint32_t da, uint32_t n, uint8_t v) {
+    uint32_t d = da - 0xA0000;
+    if (!planes_ || n == 0 || d >= 0x10000 || d + n > 0x10000) return false;
+    const uint8_t* gc = vgaRegs_[1];
+    if ((gc[5] & 3) != 0 || (gc[3] & 0x1F) != 0 || gc[8] != 0xFF) return false;
+    const uint8_t mapMask = vgaRegs_[0][2], sre = gc[1], sr = gc[0];
+    vgaGen += n;
+    for (int p = 0; p < 4; p++) {
+        if (!(mapMask & (1 << p))) continue;
+        memset(planes_ + p * 0x10000 + d, (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v, n);
+    }
+    markDirty(dirty_, d, n);
+    return true;
+}
+
 uint16_t Dos::planarHeight() const {
     if (videoMode == 0x0D) return 200;
     const uint8_t* c = vgaRegs_[2];

@@ -83,6 +83,8 @@ public:
     uint32_t hleCnt[256] = {0}, dosCnt[256] = {0};
     uint8_t vgaRd(uint32_t a) override;
     void vgaWr(uint32_t a, uint8_t v) override;
+    bool vgaCopy(uint32_t da, uint32_t sa, uint32_t n) override;
+    bool vgaFill(uint32_t da, uint32_t n, uint8_t v) override;
 
 private:
     struct Block { uint16_t seg, paras; bool used; };

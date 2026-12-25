@@ -39,6 +39,9 @@ public:
     // Planar VGA memory window (A0000-BFFFF); only called while Cpu::vgaPlanar is set.
     virtual uint8_t vgaRd(uint32_t) { return 0xFF; }
     virtual void vgaWr(uint32_t, uint8_t) {}
+    // Bulk forms for forward REP MOVSB / STOSB; return false when the current VGA state needs the per-byte path.
+    virtual bool vgaCopy(uint32_t, uint32_t, uint32_t) { return false; }
+    virtual bool vgaFill(uint32_t, uint32_t, uint8_t) { return false; }
 };
 
 class Cpu {
