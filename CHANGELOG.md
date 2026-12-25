@@ -8,9 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
-## 0.30.83
+## 0.30.84
 
 - Cosmo: frames are published only after the game reaches vertical retrace or flips the display start (250 ms fallback), so sprites (Cosmo, hits) no longer vanish when a half-drawn frame was shown.
+- Cosmo: the cheat buttons are unchanged; Life only works once per game (registered version rule).
+
+## 0.30.83
+
 - Cosmo: the MIPS/status line moved from over the game picture (it flickered, since the picture is blitted past LVGL) to a strip below it; the picture is 20 px lower in height.
 
 - Cosmo's Cosmic Adventure: the game maps colours 8-15 to attribute palette registers 0x10-0x17 (seen in the 0.30.82 log), whose DAC entries were black. In EGA mode 0Dh they now hold the bright colours, which should fix the black sky and invisible menu text. Needs on-device verification.
