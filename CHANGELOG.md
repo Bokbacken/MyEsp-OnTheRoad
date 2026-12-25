@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.80
+
+- Cosmos Cosmic Adventure 1-3 (experimentellt): menyposter för mapparna `/sdcard/otr/cc1`, `cc2`, `cc3` (COSMO1.EXE, COSMO2.EXE, COSMO3.EXE) som körs i DOS-emulatorn via samma skärm som Tim. Emulatorn stöder nu EGA-läge 0Dh (320x200, 16 färger, planar) med CRTC-offset och pel panning. Ingen touch-/tangentmappning än (BLE-tangentbord fungerar). Host-test OK; ej testat på hårdvara. Skicka loggen för att se vad som saknas (INT, portar, instruktioner).
+
 ## 0.30.79
 
 - Tim: profilern loggar vilka 64 KB-block av gästminnet kod (CS:IP), stack (SS:SP) och data (DS:SI, ES:DI) pekar in i (`prof blk ...`), för att välja vad som ska ligga i intern SRAM. Minnessvepet i 0.30.78 visade 9 cyc/läsning upp till 64 KB men 82-178 över 256 KB i PSRAM. Ej hårdvaruverifierat.

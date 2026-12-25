@@ -189,6 +189,9 @@ static void showAdventures()
     static const Entry entries[] = {
         {"/sdcard/otr/bass", Str::SKY_TITLE, Str::SKY_SUBTITLE, [] { UiSky::show(); }},
         {"/sdcard/otr/tim", Str::TIM_TITLE, Str::TIM_SUBTITLE, [] { UiTim::show(); }},
+        {"/sdcard/otr/cc1", Str::COSMO1_TITLE, Str::COSMO_SUBTITLE, [] { UiTim::showGame("cc1", "/sdcard/otr/cc1", "COSMO1.EXE"); }},
+        {"/sdcard/otr/cc2", Str::COSMO2_TITLE, Str::COSMO_SUBTITLE, [] { UiTim::showGame("cc2", "/sdcard/otr/cc2", "COSMO2.EXE"); }},
+        {"/sdcard/otr/cc3", Str::COSMO3_TITLE, Str::COSMO_SUBTITLE, [] { UiTim::showGame("cc3", "/sdcard/otr/cc3", "COSMO3.EXE"); }},
         {"/sdcard/otr/keen1", Str::KEEN1_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(1); }},
         {"/sdcard/otr/keen2", Str::KEEN2_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(2); }},
         {"/sdcard/otr/keen3", Str::KEEN3_TITLE, Str::KEEN_SUBTITLE, [] { UiKeen::show(3); }},

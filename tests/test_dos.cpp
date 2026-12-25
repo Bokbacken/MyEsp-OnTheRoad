@@ -79,5 +79,27 @@ int main() {
         pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
         CHECK(y1 < y0);
     }
+    // EGA mode 0Dh: 320x200 doubled to 640 wide, pel panning shifts the picture left, incremental == full.
+    {
+        otr_dos::Dos ed;
+        ed.init(g_mem, root.c_str());
+        ed.cpu.vgaPlanar = true;
+        ed.videoMode = 0x0D;
+        for (int i = 0; i < 16; i++) { ed.out8(0x3C0, (uint8_t)i); ed.out8(0x3C0, (uint8_t)i); }
+        CHECK(ed.planarHeight() == 200);
+        ed.out8(0x3CE, 8); ed.out8(0x3CF, 0xFF);   // bit mask
+        ed.out8(0x3C4, 2); ed.out8(0x3C5, 0x0F);   // map mask
+        ed.vgaWr(0xA0000 + 1, 0x80);   // pixel 8 of row 0 = index 15
+        std::vector<uint8_t> a(640 * 200, 0), b(640 * 200, 0);
+        std::vector<uint32_t> seen(80 * 200, 0);
+        int y0, y1;
+        ed.renderPlanar(a.data(), 640, seen.data(), true, &y0, &y1);
+        CHECK(a[16] == 15 && a[17] == 15 && a[15] == 0 && a[18] == 0);
+        ed.out8(0x3C0, 0x33); ed.out8(0x3C0, 3);   // pan 3
+        ed.renderPlanar(a.data(), 640, seen.data(), true, &y0, &y1);
+        ed.renderPlanar(b.data(), 640);
+        CHECK(memcmp(a.data(), b.data(), size_t(640) * 200) == 0);
+        CHECK(b[10] == 15 && b[11] == 15 && b[9] == 0);
+    }
     CHECK_DONE();
 }

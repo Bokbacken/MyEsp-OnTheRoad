@@ -486,6 +486,9 @@ extern "C" void app_main(void)
             }
             else if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strcmp(gameId, "tim")) UiTim::show();
+            else if (!strcmp(gameId, "cc1")) UiTim::showGame("cc1", "/sdcard/otr/cc1", "COSMO1.EXE");
+            else if (!strcmp(gameId, "cc2")) UiTim::showGame("cc2", "/sdcard/otr/cc2", "COSMO2.EXE");
+            else if (!strcmp(gameId, "cc3")) UiTim::showGame("cc3", "/sdcard/otr/cc3", "COSMO3.EXE");
             else if (!strcmp(gameId, "keen1")) UiKeen::show(1);
             else if (!strcmp(gameId, "keen2")) UiKeen::show(2);
             else if (!strcmp(gameId, "keen3")) UiKeen::show(3);

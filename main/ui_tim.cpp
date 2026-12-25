@@ -26,8 +26,9 @@ namespace UiTim {
 namespace {
 
 constexpr const char *TAG = "tim_ui";
-constexpr const char *kDir = "/sdcard/otr/tim";
-constexpr const char *kExe = "TIM.EXE";
+const char *s_dir = "/sdcard/otr/tim";
+const char *s_exe = "TIM.EXE";
+bool s_cosmo = false;   // the folder is a Cosmo game: another data-missing message
 
 uint8_t *s_pix = nullptr;      // W*H palette indices
 uint8_t *s_pal = nullptr;      // 256 RGB triplets
@@ -277,32 +278,36 @@ void tick(lv_timer_t *)
 
 }  // namespace
 
-void show()
+void showGame(const char *id, const char *dir, const char *exe)
 {
-    if (GameMode::enterFor("tim")) return;   // Reboots into the lean game mode first
+    if (GameMode::enterFor(id)) return;   // Reboots into the lean game mode first
+    s_dir = dir;
+    s_exe = exe;
+    s_cosmo = strcmp(id, "tim") != 0;
+    const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[80];
-    snprintf(path, sizeof(path), "%s/%s", kDir, kExe);
+    snprintf(path, sizeof(path), "%s/%s", s_dir, s_exe);
     if (FILE *f = fopen(path, "rb")) {
         fclose(f);
     } else {
-        messageScreen(tr(Str::TIM_NO_DATA));
+        messageScreen(noData);
         return;
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(kDir, kExe)) {
+    if (!OtrTim::start(s_dir, s_exe)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
-        messageScreen(tr(Str::TIM_NO_DATA));
+        messageScreen(noData);
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrTim::audioRender(acc, n, gainQ8); }, nullptr);
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopTim();
-        messageScreen(tr(Str::TIM_NO_DATA));
+        messageScreen(noData);
         return;
     }
     freeBuffers();
@@ -327,7 +332,7 @@ void show()
         stopTim();
         freeBuffers();
         Display::setLandscape(false);
-        messageScreen(tr(Str::TIM_NO_DATA));
+        messageScreen(noData);
         return;
     }
     for (int x = 0; x < s_viewW; ++x) s_xmap[x] = x * OtrTim::W / s_viewW;
@@ -411,6 +416,11 @@ void show()
             OtrTim::mouse(int(s_cx), int(s_cy), (buttons & 1) ? 1 : (buttons & 2) ? 2 : 0);
         });
     }
+}
+
+void show()
+{
+    showGame("tim", "/sdcard/otr/tim", "TIM.EXE");
 }
 
 }  // namespace UiTim
