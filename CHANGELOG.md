@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.30.78
 
-- Tim: the PC-profiler tables (24 KB since 0.30.76) moved from internal RAM to PSRAM, giving back the internal RAM the profiler had been using. Not yet verified on hardware.
+- Tim: the PC-profiler tables (16 KB since 0.30.76) moved from internal RAM to PSRAM, giving back the internal RAM the profiler had been using. Not yet verified on hardware.
 
 ## 0.30.77
 
@@ -227,7 +227,7 @@ a published GitHub Release.
 
 ## 0.30.40
 
-- Separate SoundFont for the adventure games (Loom/Tim/Sky): new "SoundFont för äventyrsspel" choice in the game settings (NVS `adv_sf2`; empty = `default.sf2` / first valid). It no longer follows the Karaoke font.
+- Separate SoundFont for the adventure games (Loom/Tim/Sky): new "SoundFont fÃ¶r Ã¤ventyrsspel" choice in the game settings (NVS `adv_sf2`; empty = `default.sf2` / first valid). It no longer follows the Karaoke font.
 - SoundFont reverb/chorus delay lines (~30 kB) are now allocated in PSRAM first instead of internal RAM, to stop the ~33 kB internal-RAM drop seen after the first Karaoke SF2 load. Unverified on hardware; compare the `heap` log before/after the first Karaoke font load.
 ## 0.30.39
 
@@ -639,15 +639,15 @@ Preparation for the larger partition table in 0.30.0. This build keeps the 7 MB 
 
 ## 0.28.3
 
-- **MI2:** sifferknapparna (0-9, backsteg, Enter) ligger nu som en permanent rad under bilden i stället fär i menyn.
+- **MI2:** sifferknapparna (0-9, backsteg, Enter) ligger nu som en permanent rad under bilden i stÃ¤llet fÃ¤r i menyn.
 
 ## 0.28.2
 
-- **MI2:** kodskärmen ("Mix dead cats...") accepterar vilka siffror som helst, men behöver tangenter. Nytt: menyvalet "123 + Enter" (sifferknappar, Enter, backsteg) skickar tangenter till spelet. MI1 härdvaruverifierad av ägaren; MI2 ej härdvaruverifierad.
+- **MI2:** kodskÃ¤rmen ("Mix dead cats...") accepterar vilka siffror som helst, men behÃ¶ver tangenter. Nytt: menyvalet "123 + Enter" (sifferknappar, Enter, backsteg) skickar tangenter till spelet. MI1 hÃ¤rdvaruverifierad av Ã¤garen; MI2 ej hÃ¤rdvaruverifierad.
 
 ## 0.28.0
 
-- **Monkey Island 1 och 2 (SCUMM v5):** nya kort under Spel. MI1 (CD-versionen, /otr/monkey/) spelar CD-musiken från Track*.fla (nytt FLAC-strömmande via dr_flac, bredvid .ogg). MI2 (/otr/monkey2/) spelar iMUSE-musik via SoundFont-synten, samma väg som DOTT. Sparfiler i respektive mapp. Ej härdvaruverifierad.
+- **Monkey Island 1 och 2 (SCUMM v5):** nya kort under Spel. MI1 (CD-versionen, /otr/monkey/) spelar CD-musiken frÃ¥n Track*.fla (nytt FLAC-strÃ¶mmande via dr_flac, bredvid .ogg). MI2 (/otr/monkey2/) spelar iMUSE-musik via SoundFont-synten, samma vÃ¤g som DOTT. Sparfiler i respektive mapp. Ej hÃ¤rdvaruverifierad.
 
 ## 0.27.5
 
@@ -655,71 +655,71 @@ Preparation for the larger partition table in 0.30.0. This build keeps the 7 MB 
 
 ## 0.27.4
 
-- **Day of the Tentacle med ljud:** musiken (iMUSE, General MIDI) spelas via SoundFont-synten, talet läses ur monster.sof (FLAC, avkodas till PCM i PSRAM med dr_flac) och ljudeffekterna ur TENTACLE.001. Kräver en SF2 i /otr/sf2/ (samma val som karaoke: vald font, annars default.sf2, annars första fungerande); Yamaha eller GeneralUser-GS rekommenderas.
-- Begränsningar: mono-utgång; iMUSE:s 100 Hz-timer drivs från motortråden och kan därför hacka under tunga laddningar; SF2 laddas i bakgrunden så de allra första musikkommandona kan gå förlorade. Ej hårdvaruverifierad.
+- **Day of the Tentacle med ljud:** musiken (iMUSE, General MIDI) spelas via SoundFont-synten, talet lÃ¤ses ur monster.sof (FLAC, avkodas till PCM i PSRAM med dr_flac) och ljudeffekterna ur TENTACLE.001. KrÃ¤ver en SF2 i /otr/sf2/ (samma val som karaoke: vald font, annars default.sf2, annars fÃ¶rsta fungerande); Yamaha eller GeneralUser-GS rekommenderas.
+- BegrÃ¤nsningar: mono-utgÃ¥ng; iMUSE:s 100 Hz-timer drivs frÃ¥n motortrÃ¥den och kan dÃ¤rfÃ¶r hacka under tunga laddningar; SF2 laddas i bakgrunden sÃ¥ de allra fÃ¶rsta musikkommandona kan gÃ¥ fÃ¶rlorade. Ej hÃ¥rdvaruverifierad.
 
 ## 0.27.3
 
-- **Day of the Tentacle (första steget):** nytt kort i Äventyr-hubben. Spelet körs i samma motorspår som Loom (ScummVM-motorn, v6-skript, 320×200) i spelläge med `TENTACLE.000` och `TENTACLE.001` från `/otr/tentacle/` på SD-kortet; sparfiler ligger i `/otr/tentacle/saves/`. Peksteg: tryck = vänsterklick, håll = högerklick, plattan för finmotorik, som i Loom. Distaff och anteckningsbok visas bara i Loom.
-- Inget ljud och inget tal ännu (text visas som undertext): musiken (iMUSE via GM-synten) och `monster.sof` kommer senare. `.sof` är FLAC i ScummVM (inte Ogg), så talet kräver en FLAC-avkodare; `docs/SCUMM_FEASIBILITY.md` rättad.
-- Ej hårdvaruverifierad: bygget har inte körts på kortet, och v6-koden har inte körts ens på host. Det är okänt om OTA-partitionen och minnet räcker.
+- **Day of the Tentacle (fÃ¶rsta steget):** nytt kort i Ã„ventyr-hubben. Spelet kÃ¶rs i samma motorspÃ¥r som Loom (ScummVM-motorn, v6-skript, 320Ã—200) i spellÃ¤ge med `TENTACLE.000` och `TENTACLE.001` frÃ¥n `/otr/tentacle/` pÃ¥ SD-kortet; sparfiler ligger i `/otr/tentacle/saves/`. Peksteg: tryck = vÃ¤nsterklick, hÃ¥ll = hÃ¶gerklick, plattan fÃ¶r finmotorik, som i Loom. Distaff och anteckningsbok visas bara i Loom.
+- Inget ljud och inget tal Ã¤nnu (text visas som undertext): musiken (iMUSE via GM-synten) och `monster.sof` kommer senare. `.sof` Ã¤r FLAC i ScummVM (inte Ogg), sÃ¥ talet krÃ¤ver en FLAC-avkodare; `docs/SCUMM_FEASIBILITY.md` rÃ¤ttad.
+- Ej hÃ¥rdvaruverifierad: bygget har inte kÃ¶rts pÃ¥ kortet, och v6-koden har inte kÃ¶rts ens pÃ¥ host. Det Ã¤r okÃ¤nt om OTA-partitionen och minnet rÃ¤cker.
 
 ## 0.27.2
 
-- Tidsfördriv-menyn: korten och Tillbaka-knappen ligger nu i en flex-kolumn (som startmenyn) i stället för handräknade positioner, så Tillbaka hamnar alltid sist och inte över Sudoku-kortet.
-- Uppladdning: TCP-fönstret höjt 32 → 48 KB (`CONFIG_LWIP_TCP_WND_DEFAULT=49152`, mottagarbrevlåda 32 → 48) för att testa om Wi-Fi-mottagningen (~0,88 MB/s) kan snabbas upp nu när internt RAM räcker. Återställ till 32768/32 om hastigheten inte ökar eller något blir instabilt.
-- Ej hårdvaruverifierad; mät uppladdning av Track1.ogg (förut 43,7 s) och kontrollera `meminv`.
+- TidsfÃ¶rdriv-menyn: korten och Tillbaka-knappen ligger nu i en flex-kolumn (som startmenyn) i stÃ¤llet fÃ¶r handrÃ¤knade positioner, sÃ¥ Tillbaka hamnar alltid sist och inte Ã¶ver Sudoku-kortet.
+- Uppladdning: TCP-fÃ¶nstret hÃ¶jt 32 â†’ 48 KB (`CONFIG_LWIP_TCP_WND_DEFAULT=49152`, mottagarbrevlÃ¥da 32 â†’ 48) fÃ¶r att testa om Wi-Fi-mottagningen (~0,88 MB/s) kan snabbas upp nu nÃ¤r internt RAM rÃ¤cker. Ã…terstÃ¤ll till 32768/32 om hastigheten inte Ã¶kar eller nÃ¥got blir instabilt.
+- Ej hÃ¥rdvaruverifierad; mÃ¤t uppladdning av Track1.ogg (fÃ¶rut 43,7 s) och kontrollera `meminv`.
 
 ## 0.27.1
 
-Mer internt RAM i normalläget. Kartläggning av `.map` visade ~370 KB statiskt internt RAM (IRAM 167 KB, `.bss` 157 KB, `.data` 45 KB).
+Mer internt RAM i normallÃ¤get. KartlÃ¤ggning av `.map` visade ~370 KB statiskt internt RAM (IRAM 167 KB, `.bss` 157 KB, `.data` 45 KB).
 
-- Stora globala buffertar flyttade till PSRAM med `EXT_RAM_BSS_ATTR` (~42 KB): Sudoku-SD-block, multiplayer-WebSocket-ram, `kara_web`-JSON, Chips banbuffrar och bildtabell samt språktabellen. Ljudkedjan (Supernova-ljudring, karaoke-synt, USB-audio) lämnas internt.
-- Programvaru-H.264-avkodaren (`CONFIG_VIDEO_DECODER_SW_H264_SUPPORT`) avstängd; all lokal video är MJPEG i AVI via hårdvaruavkodaren (~21 KB IRAM).
-- Ej hårdvaruverifierad; jämför `meminv` (normalläge: internt ledigt/min free och DMA min free) mot 0.27.0 och testa Sudoku, Chips, karaoke-webb, multiplayer och Supernova-video.
+- Stora globala buffertar flyttade till PSRAM med `EXT_RAM_BSS_ATTR` (~42 KB): Sudoku-SD-block, multiplayer-WebSocket-ram, `kara_web`-JSON, Chips banbuffrar och bildtabell samt sprÃ¥ktabellen. Ljudkedjan (Supernova-ljudring, karaoke-synt, USB-audio) lÃ¤mnas internt.
+- Programvaru-H.264-avkodaren (`CONFIG_VIDEO_DECODER_SW_H264_SUPPORT`) avstÃ¤ngd; all lokal video Ã¤r MJPEG i AVI via hÃ¥rdvaruavkodaren (~21 KB IRAM).
+- Ej hÃ¥rdvaruverifierad; jÃ¤mfÃ¶r `meminv` (normallÃ¤ge: internt ledigt/min free och DMA min free) mot 0.27.0 och testa Sudoku, Chips, karaoke-webb, multiplayer och Supernova-video.
 
 ## 0.27.0
 
-Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och ScummVM-stöd (Loom, Beneath a Steel Sky) tillsammans med Chip's Challenge, plus snabbare filöverföring (nedladdning ~1 MB/s, uppladdning ~0,9 MB/s på Track1.ogg).
+Ny generation: Ã„ventyrslÃ¤ge (omstart till ett nÃ¤tverkslÃ¶st spellÃ¤ge) och ScummVM-stÃ¶d (Loom, Beneath a Steel Sky) tillsammans med Chip's Challenge, plus snabbare filÃ¶verfÃ¶ring (nedladdning ~1 MB/s, uppladdning ~0,9 MB/s pÃ¥ Track1.ogg).
 
-- Ny engångslogg `meminv` ca 45 s efter boot: internt RAM, DMA och PSRAM (total/ledigt/största block/min) samt varje task med stackplacering (internt eller PSRAM) och högsta stackanvändning. Ändrar inget beteende.
-- Ej hårdvaruverifierad; skicka loggraderna med `meminv` för inventeringen.
+- Ny engÃ¥ngslogg `meminv` ca 45 s efter boot: internt RAM, DMA och PSRAM (total/ledigt/stÃ¶rsta block/min) samt varje task med stackplacering (internt eller PSRAM) och hÃ¶gsta stackanvÃ¤ndning. Ã„ndrar inget beteende.
+- Ej hÃ¥rdvaruverifierad; skicka loggraderna med `meminv` fÃ¶r inventeringen.
 
 ## 0.26.168
 
-- Uppladdning: mottagningen fyller nu varje 64 KB-buffert helt innan SD-skrivaren får den (förut skickades varje mottaget TCP-segment som en egen liten bit), och ringen är 6 × 64 KB i PSRAM i stället för 2 × 32 KB. Mottagning och SD-skrivning ska därmed överlappa i stället för att turas om.
-- Ägarmätt: 38,5 MB på 43,7 s (~880 KB/s, förut 51,6 s); mottagningen från Wi-Fi är nu flaskhalsen.
+- Uppladdning: mottagningen fyller nu varje 64 KB-buffert helt innan SD-skrivaren fÃ¥r den (fÃ¶rut skickades varje mottaget TCP-segment som en egen liten bit), och ringen Ã¤r 6 Ã— 64 KB i PSRAM i stÃ¤llet fÃ¶r 2 Ã— 32 KB. Mottagning och SD-skrivning ska dÃ¤rmed Ã¶verlappa i stÃ¤llet fÃ¶r att turas om.
+- Ã„garmÃ¤tt: 38,5 MB pÃ¥ 43,7 s (~880 KB/s, fÃ¶rut 51,6 s); mottagningen frÃ¥n Wi-Fi Ã¤r nu flaskhalsen.
 
 ## 0.26.167
 
-- SD-burst vid nedladdning höjd från 64 KB till 128 KB (PSRAM).
-- Varje nedladdning loggar tid fördelad på SD-läsning, sändning och paus, för att visa var begränsningen ligger.
-- Ägarmätt: ~1,05 MB/s på Track1.ogg (SD-läsning 26 %, sändning 66 %, paus 8 %).
+- SD-burst vid nedladdning hÃ¶jd frÃ¥n 64 KB till 128 KB (PSRAM).
+- Varje nedladdning loggar tid fÃ¶rdelad pÃ¥ SD-lÃ¤sning, sÃ¤ndning och paus, fÃ¶r att visa var begrÃ¤nsningen ligger.
+- Ã„garmÃ¤tt: ~1,05 MB/s pÃ¥ Track1.ogg (SD-lÃ¤sning 26 %, sÃ¤ndning 66 %, paus 8 %).
 
 ## 0.26.166
 
-- Nedladdning från SD skickar nu `Content-Length`, så webbläsaren visar total storlek och förlopp i stället för "återupptar". Svaret skickas rått (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen stängs efteråt.
-- SD-burst höjd från 32 KB till 64 KB och lwIP `TCP_SND_BUF` sänkt från 32 KB till 24 KB (internt RAM frigörs).
-- Ägarmätt: ~950 KB/s på Track1.ogg.
+- Nedladdning frÃ¥n SD skickar nu `Content-Length`, sÃ¥ webblÃ¤saren visar total storlek och fÃ¶rlopp i stÃ¤llet fÃ¶r "Ã¥terupptar". Svaret skickas rÃ¥tt (httpd:s chunk-kodning kan inte ha Content-Length) och anslutningen stÃ¤ngs efterÃ¥t.
+- SD-burst hÃ¶jd frÃ¥n 32 KB till 64 KB och lwIP `TCP_SND_BUF` sÃ¤nkt frÃ¥n 32 KB till 24 KB (internt RAM frigÃ¶rs).
+- Ã„garmÃ¤tt: ~950 KB/s pÃ¥ Track1.ogg.
 
 ## 0.26.165
 
-- Filnedladdning från SD läser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-åtkomst, med 10 ms paus per burst i stället för per 6 KB. Syftet är att SDMMC-kontrollern ska vara ledig för C6-länken under sändningen.
-- Ägarmätt: ~640 KB/s på Track1.ogg.
+- Filnedladdning frÃ¥n SD lÃ¤ser nu 32 KB i en burst till PSRAM och skickar sedan 8 KB-bitar utan SD-Ã¥tkomst, med 10 ms paus per burst i stÃ¤llet fÃ¶r per 6 KB. Syftet Ã¤r att SDMMC-kontrollern ska vara ledig fÃ¶r C6-lÃ¤nken under sÃ¤ndningen.
+- Ã„garmÃ¤tt: ~640 KB/s pÃ¥ Track1.ogg.
 
 ## 0.26.164
 
-- Releasebygget kräver inte längre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutnätsäventyren och var nu tomt, vilket fick första releaseförsöket att avbryta ("SD bundle is empty"). Releasen innehåller därför inte längre den tillgången. Samma version, ingen ny firmware.
-- Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge för att mäta hastighet/stabilitet; max en nedladdning åt gången gäller redan.
-- Ägarmätt: ~356 KB/s på Track1.ogg.
+- Releasebygget krÃ¤ver inte lÃ¤ngre ett `-sdcard.zip`: SD-paketet bestod bara av de borttagna rutnÃ¤tsÃ¤ventyren och var nu tomt, vilket fick fÃ¶rsta releasefÃ¶rsÃ¶ket att avbryta ("SD bundle is empty"). Releasen innehÃ¥ller dÃ¤rfÃ¶r inte lÃ¤ngre den tillgÃ¥ngen. Samma version, ingen ny firmware.
+- Webbnedladdning: 6 KB per 10 ms (tidigare 4 KB; 8 KB gav tidigare frysning). Diagnostikbygge fÃ¶r att mÃ¤ta hastighet/stabilitet; max en nedladdning Ã¥t gÃ¥ngen gÃ¤ller redan.
+- Ã„garmÃ¤tt: ~356 KB/s pÃ¥ Track1.ogg.
 
 ## 0.26.163
 
-- Det gamla rutnätsäventyret är borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
+- Det gamla rutnÃ¤tsÃ¤ventyret Ã¤r borttaget: motorn (`otr_engine`, `otr_story`), `.adv`-formatet, webbeditorn,
   `/adventure` och `/api/adventure`, SD-paketen `sdcard_bundle/otr/adventure/`, verktyg, tester och dokument.
-  Chip's Challenge, Beneath a Steel Sky och Loom påverkas inte; `otr_joystick.h` ligger nu i `main/`.
-- Inställningen/NVS-nyckeln `adv_mode` finns kvar (oanvänd av äventyren, ofarlig).
-- Ägartestad: grön.
+  Chip's Challenge, Beneath a Steel Sky och Loom pÃ¥verkas inte; `otr_joystick.h` ligger nu i `main/`.
+- InstÃ¤llningen/NVS-nyckeln `adv_mode` finns kvar (oanvÃ¤nd av Ã¤ventyren, ofarlig).
+- Ã„gartestad: grÃ¶n.
 
 ## v0.26.162
 
@@ -957,7 +957,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ## v0.26.119
 
-- Filhanteraren laddar nu upp flera valda filer en i taget (kö utan parallella överföringar) för att undvika httpd-/ESP-Hosted-fel vid batch-kopiering. Värdtest uppdaterat; inte verifierat på enheten.
+- Filhanteraren laddar nu upp flera valda filer en i taget (kÃ¶ utan parallella Ã¶verfÃ¶ringar) fÃ¶r att undvika httpd-/ESP-Hosted-fel vid batch-kopiering. VÃ¤rdtest uppdaterat; inte verifierat pÃ¥ enheten.
 
 ## v0.26.118
 
@@ -982,18 +982,18 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   hardware verification has been made for this change.
 ## v0.26.116
 
-### Chips: lösenord för bana
+### Chips: lÃ¶senord fÃ¶r bana
 
-- Banlistan har en ny knapp **Lösenord**: skriv in en banas lösenord för att låsa upp den (och de tidigare) och starta den direkt. Okänt lösenord visar ett meddelande. Versaler/gemener spelar ingen roll.
-- Poäng per spelare ingår inte; framsteg sparas fortfarande per nivåset. Värdtestat, inte provat på hårdvara.
+- Banlistan har en ny knapp **LÃ¶senord**: skriv in en banas lÃ¶senord fÃ¶r att lÃ¥sa upp den (och de tidigare) och starta den direkt. OkÃ¤nt lÃ¶senord visar ett meddelande. Versaler/gemener spelar ingen roll.
+- PoÃ¤ng per spelare ingÃ¥r inte; framsteg sparas fortfarande per nivÃ¥set. VÃ¤rdtestat, inte provat pÃ¥ hÃ¥rdvara.
 
 ## v0.26.115
 
-### Textäventyr (Z-machine) i Fritidsmenyn
+### TextÃ¤ventyr (Z-machine) i Fritidsmenyn
 
-- Nytt kort **Textäventyr** under Fritid: välj en spelfil (.z3/.z4/.z5/.z8) från `/sdcard/otr/zcode/`. Rullande textvy, knappar för N/S/E/W/Up/Dn/Look/Inv, Undo, Save/Load (en sparplats per spel i `/otr/zcode/saves/`), Enter och `Skriv` med tangentbord.
-- Ordkomplettering, kompassgrafik och bundlade spel är inte med än.
-- Inte provat på hårdvara; byggt men ej verifierat på S3/P4.
+- Nytt kort **TextÃ¤ventyr** under Fritid: vÃ¤lj en spelfil (.z3/.z4/.z5/.z8) frÃ¥n `/sdcard/otr/zcode/`. Rullande textvy, knappar fÃ¶r N/S/E/W/Up/Dn/Look/Inv, Undo, Save/Load (en sparplats per spel i `/otr/zcode/saves/`), Enter och `Skriv` med tangentbord.
+- Ordkomplettering, kompassgrafik och bundlade spel Ã¤r inte med Ã¤n.
+- Inte provat pÃ¥ hÃ¥rdvara; byggt men ej verifierat pÃ¥ S3/P4.
 
 ## v0.26.114
 
@@ -1005,39 +1005,39 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ## v0.26.113
 
-- Fix: Chip's Challenge, bana 9: ett block som skjuts på en bomb spränger nu både blocket och bomben i stället för att fastna. Ej enhetsprovad.
+- Fix: Chip's Challenge, bana 9: ett block som skjuts pÃ¥ en bomb sprÃ¤nger nu bÃ¥de blocket och bomben i stÃ¤llet fÃ¶r att fastna. Ej enhetsprovad.
 
 ## v0.26.112
 
-- Ny: Chip's Challenge har ett fuskläge (knapp i setlistan, gäller bara under sessionen): Chip dör inte av monster, vatten, eld, bomb eller tidsslut. Varje räddad död visas som röd text "Här hade du dött!" och ett ljud. Avsett för banprovning. Ej enhetsprovad.
+- Ny: Chip's Challenge har ett fusklÃ¤ge (knapp i setlistan, gÃ¤ller bara under sessionen): Chip dÃ¶r inte av monster, vatten, eld, bomb eller tidsslut. Varje rÃ¤ddad dÃ¶d visas som rÃ¶d text "HÃ¤r hade du dÃ¶tt!" och ett ljud. Avsett fÃ¶r banprovning. Ej enhetsprovad.
 
 ## v0.26.111
 
-- Fix: Chip's Challenge, bana 9: på tvångsgolv (rullande trottoarer) går Chip nu åt det håll du håller (joystick eller tryck-för-att-gå) vid nästa glidsteg, i stället för att glida förbi. Ej enhetsprovad.
+- Fix: Chip's Challenge, bana 9: pÃ¥ tvÃ¥ngsgolv (rullande trottoarer) gÃ¥r Chip nu Ã¥t det hÃ¥ll du hÃ¥ller (joystick eller tryck-fÃ¶r-att-gÃ¥) vid nÃ¤sta glidsteg, i stÃ¤llet fÃ¶r att glida fÃ¶rbi. Ej enhetsprovad.
 
 ## v0.26.110
 
-- Fix: Chip's Challenge, bana 5: ett monster (t.ex. glidern) som går in på en bomb sprängs nu tillsammans med bomben i stället för att vända. Ej enhetsprovad.
+- Fix: Chip's Challenge, bana 5: ett monster (t.ex. glidern) som gÃ¥r in pÃ¥ en bomb sprÃ¤ngs nu tillsammans med bomben i stÃ¤llet fÃ¶r att vÃ¤nda. Ej enhetsprovad.
 
 ## v0.26.109
 
-- Fix: Chip's Challenge, bana 5 (Lesson 5): eldklot som går ut i vatten släcks nu och försvinner, så de klonade eldbollarna samlas inte längre. Regeln är hämtad från originalets beteende (ej verifierad mot Tile World-källkoden). Ej enhetsprovad.
+- Fix: Chip's Challenge, bana 5 (Lesson 5): eldklot som gÃ¥r ut i vatten slÃ¤cks nu och fÃ¶rsvinner, sÃ¥ de klonade eldbollarna samlas inte lÃ¤ngre. Regeln Ã¤r hÃ¤mtad frÃ¥n originalets beteende (ej verifierad mot Tile World-kÃ¤llkoden). Ej enhetsprovad.
 
 ## v0.26.108
 
-- Fix: Chip's Challenge startade om enheten (panic i "lvgl"-tasken) när ett set öppnades, troligen stackspill från en 8 KB-buffert i framstegsladdningen. Bufferten ligger nu på heapen. Orsaken är utläst ur kod och core dump-uppgifter (task "lvgl", 12 KB stack), inte avkodad med backtrace. Ej enhetsprovad.
+- Fix: Chip's Challenge startade om enheten (panic i "lvgl"-tasken) nÃ¤r ett set Ã¶ppnades, troligen stackspill frÃ¥n en 8 KB-buffert i framstegsladdningen. Bufferten ligger nu pÃ¥ heapen. Orsaken Ã¤r utlÃ¤st ur kod och core dump-uppgifter (task "lvgl", 12 KB stack), inte avkodad med backtrace. Ej enhetsprovad.
 
 ## v0.26.107
 
-- Chip's Challenge: framsteg sparas per nivåset (<fil>.dat.progress på SD): upplåsta banor, bästa tid och poäng. Setet startar på högsta upplåsta bana och en banlista (knapp i spelhuvudet) visar upplåsta banor med lösenord och bästa poäng. Poängformeln är förenklad. Inmatning av lösenord och poäng per spelare återstår. Ej enhetsprovad.
+- Chip's Challenge: framsteg sparas per nivÃ¥set (<fil>.dat.progress pÃ¥ SD): upplÃ¥sta banor, bÃ¤sta tid och poÃ¤ng. Setet startar pÃ¥ hÃ¶gsta upplÃ¥sta bana och en banlista (knapp i spelhuvudet) visar upplÃ¥sta banor med lÃ¶senord och bÃ¤sta poÃ¤ng. PoÃ¤ngformeln Ã¤r fÃ¶renklad. Inmatning av lÃ¶senord och poÃ¤ng per spelare Ã¥terstÃ¥r. Ej enhetsprovad.
 
 ## v0.26.106
 
-- Chip's Challenge: av/på för bakgrundsmusiken (knapp i set-listan, sparas i NVS "chips"/"music"). Ej enhetsprovad.
+- Chip's Challenge: av/pÃ¥ fÃ¶r bakgrundsmusiken (knapp i set-listan, sparas i NVS "chips"/"music"). Ej enhetsprovad.
 
 ## v0.26.105
 
-- Diagnostik för misslyckad uppdateringsnedladdning på P4: SD-loggningen pausas under uppdateringskontrollen och nedladdningen (SD-kortet delar SDMMC-styrenhet med C6-länken), heap loggas före varje nedladdningsförsök och pausen mellan försöken är 5 s. Orsaken är inte bevisad; ej verifierad på enhet.
+- Diagnostik fÃ¶r misslyckad uppdateringsnedladdning pÃ¥ P4: SD-loggningen pausas under uppdateringskontrollen och nedladdningen (SD-kortet delar SDMMC-styrenhet med C6-lÃ¤nken), heap loggas fÃ¶re varje nedladdningsfÃ¶rsÃ¶k och pausen mellan fÃ¶rsÃ¶ken Ã¤r 5 s. Orsaken Ã¤r inte bevisad; ej verifierad pÃ¥ enhet.
 
 ## v0.26.104
 
@@ -1054,73 +1054,73 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ## v0.26.101
 
-- Administration: button "Sök uppdatering nu" runs the firmware update check on demand (also with the startup check off) and shows the result (up to date / new version / failed); a new version raises the usual install prompt. Failed startup checks now retry every 30 s (3 tries) instead of giving up for the boot, and heap figures are logged around the manifest request for diagnosing the P4 SDIO and S3 low-RAM failures (cause still unproven).
-- Opening Pastimes first shows what the device is busy with ("Vänta… Jag kontrollerar SD-kortet…" during the SD free-space recount, "…uppdatering…" during an update check, else a generic wait) so a stalled panel gives feedback. Not verified on device.
+- Administration: button "SÃ¶k uppdatering nu" runs the firmware update check on demand (also with the startup check off) and shows the result (up to date / new version / failed); a new version raises the usual install prompt. Failed startup checks now retry every 30 s (3 tries) instead of giving up for the boot, and heap figures are logged around the manifest request for diagnosing the P4 SDIO and S3 low-RAM failures (cause still unproven).
+- Opening Pastimes first shows what the device is busy with ("VÃ¤ntaâ€¦ Jag kontrollerar SD-kortetâ€¦" during the SD free-space recount, "â€¦uppdateringâ€¦" during an update check, else a generic wait) so a stalled panel gives feedback. Not verified on device.
 
 ## v0.26.100
 
-- Chips terräng. Is (med hörn) och kraftfält glider Chip tills underlaget tar slut (skridskor/sugstövlar upphäver det); på is är egna steg låsta, på kraftfält går det att styra. Tjuven tar alla stövlar, engångsplattor blir vägg när Chip lämnat dem, grus går att gå på, och ett knuffat block krossar monster. Gles regelåtergivning: hörnens in-/utriktning och tidtagning (ett glidsteg per 2 ticks) är en tolkning, ej provad mot originalet eller på enhet. Värdtestat (test_cc_game, 78 kontroller).
+- Chips terrÃ¤ng. Is (med hÃ¶rn) och kraftfÃ¤lt glider Chip tills underlaget tar slut (skridskor/sugstÃ¶vlar upphÃ¤ver det); pÃ¥ is Ã¤r egna steg lÃ¥sta, pÃ¥ kraftfÃ¤lt gÃ¥r det att styra. Tjuven tar alla stÃ¶vlar, engÃ¥ngsplattor blir vÃ¤gg nÃ¤r Chip lÃ¤mnat dem, grus gÃ¥r att gÃ¥ pÃ¥, och ett knuffat block krossar monster. Gles regelÃ¥tergivning: hÃ¶rnens in-/utriktning och tidtagning (ett glidsteg per 2 ticks) Ã¤r en tolkning, ej provad mot originalet eller pÃ¥ enhet. VÃ¤rdtestat (test_cc_game, 78 kontroller).
 
 ## v0.26.99
 
-- Chips bakgrundsmusik. Lägg originalets CHIP01.MID och CHIP02.MID i setets sounds-mapp; de spelas växelvis (udda/jämna banor) med karaoke-synten och SoundFonten Yamaha_XG_Sound_Set.sf2 från /otr/sf2 (saknas den används karaokemotorns vanliga reservordning). Musiken startar när bankens laddning är klar, loopar och stoppas (bank avlastas) när man lämnar spelet. Saknas MID-filerna blir det tyst. Nytt Karaoke::openWithFont (utan att komma ihåg låten i registret). Värdtestat endast som syntaxkontroll; ej provat på enhet (laddtid och minne med stor XG-bank okända).
+- Chips bakgrundsmusik. LÃ¤gg originalets CHIP01.MID och CHIP02.MID i setets sounds-mapp; de spelas vÃ¤xelvis (udda/jÃ¤mna banor) med karaoke-synten och SoundFonten Yamaha_XG_Sound_Set.sf2 frÃ¥n /otr/sf2 (saknas den anvÃ¤nds karaokemotorns vanliga reservordning). Musiken startar nÃ¤r bankens laddning Ã¤r klar, loopar och stoppas (bank avlastas) nÃ¤r man lÃ¤mnar spelet. Saknas MID-filerna blir det tyst. Nytt Karaoke::openWithFont (utan att komma ihÃ¥g lÃ¥ten i registret). VÃ¤rdtestat endast som syntaxkontroll; ej provat pÃ¥ enhet (laddtid och minne med stor XG-bank okÃ¤nda).
 
 ## v0.26.98
 
-- Chips äventyr, ljud och BMP-tileset. Ljudeffekter: lägg originalspelets WAV-filer med originalnamn i setets sounds-mapp (<set>/sounds/, för lösa .dat-filer <rot>/sounds/): BLIP2 (chip), CLICK3 (nyckel/stövlar), POP2 (knapp), DOOR, CLICK1 (uttag), HIT3 (stöter emot), BOUNCE (knuffar block), WATER2 (drunknar), EXPLOSON (bomb), TELEPORT, BUMMER (död), BELL (tiden slut), WINLEVEL (klarad bana). Saknas en fil används ett inbyggt ljud (eller /otr/sounds/chip_*.wav). Kopplingen filnamn→händelse är en gissning. Valfritt BMP-tileset: 	iles/tiles.bmp (en bild, 4/8/24/32 bitar, okomprimerad, magenta FF00FF = genomskinlig; ruta = DAT-kod, rad för rad, 16 kolumner som standard) plus valfri 	iles/tileset.txt med size= (ruta i pixlar) och columns=. PNG-rutor har företräde. Layouten är ej provad mot originalets bild. MIDI återstår. Värdtestat (	est_cc_bmp, 	est_cc_game, 	est_audio), ej provat på enhet.
+- Chips Ã¤ventyr, ljud och BMP-tileset. Ljudeffekter: lÃ¤gg originalspelets WAV-filer med originalnamn i setets sounds-mapp (<set>/sounds/, fÃ¶r lÃ¶sa .dat-filer <rot>/sounds/): BLIP2 (chip), CLICK3 (nyckel/stÃ¶vlar), POP2 (knapp), DOOR, CLICK1 (uttag), HIT3 (stÃ¶ter emot), BOUNCE (knuffar block), WATER2 (drunknar), EXPLOSON (bomb), TELEPORT, BUMMER (dÃ¶d), BELL (tiden slut), WINLEVEL (klarad bana). Saknas en fil anvÃ¤nds ett inbyggt ljud (eller /otr/sounds/chip_*.wav). Kopplingen filnamnâ†’hÃ¤ndelse Ã¤r en gissning. Valfritt BMP-tileset: 	iles/tiles.bmp (en bild, 4/8/24/32 bitar, okomprimerad, magenta FF00FF = genomskinlig; ruta = DAT-kod, rad fÃ¶r rad, 16 kolumner som standard) plus valfri 	iles/tileset.txt med size= (ruta i pixlar) och columns=. PNG-rutor har fÃ¶retrÃ¤de. Layouten Ã¤r ej provad mot originalets bild. MIDI Ã¥terstÃ¥r. VÃ¤rdtestat (	est_cc_bmp, 	est_cc_game, 	est_audio), ej provat pÃ¥ enhet.
 
 ## v0.26.97
 
-- Chips äventyr, etapp 3: monstren rör sig nu (var 0,2 s). Insekt följer vänster vägg, parameci höger, glidare och eldklot går rakt fram och svänger, boll studsar, stridsvagn går rakt (vänder vid blå knapp), tänder jagar Chip, vandrare och klibbe slumpar. Gröna knappar växlar växlingsväggar, röda knappar klonar från kloningsmaskiner, bruna knappar öppnar fällor (Chip och monster sitter fast tills knappen hålls nedtryckt, t.ex. av ett block) och teleportar flyttar Chip och monster. Monster som står i kloningsmaskiner är stilla. Is, kraftfält, tjuv, grus och engångsrutor återstår. Endast värdtestat (spelkärnan), ej provat på enhet.
+- Chips Ã¤ventyr, etapp 3: monstren rÃ¶r sig nu (var 0,2 s). Insekt fÃ¶ljer vÃ¤nster vÃ¤gg, parameci hÃ¶ger, glidare och eldklot gÃ¥r rakt fram och svÃ¤nger, boll studsar, stridsvagn gÃ¥r rakt (vÃ¤nder vid blÃ¥ knapp), tÃ¤nder jagar Chip, vandrare och klibbe slumpar. GrÃ¶na knappar vÃ¤xlar vÃ¤xlingsvÃ¤ggar, rÃ¶da knappar klonar frÃ¥n kloningsmaskiner, bruna knappar Ã¶ppnar fÃ¤llor (Chip och monster sitter fast tills knappen hÃ¥lls nedtryckt, t.ex. av ett block) och teleportar flyttar Chip och monster. Monster som stÃ¥r i kloningsmaskiner Ã¤r stilla. Is, kraftfÃ¤lt, tjuv, grus och engÃ¥ngsrutor Ã¥terstÃ¥r. Endast vÃ¤rdtestat (spelkÃ¤rnan), ej provat pÃ¥ enhet.
 
 ## v0.26.96
-- Chips äventyr: egna detaljerade sprites (Chip i fyra riktningar, monster, nycklar, stövlar, is, kraftfält, knappar, teleport, bomb m.fl.) i stället för enkla färgade rutor; dolda väggar syns inte längre som väggar. Valfritt tileset: lägg 32×32 PNG (max 16 KiB) som `tiles/XX.png` (XX = rutkod i hex, t.ex. `02.png` chip, `6C.png`–`6F.png` Chip N/V/S/Ö, `40.png`–`63.png` monster, `0A.png` block) i setets mapp eller i `/otr/games/chips/tiles/`; filer som saknas använder de inbyggda spritesen.
-- Flera nivåset: `/otr/games/chips/` listas i en väljare. En mapp per set (valfri `pack.txt`, första raden eller `name: ...` är namnet; `level.dat` föredras annars första `.dat`) eller lösa `.dat`-filer. Befintlig `level.dat` visas som setet "level". Endast build- och värdtestat (sökning av set), ej provat på enhet.
+- Chips Ã¤ventyr: egna detaljerade sprites (Chip i fyra riktningar, monster, nycklar, stÃ¶vlar, is, kraftfÃ¤lt, knappar, teleport, bomb m.fl.) i stÃ¤llet fÃ¶r enkla fÃ¤rgade rutor; dolda vÃ¤ggar syns inte lÃ¤ngre som vÃ¤ggar. Valfritt tileset: lÃ¤gg 32Ã—32 PNG (max 16 KiB) som `tiles/XX.png` (XX = rutkod i hex, t.ex. `02.png` chip, `6C.png`â€“`6F.png` Chip N/V/S/Ã–, `40.png`â€“`63.png` monster, `0A.png` block) i setets mapp eller i `/otr/games/chips/tiles/`; filer som saknas anvÃ¤nder de inbyggda spritesen.
+- Flera nivÃ¥set: `/otr/games/chips/` listas i en vÃ¤ljare. En mapp per set (valfri `pack.txt`, fÃ¶rsta raden eller `name: ...` Ã¤r namnet; `level.dat` fÃ¶redras annars fÃ¶rsta `.dat`) eller lÃ¶sa `.dat`-filer. Befintlig `level.dat` visas som setet "level". Endast build- och vÃ¤rdtestat (sÃ¶kning av set), ej provat pÃ¥ enhet.
 
 ## v0.26.95
 
-- Chips �ventyr: tickloop (20 tick/s) och tidsgr�ns. Niv�er med tid visar nedr�kning uppe till h�ger p� banan (r�d de sista 15 sekunderna) och f�rloras n�r tiden tar slut; niv�er utan tid p�verkas inte. Endast byggverifierat och v�rdtestat (klockan i spelk�rnan), ej provat p� enhet.
+- Chips ï¿½ventyr: tickloop (20 tick/s) och tidsgrï¿½ns. Nivï¿½er med tid visar nedrï¿½kning uppe till hï¿½ger pï¿½ banan (rï¿½d de sista 15 sekunderna) och fï¿½rloras nï¿½r tiden tar slut; nivï¿½er utan tid pï¿½verkas inte. Endast byggverifierat och vï¿½rdtestat (klockan i spelkï¿½rnan), ej provat pï¿½ enhet.
 
 ## v0.26.94
 
-- Chips �ventyr: nya kontroller. Samma joystick som i �ventyret ligger nu under banan (tryck eller h�ll f�r att g�, ytterzonen g�r snabbare), och ett tryck p� en ruta p� banan g�r att Chip g�r dit l�ngs kortaste s�kra v�g (undviker v�ggar, block, monster, vatten, eld, bomber och l�sta d�rrar; ritar om v�gen efter varje steg). Ett nytt tryck p� joysticken avbryter. Banan blir n�got mindre f�r att f� plats. Endast byggverifierat och v�rdtestat (v�gplaneringen), ej provat p� enhet.
+- Chips ï¿½ventyr: nya kontroller. Samma joystick som i ï¿½ventyret ligger nu under banan (tryck eller hï¿½ll fï¿½r att gï¿½, ytterzonen gï¿½r snabbare), och ett tryck pï¿½ en ruta pï¿½ banan gï¿½r att Chip gï¿½r dit lï¿½ngs kortaste sï¿½kra vï¿½g (undviker vï¿½ggar, block, monster, vatten, eld, bomber och lï¿½sta dï¿½rrar; ritar om vï¿½gen efter varje steg). Ett nytt tryck pï¿½ joysticken avbryter. Banan blir nï¿½got mindre fï¿½r att fï¿½ plats. Endast byggverifierat och vï¿½rdtestat (vï¿½gplaneringen), ej provat pï¿½ enhet.
 
 ## v0.26.93
 
-- Chips �ventyr: �tg�rdat att spelbilden inte reagerade p� tryck (sk�rmens st�dning nollst�llde br�det vid f�rsta ritningen). Endast byggverifierat, ej provat p� enhet.
+- Chips ï¿½ventyr: ï¿½tgï¿½rdat att spelbilden inte reagerade pï¿½ tryck (skï¿½rmens stï¿½dning nollstï¿½llde brï¿½det vid fï¿½rsta ritningen). Endast byggverifierat, ej provat pï¿½ enhet.
 
 ## v0.26.92
 
-- Tidsfördriv: ny post "Chips äventyr" (första versionen av en Chip's Challenge-kompatibel modul). Läser en DAT-nivåfil från `/sdcard/otr/games/chips/level.dat` och spelar första nivån (sedan nästa) i en 9×9-vy; tryck eller håll på skärmen i den riktning Chip ska gå. Stöder väggar, tunna väggar, dörrar och nycklar, stövlar, chips och uttag, block, vatten, eld, bomb, dolda väggar, hint och exit. Ännu inte med tid, monsterrörelse, is, kraftfält, knappar eller sparning; de rutorna ritas som golv. Inga nivåfiler följer med; CCLP-set måste läggas på SD-kortet av användaren. Tidsfördriv-sidan kan nu rullas. Endast byggverifierat och värdtestat (DAT-läsare och spelkärna), ej provat på enhet.
+- TidsfÃ¶rdriv: ny post "Chips Ã¤ventyr" (fÃ¶rsta versionen av en Chip's Challenge-kompatibel modul). LÃ¤ser en DAT-nivÃ¥fil frÃ¥n `/sdcard/otr/games/chips/level.dat` och spelar fÃ¶rsta nivÃ¥n (sedan nÃ¤sta) i en 9Ã—9-vy; tryck eller hÃ¥ll pÃ¥ skÃ¤rmen i den riktning Chip ska gÃ¥. StÃ¶der vÃ¤ggar, tunna vÃ¤ggar, dÃ¶rrar och nycklar, stÃ¶vlar, chips och uttag, block, vatten, eld, bomb, dolda vÃ¤ggar, hint och exit. Ã„nnu inte med tid, monsterrÃ¶relse, is, kraftfÃ¤lt, knappar eller sparning; de rutorna ritas som golv. Inga nivÃ¥filer fÃ¶ljer med; CCLP-set mÃ¥ste lÃ¤ggas pÃ¥ SD-kortet av anvÃ¤ndaren. TidsfÃ¶rdriv-sidan kan nu rullas. Endast byggverifierat och vÃ¤rdtestat (DAT-lÃ¤sare och spelkÃ¤rna), ej provat pÃ¥ enhet.
 
 ## v0.26.91
 
-- Spelarinställningar: Patiens (sida, kortstil, antal kort) och Färgsortering (märken) sparas nu per spelare. Gäst är standard för alla: en spelare som inte ändrat ett värde ärver gästens, och en ändring som görs som gäst ändrar standarden. En spelares egna val sparas i NVS (namnrymd plprefs). Spelinställningarna visar raden "Gäller: Gäst (standard för alla)" eller "Gäller: <namn>". Det finns ännu ingen knapp för att återgå till standard för en spelare. Byggverifierat, ej provat på enhet.
+- SpelarinstÃ¤llningar: Patiens (sida, kortstil, antal kort) och FÃ¤rgsortering (mÃ¤rken) sparas nu per spelare. GÃ¤st Ã¤r standard fÃ¶r alla: en spelare som inte Ã¤ndrat ett vÃ¤rde Ã¤rver gÃ¤stens, och en Ã¤ndring som gÃ¶rs som gÃ¤st Ã¤ndrar standarden. En spelares egna val sparas i NVS (namnrymd plprefs). SpelinstÃ¤llningarna visar raden "GÃ¤ller: GÃ¤st (standard fÃ¶r alla)" eller "GÃ¤ller: <namn>". Det finns Ã¤nnu ingen knapp fÃ¶r att Ã¥tergÃ¥ till standard fÃ¶r en spelare. Byggverifierat, ej provat pÃ¥ enhet.
 
 ## v0.26.90
 
-- Spelinställningar öppnade från ett spel (knappen Spelinställningar på startsidan för Sudoku, Patiens och Färgsortering) visar bara det spelets inställningar, och Spara/Avbryt/Tillbaka går tillbaka till spelets startsida i stället för huvudmenyn. Från huvudmenyn visas alla spels inställningar som förut. Byggverifierat, ej provat på enhet.
-- Planerat härnäst: spelarinställningar med gäst som standard (egen PR).
+- SpelinstÃ¤llningar Ã¶ppnade frÃ¥n ett spel (knappen SpelinstÃ¤llningar pÃ¥ startsidan fÃ¶r Sudoku, Patiens och FÃ¤rgsortering) visar bara det spelets instÃ¤llningar, och Spara/Avbryt/Tillbaka gÃ¥r tillbaka till spelets startsida i stÃ¤llet fÃ¶r huvudmenyn. FrÃ¥n huvudmenyn visas alla spels instÃ¤llningar som fÃ¶rut. Byggverifierat, ej provat pÃ¥ enhet.
+- Planerat hÃ¤rnÃ¤st: spelarinstÃ¤llningar med gÃ¤st som standard (egen PR).
 
 ## v0.26.89
 
-- Färgsortering: nytt färgmärkesläge "ränder" (av / symboler / ränder). Färg 6-10 ritas med 1 px svarta linjer var 4:e pixel (liggande, stående, diagonalt), färg 1-5 är släta. Symboler finns kvar som alternativ. Byggverifierat, ej provat på enhet.
+- FÃ¤rgsortering: nytt fÃ¤rgmÃ¤rkeslÃ¤ge "rÃ¤nder" (av / symboler / rÃ¤nder). FÃ¤rg 6-10 ritas med 1 px svarta linjer var 4:e pixel (liggande, stÃ¥ende, diagonalt), fÃ¤rg 1-5 Ã¤r slÃ¤ta. Symboler finns kvar som alternativ. Byggverifierat, ej provat pÃ¥ enhet.
 
 ## v0.26.88
 
-- Färgsortering: två nya nivåer med dimma (dolda lager; bara översta färgen
-  syns, resten visas som ?). Gemensam kassa per spelare (intjänade poäng minus
-  köp) där en extra tom flaska kan köpas (max 2 per pussel, pris 50 x (nivå+1),
-  dubbelt för nummer två). Träningsläge (spelare) ger gratis hjälp men ingen
-  poäng. Poängfilen konverteras automatiskt från den gamla; sparat spel från
-  v0.26.87 och äldre läses fortfarande. Värdtest för motorn; ej provat på enhet.
+- FÃ¤rgsortering: tvÃ¥ nya nivÃ¥er med dimma (dolda lager; bara Ã¶versta fÃ¤rgen
+  syns, resten visas som ?). Gemensam kassa per spelare (intjÃ¤nade poÃ¤ng minus
+  kÃ¶p) dÃ¤r en extra tom flaska kan kÃ¶pas (max 2 per pussel, pris 50 x (nivÃ¥+1),
+  dubbelt fÃ¶r nummer tvÃ¥). TrÃ¤ningslÃ¤ge (spelare) ger gratis hjÃ¤lp men ingen
+  poÃ¤ng. PoÃ¤ngfilen konverteras automatiskt frÃ¥n den gamla; sparat spel frÃ¥n
+  v0.26.87 och Ã¤ldre lÃ¤ses fortfarande. VÃ¤rdtest fÃ¶r motorn; ej provat pÃ¥ enhet.
 
 ## v0.26.87
 
-- Patiens: när alla kort är uppvända erbjuds automatisk lösning av resten
-  (dialog en gång per giv; upload-knappen startar den också). Spelet flyttar
-  kort till färdighögarna och drar ur högen tills det är klart eller kör fast.
-  Räknas inte som hjälp i statistiken. Värdtest för motorn; ej provat på enhet.
+- Patiens: nÃ¤r alla kort Ã¤r uppvÃ¤nda erbjuds automatisk lÃ¶sning av resten
+  (dialog en gÃ¥ng per giv; upload-knappen startar den ocksÃ¥). Spelet flyttar
+  kort till fÃ¤rdighÃ¶garna och drar ur hÃ¶gen tills det Ã¤r klart eller kÃ¶r fast.
+  RÃ¤knas inte som hjÃ¤lp i statistiken. VÃ¤rdtest fÃ¶r motorn; ej provat pÃ¥ enhet.
 
 ## v0.26.86
 
@@ -1175,26 +1175,26 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ### Added
 
-- Färgsortering: två nivåer med mottagarrör. Ett rör med färgad topp kan bara tömmas; det tar bara emot toppens färg och först när inget annat ligger kvar i det. Nivå 8 kombinerar mottagare med färg- och rörlås. Byggverifierad och värdtestad; ej provad på enhet.
+- FÃ¤rgsortering: tvÃ¥ nivÃ¥er med mottagarrÃ¶r. Ett rÃ¶r med fÃ¤rgad topp kan bara tÃ¶mmas; det tar bara emot toppens fÃ¤rg och fÃ¶rst nÃ¤r inget annat ligger kvar i det. NivÃ¥ 8 kombinerar mottagare med fÃ¤rg- och rÃ¶rlÃ¥s. Byggverifierad och vÃ¤rdtestad; ej provad pÃ¥ enhet.
 
 ## v0.26.80
 
 ### Added
 
-- Färgsortering: två nya nivåer med låsta rör. Färglås (ramfärg, hänglås, dolt innehåll) öppnas när ett rör i den färgen blivit färdigt; rörlås (vita prickar) öppnas när röret med lika många prickar blivit färdigt. Ett färdigt rör kan inte längre väljas. Sparat spel från tidigare version avvisas (nytt format). Byggverifierad och värdtestad; ej provad på enhet.
+- FÃ¤rgsortering: tvÃ¥ nya nivÃ¥er med lÃ¥sta rÃ¶r. FÃ¤rglÃ¥s (ramfÃ¤rg, hÃ¤nglÃ¥s, dolt innehÃ¥ll) Ã¶ppnas nÃ¤r ett rÃ¶r i den fÃ¤rgen blivit fÃ¤rdigt; rÃ¶rlÃ¥s (vita prickar) Ã¶ppnas nÃ¤r rÃ¶ret med lika mÃ¥nga prickar blivit fÃ¤rdigt. Ett fÃ¤rdigt rÃ¶r kan inte lÃ¤ngre vÃ¤ljas. Sparat spel frÃ¥n tidigare version avvisas (nytt format). Byggverifierad och vÃ¤rdtestad; ej provad pÃ¥ enhet.
 
 ## v0.26.79
 
 ### Fixed
 
-- Uppdatering över Wi-Fi: om nedladdningen avbryts (svag länk, t.ex. -72 dBm på S3) kopplar enheten upp igen och fortsätter med en Range-förfrågan, upp till 6 gånger, i stället för att avbryta. Tidsgränsen för "ingen data" är 45 s (tidigare 20 s). Framsteg loggas var 512 KB. Byggverifierad; ej provad på enhet.
+- Uppdatering Ã¶ver Wi-Fi: om nedladdningen avbryts (svag lÃ¤nk, t.ex. -72 dBm pÃ¥ S3) kopplar enheten upp igen och fortsÃ¤tter med en Range-fÃ¶rfrÃ¥gan, upp till 6 gÃ¥nger, i stÃ¤llet fÃ¶r att avbryta. TidsgrÃ¤nsen fÃ¶r "ingen data" Ã¤r 45 s (tidigare 20 s). Framsteg loggas var 512 KB. Byggverifierad; ej provad pÃ¥ enhet.
 
 ## v0.26.78
 
 ### Added
 
-- Nytt tidsfördriv **Färgsortering**: häll färgerna mellan rören tills varje rör har en färg. Fyra nivåer (4/6/8/10 färger), ångra, ledtråd, sparat spel. Alla givar kontrolleras som lösbara. Se [docs/COLORSORT.md](docs/COLORSORT.md).
-- Verifiering: motorn har värdtest (givar, regler, ångra, ledtrådar leder till vinst). UI:t är byggverifierat men inte provat på enhet.
+- Nytt tidsfÃ¶rdriv **FÃ¤rgsortering**: hÃ¤ll fÃ¤rgerna mellan rÃ¶ren tills varje rÃ¶r har en fÃ¤rg. Fyra nivÃ¥er (4/6/8/10 fÃ¤rger), Ã¥ngra, ledtrÃ¥d, sparat spel. Alla givar kontrolleras som lÃ¶sbara. Se [docs/COLORSORT.md](docs/COLORSORT.md).
+- Verifiering: motorn har vÃ¤rdtest (givar, regler, Ã¥ngra, ledtrÃ¥dar leder till vinst). UI:t Ã¤r byggverifierat men inte provat pÃ¥ enhet.
 
 ## v0.26.77
 
@@ -1258,7 +1258,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 - **ES3C35P on hold:** removed from the CI build matrix (touch not satisfactory); source retained. Host tests now run in the S3_35B job.
 ## v0.26.68
 
-- Sudoku variants: **X** (diagonals), **Hyper** (four extra 3×3 regions) and **Anti-Knight** (no repeated digit a knight move apart), selected with a Variant button on the Sudoku list. Each has four difficulties, 100 bundled puzzles per level (+98 KB flash) and SD banks under `otr/sudoku/{x,hyper,antiknight}/`. Variant progress is stored in a new NVS blob `prog`; existing saves and classic progress are unchanged. `tools/generate_sudoku_variants.py` generates the banks (own puzzles, unique solutions). Host tests verify uniqueness of every bundled variant puzzle; the on-device UI is not hardware verified.
+- Sudoku variants: **X** (diagonals), **Hyper** (four extra 3Ã—3 regions) and **Anti-Knight** (no repeated digit a knight move apart), selected with a Variant button on the Sudoku list. Each has four difficulties, 100 bundled puzzles per level (+98 KB flash) and SD banks under `otr/sudoku/{x,hyper,antiknight}/`. Variant progress is stored in a new NVS blob `prog`; existing saves and classic progress are unchanged. `tools/generate_sudoku_variants.py` generates the banks (own puzzles, unique solutions). Host tests verify uniqueness of every bundled variant puzzle; the on-device UI is not hardware verified.
 
 ## v0.26.67
 
@@ -1465,7 +1465,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 - Supernova: the web page `/supernova` now has a remote control. It shows the
   current song, the current and next lyric line and the position, and offers
-  play (▶ next to a song, optionally without vocals), pause/resume, ±10 s seek,
+  play (â–¶ next to a song, optionally without vocals), pause/resume, Â±10 s seek,
   stop and volume. Songs can only be started while the Supernova song list is
   open on the device. The page polls `/api/supernova/now` once a second and sends
   commands to `/api/supernova/control`; there is no video or audio in the browser.
@@ -1495,7 +1495,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 ## v0.26.25
 
 - Supernova (P4): the header buttons use a dark style so they no longer glare over the video.
-- Supernova (P4): new **Sync** mode in the player header. Nudge the lyrics −5/−1/−0.1 s or
+- Supernova (P4): new **Sync** mode in the player header. Nudge the lyrics âˆ’5/âˆ’1/âˆ’0.1 s or
   +0.1/+1/+5 s; the change applies from the current position onwards, so drift that starts
   mid-song is fixed without touching the beginning. Corrections and a "bad sync" mark are stored per
   song folder in `supernova.sync` (written when the player closes); marked songs show `(!)` in the
@@ -1504,7 +1504,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 ## v0.26.24
 
 - Supernova (P4): typographic apostrophes, quotes and dashes in artist/title
-  (e.g. `Nobody’s Home`) are shown as ASCII in the song list instead of a box.
+  (e.g. `Nobodyâ€™s Home`) are shown as ASCII in the song list instead of a box.
   Existing indexes are fixed on load; no rescan is needed.
 
 ## v0.26.23
@@ -1544,7 +1544,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   built on the device in the background: new or changed folders are read, the
   rest is reused, so reopening Supernova is fast. The list has search (artist
   and title), sort (artist/title/year), filter (genre/language/decade from the
-  `#GENRE`, `#LANGUAGE` and `#YEAR` tags), A-Ö jump and pages, and a Rescan
+  `#GENRE`, `#LANGUAGE` and `#YEAR` tags), A-Ã– jump and pages, and a Rescan
   button. Delete `supernova.idx` or press Rescan after editing files in place.
   Playlists and the web editor/remote are still planned.
   Verification: host test `tests/test_supernova_index.cpp`; not yet run on
@@ -1706,9 +1706,9 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ## v0.26.2
 
-- Karaoke overload guard: a single 5 s period with 5–14 late mixer blocks no
-  longer stops playback; it takes two such periods in a row, or ≥15 late
-  blocks or ≥100 % average render load in one period. Owner S3 test (v0.26.1,
+- Karaoke overload guard: a single 5 s period with 5â€“14 late mixer blocks no
+  longer stops playback; it takes two such periods in a row, or â‰¥15 late
+  blocks or â‰¥100 % average render load in one period. Owner S3 test (v0.26.1,
   4 MB SoundFont, 48 voices) was stopped at +7 late blocks with no audible
   dropout. The earlier watchdog case (v0.23.18) still stops.
 
@@ -1990,11 +1990,11 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   subfolder (145 folders could fill several pages before the first song).
   Folder navigation stays available in the root browser. Letter jumps select
   the closest matching initial rank instead of the first matching item, tolerating
-  an out-of-order cached list such as the S3 diagnostic where an Ö entry captured
-  A–V jumps.
+  an out-of-order cached list such as the S3 diagnostic where an Ã– entry captured
+  Aâ€“V jumps.
   Jumps reuse the current view instead of allocating another full song-index
   vector. Log lines identify the selected sort key, entry and page. Host coverage
-  includes a deliberately misplaced Ö entry, 1,521 songs across 145 folders,
+  includes a deliberately misplaced Ã– entry, 1,521 songs across 145 folders,
   visible targets, S3/P4, both landscape rotations and SV/EN. Physical retesting
   is still required.
 
@@ -2139,7 +2139,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 - Review fixes keep Wi-Fi/multiplayer screens from navigating away before
   their cleanup, synchronize Settings toggles with status-bar changes, accept
-  4–8 digit admin PINs locally, add authenticated saved-network loading, and
+  4â€“8 digit admin PINs locally, add authenticated saved-network loading, and
   prevent the shared web navigation from overflowing beside desktop scrollbars.
 - Settings-toggle and web-shell host checks pass; the production keypad/layout
   host test could not run here because `managed_components/lvgl__lvgl` is absent.
@@ -2162,8 +2162,8 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
 
 ## v0.23.21 (unreleased)
 
-- Karaoke overload guard: when a 5 s diagnostics period averages ≥100 %
-  render load or has ≥5 late mixer blocks, playback is paused, notes are
+- Karaoke overload guard: when a 5 s diagnostics period averages â‰¥100 %
+  render load or has â‰¥5 late mixer blocks, playback is paused, notes are
   released and the device shows that the SF2 or voice count is too
   demanding for this hardware. Prompted by an owner S3 test with a
   ~55 MB SF2 at 96 voices (stutter + task-watchdog warnings, no reboot).
@@ -2386,15 +2386,15 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   the server attempts the existing card recovery/remount path and skips the
   post-upload usage refresh. A reported timeout/watchdog incident still needs
   hardware reproduction; the software mitigation does not establish card health.
-- Maps may now be up to 128×128 (was 80×80). `Otr::MAX_W/MAX_H` are 128; the
+- Maps may now be up to 128Ã—128 (was 80Ã—80). `Otr::MAX_W/MAX_H` are 128; the
   live-view JSON buffer is 96 KiB and `SdSession::SAVE_CAP` is 459,674 bytes.
-  Saves remain compatible. Engine memory grows (World ≈181 KB, Planner ≈640 KB,
-  all in PSRAM); not yet checked on S3/P4 hardware. One 128×128 map is ≈16.5 KB
+  Saves remain compatible. Engine memory grows (World â‰ˆ181 KB, Planner â‰ˆ640 KB,
+  all in PSRAM); not yet checked on S3/P4 hardware. One 128Ã—128 map is â‰ˆ16.5 KB
   of source, so the 64 KiB file limit still applies.
 - The editor can create new `.adv` files (folder, name, title, size; validated
   first, never overwrites), add maps, resize a map with a chosen fill glyph and
   zoom the canvas.
-- The device menu entry is now "Äventyr"/"Adventure" without "(test)", with an
+- The device menu entry is now "Ã„ventyr"/"Adventure" without "(test)", with an
   updated description.
 
 - Added the graphical map view to the hosted Adventure editor (`/adventure-editor`):
@@ -2421,7 +2421,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   be edited or highlighted directly in the graphical workspace.
 - The image mode and palette now use exported device sprites, including the
   device's standard resource bag. Resource entries show their adventure-specific
-  `bitmaps/` PNG when it passes the device's size and 32×32 checks; missing or
+  `bitmaps/` PNG when it passes the device's size and 32Ã—32 checks; missing or
   invalid overrides fall back to the same bag. The section helper can create a
   guided `@node` with speaker, localized text and a linked choice.
 
@@ -2442,7 +2442,7 @@ Ny generation: Äventyrsläge (omstart till ett nätverkslöst spelläge) och Sc
   for allowlisted existing terrain/object IDs. Invalid or occupied targets fail
   without committing related story-state changes; existing save formats are
   unchanged.
-- Added the numbered Motoräventyret SD chapters, installation/playing guide,
+- Added the numbered MotorÃ¤ventyret SD chapters, installation/playing guide,
   spoiler solution traces and a mechanics-verification matrix.
 - Host Adventure, story, resource, multimap, catalog and campaign tests passed.
   Firmware CI passed for S3, P4 and C6 on the initial implementation commit
@@ -2457,7 +2457,7 @@ claims. Versions, verification caveats and future plans below describe their
 original context, not necessarily the current firmware. Current work and
 remaining hardware checks belong in the linked TODO documents.
 
-**Status: v0.23.3** – FAT supports long filenames and safe staged uploads;
+**Status: v0.23.3** â€“ FAT supports long filenames and safe staged uploads;
 directory uploads support up to three levels, SD formatting requires explicit
 confirmation, and existing-file uploads now skip by default. Hardware
 verification of the new SD operations remains pending. See
@@ -2482,7 +2482,7 @@ Adventure/Karaoke playback and RTC synchronization after NTP with v0.22.2.
 This build fixes explicit repair of unmounted FFat and board-aware diagnostics.
 OTA erases incrementally; P4 display refresh interrupts remain active during flash
 operations. This takes effect for uploads performed after installing this version.
-Screen power saving on both boards: Settings → screen-off timeout (off by default,
+Screen power saving on both boards: Settings â†’ screen-off timeout (off by default,
 30 seconds to 60 minutes), or turn the screen off manually in Settings. Touch wakes
 without activating controls; release and a minimum 250 ms guard are required before
 a new touch. Audio/games/network stay active; OTA wakes and keeps the screen on.
@@ -2490,13 +2490,13 @@ This switches off the backlight, not the CPU or display controller; battery savi
 need physical measurement. The P4 power button is not remapped.
 RTC/VBAT retention after loss of main power still needs controlled deep sleep.
 
-v0.21.3 – internal maps, named portal destinations and persistent
+v0.21.3 â€“ internal maps, named portal destinations and persistent
 return visits. Player inventory and energy/lives are shared, inactive maps pause,
 and blocked arrivals are rejected without moving obstacles.
 See the [runtime format](docs/ADVENTURE_MULTIMAP_FORMAT.md) and copy the
 [portal test adventure](docs/adventures/multimap_portals/README.md) from the SD bundle.
 The Adventure HUD has a reserved 48-pixel strip above the map. Karaoke now has
-an actually rectangular 30×14-pixel volume knob with its large touch target
+an actually rectangular 30Ã—14-pixel volume knob with its large touch target
 preserved, and percentage inside the battery symbol's existing footprint.
 Physical ESP32-S3 verification remains necessary; no editor or general undo
 is included in this delivery.
@@ -2504,161 +2504,161 @@ is included in this delivery.
 The durable [Adventure checklist and session recovery instructions](docs/ADVENTURE_TODO.md)
 record what is implemented, published and hardware-tested.
 
-Previous: v0.21.2 – custom `@resources`: real pickups, shared story inventory,
+Previous: v0.21.2 â€“ custom `@resources`: real pickups, shared story inventory,
 caps, PNG/bag rendering, inventory menu, persistence and live web view.
 The owner completed the [resource check](docs/adventures/z_resource_test/README.md) on ESP.
 Engine saves use format 7; old resource-map saves require a new game.
 
-Previous: v0.21.0 – adventure skates, poison ground/swamp/sharp rocks,
+Previous: v0.21.0 â€“ adventure skates, poison ground/swamp/sharp rocks,
 six colored push-box/plate pairs and explicit lever+plate AND groups.
 The larger external demo and reproducible solution are in
 [`docs/adventures/s3_demo/`](docs/adventures/s3_demo/), mirrored in the SD bundle.
 Engine saves are now format 5 (one skates byte added to format 4);
-formats 1–4 load with skates off. The SD-session container remains version 1.
-See [authoring section 10f](docs/AUTHORING_ADVENTURES.md#10f-s3-skridskor-giftterräng-och-färgsokoban-v0210).
+formats 1â€“4 load with skates off. The SD-session container remains version 1.
+See [authoring section 10f](docs/AUTHORING_ADVENTURES.md#10f-s3-skridskor-giftterrÃ¤ng-och-fÃ¤rgsokoban-v0210).
 The owner confirms that this preceding gameplay block works on hardware.
 
-Previous: v0.20.1 – the adventure engine includes S1 grouped Sokoban plates/gates
+Previous: v0.20.1 â€“ the adventure engine includes S1 grouped Sokoban plates/gates
 (introduced in v0.20.0) and S2 levers, timed gates, ice, belts, colored keys/doors
 and par scoring. The S2 `.adv` example is in
 [`docs/adventures/s2_demo/`](docs/adventures/s2_demo/); the four-room grouped
 Sokoban example is in `sdcard_bundle/otr/adventure/sokoban/`. See
 Start with the [adventure authoring quick guide](docs/ADVENTURE_AUTHORING_QUICKSTART.md);
 see the [full authoring reference](docs/AUTHORING_ADVENTURES.md) for details.
-S2 uses engine save format 4; formats 1–3 migrate, while the SD-session container
+S2 uses engine save format 4; formats 1â€“3 migrate, while the SD-session container
 remains version 1. `tools/adv_parse.*` is still S1-only; S2 is validated by the
 production loader. The owner has tested PR #11 on hardware and reports that it
 works well.
 
-Previous: v0.18.5 – **SD-card adventures with darkness, flashlight and pogo stick**.
+Previous: v0.18.5 â€“ **SD-card adventures with darkness, flashlight and pogo stick**.
 Adventures now load as `.adv` text files from the SD card (`/otr/adventure`); see
 [docs/AUTHORING_ADVENTURES.md](docs/AUTHORING_ADVENTURES.md). A map can mark **dark areas**
-(`@dark`) that hide their contents until a **flashlight** (glyph `f`, levels 1–3) lights a cone
-ahead – reach equals the level (1/2/3 cells), with the leading rows three wide. A **pogo stick**
-(glyph `j`, levels 1–3) vaults over 1–N blocking cells; jumping is **manual** via a **split
-action button** whose top third (**Byt/Swap**) cycles the actions available right now – **Slå**
-(hit), **Prata** (talk) and **Hoppa** (jump) – and whose lower two-thirds performs the chosen one.
+(`@dark`) that hide their contents until a **flashlight** (glyph `f`, levels 1â€“3) lights a cone
+ahead â€“ reach equals the level (1/2/3 cells), with the leading rows three wide. A **pogo stick**
+(glyph `j`, levels 1â€“3) vaults over 1â€“N blocking cells; jumping is **manual** via a **split
+action button** whose top third (**Byt/Swap**) cycles the actions available right now â€“ **SlÃ¥**
+(hit), **Prata** (talk) and **Hoppa** (jump) â€“ and whose lower two-thirds performs the chosen one.
 Both items are permanent and carry across all maps in an adventure. `@treasures` on the same cell
-as a map pickup glyph takes precedence, so `f`/`j` can be raised to level 2–3. Saves are version 3
+as a map pickup glyph takes precedence, so `f`/`j` can be raised to level 2â€“3. Saves are version 3
 (legacy v1/v2 load with the new abilities at 0). **Hardware-tested by Kent** (darkness/flashlight/
 pogo rendering, the flashlight cone, manual jump via the split button, and `@treasures` precedence);
 other parts are host-tested and build-clean only. Karaoke is unchanged and paused. Existing B1
 partitions: normal OTA from v0.12+.
 
-Previous: v0.17.0 – **adventures moved to the SD card** (`.adv` format) with a catalog
+Previous: v0.17.0 â€“ **adventures moved to the SD card** (`.adv` format) with a catalog
 (folders = adventures, `NN_` prefix = order, up to 16 maps each), chained maps with carry/reset,
 an exported 12-stage MineSweeper campaign, and data-driven true minesweeper (`mine_level`).
 At v0.17.0 the on-device and host reference parsers were twins
 (`main/adv_loader` / `tools/adv_parse`). **Not hardware-tested** at that release.
 
-Previous: v0.16.1 – **Joseph, chapter 1** (Genesis 37–50): two maps, six characters, bilingual
-SV/EN dialogue, with UTF-8 (åäö) and map/choice-flow fixes. Hardware-tested by Kent ("the game works").
+Previous: v0.16.1 â€“ **Joseph, chapter 1** (Genesis 37â€“50): two maps, six characters, bilingual
+SV/EN dialogue, with UTF-8 (Ã¥Ã¤Ã¶) and map/choice-flow fixes. Hardware-tested by Kent ("the game works").
 
-Previous: v0.15.0.2 – portrait (320×480) adventure dialogs, on-device new-player creation,
+Previous: v0.15.0.2 â€“ portrait (320Ã—480) adventure dialogs, on-device new-player creation,
 and conservative profile-storage error handling. Host tests and firmware build pass;
 **independent layout review pending, not hardware-tested**. The reported intermittent profile loss
 on the user's device is not diagnosed. Automatic FFat formatting is disabled; blank/unreadable
 storage is left untouched. Karaoke is unchanged.
 
-v0.15.0 – **adventure map travel and MineSweeper campaign**. The Village exit leads to
+v0.15.0 â€“ **adventure map travel and MineSweeper campaign**. The Village exit leads to
 the Meadow and back, preserving map changes and story state. Version 2 saves bundle both maps, inventory,
 story and campaign progress; legacy v1 saves remain readable. MineSweeper has 12 fixed stages, a findable
-one-hit shield, and one 3×3 / one 4×4 bomb per stage with preview, confirmation and cancellation.
+one-hit shield, and one 3Ã—3 / one 4Ã—4 bomb per stage with preview, confirmation and cancellation.
 Read-only `/adventure` mirrors the new state. **Not hardware-tested.** Karaoke is unchanged and paused;
 no Joseph chapter or quest-log expansion is included. Existing B1 partitions: normal OTA from v0.12+.
 
-Previous: v0.13.7 – **song library with folders**: karaoke songs are scanned recursively (up to 2 000, cached
-in `songs.idx`), browsed by folder / search / A–Z on the device and picked from a phone at `/karaoke/songs`. The file
+Previous: v0.13.7 â€“ **song library with folders**: karaoke songs are scanned recursively (up to 2 000, cached
+in `songs.idx`), browsed by folder / search / Aâ€“Z on the device and picked from a phone at `/karaoke/songs`. The file
 manager (`/files`) gets multi-select, bulk delete/move, paging, sorting, new folders and drag-and-drop upload; the
 diagnostics page shows a live log (SSE) and downloads all logs as a ZIP (`/otr/logs/otr_{0,1,2}.log` on SD). No
 automatic file sorting. **Not hardware-tested yet.**
 
-Previous: v0.13.6 – **countdown dots**: pauses of 3 s or more between lyric lines (and long intros) show up to
+Previous: v0.13.6 â€“ **countdown dots**: pauses of 3 s or more between lyric lines (and long intros) show up to
 8 dots, white at first, lighting one per second in the sung-syllable colour so the last one lights as the next line
-starts – on the device screen and on the `/karaoke` web page (new `countdown` frame, sample-synced). **Not
+starts â€“ on the device screen and on the `/karaoke` web page (new `countdown` frame, sample-synced). **Not
 hardware-tested yet.**
 
-Previous: v0.13.5 – **web karaoke**: open `http://<device>/karaoke` on a phone, tap Connect and the karaoke
+Previous: v0.13.5 â€“ **web karaoke**: open `http://<device>/karaoke` on a phone, tap Connect and the karaoke
 plays in the browser. The device streams 22 050 Hz mono 16-bit PCM over the WebSocket `/ws/karaoke` (1 024-byte
 frames) with the lyrics as JSON text frames placed at the exact sample, so the page highlights each syllable as it
 is heard (0.3 s buffer). While a browser is connected and a song is open the device speaker is muted automatically
 (ES8311 DAC volume 0) and restored when the last listener leaves. Max 3 listeners; NVS `kara_webstream=0` disables
 the endpoint. **Not hardware-tested yet.**
 
-Previous: v0.13.4 – **resampling to the output rate**: every sample above 22 050 Hz (28/30.5/32/44.1/48 kHz)
+Previous: v0.13.4 â€“ **resampling to the output rate**: every sample above 22 050 Hz (28/30.5/32/44.1/48 kHz)
 is resampled to the output rate while it is read from the SD card (polyphase Kaiser-windowed sinc, 75 dB stopband;
-loop lengths are rounded and the zone's pitch is compensated exactly). The ±12 key margin is gone: the synth loads
+loop lengths are rounded and the zone's pitch is compensated exactly). The Â±12 key margin is gone: the synth loads
 exactly the keys the song plays at the current transpose and reloads in the background when the key changes
 (keeping the previous key if the new one does not fit). The per-song budget is now the largest free PSRAM block
-minus 512 kB, and the game sound-clip cache is freed first. Host-measured: GeneralUser-GS + Ainbusk 6.03 → 3.10 MB,
-with Alan Parsons "Time" 7.60 → 4.64 MB, Jnsgm2 + "Time" 6.91 → 3.85 MB – all fit now. Dropout diagnostics: every 5 s
+minus 512 kB, and the game sound-clip cache is freed first. Host-measured: GeneralUser-GS + Ainbusk 6.03 â†’ 3.10 MB,
+with Alan Parsons "Time" 7.60 â†’ 4.64 MB, Jnsgm2 + "Time" 6.91 â†’ 3.85 MB â€“ all fit now. Dropout diagnostics: every 5 s
 the log shows render load (avg/peak), underruns and voices; choose the `kara_voices` limit (32/64/96/128/160/192,
 default 96) in the sound-bank picker.
 **Not hardware-tested yet.**
 
-Previous: v0.13.3 – **halving of high-rate samples**: when a song is prepared, samples recorded at ≥ 1.8 × the
+Previous: v0.13.3 â€“ **halving of high-rate samples**: when a song is prepared, samples recorded at â‰¥ 1.8 Ã— the
 output rate (44.1/48 kHz) are decimated 2:1 with a 47-tap half-band FIR while they are read from the SD card
 (loops keep their pitch; short odd loops stay at full rate). Saves up to ~1.4 MB per song with large GM banks
-(e.g. eawpats 4.3 → 3.0 MB); banks already at 22 050 Hz are unchanged. GeneralUser-GS still cannot fit two of the
-five test songs (their samples are 28–32 kHz). `Synth::setHalving(false)` turns it off. **Not hardware-tested yet.**
+(e.g. eawpats 4.3 â†’ 3.0 MB); banks already at 22 050 Hz are unchanged. GeneralUser-GS still cannot fit two of the
+five test songs (their samples are 28â€“32 kHz). `Synth::setHalving(false)` turns it off. **Not hardware-tested yet.**
 
-Previous: v0.13.2 – **selective SoundFont loading + reverb/chorus**: opening a bank now reads only its structure
-(hydra); when a song is opened the synth scans it (presets, keys ±12 so transposing never reloads, velocities,
+Previous: v0.13.2 â€“ **selective SoundFont loading + reverb/chorus**: opening a bank now reads only its structure
+(hydra); when a song is opened the synth scans it (presets, keys Â±12 so transposing never reloads, velocities,
 bank select and drum channel exactly as TinySoundFont picks zones) and reads only those sample ranges from the SD
-card into PSRAM (budget 6 MB per song). Banks larger than PSRAM work – the 7 MB limit is gone (GeneralUser-GS,
+card into PSRAM (budget 6 MB per song). Banks larger than PSRAM work â€“ the 7 MB limit is gone (GeneralUser-GS,
 31 MB, tested on the host). Over budget the synth keeps only the velocity layer holding 100, then one zone per
 key; if it still does not fit the song shows "Song needs too much sample data". New `otr_fx`: Freeverb-style
 reverb and a chorus as mono send effects, per channel via CC91/CC93 (GM defaults 40/0), on at 50 % (NVS, no UI
-controls yet). Host-measured: 0.1–0.8 MB per song with 2–4 MB GM banks, 3.5–4.8 MB with GeneralUser-GS (two of
+controls yet). Host-measured: 0.1â€“0.8 MB per song with 2â€“4 MB GM banks, 3.5â€“4.8 MB with GeneralUser-GS (two of
 five test songs do not fit); selective output is bit-identical to a full load. Selective loading idea from
-copych/ESP32_SF2_Sampler_Synthesizer (MIT). Same partitions → plain OTA. **Not hardware-tested yet.**
-v0.13.1 – **karaoke in landscape + multiple SoundFonts**: the karaoke module turns the display to
-landscape (480×320, LVGL software rotation in the flush, touch mapped by LVGL; portrait and the 180° setting are
+copych/ESP32_SF2_Sampler_Synthesizer (MIT). Same partitions â†’ plain OTA. **Not hardware-tested yet.**
+v0.13.1 â€“ **karaoke in landscape + multiple SoundFonts**: the karaoke module turns the display to
+landscape (480Ã—320, LVGL software rotation in the flush, touch mapped by LVGL; portrait and the 180Â° setting are
 restored when leaving) so whole lyric lines fit; list, player and sheets re-laid out for 480 px. Several `.sf2`
 files can live in `/otr/sf2`: pick a global default (saved in NVS) from the song list and optionally a per-song
 sound bank from the player (saved as `sf2=<file>` in `karaoke.reg`, old lines still valid). The font is reloaded
 in the background when a song wants another one (only one font in PSRAM); the active font name is shown. Files
 are validated: SF3/compressed, non-RIFF/sfbk and > 7 MB (limit removed in v0.13.2) are rejected with a clear message. Entering karaoke with
 sound off asks "Turn sound on?" (yes/no; yes saves the setting). Adventure live view (`/adventure`) now scales to
-the browser window: map and info side by side in wide/landscape windows (≥ 800 px), info below the map in
-portrait, plus a size selector (fit / small / medium / large, saved in the browser). Same partitions → plain OTA.
+the browser window: map and info side by side in wide/landscape windows (â‰¥ 800 px), info below the map in
+portrait, plus a size selector (fit / small / medium / large, saved in the browser). Same partitions â†’ plain OTA.
 **Not hardware-tested yet.**
-v0.13.0 – **karaoke mode**: new pure-C++ components `otr_midi` (SMF/.kar parser, lyrics with
+v0.13.0 â€“ **karaoke mode**: new pure-C++ components `otr_midi` (SMF/.kar parser, lyrics with
 syllable timing, melody-track detection, sequencer, per-song registry; 102 host tests) and `otr_synth`
 (vendored TinySoundFont, patched for 16-bit samples in PSRAM, float filters, fixed-point mono render and voice
 stealing, max 32 voices). A new gold **Karaoke** card in the menu: song list from `/otr/karaoke`, lyrics on the
-device with word-by-word highlighting (previous/current/next line), play/pause, seek, tempo 50–150 %, key ±12,
+device with word-by-word highlighting (previous/current/next line), play/pause, seek, tempo 50â€“150 %, key Â±12,
 volume, melody on/off (sing it yourself) and a melody-track picker. Tempo, key and melody track are saved per
 song in `karaoke.reg` (keyed by CRC32 + size, survives renames). The synth runs in the audio mixer task through
 a new external-source hook (dice/adventure music is paused, not lost). A SoundFont (`.sf2`, max 7 MB) is needed
-in `/otr/sf2` for sound – without one the lyrics play silently. Same B1 partitions as v0.12.0 → plain OTA.
+in `/otr/sf2` for sound â€“ without one the lyrics play silently. Same B1 partitions as v0.12.0 â†’ plain OTA.
 **Not hardware-tested yet.** Microphone + scoring is planned next ([docs/MUSIC_KARAOKE_PLAN.md](docs/MUSIC_KARAOKE_PLAN.md)).
-v0.12.0 – new partition layout **B1**: 2 × 5 MB app slots (OTA) + 5.9 MB FFat (was 2 × 3 MB +
+v0.12.0 â€“ new partition layout **B1**: 2 Ã— 5 MB app slots (OTA) + 5.9 MB FFat (was 2 Ã— 3 MB +
 9 MB), and the firmware is now built with size optimisation (`-Os`): 1.77 MB, 34 % of a slot.
 **Requires a one-time USB flash of the merged image; FFat is reformatted (players and adventure saves on FFat are
 lost).** Not hardware-tested yet.
-v0.11.1 – adventure live view: new page `/adventure` shows the running adventure read-only
+v0.11.1 â€“ adventure live view: new page `/adventure` shows the running adventure read-only
 (canvas map with player, people, items and gates, HUD with energy/lives/keys/gems/items, and the current
 dialogue with speaker, full text, reference and choices), fed by a separate `AdvLive` snapshot via
 `/api/adventure` (map only sent when its revision changes). Links from the overview and `/game`.
 **Not hardware-tested yet.**
-v0.11.0 – conversations in the adventure: new pure-C++ component `otr_story` (dialogue
+v0.11.0 â€“ conversations in the adventure: new pure-C++ component `otr_story` (dialogue
 trees, conditions, effects, flags, items, quests; 182 host tests), people on the map (`Obj::NPC`), the
 Hit button turns into **Talk** when facing a person, tap a person to walk there and talk, dialogue box
 with portrait + typewriter text and up to 4 answer buttons, demo world "Byn" (the village) with three
 people. Story state is saved as `.sts` next to the world save. Hardware-tested by Kent: the village and
 the dialogues work very well.
-Before that (`40ea276`) – touch release filter against double taps, 500 ms
+Before that (`40ea276`) â€“ touch release filter against double taps, 500 ms
 guard on every toggle, new adventure HUD (icon + count rows left, carried items right, quick sound on/off,
 zoom in the hamburger menu); not hardware-tested yet. Next: a Bible adventure with conversations
 ([docs/BIBLE_ADVENTURE_PLAN.md](docs/BIBLE_ADVENTURE_PLAN.md)).
-v0.10.0 – adventure control panel without a top bar, half walking speed (300/150 ms), 30° straight joystick
+v0.10.0 â€“ adventure control panel without a top bar, half walking speed (300/150 ms), 30Â° straight joystick
 sectors, lava tie-break fix in the Pro pathfinder (bridge bug), SD/boot status on the web overview.
 Hardware-tested by Kent (v0.9.0/v0.10.0): sound, SD card, file browser, adventure saves, joystick feel and
 speed, diagonal sectors, bridge fix, web SD status, zoom debounce.
-v0.9.0 – sound (ES8311, chiptune + WAV), microSD with web file browser, adventure saves on SD and an
-analog-style joystick (hardware-tested). v0.8.0 – adventure engine with tap-to-walk, energy/lives,
-Minfältet and per-player saves (saves hardware-tested). Earlier: v0.5.6 – 180° screen rotation (setting on device and web; MADCTL MX|MY + mirrored touch),
+v0.9.0 â€“ sound (ES8311, chiptune + WAV), microSD with web file browser, adventure saves on SD and an
+analog-style joystick (hardware-tested). v0.8.0 â€“ adventure engine with tap-to-walk, energy/lives,
+MinfÃ¤ltet and per-player saves (saves hardware-tested). Earlier: v0.5.6 â€“ 180Â° screen rotation (setting on device and web; MADCTL MX|MY + mirrored touch),
 personal 4-digit player PINs (player file v2 with automatic v1 migration, on-device numeric keypad),
 and a new `/play` flow: pick your name, enter your PIN (no shared game code any more; web seats are
 bound to an internal session id, with a 5-attempt lockout). The overview page links to Live and Play.
