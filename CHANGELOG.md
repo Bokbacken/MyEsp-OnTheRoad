@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.110
+
+- Tim: the tiny386 core bench is removed (about 25 KB internal RAM back). On the same device it was not faster than our interpreter: single pass NOP 23 / MOV AX,imm 28 / MOV AX,[BX] 91 / MOV [BX],AX 88 cycles per instruction against our 23 / 31 / 65 / 71; with FAST_PD pre-decoding and repeated loops 46 / 61 / 114 / 113. Our own CPU core stays.
+
 ## 0.30.109
 
 - Tim: the tiny386 core bench is built with FAST_PD (pre-decoded blocks, 2 MB PSRAM arena) and also reports a repeated-loop run, to see whether pre-decoding beats our interpreter in loops. Diagnostic; remove if it does not.

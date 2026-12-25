@@ -13,7 +13,6 @@
 #include "freertos/task.h"
 #include "otr_dos.h"
 #include "otr_opl.h"
-#include "tiny386_bench.h"
 
 namespace {
 const char *TAG = "tim";
@@ -282,10 +281,6 @@ void bench(otr_dos::Dos &dos)
             ESP_LOGI(TAG, "bench sweep %u KB: %u cyc/read (idx %u)", (unsigned)(sz >> 10), (unsigned)(dt / 50000), (unsigned)idx);
         }
     }
-    // Same instruction mixes on tiny386's CPU core (with its fast path), for comparison.
-    ESP_LOGI(TAG, "bench tiny386 core (fast path):");
-    tiny386_bench(c.mem, [] { return otr_x86::cpuCycles(); },
-                  [](const char *name, unsigned cyc, int done) { ESP_LOGI(TAG, "bench tiny386 %s: %u cyc/instr (%d instr)", name, cyc, done); });
     memset(base, 0, 0x10000);
     c.reset();
 }
