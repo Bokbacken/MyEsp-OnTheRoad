@@ -859,12 +859,12 @@ void Dos::int10() {
                 case 0x10: pageSize = 0x8000; break;
                 default: break;
             }
-            if (pageSize) {
+            if (pageSize && honorPageSelect) {
                 const uint32_t start = (uint32_t)al * pageSize;
                 vgaRegs_[2][0x0C] = (uint8_t)(start >> 8);
                 vgaRegs_[2][0x0D] = (uint8_t)start;
                 ++frameEvt; ++vgaGen; ++startWrites;
-            } else if (warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
+            } else if (!pageSize && warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
             break;
         }
         case 0x02: case 0x06: case 0x07: case 0x0B:

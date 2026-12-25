@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.103
+
+- DOS/Cosmo: INT 10h AH=05 page select is ignored again (flag `Dos::honorPageSelect`, default off), as before 0.30.97. Cosmo is then sometimes invisible for a moment and hints are not always shown, but the visible frames no longer lag; the owner found 0.30.97+ unplayable. The proper fix is a later task.
+
 ## 0.30.102
 
 - DOS: VGA planes are stored interleaved (one 32-bit word per address), so latch loads, latch copies and the renderer touch one cache line instead of four 64 KB-apart ones. Behaviour is unchanged; host tests cover it. Not hardware-verified.
