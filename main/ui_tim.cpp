@@ -281,18 +281,29 @@ void pollButtons()
     }
 }
 
-// Presses a key combination together and releases it after 400 ms (Cosmo reads cheats from held keys).
+// Holds a key combination (Cosmo reads cheats from held keys). The emulated keyboard has one scancode register
+// per IRQ, so the keys are pressed and released one at a time, 40 ms apart.
+lv_timer_t *s_pulse = nullptr;
+int s_pulseStep = 0;
+
 void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
 {
+    if (s_pulse) return;
     s_cheatKeys[0] = a;
     s_cheatKeys[1] = b;
     s_cheatKeys[2] = c;
-    for (uint8_t k : s_cheatKeys) if (k) OtrTim::key(k, 0, true);
-    lv_timer_t *timer = lv_timer_create([](lv_timer_t *tm) {
-        for (uint8_t k : s_cheatKeys) if (k) OtrTim::key(k, 0, false);
-        lv_timer_delete(tm);
-    }, 400, nullptr);
-    lv_timer_set_repeat_count(timer, 1);
+    s_pulseStep = 0;
+    s_pulse = lv_timer_create([](lv_timer_t *tm) {
+        const int n = s_cheatKeys[2] ? 3 : 2;
+        const int hold = 8;
+        const int st = s_pulseStep++;
+        if (st < n) OtrTim::key(s_cheatKeys[st], 0, true);
+        else if (st >= n + hold && st < 2 * n + hold) OtrTim::key(s_cheatKeys[st - n - hold], 0, false);
+        else if (st >= 2 * n + hold) {
+            s_pulse = nullptr;
+            lv_timer_delete(tm);
+        }
+    }, 40, nullptr);
 }
 
 void addBtn(lv_obj_t *screen, uint8_t sc, const char *text, uint32_t color, int x, int y, int w, int h)
@@ -526,6 +537,7 @@ void showGame(const char *id, const char *dir, const char *exe)
         BleHid::stop();
         BleHid::stop(BleHid::Kind::Mouse);
         if (s_cosmo) Touch::setMultiTouch(false);
+        if (s_pulse) { lv_timer_delete(s_pulse); s_pulse = nullptr; }
         stopTim();
         Display::setLandscape(false);
         freeBuffers();

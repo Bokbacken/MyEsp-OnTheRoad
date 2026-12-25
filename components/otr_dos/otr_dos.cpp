@@ -103,6 +103,16 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         }
         return;
     }
+    if (wmSeenN_ < 32) {
+        const uint16_t key = (uint16_t)(1 | wm << 1 | fn << 3 | (rot ? 1 : 0) << 5 | (bm != 0xFF ? 1 : 0) << 6 | (gc[1] ? 1 : 0) << 7 |
+                                       (gc[5] & 8 ? 1 : 0) << 8 | (mapMask != 0x0F ? 1 : 0) << 9);
+        bool seen = false;
+        for (int i = 0; i < wmSeenN_; i++) seen |= wmSeen_[i] == key;
+        if (!seen) {
+            wmSeen_[wmSeenN_++] = key;
+            log("vga write wm=%d fn=%d rot=%d bm=%02X sre=%02X rm1=%d mask=%X", wm, fn, rot, gc[8], gc[1], (gc[5] >> 3) & 1, mapMask);
+        }
+    }
     if (wm == 3) bm &= rv;
     for (int p = 0; p < 4; p++) {
         if (!(mapMask & (1 << p))) continue;
@@ -618,6 +628,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C8: dacIndex_ = v; dacPhase_ = 0; break;
         case 0x3C7: dacReadIndex_ = v; dacReadPhase_ = 0; break;
         case 0x3C9:
+            if (dacLog_++ < 24) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
             pal[dacIndex_][dacPhase_] = v & 63;
             paletteDirty = true;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
@@ -625,7 +636,11 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
         case 0x3C0:
             if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
-            else { if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v; attrFlip_ = 0; }
+            else {
+                if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v;
+                if (acLog_++ < 40) log("ac[%02X]=%02X", acIndex_, v);
+                attrFlip_ = 0;
+            }
             break;
         case 0x3C4: seqIndex_ = v & 31; break;
         case 0x3C5:
@@ -771,8 +786,12 @@ void Dos::int10() {
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
             switch (al) {
-                case 0x00: if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7); break;
+                case 0x00:
+                    if (acLog_++ < 40) log("int10 ac[%02X]=%02X", cpu.r8(3), cpu.r8(7));
+                    if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7);
+                    break;
                 case 0x02:
+                    if (acLog_++ < 40) log("int10 ac all, table %04X:%04X", cpu.s[ES], cpu.r[DX]);
                     for (int i = 0; i < 17; i++) if (i < 16) ac_[i] = cpu.rd8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i));
                     break;
                 case 0x10:

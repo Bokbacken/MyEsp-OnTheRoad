@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.82
+
+- Cosmo cheat buttons (Life, Debug, God, Warp) did nothing on 0.30.81: the three keys were queued back to back and the emulated keyboard keeps one scancode per IRQ, so only the last key reached the game. The keys are now pressed and released one at a time, 40 ms apart. Needs on-device verification.
+- Diagnostics for the remaining Cosmo colour problem (black areas and invisible menu text with 0.30.81): the log now lists attribute-palette and DAC writes and each distinct VGA write mode combination the game uses. No rendering change.
+
 ## 0.30.81
 
 - TIM/Cosmo emulator: the default VGA DAC entries 8-15 (dark grey and the bright colours) were black after a planar mode set. Programs that map attribute palette i to DAC i (Cosmo's Cosmic Adventure) therefore showed bright colours, such as white hint text, as black. They now hold the standard VGA colours. Needs on-device verification.

@@ -112,6 +112,10 @@ private:
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();
     int portWarn_ = 0;
+    uint16_t wmSeen_[32] = {0};   // distinct VGA write-path combinations already logged (diagnostics)
+    int wmSeenN_ = 0;
+    int acLog_ = 0;
+    int dacLog_ = 0;
 
     // keyboard / mouse
     std::vector<uint16_t> kbd_;  // scancode<<8 | ascii
