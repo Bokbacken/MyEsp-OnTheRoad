@@ -48,6 +48,9 @@ void Dos::setPlanarMode() {
     static const uint8_t kBase[8][3] = {{0, 0, 0}, {0, 0, 42}, {0, 42, 0}, {0, 42, 42}, {42, 0, 0}, {42, 0, 42}, {42, 21, 0}, {42, 42, 42}};
     for (int i = 0; i < 8; i++) memcpy(pal[i], kBase[i], 3);
     memcpy(pal[0x14], kBase[6], 3);
+    // DAC 8-15 hold the bright colours of the standard VGA 16-colour set; programs that write ac[i]=i rely on them.
+    for (int i = 8; i < 16; i++)
+        for (int k = 0; k < 3; k++) pal[i][k] = (uint8_t)((((i & 7) >> (2 - k)) & 1) ? 63 : 21);
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));

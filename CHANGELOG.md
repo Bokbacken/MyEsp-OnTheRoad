@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.81
+
+- TIM/Cosmo emulator: the default VGA DAC entries 8-15 (dark grey and the bright colours) were black after a planar mode set. Programs that map attribute palette i to DAC i (Cosmo's Cosmic Adventure) therefore showed bright colours, such as white hint text, as black. They now hold the standard VGA colours. Needs on-device verification.
+- Cosmo's Cosmic Adventure uses a Keen-style touch layout: mirrored columns (Menu/Esc, Up, Down, Bomb, Jump, Enter, Left/Right) read through two simultaneous contacts, with a cheat strip: Life (C+0+F10), Debug (Tab+F12+Del), God (F10+G) and Warp (F10+W). TIM keeps its touchpad layout. Not hardware-verified.
+
 ## 0.30.80
 
 - Cosmos Cosmic Adventure 1-3 (experimentellt): menyposter för mapparna `/sdcard/otr/cc1`, `cc2`, `cc3` (COSMO1.EXE, COSMO2.EXE, COSMO3.EXE) som körs i DOS-emulatorn via samma skärm som Tim. Emulatorn stöder nu EGA-läge 0Dh (320x200, 16 färger, planar) med CRTC-offset och pel panning. Ingen touch-/tangentmappning än (BLE-tangentbord fungerar). Host-test OK; ej testat på hårdvara. Skicka loggen för att se vad som saknas (INT, portar, instruktioner).
