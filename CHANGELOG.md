@@ -12,6 +12,7 @@ a published GitHub Release.
 
 - Tim/DOS: Sound Blaster 16 emulation (DSP at 220h, IRQ 5, DMA 1/5, `BLASTER=A220 I5 D1 H5 T6`) with an 8237 DMA controller. Supports 8/16-bit single-cycle and auto-init playback, direct DAC, time constant and sample-rate commands, DSP version 4.05 and a minimal mixer. PCM is resampled to 22050 Hz with a small buffer in the audio task. Playback is paced by emulated time. Not implemented: ADPCM, recording, stereo mixer modes, MPU-401.
 - The first SB/DMA port accesses are logged (`SB in/out/cmd`, `DMA chN`) and the stat line ends with `sb irq N smp N`, to show what Tim probes. Unverified on hardware.
+- Tim/Cosmo: the publish interval alternates by 45 ms so the sampled frame no longer aliases with the player blink (0.30.90 log: no page flips, `start 0000`, so the invisible Cosmo was sampling, not display start).
 - Host test covers the reset handshake, version and DMA playback with IRQ.
 
 ## 0.30.90

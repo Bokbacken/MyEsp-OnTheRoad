@@ -388,7 +388,8 @@ void taskMain(void *)
                     frameGap = cost * 5 > 100000 ? cost * 5 : 100000;
                     if (frameGap > 500000) frameGap = 500000;
                 }
-                lastFrame = now;
+                // Alternate the next gap so sampling does not lock onto the game's blink period.
+                lastFrame = (pubCnt & 1) ? now : now + 45000;
                 vTaskDelay(1);   // keep the idle task and watchdog fed
             }
             if (now - lastStat >= 1000000) {
