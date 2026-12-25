@@ -581,6 +581,7 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
     const uint8_t base = scancode & 0x7F;
     const bool modifier = base == 0x1D || base == 0x2A || base == 0x36 || base == 0x38 || base == 0x3A;
     if (down && kbd_.size() < 16 && (ascii || !modifier)) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
+    log("key %02X %s (shift %X, queued %u)", scancode, down ? "down" : "up", (unsigned)shiftFlags_, (unsigned)scanQ_.size());
     uint8_t flag = base == 0x36 ? 1 : base == 0x2A ? 2 : base == 0x1D ? 4 : base == 0x38 ? 8 : 0;
     if (flag) {
         shiftFlags_ = down ? (shiftFlags_ | flag) : (shiftFlags_ & ~flag);

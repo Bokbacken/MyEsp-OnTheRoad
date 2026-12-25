@@ -446,7 +446,7 @@ bool start(const char *dataDir, const char *exe)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
-    if (!s_keys) s_keys = xQueueCreate(32, sizeof(int32_t));
+    if (!s_keys) s_keys = xQueueCreate(64, sizeof(int32_t));
     if (!s_mem) s_mem = static_cast<uint8_t *>(heap_caps_malloc(otr_dos::Dos::kTotalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pix) s_pix = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_work) s_work = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

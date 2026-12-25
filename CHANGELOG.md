@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.109
+
+- Tim: the tiny386 core bench is built with FAST_PD (pre-decoded blocks, 2 MB PSRAM arena) and also reports a repeated-loop run, to see whether pre-decoding beats our interpreter in loops. Diagnostic; remove if it does not.
+- Tim/Cosmo: every key event reaching the emulated keyboard is logged (scancode, down/up, shift state, queue depth) so held-key combinations from a BT keyboard can be checked in the serial log; the input queue holds 64 events (was 32).
+
 ## 0.30.108
 
 - Tim/Cosmo: the BIOS shift state (0040:0017 and INT 16h AH=02/12) now follows the Shift/Ctrl/Alt scancodes. It was always 0, so a game that tests the shift flag for the capital G (God mode, F10+Shift+G) never saw Shift held, whether from the touch button or a BT keyboard. Not hardware-verified.

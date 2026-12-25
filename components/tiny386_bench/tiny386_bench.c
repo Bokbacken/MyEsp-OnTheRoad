@@ -1,6 +1,15 @@
 // Runs the same micro-benchmark as otr_dos' start-up bench on tiny386's CPU core (with its fast path),
 // so the two x86 interpreters can be compared on the same device. Diagnostic only.
 #define USE_FAST
+#define FAST_PD
+#include <stdio.h>
+#include <stdlib.h>
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+void *bigmalloc(size_t n) { void *p = heap_caps_calloc(1, n, MALLOC_CAP_SPIRAM); return p ? p : (void *)-1; }
+#else
+void *bigmalloc(size_t n) { void *p = calloc(1, n); return p ? p : (void *)-1; }
+#endif
 #include "third_party/tiny386/fast/fast.c"
 #include "tiny386_bench.h"
 
@@ -37,6 +46,19 @@ void tiny386_bench(uint8_t *mem, uint32_t (*cycles)(void), void (*report)(const 
         const uint32_t dt = cycles() - t0;
         const int done = (int)(cpui386_get_cycle(cpu) - c0);
         report(runs[i].name, done ? dt / (unsigned)done : 0, done);
+        // The same first 3000 instructions again, ten times: pre-decoded blocks are reused (a game spends its time in loops).
+        long ldone = 0;
+        const uint32_t l0 = cycles();
+        for (int pass = 0; pass < 10; pass++) {
+            cpu->ip = cpu->next_ip = 0;
+            const long c1 = cpui386_get_cycle(cpu);
+            cpui386_step(cpu, 3000);
+            ldone += cpui386_get_cycle(cpu) - c1;
+        }
+        const uint32_t ldt = cycles() - l0;
+        char name[40];
+        snprintf(name, sizeof name, "%s loop", runs[i].name);
+        report(name, ldone ? ldt / (unsigned)ldone : 0, (int)ldone);
     }
     cpui386_delete(cpu);
 }
