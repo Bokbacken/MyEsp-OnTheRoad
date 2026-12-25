@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.93
+
+- DOS engine speed: the fast CPU path now handles `imul` with immediate (69/6B), `enter` level 0/1 (C8) and indirect far `call`/`jmp` (FF /3, /5), which were the top bail-outs in the Cosmo and Tim profiles. The planar renderer tracks which 64-byte VRAM chunks were written and only rescans those, cutting the cost of each published frame (Tim spent ~25 ms per frame). Checked by the host tests and the fast-vs-step differential test; speed gains not yet measured on hardware.
+
 ## 0.30.92
 
 - Tim/Cosmo: a retrace poll (port 3DA) or CRTC start flip now counts as a frame boundary for publishing, so games that redraw continuously (the Cosmo hint box) are no longer sampled mid-redraw only by the 250 ms timeout. The stat line gains `vr polls`. Hypothesis from the 0.30.91 log; not yet verified on hardware. No VRAM-path speed optimisation in this build.

@@ -836,6 +836,7 @@ int Cpu::fastRun(int maxInstr) {
         tab[0xC4] = tab[0xC5] = &&L_les; tab[0xF6] = &&L_grp3_8; tab[0xF7] = &&L_grp3_16;
         tab[0x68] = &&L_push_i16; tab[0x6A] = &&L_push_i8; tab[0xC9] = &&L_leave; tab[0x8F] = &&L_pop_rm;
         tab[0x86] = &&L_xchg8; tab[0x87] = &&L_xchg16; tab[0xD7] = &&L_xlat; tab[0xE0] = &&L_loopne; tab[0xE1] = &&L_loope;
+        tab[0x69] = tab[0x6B] = &&L_imul_i; tab[0xC8] = &&L_enter;
         tabInit = true;    }
 
 reload:
@@ -1032,6 +1033,18 @@ L_grp_ff: {
         case 2: { if (mv) goto bail; const uint16_t t = (uint16_t)RM_RD16(); PUSH16(IPNOW()); JABS(t); break; }
         case 4: { const uint16_t t = (uint16_t)RM_RD16(); JABS(t); break; }
         case 6: { if (mv) goto bail; const uint16_t v = (uint16_t)RM_RD16(); PUSH16(v); break; }
+        case 3: case 5: {
+            // Far call/jump through a memory pointer: offset, then segment.
+            if (!mp || mv || moff > 0xFFFB) goto bail;
+            const uint32_t a0 = (uint32_t)(mp - M);
+            if (a0 > 0xFFFFCu || (UNLIKELY(vgaPlanar) && a0 + 3 >= 0xA0000u && a0 < 0xC0000u)) goto bail;
+            const uint16_t o = (uint16_t)(mp[0] | (mp[1] << 8)), sg = (uint16_t)(mp[2] | (mp[3] << 8));
+            ip = IPNOW();
+            MAT();
+            if (mreg == 3) { ++farCalls; push(s[CS]); push(ip); }
+            ip = o; s[CS] = sg;
+            goto afterop;
+        }
         default: goto bail;
     }
     NEXT();
@@ -1277,6 +1290,33 @@ L_xchg16: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; RM_WR16(y); r[mr
 L_xlat: { ADDR(a, sgo >= 0 ? sgo : DS, r[BX] + r8(0), 0) r8(0) = M[a]; NEXT(); }
 L_loopne: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && !z) JREL(d); NEXT(); }
 L_loope: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && z) JREL(d); NEXT(); }
+L_imul_i: {
+    const uint8_t iop = pc[-1];
+    GETRM(1)
+    const int32_t x = (int16_t)RM_RD16();
+    const int32_t y = iop == 0x69 ? (int32_t)(int16_t)FETCH16() : (int32_t)(int8_t)*pc++;
+    const int32_t pr = x * y;
+    r[mreg] = (uint16_t)pr;
+    MAT();
+    if (pr != (int16_t)pr) fl |= (F_CF | F_OF); else fl &= ~(F_CF | F_OF);
+    NEXT();
+}
+L_enter: {
+    // Levels 0 and 1 only; the check of both stack slots comes before any state changes.
+    if (pc[2] > 1) goto bail;
+    const uint16_t size = (uint16_t)(pc[0] | (pc[1] << 8));
+    const unsigned level = pc[2];
+    const uint16_t sp1 = (uint16_t)(r[SP] - 2), sp2 = (uint16_t)(r[SP] - 4);
+    STK(pa1, sp1)
+    STK(pa2, sp2)
+    pc += 3;
+    M[pa1] = (uint8_t)r[BP]; M[pa1 + 1] = (uint8_t)(r[BP] >> 8);
+    if (level) { M[pa2] = (uint8_t)sp1; M[pa2 + 1] = (uint8_t)(sp1 >> 8); r[SP] = sp2; }
+    else r[SP] = sp1;
+    r[BP] = sp1;
+    r[SP] = (uint16_t)(r[SP] - size);
+    NEXT();
+}
 L_bail:
 bail:
     bails++;

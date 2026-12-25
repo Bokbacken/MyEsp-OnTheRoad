@@ -40,6 +40,7 @@ Dos::Dos() {}
 
 void Dos::setPlanarMode() {
     memset(planes_, 0, kPlaneBytes);
+    memset(dirty_, 0xFF, sizeof(dirty_));
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -92,6 +93,7 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return;
     ++vgaGen;
+    dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
@@ -196,25 +198,31 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         const int pan = ac_[0x13] & 7;
         for (int y = 0; y < h; y++) {
             const uint32_t row = (y * 2 > (int)lc) ? (uint32_t)(y * 2 - lc - 1) / 2 * stride : start + (uint32_t)y * stride;
-            uint8_t px[41 * 8];
             bool changed = !seen || full;
-            for (int bx = 0; bx < 41; bx++) {
-                const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-                const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
-                if (seen) {
-                    const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+            if (seen) {
+                for (int bx = 0; bx < 41; bx++) {
+                    const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+                    if (!full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
+                    const uint32_t word = planes_[o] | ((uint32_t)planes_[0x10000 + o] << 8) | ((uint32_t)planes_[0x20000 + o] << 16) |
+                                          ((uint32_t)planes_[0x30000 + o] << 24);
                     uint32_t& sw = seen[y * 80 + bx];
                     if (sw != word) { sw = word; changed = true; }
                 }
-                const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
-                for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
             }
             if (!changed) continue;
+            uint8_t px[41 * 8];
+            for (int bx = 0; bx < 41; bx++) {
+                const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+                const uint64_t v = spread[planes_[o]] | (spread[planes_[0x10000 + o]] << 1) | (spread[planes_[0x20000 + o]] << 2) |
+                                   (spread[planes_[0x30000 + o]] << 3);
+                for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
+            }
             uint8_t* d = out + (size_t)y * pitch;
             for (int x = 0; x < 320; x++) d[2 * x] = d[2 * x + 1] = px[x + pan];
             if (y < lo) lo = y;
             hi = y;
         }
+        if (seen) memset(dirty_, 0, sizeof(dirty_));
         if (yMin) *yMin = seen ? lo : 0;
         if (yMax) *yMax = seen ? hi : h - 1;
         return;
@@ -224,6 +232,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
         for (int bx = 0; bx < 80; bx++, d += 8) {
             const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+            if (seen && !full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
             const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
             if (seen) {
                 const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
@@ -238,6 +247,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
             for (int i = 0; i < 8; i++) d[i] = lut[(v >> (8 * i)) & 0xF];
         }
     }
+    if (seen) memset(dirty_, 0, sizeof(dirty_));
     if (yMin) *yMin = seen ? lo : 0;
     if (yMax) *yMax = seen ? hi : h - 1;
 }
