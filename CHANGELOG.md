@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.86
+
+- Tim (Cosmo): start-address flips, palette and attribute-register changes now count as a changed frame, so screens drawn without VRAM writes (title/story pages) are published at once instead of after up to 500 ms. Host test passes; not verified on hardware.
+
 ## 0.30.85
 
 - Cosmo cheat buttons: the last key is repeated while the combination is held (typematic), like a held key on a real keyboard. The owner found by hand that the keys must be held together; unverified that this makes the buttons work.

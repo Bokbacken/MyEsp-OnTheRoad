@@ -634,7 +634,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C9:
             if (dacLog_++ < 24) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
             pal[dacIndex_][dacPhase_] = v & 63;
-            paletteDirty = true;
+            paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
             break;
         case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
@@ -642,6 +642,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
             if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
             else {
                 if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v;
+                ++vgaGen;
                 if (acLog_++ < 40) log("ac[%02X]=%02X", acIndex_, v);
                 attrFlip_ = 0;
             }
@@ -657,7 +658,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
-            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) ++frameEvt;
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; }
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:
@@ -792,6 +793,7 @@ void Dos::int10() {
             break;
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
+            ++vgaGen;
             switch (al) {
                 case 0x00:
                     if (acLog_++ < 40) log("int10 ac[%02X]=%02X", cpu.r8(3), cpu.r8(7));
