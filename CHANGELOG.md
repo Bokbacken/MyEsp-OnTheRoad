@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.85
+
+- Cosmo cheat buttons: the last key is repeated while the combination is held (typematic), like a held key on a real keyboard. The owner found by hand that the keys must be held together; unverified that this makes the buttons work.
+- Diagnostics: ignored INT 10h AH=10/AH=02/05/06/07/0B calls are logged (first 12 each) to find what the Cosmo hint dialog needs; not a fix. The hint dialog is still not shown on the device.
+
 ## 0.30.84
 
 - Cosmo: frames are published only after the game reaches vertical retrace or flips the display start (250 ms fallback), so sprites (Cosmo, hits) no longer vanish when a half-drawn frame was shown.

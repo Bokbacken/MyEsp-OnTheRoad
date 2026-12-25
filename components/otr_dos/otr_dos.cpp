@@ -781,7 +781,9 @@ void Dos::int10() {
             else log("set video mode %02X", mode);
             break;
         }
-        case 0x02: case 0x05: case 0x06: case 0x07: case 0x0B: break;
+        case 0x02: case 0x05: case 0x06: case 0x07: case 0x0B:
+            if (warned_[0x10][2]++ < 12) log("INT 10h AH=%02X AL=%02X BX=%04X (ignored)", ah, al, cpu.r[BX]);
+            break;
         case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;
         case 0x08: cpu.r[AX] = 0x0720; break;
         case 0x09: case 0x0A: case 0x0E:
@@ -821,7 +823,9 @@ void Dos::int10() {
                         for (int k = 0; k < 3; k++)
                             cpu.wr8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i * 3 + k), pal[(cpu.r[BX] + i) & 0xFF][k]);
                     break;
-                default: break;
+                default:
+                    if (warned_[0x10][1]++ < 12) log("INT 10h AH=10 AL=%02X BX=%04X CX=%04X (ignored)", al, cpu.r[BX], cpu.r[CX]);
+                    break;
             }
             break;
         }

@@ -298,7 +298,8 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
         const int hold = 12;
         const int st = s_pulseStep++;
         if (st < n) OtrTim::key(s_cheatKeys[st], 0, true);
-        else if (st >= n + hold && st < 2 * n + hold) OtrTim::key(s_cheatKeys[st - n - hold], 0, false);
+        else if (st < n + hold) OtrTim::key(s_cheatKeys[n - 1], 0, true);   // typematic repeat of the last key, as a held key on a real keyboard
+        else if (st < 2 * n + hold) OtrTim::key(s_cheatKeys[st - n - hold], 0, false);
         else if (st >= 2 * n + hold) {
             s_pulse = nullptr;
             lv_timer_delete(tm);
