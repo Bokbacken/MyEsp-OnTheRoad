@@ -101,5 +101,24 @@ int main() {
         CHECK(memcmp(a.data(), b.data(), size_t(640) * 200) == 0);
         CHECK(b[10] == 15 && b[11] == 15 && b[9] == 0);
     }
+    // Write mode 1 latch copy (fast path) copies all four planes of the last read byte.
+    {
+        otr_dos::Dos ld;
+        ld.init(g_mem, root.c_str());
+        ld.cpu.vgaPlanar = true;
+        ld.videoMode = 0x0D;
+        for (int i = 0; i < 16; i++) { ld.out8(0x3C0, (uint8_t)i); ld.out8(0x3C0, (uint8_t)i); }
+        ld.out8(0x3CE, 8); ld.out8(0x3CF, 0xFF);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x0F);
+        ld.vgaWr(0xA0000, 0x80);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x05);   // only planes 0 and 2 get the copy
+        ld.vgaRd(0xA0000);
+        ld.out8(0x3CE, 5); ld.out8(0x3CF, 1);
+        ld.vgaWr(0xA0001, 0x00);
+        CHECK(ld.planarPixel(8, 0) == 5);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x0F);
+        ld.vgaWr(0xA0002, 0x00);
+        CHECK(ld.planarPixel(16, 0) == 15);
+    }
     CHECK_DONE();
 }

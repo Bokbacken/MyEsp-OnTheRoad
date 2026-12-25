@@ -106,6 +106,12 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         }
         return;
     }
+    if (wm == 1 && mapMask == 0x0F) {
+        // Latch copy (sprite/background blits): store all four latches, skip the diagnostics below once logged.
+        if (wmSeenN_ == 0) { wmSeen_[wmSeenN_++] = 0xFFFF; log("vga write wm=1 latch copy fast path"); }
+        for (int p = 0; p < 4; p++) planes_[p * 0x10000 + o] = latch_[p];
+        return;
+    }
     if (wmSeenN_ < 32) {
         const uint16_t key = (uint16_t)(1 | wm << 1 | fn << 3 | (rot ? 1 : 0) << 5 | (bm != 0xFF ? 1 : 0) << 6 | (gc[1] ? 1 : 0) << 7 |
                                        (gc[5] & 8 ? 1 : 0) << 8 | (mapMask != 0x0F ? 1 : 0) << 9);

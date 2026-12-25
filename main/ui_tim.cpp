@@ -326,7 +326,7 @@ void cheatBtn(lv_obj_t *screen, const char *text, int x, int y, int w, int h, lv
 // Scan codes (set 1) used by the Cosmo buttons.
 constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C, SC_CTRL = 0x1D, SC_ALT = 0x38, SC_SPACE = 0x39;
 constexpr uint8_t SC_UP = 0x48, SC_LEFT = 0x4B, SC_RIGHT = 0x4D, SC_DOWN = 0x50, SC_F10 = 0x44, SC_F12 = 0x58, SC_DEL = 0x53;
-constexpr uint8_t SC_C = 0x2E, SC_G = 0x22, SC_W = 0x11, SC_0 = 0x0B;
+constexpr uint8_t SC_C = 0x2E, SC_G = 0x22, SC_W = 0x11, SC_0 = 0x0B, SC_SHIFT = 0x2A;
 
 void buildCosmoButtons(lv_obj_t *screen, int sw, int sh)
 {
@@ -358,8 +358,8 @@ void buildCosmoButtons(lv_obj_t *screen, int sw, int sh)
     const int cw = (s_viewW - 3 * gap) / 4;
     cheatBtn(screen, "Life", side, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_C, SC_0, SC_F10); });
     cheatBtn(screen, "Debug", side + cw + gap, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_TAB, SC_F12, SC_DEL); });
-    cheatBtn(screen, "God", side + 2 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_G, 0); });
-    cheatBtn(screen, "Warp", side + 3 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_W, 0); });
+    cheatBtn(screen, "God", side + 2 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_G); });
+    cheatBtn(screen, "Warp", side + 3 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_W); });
 }
 
 void tick(lv_timer_t *)

@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.87
+
+- Tim (Cosmo): God/Warp buttons now hold Shift (F10 + Shift + G/W); owner confirmed God mode needs the capital G on the keyboard. Warp with Shift is the same assumption and unverified.
+- Tim: write-mode-1 latch copy (sprite/background blits) has a fast path in the VGA write, with a host test. Performance effect not measured on hardware yet.
+
 ## 0.30.86
 
 - Tim (Cosmo): start-address flips, palette and attribute-register changes now count as a changed frame, so screens drawn without VRAM writes (title/story pages) are published at once instead of after up to 500 ms. Host test passes; not verified on hardware.
