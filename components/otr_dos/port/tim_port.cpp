@@ -329,7 +329,7 @@ void taskMain(void *)
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t lastGen = ~0u, lastEvt = 0; int64_t lastPubT = 0;
+        uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
         int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
@@ -350,14 +350,17 @@ void taskMain(void *)
                 vTaskDelay(pdMS_TO_TICKS(ahead / 1000));
                 sleepUs += esp_timer_get_time() - now;
             }
-            if (now - lastFrame >= frameGap) {
+            const uint32_t genNow = dos->vgaGen;
+            if (genNow == prevGen) { if (quietRun < 1000) ++quietRun; } else { prevGen = genNow; quietRun = 0; }
+            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000)) {
                 const uint32_t gen = dos->vgaGen;
-                // EGA games draw sprites straight into the visible page; publish only once the game reaches retrace
-                // (frame finished), otherwise a half-drawn frame shows sprites missing.
-                const bool settled = dos->videoMode != 0x0D || dos->frameEvt != lastEvt || now - lastPubT >= 250000;
+                // EGA games draw sprites straight into the visible page; publish only when VRAM has been quiet for a few
+                // slices (frame finished), or after 250 ms, so a half-drawn frame is not shown.
+                const bool quiet = quietRun >= 4;
+                const bool settled = dos->videoMode != 0x0D || quiet || now - lastPubT >= 250000;
                 if (settled && (gen != lastGen || now - lastFrame >= 500000 || !dos->planar())) {
                     lastGen = gen;
-                    lastEvt = dos->frameEvt;
+                    if (quiet) ++pubQuiet; else ++pubTimeout;
                     lastPubT = now;
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
@@ -371,7 +374,7 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites);
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, pub quiet %u timeout %u", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)pubQuiet, (unsigned)pubTimeout);
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;

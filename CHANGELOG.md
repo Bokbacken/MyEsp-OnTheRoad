@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.89
+
+- Tim/Cosmo: EGA-bilder publiceras nu när VRAM varit tyst några tidssteg (eller efter 250 ms) i stället för vid retrace-läsning, så sprites och hint-rutan inte fångas halvritade. Statusraden visar `pub quiet/timeout`. Ej verifierat på hårdvara.
+
 ## 0.30.88
 
 - Tim: AdLib/OPL2 music. Writes to ports 0x388/0x389 now drive the DOSBox DBOPL core (shared with the ScummVM port via a small wrapper in otr_scumm) and are mixed into the audio output; before, only the PC speaker was audible. The status line in the serial log shows opl wr N. Built only by CI; sound quality, CPU cost and whether Cosmo detects AdLib are unverified on hardware. Sound Blaster (DSP/DMA) is still not emulated.
