@@ -46,7 +46,7 @@ void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 void oplWrite(void *, uint8_t reg, uint8_t val)
 {
-    ++s_oplWrites;
+    s_oplWrites = s_oplWrites + 1;
     if (s_oplLock && xSemaphoreTake(s_oplLock, pdMS_TO_TICKS(5)) == pdTRUE) {
         otrOplWrite(s_opl, reg, val);
         xSemaphoreGive(s_oplLock);
