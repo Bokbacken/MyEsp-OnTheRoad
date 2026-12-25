@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.95
+
+- Frees 16 KB of internal RAM: the Sound Blaster PCM ring (16 KB, added in 0.30.91) moved from a static array in internal RAM to PSRAM. This explains the drop in total internal RAM from 404 859 to 388 459 B between 0.30.90 and 0.30.91. Not yet verified on hardware.
+
 ## 0.30.94
 
 - OTA restart is quieter: before the restart the emulators (Tim/Keen/Sky) and audio are stopped, Wi-Fi is stopped and the device waits 1.5 s so DMA/SD traffic ends. Applies to both the web upload and the on-device update. Background: after an OTA restart the owner saw an early-boot Store access fault (in xTaskCreatePinnedToCore, before app_main) twice in a row; the rollback then restored the old version. The root cause is not confirmed; the quiesce is a mitigation, not verified on hardware.

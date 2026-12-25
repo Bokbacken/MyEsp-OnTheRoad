@@ -43,7 +43,7 @@ SemaphoreHandle_t s_oplLock = nullptr;
 volatile uint32_t s_oplWrites = 0;
 // Sound Blaster PCM: single producer (emulation task) and single consumer (audio task).
 constexpr uint32_t kPcmRing = 8192;
-int16_t s_pcm[kPcmRing];
+int16_t *s_pcm = nullptr;   // PSRAM; a static array cost 16 KB of internal RAM
 volatile uint32_t s_pcmHead = 0, s_pcmTail = 0;
 volatile uint32_t s_pcmRate = 0;
 uint32_t s_pcmFrac = 0;
@@ -53,6 +53,7 @@ void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
 void speaker(void *, uint32_t hz) { s_hz = hz; }
 void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
 {
+    if (!s_pcm) return;
     s_pcmRate = rate;
     uint32_t h = s_pcmHead;
     for (int i = 0; i < n; ++i) {
@@ -442,6 +443,7 @@ bool start(const char *dataDir, const char *exe)
     if (!s_mem) s_mem = static_cast<uint8_t *>(heap_caps_malloc(otr_dos::Dos::kTotalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pix) s_pix = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_work) s_work = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!s_pcm) s_pcm = static_cast<int16_t *>(heap_caps_calloc(kPcmRing, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_seen) s_seen = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     s_seenValid = false;
     if (!s_mem || !s_pix || !s_work) {
@@ -541,7 +543,7 @@ void audioRender(int32_t *acc, int n, int gainQ8)
         }
         xSemaphoreGive(s_oplLock);
     }
-    if (s_state == State::Running && s_pcmRate) {
+    if (s_state == State::Running && s_pcmRate && s_pcm) {
         // Resample to 22050 Hz; slow down slightly when the buffer runs low so a sub-real-time emulator does not gap.
         const uint32_t tail0 = s_pcmTail, head = s_pcmHead;
         int32_t avail = (int32_t)(head - tail0);
