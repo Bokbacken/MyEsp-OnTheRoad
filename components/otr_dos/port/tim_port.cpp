@@ -376,7 +376,7 @@ void taskMain(void *)
             // game redraws continuously and VRAM never goes quiet.
             const bool retrace = dos->frameEvt != prevEvt;
             prevEvt = dos->frameEvt;
-            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000) || (retrace && now - lastFrame >= 50000)) {
+            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000) || (retrace && now - lastFrame >= 30000)) {
                 const uint32_t gen = dos->vgaGen;
                 // EGA games draw sprites straight into the visible page; publish only when VRAM has been quiet for a few
                 // slices (frame finished), or after 250 ms, so a half-drawn frame is not shown.
@@ -394,7 +394,7 @@ void taskMain(void *)
                     if (frameGap > 500000) frameGap = 500000;
                 }
                 // Alternate the next gap so sampling does not lock onto the game's blink period.
-                lastFrame = (pubCnt & 1) ? now : now + 45000;
+                lastFrame = (pubCnt & 1) || retrace ? now : now + 45000;
                 vTaskDelay(1);   // keep the idle task and watchdog fed
             }
             if (now - lastStat >= 1000000) {

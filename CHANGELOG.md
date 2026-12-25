@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.98
+
+- Tim/Cosmo: a page flip (INT 10h AH=05 / CRTC start) is published after at least 30 ms instead of 50 ms, and the publish sampling offset is skipped on flips, so more of the flips reach the display. Cosmo's own frame rate is CPU bound (about 3.3 MIPS measured); not hardware-verified.
+
 ## 0.30.97
 
 - Cosmo's Cosmic Adventure: INT 10h AH=05 (select active display page) is now implemented for EGA modes 0Dh/0Eh/10h by setting the CRTC start address (page x 2000h/4000h/8000h bytes). Cosmo draws each frame on the hidden page and flips with this call; it was ignored before, so the emulator always showed page 0. This is the likely cause of the invisible Cosmo and the missing hints seen since the first Cosmo build. The CC1 log shows AL=0/1 alternating with no CRTC start writes. Not yet verified on hardware.
