@@ -69,11 +69,6 @@ public:
     // read the pending map before rendering and merge the other buffer's consumed map back in.
     // Read and clear the per-1K-block VGA access counters (reads, writes; 64 entries each).
     void heatTake(uint32_t rd[64], uint32_t wr[64]) { memcpy(rd, heatRd_, sizeof(heatRd_)); memcpy(wr, heatWr_, sizeof(heatWr_)); memset(heatRd_, 0, sizeof(heatRd_)); memset(heatWr_, 0, sizeof(heatWr_)); }
-    static constexpr uint32_t kPlaneBlockBytes = 4096;
-    // Move plane block b (0-63) into mem (4096 bytes); the caller keeps mem valid until planeUnmap or a mode reset.
-    bool planeMap(int b, uint8_t* mem) { if (!planes_ || b < 0 || b > 63 || !mem) return false; memcpy(mem, blk_[b], kPlaneBlockBytes); blk_[b] = mem; return true; }
-    void planeUnmap(int b) { uint8_t* home = planes_ + (size_t)b * kPlaneBlockBytes; if (planes_ && blk_[b] != home) { memcpy(home, blk_[b], kPlaneBlockBytes); blk_[b] = home; } }
-    bool planeMapped(int b) const { return planes_ && blk_[b] != planes_ + (size_t)b * kPlaneBlockBytes; }
     void dirtyRead(uint32_t out[32]) const { memcpy(out, dirty_, sizeof(dirty_)); }
     void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
@@ -138,10 +133,6 @@ private:
     mutable uint32_t dirty_[32] = {};
     // Access counts per 1K-offset (4 KB of interleaved plane data) block, for sizing an internal-RAM hot window.
     uint32_t heatRd_[64] = {}, heatWr_[64] = {};
-    // Plane memory is split in 64 blocks of 1K offsets (4 KB). blk_[b] is the block's current storage: its home in planes_
-    // or an internal-RAM buffer lent by the port (planeMap), so the hottest blocks can live in fast memory.
-    uint8_t* blk_[64] = {};
-    uint8_t* pp(uint32_t o) const { return blk_[o >> 10] + (o & 1023) * 4; }
     uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();

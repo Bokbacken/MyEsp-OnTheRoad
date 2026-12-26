@@ -213,6 +213,7 @@ void logPc()
         s_pcCnt[b] = 0;
     }
     ESP_LOGI(TAG, "%s", line);
+    perfWrite(line);
     static const char *const kBlkName[4] = {"code", "stack", "ds:si", "es:di"};
     for (int c = 0; c < 4; ++c) {
         char bl[200];
@@ -221,17 +222,23 @@ void logPc()
             if (s_blk[c][k] * 100ull / s_pcTotal) bn += snprintf(bl + bn, sizeof(bl) - bn, " %X=%u", k, (unsigned)(s_blk[c][k] * 100ull / s_pcTotal));
         }
         ESP_LOGI(TAG, "%s", bl);
+        perfWrite(bl);
     }
     memset(s_blk, 0, sizeof(s_blk));
     // Raw bytes of the three hottest blocks (plus the following block) for offline disassembly.
-    if (dumps < 1 && s_mem) {
-        ++dumps;
+    static uint32_t dumped[12] = {};
+    if (dumps < 12 && s_mem) {
         for (int r = 0; r < 3 && hot[r]; ++r) {
+            bool done = false;
+            for (int k = 0; k < dumps; ++k) done |= dumped[k] == hot[r];
+            if (done || dumps >= 12) continue;
+            dumped[dumps++] = hot[r];
             for (uint32_t o = 0; o < 256; o += 32) {
                 char hx[100];
                 int n = snprintf(hx, sizeof(hx), "code %05X:", (unsigned)(hot[r] + o));
                 for (int k = 0; k < 32; ++k) n += snprintf(hx + n, sizeof(hx) - n, "%02X", s_mem[hot[r] + o + k]);
                 ESP_LOGI(TAG, "%s", hx);
+                perfWrite(hx);
             }
         }
     }
@@ -239,59 +246,6 @@ void logPc()
     memset(s_pcCnt, 0, kPcSlots * sizeof(uint32_t));
     memset(s_pcCyc, 0, kPcSlots * sizeof(uint64_t));
     s_pcTotal = 0;
-}
-
-// Hot window: the most accessed 4 KB blocks of VGA plane memory live in internal RAM (the rest stays in PSRAM).
-constexpr int kHotMax = 10;
-uint8_t *s_hotBuf[kHotMax] = {};
-int s_hotOwner[kHotMax];
-uint32_t s_hotScore[64] = {};
-
-void hotAlloc()
-{
-    for (int i = 0; i < kHotMax; ++i) {
-        s_hotOwner[i] = -1;
-        if (!s_hotBuf[i]) s_hotBuf[i] = static_cast<uint8_t *>(heap_caps_malloc(otr_dos::Dos::kPlaneBlockBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    }
-    memset(s_hotScore, 0, sizeof(s_hotScore));
-}
-
-void hotFree(otr_dos::Dos &dos)
-{
-    for (int i = 0; i < kHotMax; ++i) {
-        if (s_hotOwner[i] >= 0) dos.planeUnmap(s_hotOwner[i]);
-        heap_caps_free(s_hotBuf[i]);
-        s_hotBuf[i] = nullptr;
-        s_hotOwner[i] = -1;
-    }
-}
-
-// Returns the share (%) of this interval's accesses that hit the window, then re-picks the window from a decaying score.
-int hotRebalance(otr_dos::Dos &dos, const uint32_t acc[64], uint64_t tot)
-{
-    uint64_t hit = 0;
-    int slots = 0;
-    for (int i = 0; i < kHotMax; ++i) {
-        if (s_hotOwner[i] >= 0 && !dos.planeMapped(s_hotOwner[i])) s_hotOwner[i] = -1;   // dropped by a mode reset
-        if (s_hotOwner[i] >= 0) hit += acc[s_hotOwner[i]];
-        if (s_hotBuf[i]) ++slots;
-    }
-    for (int b = 0; b < 64; ++b) s_hotScore[b] = s_hotScore[b] / 2 + acc[b] / 1024;
-    bool want[64] = {};
-    for (int r = 0; r < slots; ++r) {
-        int best = -1;
-        for (int b = 0; b < 64; ++b) if (!want[b] && s_hotScore[b] && (best < 0 || s_hotScore[b] > s_hotScore[best])) best = b;
-        if (best < 0) break;
-        want[best] = true;
-    }
-    for (int i = 0; i < kHotMax; ++i)
-        if (s_hotOwner[i] >= 0 && !want[s_hotOwner[i]]) { dos.planeUnmap(s_hotOwner[i]); s_hotOwner[i] = -1; }
-    for (int b = 0; b < 64; ++b) {
-        if (!want[b] || dos.planeMapped(b)) continue;
-        for (int i = 0; i < kHotMax; ++i)
-            if (s_hotOwner[i] < 0 && s_hotBuf[i] && dos.planeMap(b, s_hotBuf[i])) { s_hotOwner[i] = b; break; }
-    }
-    return tot ? int(hit * 100 / tot) : 0;
 }
 
 void logHeat(otr_dos::Dos &dos)
@@ -316,10 +270,7 @@ void logHeat(otr_dos::Dos &dos)
                 if (r < 8) hn += snprintf(hl + hn, sizeof(hl) - hn, " %02X=%d%%", b, int(acc[b] * 100ull / tot));
                 acc[b] = 0;
             }
-            hn += snprintf(hl + hn, sizeof(hl) - hn, " | top12 (48 KB)=%d%%", int(cum * 100 / tot));
-            uint32_t all[64];
-            for (int i = 0; i < 64; ++i) all[i] = rd[i] + wr[i];
-            snprintf(hl + hn, sizeof(hl) - hn, " | window hit %d%%", hotRebalance(dos, all, tot));
+            snprintf(hl + hn, sizeof(hl) - hn, " | top12 (48 KB)=%d%%", int(cum * 100 / tot));
             ESP_LOGI(TAG, "%s", hl);
             perfWrite(hl);
         }
@@ -513,7 +464,6 @@ void taskMain(void *)
     dos->oplCb = oplWrite;
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
-    hotAlloc();
     bench(*dos);
     dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
     if (!dos->load(s_exe, "")) {
@@ -611,7 +561,6 @@ void taskMain(void *)
         xSemaphoreGive(s_oplLock);
         otrOplDestroy(opl);
     }
-    hotFree(*dos);
     dos->~Dos();
     heap_caps_free(dos);
     ESP_LOGI(TAG, "emulator finished");

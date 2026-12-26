@@ -40,7 +40,6 @@ Dos::Dos() {}
 
 void Dos::setPlanarMode() {
     memset(planes_, 0, kPlaneBytes);
-    for (int b = 0; b < 64; b++) blk_[b] = planes_ + (size_t)b * kPlaneBlockBytes;
     memset(dirty_, 0xFF, sizeof(dirty_));
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
@@ -79,7 +78,7 @@ uint8_t Dos::vgaRd(uint32_t a) {
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return 0xFF;
     ++heatRd_[o >> 10];
-    memcpy(latch_, pp(o), 4);
+    memcpy(latch_, planes_ + o * 4, 4);
     const uint8_t* gc = vgaRegs_[1];
     if (!(gc[5] & 8)) return latch_[gc[4] & 3];
     uint8_t res = 0xFF;
@@ -99,7 +98,6 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
-    uint8_t* const q4 = pp(o);
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
     uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;
     uint8_t bm = gc[8];
@@ -108,14 +106,14 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         const uint8_t sre = gc[1], sr = gc[0];
         for (int p = 0; p < 4; p++) {
             if (!(mapMask & (1 << p))) continue;
-            q4[p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
+            planes_[o * 4 + p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
         }
         return;
     }
     if (wm == 1 && mapMask == 0x0F) {
         // Latch copy (sprite/background blits): store all four latches, skip the diagnostics below once logged.
         if (wmSeenN_ == 0) { wmSeen_[wmSeenN_++] = 0xFFFF; log("vga write wm=1 latch copy fast path"); }
-        memcpy(q4, latch_, 4);
+        memcpy(planes_ + o * 4, latch_, 4);
         return;
     }
     if (wmSeenN_ < 32) {
@@ -131,7 +129,7 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     if (wm == 3) bm &= rv;
     for (int p = 0; p < 4; p++) {
         if (!(mapMask & (1 << p))) continue;
-        uint8_t& dst = q4[p];
+        uint8_t& dst = planes_[o * 4 + p];
         if (wm == 1) { dst = latch_[p]; continue; }
         uint8_t val;
         if (wm == 0) val = (gc[1] & (1 << p)) ? ((gc[0] & (1 << p)) ? 0xFF : 0x00) : rv;
@@ -157,16 +155,8 @@ bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
     vgaRdCount += n;
     for (uint32_t b = s >> 10; b <= (s + n - 1) >> 10; b++) heatRd_[b] += n;
     for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
-    // Forward, piecewise so a piece never crosses a block boundary on either side (blocks may live in different memories).
-    for (uint32_t i = 0; i < n;) {
-        uint32_t piece = n - i;
-        const uint32_t ds = d + i, ss = s + i;
-        if (piece > 1024 - (ds & 1023)) piece = 1024 - (ds & 1023);
-        if (piece > 1024 - (ss & 1023)) piece = 1024 - (ss & 1023);
-        memmove(pp(ds), pp(ss), (size_t)piece * 4);
-        i += piece;
-    }
-    memcpy(latch_, pp(s + n - 1), 4);
+    memmove(planes_ + d * 4, planes_ + s * 4, (size_t)n * 4);
+    memcpy(latch_, planes_ + (s + n - 1) * 4, 4);
     markDirty(dirty_, d, n);
     return true;
 }
@@ -182,10 +172,15 @@ bool Dos::vgaFill(uint32_t da, uint32_t n, uint8_t v) {
     uint8_t val[4];
     for (int p = 0; p < 4; p++) val[p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
     for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
-    for (uint32_t i = 0; i < n; i++) {
-        uint8_t* dst = pp(d + i);
-        if (mapMask == 0x0F) memcpy(dst, val, 4);
-        else for (int p = 0; p < 4; p++) if (mapMask & (1 << p)) dst[p] = val[p];
+    uint8_t* dst = planes_ + d * 4;
+    if (mapMask == 0x0F) {
+        uint32_t w;
+        memcpy(&w, val, 4);
+        for (uint32_t i = 0; i < n; i++) memcpy(dst + i * 4, &w, 4);
+    } else {
+        for (uint32_t i = 0; i < n; i++)
+            for (int p = 0; p < 4; p++)
+                if (mapMask & (1 << p)) dst[i * 4 + p] = val[p];
     }
     markDirty(dirty_, d, n);
     return true;
@@ -208,7 +203,7 @@ uint8_t Dos::planarPixel(int x, int y) const {
                                : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
     int bit = 7 - (x & 7);
     int c = 0;
-    for (int p = 0; p < 4; p++) c |= ((pp(o)[p] >> bit) & 1) << p;
+    for (int p = 0; p < 4; p++) c |= ((planes_[o * 4 + p] >> bit) & 1) << p;
     return ac_[c] & 0x3F;
 }
 
@@ -255,7 +250,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
                     const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
                     if (!full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
                     uint32_t word;
-                    memcpy(&word, pp(o), 4);
+                    memcpy(&word, planes_ + o * 4, 4);
                     uint32_t& sw = seen[y * 80 + bx];
                     if (sw != word) { sw = word; changed = true; }
                 }
@@ -264,7 +259,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
             uint8_t px[41 * 8];
             for (int bx = 0; bx < 41; bx++) {
                 const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-                const uint8_t* q = pp(o);
+                const uint8_t* q = planes_ + o * 4;
                 const uint64_t v = spread[q[0]] | (spread[q[1]] << 1) | (spread[q[2]] << 2) | (spread[q[3]] << 3);
                 for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
             }
@@ -286,7 +281,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
             if (seen && !full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
             // One 32-bit load per 8-pixel group (one byte per plane); compare before any pixel work.
             uint32_t word;
-            memcpy(&word, pp(o), 4);
+            memcpy(&word, planes_ + o * 4, 4);
             if (seen) {
                 uint32_t& sw = seen[y * 80 + bx];
                 if (!full && sw == word) continue;
@@ -328,7 +323,6 @@ void Dos::init(uint8_t* mem, const char* rootDir) {
     memset(mem, 0, kTotalSize);
     cpu.mem = mem;
     planes_ = mem + kMemSize;
-    for (int b = 0; b < 64; b++) blk_[b] = planes_ + (size_t)b * kPlaneBlockBytes;
     cpu.bus = this;
     root_ = rootDir ? rootDir : "";
     while (!root_.empty() && (root_.back() == '/' || root_.back() == '\\')) root_.pop_back();

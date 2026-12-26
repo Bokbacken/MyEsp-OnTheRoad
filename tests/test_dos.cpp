@@ -104,27 +104,6 @@ int main() {
             }
         }
     }
-    // Plane blocks lent to internal memory behave exactly like the home storage (writes, fills, copies across block borders).
-    {
-        std::vector<uint8_t> res[3] = {std::vector<uint8_t>(640 * 480, 0), std::vector<uint8_t>(640 * 480, 0), std::vector<uint8_t>(640 * 480, 0)};
-        static uint8_t lent[12][otr_dos::Dos::kPlaneBlockBytes];
-        for (int run = 0; run < 3; run++) {
-            otr_dos::Dos pd;
-            pd.init(g_mem, root.c_str());
-            pd.cpu.vgaPlanar = true;
-            const int H = pd.planarHeight();
-            for (int i = 0; i < 4000; i++) {
-                if (run && i == 1000) for (int b = 0; b < 12; b++) CHECK(pd.planeMap(b * 5, lent[b]));
-                if (run == 2 && i == 3000) for (int b = 0; b < 12; b += 2) pd.planeUnmap(b * 5);
-                pd.vgaWr(0xA0000 + (uint32_t)((i * 977) % (80 * H)), (uint8_t)(i * 37));
-                if (i % 97 == 0) pd.vgaFill(0xA0000 + (uint32_t)((i * 331) % 20000), 700, (uint8_t)i);
-                if (i % 89 == 0) pd.vgaCopy(0xA0000 + (uint32_t)((i * 53) % 4000), 0xA0000 + (uint32_t)(6000 + (i * 71) % 9000), 1500);
-                (void)pd.vgaRd(0xA0000 + (uint32_t)((i * 613) % 40000));
-            }
-            pd.renderPlanar(res[run].data(), 640);
-            if (run) CHECK(memcmp(res[0].data(), res[run].data(), size_t(640) * H) == 0);
-        }
-    }
     // Keys pressed before the game's INT 9 handler runs are all delivered in order, one per port 60h read.
     {
         otr_dos::Dos kd;
