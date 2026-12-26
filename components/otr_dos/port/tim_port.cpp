@@ -265,6 +265,7 @@ void logHeat(otr_dos::Dos &dos)
             }
             snprintf(hl + hn, sizeof(hl) - hn, " | top12 (48 KB)=%d%%", int(cum * 100 / tot));
             ESP_LOGI(TAG, "%s", hl);
+            perfWrite(hl);
         }
     }
     ESP_LOGI(TAG, "prof ops: %u port accesses, %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));

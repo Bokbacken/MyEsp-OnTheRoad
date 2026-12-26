@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.120
+
+- The `heat vga` line from 0.30.119 is now also written to the per-run perf log (it only went to the serial console before). Not yet verified on hardware.
+
 ## 0.30.119
 
 - Tim/Cosmo diagnostic: the log now has a `heat vga` line every ~15 s with the VGA read/write counts and the hottest 4 KB blocks of planar memory (share of all accesses, plus the share covered by the 12 hottest blocks = 48 KB). Used to size an internal-RAM hot window; no behaviour change. Not yet verified on hardware.
