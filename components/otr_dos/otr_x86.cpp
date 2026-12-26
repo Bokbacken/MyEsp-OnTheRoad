@@ -1262,7 +1262,9 @@ L_les: {
     if (UNLIKELY(pc[-1] == 0xC4 && pc[0] == 0x5E && pc[1] == 0xFA && ins == pc - 1 && !vgaPlanar &&
                  pc + kNibbleLen < wend && memcmp(ins, kNibbleLoop, kNibbleLen) == 0)) {
         // Tim's 4-bit to 8-bit sprite unpacker: run the whole loop natively.
+        const uint32_t tn0 = cycles();
         const int n = nibbleLoop();
+        nibCyc += cycles() - tn0; nibInstr += (uint32_t)n; ++nibHits;
         pc = ins + kNibbleLen;
         lop = L_NONE;
         fl = (uint16_t)((fl & ~kLazyMask) | F_ZF | F_PF);   // last instruction is CMP byte [bp-1],0 with a zero result

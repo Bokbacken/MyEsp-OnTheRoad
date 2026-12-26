@@ -278,7 +278,7 @@ void logHeat(otr_dos::Dos &dos)
     }
     {
         char ol[300];
-        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr; mixer opl %u cyc/block, pcm %u cyc/block (%u blocks)", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000), (unsigned)(s_oplBlocks ? s_oplCyc / s_oplBlocks : 0), (unsigned)(s_oplBlocks ? s_pcmCyc / s_oplBlocks : 0), (unsigned)s_oplBlocks);
+        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr; mixer opl %u cyc/block, pcm %u cyc/block (%u blocks); unpack hook %u hits, %u instr, %u cyc", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000), (unsigned)(s_oplBlocks ? s_oplCyc / s_oplBlocks : 0), (unsigned)(s_oplBlocks ? s_pcmCyc / s_oplBlocks : 0), (unsigned)s_oplBlocks, (unsigned)dos.cpu.nibHits, (unsigned)dos.cpu.nibInstr, (unsigned)dos.cpu.nibCyc);
         s_oplCyc = 0; s_pcmCyc = 0; s_oplBlocks = 0;
         ESP_LOGI(TAG, "%s", ol);
         perfWrite(ol);
@@ -299,7 +299,7 @@ void logHeat(otr_dos::Dos &dos)
         perfWrite(ol2);
         memset(dos.cpu.fOpCyc, 0, sizeof(dos.cpu.fOpCyc)); memset(dos.cpu.fOpCnt, 0, sizeof(dos.cpu.fOpCnt));
     }
-    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0; dos.cpu.ioCyc = 0;
+    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0; dos.cpu.ioCyc = 0; dos.cpu.nibHits = dos.cpu.nibInstr = dos.cpu.nibCyc = 0;
     otr_x86::Cpu &cpu = dos.cpu;
     uint64_t hleTotal = 0;
     for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];

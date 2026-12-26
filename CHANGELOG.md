@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.130
+
+- Tim diagnostics: the \prof ops\ log line reports how often the native unpacker hook ran, how many instructions it replaced and its cycle cost. 0.30.129 showed no change in MIPS (1.4, 13 frames/s vs 1.3, 14), so this checks whether the hook fires at all.
+
 ## 0.30.129
 
 - Tim: the hottest loop (4-bit to 8-bit sprite unpacker, 29-35 % of samples in earlier profiles) runs as native code. It is recognised by its machine-code bytes at the current CS:IP, bails out to the normal interpreter when VGA planar memory is active, and touches memory in the same order as the instructions (aliasing with its own stack locals is preserved).
