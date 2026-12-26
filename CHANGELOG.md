@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.117
+
+- renderPlanar (EGA/VGA 16-colour, Tim mode 12h): one 32-bit load per 8-pixel group instead of four byte loads from PSRAM, compared against the snapshot before any pixel work. Output is identical (host test). Tim spends ~170 ms/s in renderPlanar at 0.30.116, so compare the perf-log render time. Not yet verified on hardware.
+
 ## 0.30.116
 
 - Publish buffer swap again (no copy of changed rows), now correct: each buffer also processes the dirty chunks the other buffer already consumed (Dos::dirtyRead/dirtyMerge), which 0.30.114 missed. Host test checks that alternating buffers equal a full redraw. If glitches return, 0.30.115 is the copy-based fallback. Not yet verified on hardware.

@@ -274,15 +274,17 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         for (int bx = 0; bx < 80; bx++, d += 8) {
             const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
             if (seen && !full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
-            const uint8_t b0 = planes_[o * 4], b1 = planes_[o * 4 + 1], b2 = planes_[o * 4 + 2], b3 = planes_[o * 4 + 3];
+            // One 32-bit load per 8-pixel group (one byte per plane); compare before any pixel work.
+            uint32_t word;
+            memcpy(&word, planes_ + o * 4, 4);
             if (seen) {
-                const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
                 uint32_t& sw = seen[y * 80 + bx];
                 if (!full && sw == word) continue;
                 sw = word;
                 if (y < lo) lo = y;
                 hi = y;
             }
+            const uint8_t b0 = uint8_t(word), b1 = uint8_t(word >> 8), b2 = uint8_t(word >> 16), b3 = uint8_t(word >> 24);
             // One bit per byte lane for each plane, combined into 4-bit pixel indices, then mapped through the palette.
             const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
             for (int i = 0; i < 8; i++) d[i] = lut[(v >> (8 * i)) & 0xF];
