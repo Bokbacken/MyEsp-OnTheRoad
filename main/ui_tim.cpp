@@ -10,11 +10,22 @@
 #include "ble_scan.h"
 #include "board_audio.h"
 #include "board_display.h"
+#include "board_sd.h"
 #include "board_touch.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "game_mode.h"
+#include "hw_profile.h"
+#include "otr_synth.h"
+#include <dirent.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <algorithm>
+#include <string>
+#include <vector>
 #include "lang.h"
 #include "my_theme.h"
 #include "otr_tim.h"
@@ -79,9 +90,94 @@ void freeBuffers()
     s_pad = s_status = nullptr;
 }
 
+// General MIDI for programs that select the MPU-401 (The Incredible Machine: "General Midi"): the karaoke SoundFont synth,
+// loaded whole in a task while the game starts, with at most 32 voices and no reverb/chorus to keep the mixer load low.
+// Without a SoundFont in /sdcard/otr/sf2 the MPU-401 answers but stays silent.
+constexpr const char *DIR_SF2 = "/sdcard/otr/sf2";
+class SynthOut : public OtrTim::MidiOut {
+public:
+    Sf::Synth syn;
+    void send(uint8_t st, uint8_t d1, uint8_t d2) override { syn.midi(st, d1, d2); }
+    void reset() override { syn.reset(); }
+    void render(int32_t *acc, int n, int gainQ8) override { syn.render(acc, n, gainQ8); }
+    int voices() const override { return syn.activeVoices(); }
+};
+SynthOut *s_synth = nullptr;
+volatile bool s_synthLoading = false;
+
+bool pickFont(char *path, size_t cap)
+{
+    auto tryName = [&](const char *n) {
+        if (!n || !*n || strchr(n, '/') || strlen(DIR_SF2) + strlen(n) + 2 > cap) return false;
+        snprintf(path, cap, "%s/%s", DIR_SF2, n);
+        struct stat st;
+        return stat(path, &st) == 0 && Sf::probeFile(path) == Sf::LoadErr::OK;
+    };
+    if (tryName(Config::get().advFont) || tryName("default.sf2")) return true;
+    DIR *d = opendir(DIR_SF2);
+    if (!d) return false;
+    std::vector<std::string> names;
+    while (dirent *e = readdir(d)) {
+        const size_t l = strlen(e->d_name);
+        if (e->d_name[0] != '.' && l > 4 && strcasecmp(e->d_name + l - 4, ".sf2") == 0) names.emplace_back(e->d_name);
+    }
+    closedir(d);
+    std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+    for (const std::string &n : names)
+        if (tryName(n.c_str())) return true;
+    return false;
+}
+
+void synthTask(void *)
+{
+    char path[160];
+    bool found;
+    {
+        BoardSd::Guard g;
+        found = pickFont(path, sizeof(path));
+    }
+    if (found) {
+        Audio::releaseClips();   // Cached effect clips give their PSRAM to the SoundFont
+        const HwProfile::Info &hw = HwProfile::active();
+        SynthOut *out = new SynthOut();
+        out->syn.setMemoryLimits(hw.soundFontMaxBytes, hw.psramReserveBytes);
+        out->syn.setVoiceCapacity(hw.maxKaraokeVoices < 32 ? hw.maxKaraokeVoices : 32);
+        out->syn.setMaxVoices(out->syn.voiceCapacity());
+        Sf::Effects fx;
+        fx.reverb = false;
+        fx.chorus = false;
+        out->syn.setEffects(fx);
+        Sf::LoadErr le;
+        {
+            BoardSd::Guard g;
+            le = out->syn.load(path, 22050);
+        }
+        ESP_LOGI(TAG, "MIDI font %s: %s", path, Sf::loadErrName(le));
+        if (le == Sf::LoadErr::OK) {
+            s_synth = out;
+            OtrTim::setMidiOut(out);
+        } else {
+            delete out;
+        }
+    } else {
+        ESP_LOGW(TAG, "MIDI: no SoundFont in %s", DIR_SF2);
+    }
+    s_synthLoading = false;
+    vTaskDelete(nullptr);
+}
+
+void dropSynth()
+{
+    while (s_synthLoading) vTaskDelay(pdMS_TO_TICKS(50));
+    OtrTim::setMidiOut(nullptr);
+    delete s_synth;
+    s_synth = nullptr;
+}
+
 void stopTim()
 {
     Audio::setExternal(nullptr, nullptr);   // returns once the mixer task no longer runs the callback
+    dropSynth();
     OtrTim::stop();
     AppWeb::resume();
 }
@@ -506,7 +602,12 @@ void showGame(const char *id, const char *dir, const char *exe)
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
+    if (!s_cosmo) {
+        s_synthLoading = true;
+        if (xTaskCreate(synthTask, "tim_sf2", 8192, nullptr, 4, nullptr) != pdPASS) s_synthLoading = false;
+    }
     if (!OtrTim::start(s_dir, s_exe)) {
+        dropSynth();
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");

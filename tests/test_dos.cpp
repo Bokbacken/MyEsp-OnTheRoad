@@ -218,5 +218,29 @@ int main() {
         CHECK(gotN == 8 && got[0] == 0 && got[7] == 56 * 256);
         CHECK(sd.sbIrqCount == 1);
     }
+    // MPU-401 UART: reset is acknowledged, then bytes become complete MIDI messages (running status, SysEx skipped).
+    {
+        static uint8_t msgs[16][3];
+        static int nMsgs;
+        nMsgs = 0;
+        otr_dos::Dos md;
+        md.init(g_mem, root.c_str());
+        md.soundUser = nullptr;
+        md.midiCb = [](void *, uint8_t s, uint8_t a, uint8_t b) { if (nMsgs < 16) { msgs[nMsgs][0] = s; msgs[nMsgs][1] = a; msgs[nMsgs][2] = b; ++nMsgs; } };
+        CHECK(md.in8(0x331) == 0xBF);
+        md.out8(0x331, 0xFF);
+        CHECK(md.in8(0x331) == 0x3F && md.in8(0x330) == 0xFE && md.in8(0x331) == 0xBF);
+        md.out8(0x330, 0x90); md.out8(0x330, 60); md.out8(0x330, 0);
+        CHECK(nMsgs == 0);   // not in UART mode yet
+        md.out8(0x331, 0x3F);
+        CHECK(md.in8(0x330) == 0xFE);
+        md.out8(0x330, 0x90); md.out8(0x330, 60); md.out8(0x330, 100); md.out8(0x330, 64); md.out8(0x330, 90);
+        md.out8(0x330, 0xF0); md.out8(0x330, 0x7E); md.out8(0x330, 0xF7);
+        md.out8(0x330, 0xC1); md.out8(0x330, 5);
+        CHECK(nMsgs == 3);
+        CHECK(msgs[0][0] == 0x90 && msgs[0][1] == 60 && msgs[0][2] == 100);
+        CHECK(msgs[1][0] == 0x90 && msgs[1][1] == 64 && msgs[1][2] == 90);
+        CHECK(msgs[2][0] == 0xC1 && msgs[2][1] == 5 && msgs[2][2] == 0);
+    }
     CHECK_DONE();
 }

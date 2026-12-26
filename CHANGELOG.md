@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.126
+
+- The Incredible Machine: MPU-401 (General MIDI) is emulated in UART mode on ports 330/331. The program's reset/UART probe is acknowledged and MIDI bytes (running status, SysEx skipped) go to the SoundFont synth through a queue drained by the mixer task. The synth is loaded whole when Tim starts from the first SoundFont in `/sdcard/otr/sf2` (`default.sf2` or the Adventure font setting first), with at most 32 voices and reverb/chorus off. Without a SoundFont the MPU-401 answers but is silent. Choose *General Midi* in Tim's sound setup. The perf log's `prof ops` line shows MIDI messages, synth cycles per mixer block and peak voices, so the load can be compared with AdLib/Sound Blaster. Cosmo does not load the synth. Not yet verified on hardware.
+
 ## 0.30.125
 
 - Diagnostic: the interpreter measures cycles per opcode byte; the log (and perf log) gets a `prof op` line every 15 s with the 14 most expensive opcodes as `opcode:share%/average cycles` (a segment prefix such as 26 includes the instruction after it). Measurement adds a little overhead, so absolute MIPS is slightly lower than 0.30.124. Not yet verified on hardware.
