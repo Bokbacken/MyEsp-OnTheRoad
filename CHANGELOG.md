@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.118
+
+- Tim and Cosmo: more frames per second. The emulator may spend up to ~1/3 of its time publishing frames (was ~1/5) and the minimum frame gap is 50 ms (was 100 ms). Expect roughly 1.5x the frames/s at somewhat lower emulated MIPS. Compare frames/s and MIPS in the perf log against 0.30.117. Not yet verified on hardware.
+
 ## 0.30.117
 
 - renderPlanar (EGA/VGA 16-colour, Tim mode 12h): one 32-bit load per 8-pixel group instead of four byte loads from PSRAM, compared against the snapshot before any pixel work. Output is identical (host test). Tim spends ~170 ms/s in renderPlanar at 0.30.116, so compare the perf-log render time. Not yet verified on hardware.

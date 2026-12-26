@@ -484,8 +484,8 @@ void taskMain(void *)
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
                     pubUs += cost; ++pubCnt;
-                    // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
-                    frameGap = cost * 5 > 100000 ? cost * 5 : 100000;
+                    // Frame work may take up to ~1/3 of the time (was 1/5): smoother dragging matters more than game speed.
+                    frameGap = cost * 3 > 50000 ? cost * 3 : 50000;
                     if (frameGap > 500000) frameGap = 500000;
                 }
                 // Alternate the next gap so sampling does not lock onto the game's blink period.
