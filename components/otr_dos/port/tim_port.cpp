@@ -489,8 +489,10 @@ void taskMain(void *)
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
-    // Experiment: /sdcard/otr/ips.txt holds an instructions-per-second value (500000..8000000) that replaces the default.
-    if (FILE* f = fopen("/sdcard/otr/ips.txt", "r")) {
+    // Experiment: ips.txt in the game folder holds an instructions-per-second value (500000..8000000) that replaces the default.
+    char ipsPath[256];
+    snprintf(ipsPath, sizeof(ipsPath), "%s/ips.txt", s_dir);
+    if (FILE* f = fopen(ipsPath, "r")) {
         unsigned v = 0;
         if (fscanf(f, "%u", &v) == 1 && v >= 500000 && v <= 8000000) dos->ips = v;
         fclose(f);
