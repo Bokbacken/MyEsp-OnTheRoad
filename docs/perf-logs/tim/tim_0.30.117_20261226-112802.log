@@ -1,0 +1,498 @@
+# perf log
+# firmware 0.30.117
+# game tim (TIM.EXE)
+# started 20261226-112802
+open VM.OVL -> not found
+set video mode 12
+INT 10h AH=10 AL=13 BX=0100 CX=0000 (ignored)
+ac[0F]=0F
+ac[0E]=0E
+ac[0D]=0D
+ac[0C]=0C
+ac[0B]=0B
+ac[0A]=0A
+ac[09]=09
+ac[08]=08
+ac[07]=07
+ac[06]=06
+ac[05]=05
+ac[04]=04
+ac[03]=03
+ac[02]=02
+ac[01]=01
+INT 10h AH=11 AL=30 unhandled
+crtc[15]=D6
+crtc[07]=3E
+crtc[09]=40
+open TIM.PAL -> not found
+2.4 MIPS, publish 38 ms/s (8 frames: render 37 ms, copy 0 ms, 471 dirty rows, 1 full), planar wr 16/s rd 0/s, idle 0 ms/s
+open SIERRA.PAL -> not found
+open BLACK.PAL -> not found
+dac[00].0=00
+dac[00].1=00
+dac[00].2=00
+dac[01].0=00
+dac[01].1=00
+dac[01].2=00
+dac[02].0=00
+dac[02].1=00
+dac[02].2=00
+dac[03].0=00
+dac[03].1=00
+dac[03].2=00
+dac[04].0=00
+dac[04].1=00
+dac[04].2=00
+dac[05].0=00
+dac[05].1=00
+dac[05].2=00
+dac[06].0=00
+dac[06].1=00
+dac[06].2=00
+dac[07].0=00
+dac[07].1=00
+dac[07].2=00
+open MEMOFNT8.FNT -> not found
+open MOUSE.BMP -> not found
+open CP.BMP -> not found
+open GP_BORD.BMP -> not found
+open SX.OVL -> not found
+SB out 226=01
+SB in 226
+SB in 226
+SB in 226
+SB in 226
+SB out 226=00
+SB out 22C=E0
+SB out 22C=AA
+SB cmd E0 args AA 00 00 rate 22050
+SB out 22C=E1
+SB cmd E1 args AA 00 00 rate 22050
+DMA ch1 mode=49
+DMA ch1 addr=0096
+DMA ch1 addr=1B96
+DMA ch1 count=0000
+DMA ch1 count=0000
+SB out 22C=40
+SB out 22C=64
+SB cmd 40 args 64 00 00 rate 22050
+SB out 22C=14
+SB out 22C=00
+SB out 22C=00
+SB cmd 14 args 00 00 00 rate 6410
+SB out 22C=D1
+SB cmd D1 args 00 00 00 rate 6410
+INT 21h AH=34 unhandled (AX=3409 BX=4F46)
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 00 00 rate 6410
+open SX.OVL -> not found
+1.5 MIPS, publish 30 ms/s (3 frames: render 30 ms, copy 0 ms, 516 dirty rows, 1 full), planar wr 11124/s rd 22152/s, idle 0 ms/s
+open SX.OVL -> not found
+open TIM.SX -> not found
+ppa blit 7558 us avg (640x471 -> 680x471, k 17/16 16/16)
+3.1 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.4 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.4 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.3 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+mouse set pos 32767,32767
+mouse set pos 0,0
+mouse X range 0..2556
+mouse Y range 0..1916, frame rows 471
+mouse set pos 40,40
+vga write wm=2 fn=0 rot=0 bm=30 sre=00 rm1=0 mask=F
+vga write wm=0 fn=2 rot=0 bm=FF sre=00 rm1=0 mask=1
+open L1.LEV -> not found
+open L2.LEV -> not found
+open L3.LEV -> not found
+open L4.LEV -> not found
+open L5.LEV -> not found
+open L6.LEV -> not found
+open L7.LEV -> not found
+open L8.LEV -> not found
+open L9.LEV -> not found
+open L10.LEV -> not found
+open L11.LEV -> not found
+open L12.LEV -> not found
+open L13.LEV -> not found
+open L14.LEV -> not found
+open L15.LEV -> not found
+open L16.LEV -> not found
+open L17.LEV -> not found
+open L18.LEV -> not found
+open L19.LEV -> not found
+open L20.LEV -> not found
+open L21.LEV -> not found
+open L22.LEV -> not found
+open L23.LEV -> not found
+open L24.LEV -> not found
+open L25.LEV -> not found
+open L26.LEV -> not found
+open L27.LEV -> not found
+open L28.LEV -> not found
+open L29.LEV -> not found
+open L30.LEV -> not found
+open L31.LEV -> not found
+open L32.LEV -> not found
+open L33.LEV -> not found
+open L34.LEV -> not found
+open L35.LEV -> not found
+open L36.LEV -> not found
+open L37.LEV -> not found
+open L38.LEV -> not found
+open L39.LEV -> not found
+open L40.LEV -> not found
+open L41.LEV -> not found
+1.5 MIPS, publish 2 ms/s (1 frames: render 2 ms, copy 0 ms, 26 dirty rows, 0 full), planar wr 372/s rd 372/s, idle 0 ms/s
+open L42.LEV -> not found
+open L43.LEV -> not found
+open L44.LEV -> not found
+open L45.LEV -> not found
+open L46.LEV -> not found
+open L47.LEV -> not found
+open L48.LEV -> not found
+open L49.LEV -> not found
+open L50.LEV -> not found
+open L51.LEV -> not found
+open L52.LEV -> not found
+open L53.LEV -> not found
+open L54.LEV -> not found
+open L55.LEV -> not found
+open L56.LEV -> not found
+open L57.LEV -> not found
+open L58.LEV -> not found
+open L59.LEV -> not found
+open L60.LEV -> not found
+open L61.LEV -> not found
+open L62.LEV -> not found
+open L63.LEV -> not found
+open L64.LEV -> not found
+open L65.LEV -> not found
+open L66.LEV -> not found
+open L67.LEV -> not found
+open L68.LEV -> not found
+open L69.LEV -> not found
+open L70.LEV -> not found
+open L71.LEV -> not found
+open L72.LEV -> not found
+open L73.LEV -> not found
+open L74.LEV -> not found
+open L75.LEV -> not found
+open L76.LEV -> not found
+open L77.LEV -> not found
+open L78.LEV -> not found
+open L79.LEV -> not found
+open L80.LEV -> not found
+open L81.LEV -> not found
+open L82.LEV -> not found
+open L83.LEV -> not found
+open L84.LEV -> not found
+open L85.LEV -> not found
+open L86.LEV -> not found
+open L87.LEV -> not found
+open L88.LEV -> not found
+open SIERRA.BMP -> not found
+0.7 MIPS, publish 1 ms/s (1 frames: render 1 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 4284/s rd 0/s, idle 0 ms/s
+open SIERRA.SCR -> not found
+2.4 MIPS, publish 20 ms/s (9 frames: render 20 ms, copy 0 ms, 252 dirty rows, 0 full), planar wr 44463/s rd 15472/s, idle 0 ms/s
+2.1 MIPS, publish 22 ms/s (8 frames: render 21 ms, copy 0 ms, 323 dirty rows, 0 full), planar wr 56992/s rd 0/s, idle 0 ms/s
+2.5 MIPS, publish 19 ms/s (7 frames: render 19 ms, copy 0 ms, 282 dirty rows, 0 full), planar wr 55696/s rd 0/s, idle 0 ms/s
+vga write wm=2 fn=0 rot=0 bm=FF sre=00 rm1=0 mask=F
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 00 00 rate 11111
+DMA ch1 addr=1B40
+DMA ch1 addr=F640
+DMA ch1 mode=49
+DMA ch1 count=00BF
+DMA ch1 count=08BF
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+ppa blit 7628 us avg (640x471 -> 680x471, k 17/16 16/16)
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+3.4 MIPS, publish 16 ms/s (8 frames: render 16 ms, copy 0 ms, 253 dirty rows, 0 full), planar wr 48700/s rd 32255/s, idle 0 ms/s
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 08 00 rate 11111
+DMA ch1 addr=F640
+DMA ch1 addr=F640
+DMA ch1 mode=49
+DMA ch1 count=08BF
+DMA ch1 count=08BF
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 08 00 rate 11111
+DMA ch1 addr=F640
+DMA ch1 addr=F640
+DMA ch1 mode=49
+DMA ch1 count=08BF
+DMA ch1 count=08BF
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+2.3 MIPS, publish 26 ms/s (12 frames: render 25 ms, copy 0 ms, 520 dirty rows, 0 full), planar wr 90505/s rd 65090/s, idle 0 ms/s
+SB out 22C=40
+SB out 22C=D3
+SB cmd 40 args D3 08 00 rate 11111
+DMA ch1 addr=F660
+SB out 22C=14
+SB out 22C=FF
+SB out 22C=2C
+SB cmd 14 args FF 2C 00 rate 22222
+open PART0.BMP -> not found
+open PART1.BMP -> not found
+open PART2.BMP -> not found
+open PART3.BMP -> not found
+open PART4.BMP -> not found
+open PART5.BMP -> not found
+open PART6.BMP -> not found
+open PART7.BMP -> not found
+open PART9.BMP -> not found
+open PART11.BMP -> not found
+open PART12.BMP -> not found
+open PART13.BMP -> not found
+open PART14.BMP -> not found
+open PART15.BMP -> not found
+open PART16.BMP -> not found
+open PART17.BMP -> not found
+open PART18.BMP -> not found
+open PART19.BMP -> not found
+open PART20.BMP -> not found
+open PART21.BMP -> not found
+open PART22.BMP -> not found
+open PART23.BMP -> not found
+open PART24.BMP -> not found
+open PART25.BMP -> not found
+open PART26.BMP -> not found
+open PART27.BMP -> not found
+open PART28.BMP -> not found
+open PART29.BMP -> not found
+open PART30.BMP -> not found
+open PART31.BMP -> not found
+open PART32.BMP -> not found
+open PART33.BMP -> not found
+open PART34.BMP -> not found
+open PART35.BMP -> not found
+open PART36.BMP -> not found
+open PART37.BMP -> not found
+open PART38.BMP -> not found
+open PART39.BMP -> not found
+open PART40.BMP -> not found
+open PART41.BMP -> not found
+open PART42.BMP -> not found
+1.3 MIPS, publish 4 ms/s (2 frames: render 4 ms, copy 0 ms, 86 dirty rows, 0 full), planar wr 16120/s rd 11635/s, idle 0 ms/s
+open PART43.BMP -> not found
+open PART44.BMP -> not found
+open PART45.BMP -> not found
+open PART46.BMP -> not found
+open PART47.BMP -> not found
+open PART48.BMP -> not found
+open PART50.BMP -> not found
+open CORNERS.BMP -> not found
+open PART55.BMP -> not found
+open PART56.BMP -> not found
+open PART57.BMP -> not found
+crtc[15]=8F
+crtc[07]=3E
+crtc[09]=40
+open ICONS.BMP -> not found
+SB out 22C=D0
+SB cmd D0 args FF 2C 00 rate 22222
+SB out 22C=D0
+SB cmd D0 args FF 2C 00 rate 22222
+1.7 MIPS, publish 86 ms/s (5 frames: render 85 ms, copy 0 ms, 1271 dirty rows, 3 full), planar wr 83984/s rd 52333/s, idle 0 ms/s
+ppa blit 7149 us avg (640x400 -> 680x475, k 17/16 19/16)
+1.3 MIPS, publish 10 ms/s (7 frames: render 10 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 57024/s rd 57024/s, idle 0 ms/s
+2.0 MIPS, publish 14 ms/s (10 frames: render 13 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 52670/s rd 52670/s, idle 0 ms/s
+crtc[15]=BF
+crtc[07]=3E
+crtc[09]=40
+crtc[18]=6F
+open SCORE1.BMP -> not found
+open GP_MENU.BMP -> not found
+2.3 MIPS, publish 74 ms/s (8 frames: render 73 ms, copy 0 ms, 1493 dirty rows, 3 full), planar wr 57951/s rd 51722/s, idle 0 ms/s
+open SCORE2.BMP -> not found
+open L1.LEV -> not found
+1.7 MIPS, publish 28 ms/s (10 frames: render 28 ms, copy 0 ms, 2233 dirty rows, 0 full), planar wr 57122/s rd 31396/s, idle 0 ms/s
+ppa blit 7419 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.9 MIPS, publish 16 ms/s (8 frames: render 15 ms, copy 0 ms, 131 dirty rows, 0 full), planar wr 90660/s rd 71005/s, idle 0 ms/s
+2.1 MIPS, publish 12 ms/s (8 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 70499/s rd 65538/s, idle 0 ms/s
+2.2 MIPS, publish 14 ms/s (9 frames: render 14 ms, copy 0 ms, 336 dirty rows, 0 full), planar wr 60384/s rd 60384/s, idle 0 ms/s
+ppa blit 7512 us avg (640x448 -> 680x476, k 17/16 17/16)
+2.4 MIPS, publish 11 ms/s (7 frames: render 11 ms, copy 0 ms, 42 dirty rows, 0 full), planar wr 44772/s rd 44772/s, idle 0 ms/s
+2.6 MIPS, publish 190 ms/s (9 frames: render 190 ms, copy 0 ms, 3952 dirty rows, 8 full), planar wr 38016/s rd 37500/s, idle 0 ms/s
+1.7 MIPS, publish 457 ms/s (16 frames: render 455 ms, copy 1 ms, 5411 dirty rows, 12 full), planar wr 18165/s rd 18588/s, idle 0 ms/s
+1.5 MIPS, publish 475 ms/s (18 frames: render 452 ms, copy 22 ms, 5144 dirty rows, 11 full), planar wr 21942/s rd 21600/s, idle 0 ms/s
+ppa blit 8228 us avg (640x448 -> 680x476, k 17/16 17/16)
+2.4 MIPS, publish 218 ms/s (19 frames: render 216 ms, copy 0 ms, 3722 dirty rows, 8 full), planar wr 32836/s rd 33120/s, idle 0 ms/s
+1.7 MIPS, publish 313 ms/s (10 frames: render 312 ms, copy 0 ms, 3236 dirty rows, 7 full), planar wr 96391/s rd 69888/s, idle 0 ms/s
+1.4 MIPS, publish 206 ms/s (15 frames: render 205 ms, copy 0 ms, 4217 dirty rows, 7 full), planar wr 50312/s rd 49856/s, idle 0 ms/s
+ppa blit 8072 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.0 MIPS, publish 303 ms/s (15 frames: render 301 ms, copy 0 ms, 4539 dirty rows, 9 full), planar wr 22974/s rd 23322/s, idle 0 ms/s
+1.4 MIPS, publish 182 ms/s (8 frames: render 181 ms, copy 0 ms, 3004 dirty rows, 6 full), planar wr 39596/s rd 36110/s, idle 0 ms/s
+ppa blit 7908 us avg (640x448 -> 680x476, k 17/16 17/16)
+vga write wm=0 fn=0 rot=0 bm=80 sre=00 rm1=0 mask=8
+1.5 MIPS, publish 186 ms/s (12 frames: render 185 ms, copy 0 ms, 3031 dirty rows, 4 full), planar wr 39511/s rd 36710/s, idle 0 ms/s
+1.5 MIPS, publish 201 ms/s (13 frames: render 200 ms, copy 0 ms, 4204 dirty rows, 9 full), planar wr 31160/s rd 27665/s, idle 0 ms/s
+1.2 MIPS, publish 253 ms/s (15 frames: render 252 ms, copy 0 ms, 4299 dirty rows, 8 full), planar wr 26955/s rd 25718/s, idle 0 ms/s
+ppa blit 7940 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.6 MIPS, publish 179 ms/s (12 frames: render 179 ms, copy 0 ms, 4205 dirty rows, 5 full), planar wr 41260/s rd 39685/s, idle 0 ms/s
+1.6 MIPS, publish 160 ms/s (9 frames: render 159 ms, copy 0 ms, 2986 dirty rows, 5 full), planar wr 50107/s rd 43699/s, idle 0 ms/s
+ppa blit 7846 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.3 MIPS, publish 271 ms/s (13 frames: render 270 ms, copy 0 ms, 5137 dirty rows, 11 full), planar wr 29645/s rd 24575/s, idle 0 ms/s
+1.4 MIPS, publish 266 ms/s (12 frames: render 265 ms, copy 0 ms, 4960 dirty rows, 11 full), planar wr 39979/s rd 34916/s, idle 0 ms/s
+1.1 MIPS, publish 369 ms/s (14 frames: render 368 ms, copy 0 ms, 4846 dirty rows, 10 full), planar wr 42824/s rd 38886/s, idle 0 ms/s
+ppa blit 7999 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.6 MIPS, publish 183 ms/s (8 frames: render 182 ms, copy 0 ms, 2549 dirty rows, 5 full), planar wr 48351/s rd 42527/s, idle 0 ms/s
+1.2 MIPS, publish 266 ms/s (14 frames: render 265 ms, copy 0 ms, 5419 dirty rows, 12 full), planar wr 28845/s rd 24231/s, idle 0 ms/s
+ppa blit 7922 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.2 MIPS, publish 299 ms/s (12 frames: render 297 ms, copy 0 ms, 4566 dirty rows, 10 full), planar wr 41934/s rd 35573/s, idle 0 ms/s
+1.2 MIPS, publish 317 ms/s (13 frames: render 316 ms, copy 0 ms, 4823 dirty rows, 10 full), planar wr 48482/s rd 43431/s, idle 0 ms/s
+ppa blit 7947 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.2 MIPS, publish 254 ms/s (16 frames: render 253 ms, copy 0 ms, 4623 dirty rows, 7 full), planar wr 46277/s rd 45452/s, idle 0 ms/s
+1.3 MIPS, publish 295 ms/s (16 frames: render 271 ms, copy 23 ms, 4494 dirty rows, 9 full), planar wr 31809/s rd 31688/s, idle 0 ms/s
+1.0 MIPS, publish 284 ms/s (12 frames: render 283 ms, copy 0 ms, 4971 dirty rows, 11 full), planar wr 43222/s rd 43216/s, idle 0 ms/s
+1.1 MIPS, publish 292 ms/s (15 frames: render 290 ms, copy 0 ms, 5203 dirty rows, 11 full), planar wr 37080/s rd 36337/s, idle 0 ms/s
+ppa blit 8103 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.0 MIPS, publish 396 ms/s (13 frames: render 395 ms, copy 0 ms, 5269 dirty rows, 11 full), planar wr 15976/s rd 15873/s, idle 0 ms/s
+ppa blit 8157 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.0 MIPS, publish 296 ms/s (14 frames: render 295 ms, copy 0 ms, 5486 dirty rows, 10 full), planar wr 30219/s rd 27912/s, idle 0 ms/s
+0.9 MIPS, publish 372 ms/s (14 frames: render 371 ms, copy 0 ms, 5737 dirty rows, 12 full), planar wr 36415/s rd 36408/s, idle 0 ms/s
+ppa blit 8068 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.3 MIPS, publish 297 ms/s (14 frames: render 296 ms, copy 0 ms, 4502 dirty rows, 9 full), planar wr 47552/s rd 47543/s, idle 0 ms/s
+1.3 MIPS, publish 209 ms/s (13 frames: render 208 ms, copy 0 ms, 4748 dirty rows, 9 full), planar wr 45087/s rd 44206/s, idle 0 ms/s
+1.2 MIPS, publish 248 ms/s (12 frames: render 247 ms, copy 0 ms, 4348 dirty rows, 7 full), planar wr 37378/s rd 36253/s, idle 0 ms/s
+ppa blit 8022 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.1 MIPS, publish 331 ms/s (15 frames: render 330 ms, copy 0 ms, 5071 dirty rows, 11 full), planar wr 37823/s rd 35592/s, idle 0 ms/s
+1.4 MIPS, publish 241 ms/s (16 frames: render 240 ms, copy 0 ms, 5795 dirty rows, 10 full), planar wr 42386/s rd 41695/s, idle 0 ms/s
+1.3 MIPS, publish 330 ms/s (14 frames: render 329 ms, copy 0 ms, 5602 dirty rows, 12 full), planar wr 44010/s rd 44929/s, idle 0 ms/s
+1.0 MIPS, publish 336 ms/s (15 frames: render 334 ms, copy 0 ms, 5361 dirty rows, 11 full), planar wr 36730/s rd 35796/s, idle 0 ms/s
+ppa blit 8090 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.0 MIPS, publish 340 ms/s (12 frames: render 339 ms, copy 0 ms, 4889 dirty rows, 10 full), planar wr 40382/s rd 39693/s, idle 0 ms/s
+2.1 MIPS, publish 201 ms/s (16 frames: render 200 ms, copy 0 ms, 4587 dirty rows, 7 full), planar wr 22082/s rd 20466/s, idle 0 ms/s
+2.0 MIPS, publish 126 ms/s (14 frames: render 125 ms, copy 0 ms, 2711 dirty rows, 5 full), planar wr 34337/s rd 29939/s, idle 0 ms/s
+1.8 MIPS, publish 89 ms/s (12 frames: render 88 ms, copy 0 ms, 2486 dirty rows, 3 full), planar wr 45025/s rd 38967/s, idle 0 ms/s
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 2C 00 rate 22222
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+ppa blit 8060 us avg (640x448 -> 680x476, k 17/16 17/16)
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+1.4 MIPS, publish 198 ms/s (12 frames: render 197 ms, copy 0 ms, 4484 dirty rows, 9 full), planar wr 41091/s rd 36124/s, idle 0 ms/s
+1.3 MIPS, publish 322 ms/s (13 frames: render 321 ms, copy 0 ms, 5824 dirty rows, 13 full), planar wr 40850/s rd 35947/s, idle 0 ms/s
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 08 00 rate 11111
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+1.4 MIPS, publish 233 ms/s (12 frames: render 232 ms, copy 0 ms, 5210 dirty rows, 11 full), planar wr 41252/s rd 35534/s, idle 0 ms/s
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=40
+SB out 22C=A6
+SB cmd 40 args A6 08 00 rate 11111
+SB out 22C=14
+SB out 22C=BF
+SB out 22C=08
+SB cmd 14 args BF 08 00 rate 11111
+SB out 22C=D0
+SB cmd D0 args BF 08 00 rate 11111
+SB out 22C=D0
+1.5 MIPS, publish 183 ms/s (12 frames: render 182 ms, copy 0 ms, 4096 dirty rows, 8 full), planar wr 43482/s rd 38580/s, idle 0 ms/s
+1.4 MIPS, publish 242 ms/s (14 frames: render 241 ms, copy 0 ms, 5183 dirty rows, 11 full), planar wr 65265/s rd 61178/s, idle 0 ms/s
+open PASSWORD.TXT -> not found
+1.9 MIPS, publish 77 ms/s (10 frames: render 76 ms, copy 0 ms, 1344 dirty rows, 3 full), planar wr 70565/s rd 66700/s, idle 0 ms/s
+1.7 MIPS, publish 173 ms/s (18 frames: render 172 ms, copy 0 ms, 3351 dirty rows, 7 full), planar wr 16630/s rd 16614/s, idle 0 ms/s
+ppa blit 8123 us avg (640x448 -> 680x476, k 17/16 17/16)
+2.1 MIPS, publish 308 ms/s (23 frames: render 306 ms, copy 0 ms, 4032 dirty rows, 9 full), planar wr 11371/s rd 11532/s, idle 0 ms/s
+1.7 MIPS, publish 274 ms/s (19 frames: render 272 ms, copy 0 ms, 5376 dirty rows, 12 full), planar wr 9144/s rd 8928/s, idle 0 ms/s
+1.1 MIPS, publish 475 ms/s (18 frames: render 473 ms, copy 0 ms, 5824 dirty rows, 13 full), planar wr 9318/s rd 9300/s, idle 0 ms/s
+2.4 MIPS, publish 87 ms/s (12 frames: render 86 ms, copy 0 ms, 1442 dirty rows, 3 full), planar wr 49593/s rd 46033/s, idle 0 ms/s
+ppa blit 8146 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.8 MIPS, publish 275 ms/s (14 frames: render 274 ms, copy 0 ms, 4585 dirty rows, 10 full), planar wr 54953/s rd 54492/s, idle 0 ms/s
+open L2.LEV -> not found
+2.0 MIPS, publish 215 ms/s (12 frames: render 214 ms, copy 0 ms, 2745 dirty rows, 6 full), planar wr 42461/s rd 42254/s, idle 0 ms/s
+1.9 MIPS, publish 18 ms/s (10 frames: render 17 ms, copy 0 ms, 378 dirty rows, 0 full), planar wr 91648/s rd 46266/s, idle 0 ms/s
+ppa blit 7751 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.8 MIPS, publish 12 ms/s (8 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 70096/s rd 70096/s, idle 0 ms/s
+2.1 MIPS, publish 14 ms/s (9 frames: render 14 ms, copy 0 ms, 96 dirty rows, 0 full), planar wr 63786/s rd 58826/s, idle 0 ms/s
+2.3 MIPS, publish 12 ms/s (8 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 49174/s rd 49174/s, idle 0 ms/s
+2.5 MIPS, publish 11 ms/s (7 frames: render 10 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 37855/s rd 37855/s, idle 0 ms/s
+3.4 MIPS, publish 42 ms/s (5 frames: render 41 ms, copy 0 ms, 799 dirty rows, 1 full), planar wr 35778/s rd 35268/s, idle 0 ms/s
+1.6 MIPS, publish 281 ms/s (20 frames: render 279 ms, copy 0 ms, 4480 dirty rows, 10 full), planar wr 8952/s rd 8928/s, idle 0 ms/s
+2.8 MIPS, publish 256 ms/s (20 frames: render 255 ms, copy 0 ms, 4032 dirty rows, 9 full), planar wr 15293/s rd 15252/s, idle 0 ms/s
+ppa blit 7975 us avg (640x448 -> 680x476, k 17/16 17/16)
+2.2 MIPS, publish 258 ms/s (20 frames: render 256 ms, copy 0 ms, 3584 dirty rows, 8 full), planar wr 11936/s rd 11904/s, idle 0 ms/s
+2.6 MIPS, publish 199 ms/s (15 frames: render 198 ms, copy 0 ms, 3600 dirty rows, 8 full), planar wr 14953/s rd 14820/s, idle 0 ms/s
+1.4 MIPS, publish 382 ms/s (16 frames: render 381 ms, copy 0 ms, 5046 dirty rows, 11 full), planar wr 20437/s rd 20640/s, idle 0 ms/s
+2.1 MIPS, publish 201 ms/s (18 frames: render 199 ms, copy 0 ms, 2310 dirty rows, 5 full), planar wr 82245/s rd 56046/s, idle 0 ms/s
+ppa blit 8210 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.9 MIPS, publish 141 ms/s (13 frames: render 140 ms, copy 0 ms, 3064 dirty rows, 6 full), planar wr 65036/s rd 64581/s, idle 0 ms/s
+1.1 MIPS, publish 236 ms/s (13 frames: render 235 ms, copy 0 ms, 5144 dirty rows, 7 full), planar wr 21905/s rd 22795/s, idle 0 ms/s
+ppa blit 7922 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.6 MIPS, publish 152 ms/s (12 frames: render 151 ms, copy 0 ms, 2938 dirty rows, 5 full), planar wr 37417/s rd 35301/s, idle 0 ms/s
+1.7 MIPS, publish 149 ms/s (11 frames: render 148 ms, copy 0 ms, 3270 dirty rows, 5 full), planar wr 47419/s rd 42472/s, idle 0 ms/s
+1.3 MIPS, publish 185 ms/s (12 frames: render 184 ms, copy 0 ms, 3634 dirty rows, 7 full), planar wr 29860/s rd 26480/s, idle 0 ms/s
+1.5 MIPS, publish 206 ms/s (10 frames: render 206 ms, copy 0 ms, 4347 dirty rows, 9 full), planar wr 51425/s rd 45020/s, idle 0 ms/s
+1.6 MIPS, publish 183 ms/s (11 frames: render 182 ms, copy 0 ms, 4486 dirty rows, 8 full), planar wr 57713/s rd 48116/s, idle 0 ms/s
+ppa blit 7899 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.4 MIPS, publish 237 ms/s (11 frames: render 236 ms, copy 0 ms, 4118 dirty rows, 9 full), planar wr 41650/s rd 33354/s, idle 0 ms/s
+1.4 MIPS, publish 233 ms/s (11 frames: render 232 ms, copy 0 ms, 4253 dirty rows, 8 full), planar wr 49824/s rd 43842/s, idle 0 ms/s
+1.5 MIPS, publish 199 ms/s (12 frames: render 198 ms, copy 0 ms, 4059 dirty rows, 8 full), planar wr 44558/s rd 38800/s, idle 0 ms/s
+ppa blit 7879 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.5 MIPS, publish 190 ms/s (10 frames: render 189 ms, copy 0 ms, 3958 dirty rows, 8 full), planar wr 40442/s rd 36864/s, idle 0 ms/s
+1.4 MIPS, publish 294 ms/s (11 frames: render 293 ms, copy 0 ms, 4928 dirty rows, 11 full), planar wr 35108/s rd 32690/s, idle 0 ms/s
+1.7 MIPS, publish 182 ms/s (14 frames: render 181 ms, copy 0 ms, 4329 dirty rows, 5 full), planar wr 36513/s rd 35034/s, idle 0 ms/s
+ppa blit 8125 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.4 MIPS, publish 250 ms/s (16 frames: render 249 ms, copy 0 ms, 4426 dirty rows, 6 full), planar wr 40413/s rd 39474/s, idle 0 ms/s
+1.2 MIPS, publish 296 ms/s (14 frames: render 295 ms, copy 0 ms, 5120 dirty rows, 10 full), planar wr 50032/s rd 50026/s, idle 0 ms/s
+1.3 MIPS, publish 244 ms/s (14 frames: render 243 ms, copy 0 ms, 4609 dirty rows, 10 full), planar wr 42478/s rd 41735/s, idle 0 ms/s
+ppa blit 8003 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.3 MIPS, publish 230 ms/s (15 frames: render 229 ms, copy 0 ms, 5052 dirty rows, 9 full), planar wr 17731/s rd 17722/s, idle 0 ms/s
+1.4 MIPS, publish 264 ms/s (15 frames: render 263 ms, copy 0 ms, 5920 dirty rows, 9 full), planar wr 19402/s rd 19008/s, idle 0 ms/s
+1.7 MIPS, publish 198 ms/s (14 frames: render 198 ms, copy 0 ms, 4278 dirty rows, 9 full), planar wr 35841/s rd 32055/s, idle 0 ms/s
+1.5 MIPS, publish 159 ms/s (11 frames: render 158 ms, copy 0 ms, 3578 dirty rows, 7 full), planar wr 41147/s rd 36438/s, idle 0 ms/s
+1.5 MIPS, publish 243 ms/s (13 frames: render 241 ms, copy 0 ms, 5116 dirty rows, 11 full), planar wr 38115/s rd 33786/s, idle 0 ms/s
+1.3 MIPS, publish 239 ms/s (13 frames: render 238 ms, copy 0 ms, 5077 dirty rows, 11 full), planar wr 28043/s rd 24571/s, idle 0 ms/s
+ppa blit 8075 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.7 MIPS, publish 168 ms/s (14 frames: render 167 ms, copy 0 ms, 3574 dirty rows, 7 full), planar wr 38283/s rd 33661/s, idle 0 ms/s
+1.4 MIPS, publish 301 ms/s (13 frames: render 300 ms, copy 0 ms, 5458 dirty rows, 12 full), planar wr 31572/s rd 28218/s, idle 0 ms/s
+1.5 MIPS, publish 226 ms/s (14 frames: render 225 ms, copy 0 ms, 4415 dirty rows, 9 full), planar wr 36886/s rd 32558/s, idle 0 ms/s
+open PASSWORD.TXT -> not found
+1.8 MIPS, publish 98 ms/s (11 frames: render 98 ms, copy 0 ms, 1888 dirty rows, 4 full), planar wr 70389/s rd 66234/s, idle 0 ms/s
+1.8 MIPS, publish 112 ms/s (16 frames: render 111 ms, copy 0 ms, 1688 dirty rows, 3 full), planar wr 49460/s rd 49258/s, idle 0 ms/s
+2.1 MIPS, publish 261 ms/s (20 frames: render 260 ms, copy 0 ms, 4032 dirty rows, 9 full), planar wr 11936/s rd 11904/s, idle 0 ms/s
+2.2 MIPS, publish 268 ms/s (16 frames: render 266 ms, copy 0 ms, 5376 dirty rows, 12 full), planar wr 11840/s rd 11904/s, idle 0 ms/s
+ppa blit 8154 us avg (640x448 -> 680x476, k 17/16 17/16)
+1.5 MIPS, publish 393 ms/s (22 frames: render 391 ms, copy 0 ms, 5376 dirty rows, 12 full), planar wr 8302/s rd 8184/s, idle 0 ms/s
+1.8 MIPS, publish 315 ms/s (18 frames: render 314 ms, copy 0 ms, 5376 dirty rows, 12 full), planar wr 10071/s rd 10044/s, idle 0 ms/s
+1.7 MIPS, publish 263 ms/s (21 frames: render 261 ms, copy 0 ms, 4928 dirty rows, 11 full), planar wr 9325/s rd 9300/s, idle 0 ms/s
+# summary: 119 s, MIPS median 1.5 p90 2.4, publish median 201 ms/s
