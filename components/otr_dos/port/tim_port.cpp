@@ -488,12 +488,20 @@ void taskMain(void *)
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
+    dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
+    // Experiment: /sdcard/otr/ips.txt holds an instructions-per-second value (500000..8000000) that replaces the default.
+    if (FILE* f = fopen("/sdcard/otr/ips.txt", "r")) {
+        unsigned v = 0;
+        if (fscanf(f, "%u", &v) == 1 && v >= 500000 && v <= 8000000) dos->ips = v;
+        fclose(f);
+    }
+    ESP_LOGI(TAG, "emulated clock %u instr/s", (unsigned)dos->ips);
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
     } else {
         perfOpen();
+        { char il[64]; snprintf(il, sizeof(il), "emulated clock %u instr/s, op profile %d", (unsigned)dos->ips, OTR_X86_PROFILE); perfWrite(il); }
         const int64_t t0 = esp_timer_get_time();
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;

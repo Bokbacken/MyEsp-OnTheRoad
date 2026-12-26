@@ -7,6 +7,11 @@
 #include "esp_cpu.h"
 #endif
 
+// Set OTR_X86_PROFILE to 0 (e.g. -DOTR_X86_PROFILE=0) to remove the per-opcode cycle profiling from fastRun for release-speed measurements.
+#ifndef OTR_X86_PROFILE
+#define OTR_X86_PROFILE 1
+#endif
+
 namespace otr_x86 {
 
 // CPU cycle counter for the profiling logs (0 on the host).
