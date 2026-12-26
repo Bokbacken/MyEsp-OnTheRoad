@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.121
+
+- Tim/Cosmo experiment: the hottest 4 KB blocks of VGA plane memory (up to 10 blocks = 40 KB) are moved into internal RAM and re-chosen every ~15 s from the measured access counts; the rest stays in PSRAM. Plane access goes through a 64-entry block table (small extra cost per access). The `heat vga` log line ends with `window hit N%` (share of VGA accesses served by the window in that interval). If the internal allocation fails the window is smaller/empty and behaviour is unchanged. Compare MIPS, frames/s and render time against 0.30.120. Not yet verified on hardware.
+
 ## 0.30.120
 
 - The `heat vga` line from 0.30.119 is now also written to the per-run perf log (it only went to the serial console before). Not yet verified on hardware.
