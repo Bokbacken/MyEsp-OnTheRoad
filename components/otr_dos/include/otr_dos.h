@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,10 @@ public:
     // Optional audio sinks.
     void (*oplCb)(void* user, uint8_t reg, uint8_t val) = nullptr;
     void (*speakerCb)(void* user, uint32_t hz) = nullptr;  // 0 = off
+    // Sound Blaster PCM: mono signed 16-bit samples produced in emulated time at rate Hz (n per call).
+    void (*pcmCb)(void* user, const int16_t* s, int n, uint32_t rate) = nullptr;
     void* soundUser = nullptr;
+    uint32_t sbIrqCount = 0, sbSamples = 0;   // diagnostics
 
     // Input.
     void key(uint8_t scancode, uint8_t ascii, bool down);
@@ -42,6 +46,12 @@ public:
     uint8_t videoMode = 3;
     uint8_t pal[256][3] = {{0}};  // 6-bit DAC values
     bool paletteDirty = false;
+    uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
+    int penPan() const { return ac_[0x13] & 7; }
+    bool honorPageSelect = true;  // INT 10h AH=05 moves the display start; off = ignored (the hidden page is then sometimes shown)
+    uint32_t startWrites = 0;   // CRTC start-address register writes (page flips), diagnostics only
+    uint32_t vrPolls = 0;   // reads of port 3DA (retrace polling), diagnostics
+    uint32_t frameEvt = 0;   // bumped when the game reaches vertical retrace or flips the CRTC start address: a finished frame
     uint32_t vgaGen = 0;   // bumped on every planar VRAM write, lets the port skip unchanged frames
     uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
     uint16_t height() const { return cpu.vgaPlanar ? planarHeight() : videoMode == 0x13 ? 200 : 480; }
@@ -55,6 +65,12 @@ public:
     void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr) const;
     // Changes whenever the planar picture needs a full redraw (display start, line compare, height, colour map).
     uint32_t planarKey() const;
+    // With two alternating render buffers each buffer must also see the changes the other one already consumed:
+    // read the pending map before rendering and merge the other buffer's consumed map back in.
+    // Read and clear the per-1K-block VGA access counters (reads, writes; 64 entries each).
+    void heatTake(uint32_t rd[64], uint32_t wr[64]) { memcpy(rd, heatRd_, sizeof(heatRd_)); memcpy(wr, heatWr_, sizeof(heatWr_)); memset(heatRd_, 0, sizeof(heatRd_)); memset(heatWr_, 0, sizeof(heatWr_)); }
+    void dirtyRead(uint32_t out[32]) const { memcpy(out, dirty_, sizeof(dirty_)); }
+    void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
 
     bool finished = false;
@@ -75,6 +91,8 @@ public:
     uint32_t hleCnt[256] = {0}, dosCnt[256] = {0};
     uint8_t vgaRd(uint32_t a) override;
     void vgaWr(uint32_t a, uint8_t v) override;
+    bool vgaCopy(uint32_t da, uint32_t sa, uint32_t n) override;
+    bool vgaFill(uint32_t da, uint32_t n, uint8_t v) override;
 
 private:
     struct Block { uint16_t seg, paras; bool used; };
@@ -102,16 +120,27 @@ private:
     uint64_t biosTickAcc_ = 0;  // PIT counts accumulated toward the 18.2 Hz BIOS tick
     uint8_t port61_ = 0;
     uint8_t scancode_ = 0;
+    std::vector<uint8_t> scanQ_;  // scancodes waiting behind the one on port 60h (an IRQ1 handler sees one per interrupt)
+    uint8_t shiftFlags_ = 0;      // BIOS shift state (0040:0017): 1 RShift, 2 LShift, 4 Ctrl, 8 Alt
+    bool kbdPending_ = false;     // a scancode was raised on IRQ1 and port 60h has not been read yet
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
     uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;
     uint8_t vgaRegs_[3][32] = {{0}};
     uint8_t attrFlip_ = 0, acIndex_ = 0;
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
-    uint8_t* planes_ = nullptr;  // 4 x 64 KB, placed after the 1 MB in the caller's buffer
+    // One bit per 64 plane offsets written since the last renderPlanar() with a change map; lets it skip untouched memory.
+    mutable uint32_t dirty_[32] = {};
+    // Access counts per 1K-offset (4 KB of interleaved plane data) block, for sizing an internal-RAM hot window.
+    uint32_t heatRd_[64] = {}, heatWr_[64] = {};
+    uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();
     int portWarn_ = 0;
+    uint16_t wmSeen_[32] = {0};   // distinct VGA write-path combinations already logged (diagnostics)
+    int wmSeenN_ = 0;
+    int acLog_ = 0;
+    int dacLog_ = 0;
 
     // keyboard / mouse
     std::vector<uint16_t> kbd_;  // scancode<<8 | ascii
@@ -153,6 +182,33 @@ private:
     size_t findPos_ = 0;
     bool dosTrace_ = true;
     uint32_t warned_[256][8] = {{0}};
+
+    // Sound Blaster 16 (DSP 4.05 at 220h, IRQ 5, DMA 1 / 5) and the 8237 DMA controllers behind it.
+    struct DmaCh { uint16_t base = 0, cur = 0, baseCnt = 0, curCnt = 0; uint8_t page = 0, mode = 0; bool masked = true; };
+    DmaCh dma_[8];
+    bool dmaFlip_[2] = {false, false};
+    bool dmaIn(uint16_t port, uint8_t& v);
+    bool dmaOut(uint16_t port, uint8_t v);
+    uint16_t dmaNext(int ch, uint16_t neutral);
+    uint8_t sbOut_[16] = {0};
+    int sbOutN_ = 0;
+    uint8_t sbCmd_ = 0, sbArg_[4] = {0, 0, 0, 0};
+    int sbNeed_ = 0, sbHave_ = 0;
+    bool sbResetArm_ = false, sbSpeaker_ = false;
+    uint8_t sbMixIdx_ = 0, sbMix_[256] = {0}, sbTest_ = 0;
+    uint32_t sbRate_ = 22050, sbBlock8_ = 2048, sbBlockLen_ = 0, sbLeft_ = 0;
+    bool sbPlay_ = false, sbPaused_ = false, sbIs16_ = false, sbAuto_ = false, sbSigned_ = false, sbStereo_ = false, sbSilent_ = false;
+    bool sbIrq8_ = false, sbIrq16_ = false;
+    uint64_t sbLast_ = 0, sbAcc_ = 0;
+    int sbLog_ = 0;
+    void sbReset();
+    bool sbIn(uint16_t port, uint8_t& v);
+    void sbOutPort(uint16_t port, uint8_t v);
+    void sbWrite(uint8_t v);
+    void sbExec();
+    void sbStart(bool is16, bool autoInit, uint32_t units);
+    void sbRaise(bool is16, bool force);
+    void sbAdvance();
 };
 
 }  // namespace otr_dos

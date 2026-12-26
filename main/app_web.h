@@ -23,5 +23,7 @@ bool begin();
 // Stops the web server while a resource-heavy game runs (no file transfer then); false if it was kept
 // because an upload, download or OTA is in progress. resume() starts it again.
 bool suspend();
+// Quiet the device before an OTA restart: stops the emulators and audio, drops Wi-Fi and gives DMA/SD traffic time to end.
+void prepareRestart();
 void resume();
 }  // namespace AppWeb

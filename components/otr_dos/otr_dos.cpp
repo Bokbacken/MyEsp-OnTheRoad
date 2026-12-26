@@ -40,6 +40,7 @@ Dos::Dos() {}
 
 void Dos::setPlanarMode() {
     memset(planes_, 0, kPlaneBytes);
+    memset(dirty_, 0xFF, sizeof(dirty_));
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -53,6 +54,9 @@ void Dos::setPlanarMode() {
         for (int k = 0; k < 3; k++) pal[i][k] = (uint8_t)((((i & 7) >> (2 - k)) & 1) ? 63 : 21);
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
+    // EGA games (Cosmo) map the bright colours 8-15 to palette registers 0x10-0x17 and rely on the DAC defaults.
+    if (videoMode == 0x0D)
+        for (int i = 0; i < 8; i++) memcpy(pal[0x10 + i], pal[8 + i], 3);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
     vgaRegs_[2][0x18] = 0xFF;
     vgaRegs_[2][0x12] = 0xDF;
@@ -73,7 +77,8 @@ uint8_t Dos::vgaRd(uint32_t a) {
     ++vgaRdCount;
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return 0xFF;
-    for (int p = 0; p < 4; p++) latch_[p] = planes_[p * 0x10000 + o];
+    ++heatRd_[o >> 10];
+    memcpy(latch_, planes_ + o * 4, 4);
     const uint8_t* gc = vgaRegs_[1];
     if (!(gc[5] & 8)) return latch_[gc[4] & 3];
     uint8_t res = 0xFF;
@@ -89,6 +94,8 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return;
     ++vgaGen;
+    ++heatWr_[o >> 10];
+    dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
@@ -99,14 +106,30 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         const uint8_t sre = gc[1], sr = gc[0];
         for (int p = 0; p < 4; p++) {
             if (!(mapMask & (1 << p))) continue;
-            planes_[p * 0x10000 + o] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
+            planes_[o * 4 + p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
         }
         return;
+    }
+    if (wm == 1 && mapMask == 0x0F) {
+        // Latch copy (sprite/background blits): store all four latches, skip the diagnostics below once logged.
+        if (wmSeenN_ == 0) { wmSeen_[wmSeenN_++] = 0xFFFF; log("vga write wm=1 latch copy fast path"); }
+        memcpy(planes_ + o * 4, latch_, 4);
+        return;
+    }
+    if (wmSeenN_ < 32) {
+        const uint16_t key = (uint16_t)(1 | wm << 1 | fn << 3 | (rot ? 1 : 0) << 5 | (bm != 0xFF ? 1 : 0) << 6 | (gc[1] ? 1 : 0) << 7 |
+                                       (gc[5] & 8 ? 1 : 0) << 8 | (mapMask != 0x0F ? 1 : 0) << 9);
+        bool seen = false;
+        for (int i = 0; i < wmSeenN_; i++) seen |= wmSeen_[i] == key;
+        if (!seen) {
+            wmSeen_[wmSeenN_++] = key;
+            log("vga write wm=%d fn=%d rot=%d bm=%02X sre=%02X rm1=%d mask=%X", wm, fn, rot, gc[8], gc[1], (gc[5] >> 3) & 1, mapMask);
+        }
     }
     if (wm == 3) bm &= rv;
     for (int p = 0; p < 4; p++) {
         if (!(mapMask & (1 << p))) continue;
-        uint8_t& dst = planes_[p * 0x10000 + o];
+        uint8_t& dst = planes_[o * 4 + p];
         if (wm == 1) { dst = latch_[p]; continue; }
         uint8_t val;
         if (wm == 0) val = (gc[1] & (1 << p)) ? ((gc[0] & (1 << p)) ? 0xFF : 0x00) : rv;
@@ -117,6 +140,50 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         else if (fn == 3) val ^= latch_[p];
         dst = (uint8_t)((val & bm) | (latch_[p] & ~bm));
     }
+}
+
+static inline void markDirty(uint32_t* dirty, uint32_t o, uint32_t n) {
+    for (uint32_t c = o >> 6, e = (o + n - 1) >> 6; c <= e; c++) dirty[c >> 5] |= 1u << (c & 31);
+}
+
+// Latch copy (write mode 1, all planes) between VRAM ranges, as used by REP MOVSB; forward, non-overlapping or dst < src only.
+bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
+    uint32_t d = da - 0xA0000, s = sa - 0xA0000;
+    if (!planes_ || n == 0 || d >= 0x10000 || s >= 0x10000 || d + n > 0x10000 || s + n > 0x10000) return false;
+    if ((vgaRegs_[1][5] & 3) != 1 || vgaRegs_[0][2] != 0x0F || (d > s && d < s + n)) return false;
+    vgaGen += n;
+    vgaRdCount += n;
+    for (uint32_t b = s >> 10; b <= (s + n - 1) >> 10; b++) heatRd_[b] += n;
+    for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
+    memmove(planes_ + d * 4, planes_ + s * 4, (size_t)n * 4);
+    memcpy(latch_, planes_ + (s + n - 1) * 4, 4);
+    markDirty(dirty_, d, n);
+    return true;
+}
+
+// REP STOSB in plain write mode 0 (no rotate, no logic op, full bit mask).
+bool Dos::vgaFill(uint32_t da, uint32_t n, uint8_t v) {
+    uint32_t d = da - 0xA0000;
+    if (!planes_ || n == 0 || d >= 0x10000 || d + n > 0x10000) return false;
+    const uint8_t* gc = vgaRegs_[1];
+    if ((gc[5] & 3) != 0 || (gc[3] & 0x1F) != 0 || gc[8] != 0xFF) return false;
+    const uint8_t mapMask = vgaRegs_[0][2], sre = gc[1], sr = gc[0];
+    vgaGen += n;
+    uint8_t val[4];
+    for (int p = 0; p < 4; p++) val[p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
+    for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
+    uint8_t* dst = planes_ + d * 4;
+    if (mapMask == 0x0F) {
+        uint32_t w;
+        memcpy(&w, val, 4);
+        for (uint32_t i = 0; i < n; i++) memcpy(dst + i * 4, &w, 4);
+    } else {
+        for (uint32_t i = 0; i < n; i++)
+            for (int p = 0; p < 4; p++)
+                if (mapMask & (1 << p)) dst[i * 4 + p] = val[p];
+    }
+    markDirty(dirty_, d, n);
+    return true;
 }
 
 uint16_t Dos::planarHeight() const {
@@ -136,7 +203,7 @@ uint8_t Dos::planarPixel(int x, int y) const {
                                : (start + (uint32_t)y * 80 + (uint32_t)(x >> 3)) & 0xFFFF;
     int bit = 7 - (x & 7);
     int c = 0;
-    for (int p = 0; p < 4; p++) c |= ((planes_[p * 0x10000 + o] >> bit) & 1) << p;
+    for (int p = 0; p < 4; p++) c |= ((planes_[o * 4 + p] >> bit) & 1) << p;
     return ac_[c] & 0x3F;
 }
 
@@ -177,25 +244,31 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         const int pan = ac_[0x13] & 7;
         for (int y = 0; y < h; y++) {
             const uint32_t row = (y * 2 > (int)lc) ? (uint32_t)(y * 2 - lc - 1) / 2 * stride : start + (uint32_t)y * stride;
-            uint8_t px[41 * 8];
             bool changed = !seen || full;
-            for (int bx = 0; bx < 41; bx++) {
-                const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-                const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
-                if (seen) {
-                    const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+            if (seen) {
+                for (int bx = 0; bx < 41; bx++) {
+                    const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+                    if (!full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
+                    uint32_t word;
+                    memcpy(&word, planes_ + o * 4, 4);
                     uint32_t& sw = seen[y * 80 + bx];
                     if (sw != word) { sw = word; changed = true; }
                 }
-                const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
-                for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
             }
             if (!changed) continue;
+            uint8_t px[41 * 8];
+            for (int bx = 0; bx < 41; bx++) {
+                const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
+                const uint8_t* q = planes_ + o * 4;
+                const uint64_t v = spread[q[0]] | (spread[q[1]] << 1) | (spread[q[2]] << 2) | (spread[q[3]] << 3);
+                for (int i = 0; i < 8; i++) px[bx * 8 + i] = lut[(v >> (8 * i)) & 0xF];
+            }
             uint8_t* d = out + (size_t)y * pitch;
             for (int x = 0; x < 320; x++) d[2 * x] = d[2 * x + 1] = px[x + pan];
             if (y < lo) lo = y;
             hi = y;
         }
+        if (seen) memset(dirty_, 0, sizeof(dirty_));
         if (yMin) *yMin = seen ? lo : 0;
         if (yMax) *yMax = seen ? hi : h - 1;
         return;
@@ -205,20 +278,24 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
         for (int bx = 0; bx < 80; bx++, d += 8) {
             const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-            const uint8_t b0 = planes_[o], b1 = planes_[0x10000 + o], b2 = planes_[0x20000 + o], b3 = planes_[0x30000 + o];
+            if (seen && !full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
+            // One 32-bit load per 8-pixel group (one byte per plane); compare before any pixel work.
+            uint32_t word;
+            memcpy(&word, planes_ + o * 4, 4);
             if (seen) {
-                const uint32_t word = b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
                 uint32_t& sw = seen[y * 80 + bx];
                 if (!full && sw == word) continue;
                 sw = word;
                 if (y < lo) lo = y;
                 hi = y;
             }
+            const uint8_t b0 = uint8_t(word), b1 = uint8_t(word >> 8), b2 = uint8_t(word >> 16), b3 = uint8_t(word >> 24);
             // One bit per byte lane for each plane, combined into 4-bit pixel indices, then mapped through the palette.
             const uint64_t v = spread[b0] | (spread[b1] << 1) | (spread[b2] << 2) | (spread[b3] << 3);
             for (int i = 0; i < 8; i++) d[i] = lut[(v >> (8 * i)) & 0xF];
         }
     }
+    if (seen) memset(dirty_, 0, sizeof(dirty_));
     if (yMin) *yMin = seen ? lo : 0;
     if (yMax) *yMax = seen ? hi : h - 1;
 }
@@ -391,7 +468,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     bool isExe = size >= 0x1C && img[0] == 'M' && img[1] == 'Z';
     uint16_t envSeg = alloc(0x20, nullptr);
     {
-        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0\0\x01\0C:\\GAME.EXE";
+        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0BLASTER=A220 I5 D1 H5 T6\0\0\x01\0C:\\GAME.EXE";
         memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnv, sizeof(kEnv));  // sizeof includes the final NUL
     }
 
@@ -493,6 +570,7 @@ bool Dos::run(int instr) {
         instrCount += (uint64_t)n;
         left -= n;
         advanceTime();
+        sbAdvance();
         checkMouseCallback();
     }
     if (cpu.fault) {
@@ -505,13 +583,31 @@ bool Dos::run(int instr) {
 // ---- keyboard / mouse input ---------------------------------------------------------------
 
 void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
-    scancode_ = down ? scancode : (uint8_t)(scancode | 0x80);
+    const uint8_t code = down ? scancode : (uint8_t)(scancode | 0x80);
     // Modifier keys only update port 60h; queuing them would hand the program a bare scancode with AL=0.
     const uint8_t base = scancode & 0x7F;
     const bool modifier = base == 0x1D || base == 0x2A || base == 0x36 || base == 0x38 || base == 0x3A;
     if (down && kbd_.size() < 16 && (ascii || !modifier)) kbd_.push_back((uint16_t)(scancode << 8 | ascii));
+    log("key %02X %s (shift %X, queued %u)", scancode, down ? "down" : "up", (unsigned)shiftFlags_, (unsigned)scanQ_.size());
+    uint8_t flag = base == 0x36 ? 1 : base == 0x2A ? 2 : base == 0x1D ? 4 : base == 0x38 ? 8 : 0;
+    if (flag) {
+        shiftFlags_ = down ? (shiftFlags_ | flag) : (shiftFlags_ & ~flag);
+        cpu.wr8(0x40, 0x17, shiftFlags_);
+    }
     uint32_t vec = cpu.rd16(0, 9 * 4) | ((uint32_t)cpu.rd16(0, 9 * 4 + 2) << 16);
-    if (vec != (((uint32_t)kRomSeg << 16) | 9 * 8)) cpu.raiseIrq(1);
+    if (vec == (((uint32_t)kRomSeg << 16) | 9 * 8)) {
+        scancode_ = code;
+        scanQ_.clear();
+        kbdPending_ = false;
+    } else if (!kbdPending_) {
+        scancode_ = code;
+        kbdPending_ = true;
+        cpu.raiseIrq(1);
+    } else {
+        // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).
+        if (scanQ_.size() >= 32) scanQ_.erase(scanQ_.begin());
+        scanQ_.push_back(code);
+    }
 }
 
 void Dos::mouse(int x, int y, int buttons) {
@@ -541,12 +637,19 @@ uint8_t Dos::in8(uint16_t port) {
             pitHiNext_[ch] = !pitHiNext_[ch];
             return pitHiNext_[ch] ? (uint8_t)cnt : (uint8_t)(cnt >> 8);
         }
-        case 0x60: return scancode_;
+        case 0x60: {
+            const uint8_t v = scancode_;
+            if (kbdPending_) {
+                if (scanQ_.empty()) kbdPending_ = false;
+                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); cpu.raiseIrq(1); }
+            }
+            return v;
+        }
         case 0x61: return port61_ | (uint8_t)(((instrCount >> 5) & 1) << 4);
         case 0x64: return 0;
         case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
         case 0x201: return 0xFF;
-        case 0x388: return oplStatus_;
+        case 0x388: case 0x220: case 0x228: return oplStatus_;
         case 0x3C9: {
             uint8_t v = pal[dacReadIndex_][dacReadPhase_];
             if (++dacReadPhase_ == 3) { dacReadPhase_ = 0; dacReadIndex_++; }
@@ -558,16 +661,26 @@ uint8_t Dos::in8(uint16_t port) {
         case 0x3C7: return 0x03;
         case 0x3DA: {
             instrCount += 30;
+            ++vrPolls;
             uint64_t period = std::max<uint64_t>(1, ips / 70);
             uint64_t ph = instrCount % period;
             bool vr = ph * 100 / period > 90;
+            if (vr) ++frameEvt;
             bool hr = ((instrCount >> 4) & 1) != 0;
             attrFlip_ = 0;
             return (uint8_t)((vr ? 8 : 0) | ((vr || hr) ? 1 : 0));
         }
         default:
             if (port >= 0x3C0 && port < 0x3E0) return 0;
-            if (port >= 0x220 && port < 0x240) return 0xFF;
+            if (port >= 0x220 && port < 0x240) {
+                uint8_t r = 0xFF;
+                if (port < 0x230 && sbIn(port, r)) return r;
+                return 0xFF;
+            }
+            if (port < 0x10 || (port >= 0x80 && port <= 0x8F) || (port >= 0xC0 && port <= 0xDF)) {
+                uint8_t r;
+                if (dmaIn(port, r)) return r;
+            }
             if (portWarn_ < 40) { portWarn_++; log("IN  %04X (unhandled)", port); }
             return 0xFF;
     }
@@ -602,8 +715,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             port61_ = v & 0x03;
             if (speakerCb) speakerCb(soundUser, (port61_ & 3) == 3 && pitDiv_[2] ? kPitHz / pitDiv_[2] : 0);
             break;
-        case 0x388: oplAddr_ = v; break;
-        case 0x389:
+        case 0x388: case 0x220: case 0x228: oplAddr_ = v; break;
+        case 0x389: case 0x221: case 0x229:
             if (oplAddr_ == 4) {
                 if (v & 0x80) oplStatus_ = 0;
                 else {
@@ -618,14 +731,20 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C8: dacIndex_ = v; dacPhase_ = 0; break;
         case 0x3C7: dacReadIndex_ = v; dacReadPhase_ = 0; break;
         case 0x3C9:
+            if (dacLog_++ < 24) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
             pal[dacIndex_][dacPhase_] = v & 63;
-            paletteDirty = true;
+            paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
             break;
         case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
         case 0x3C0:
             if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
-            else { if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v; attrFlip_ = 0; }
+            else {
+                if ((acIndex_ & 31) < 21) ac_[acIndex_ & 31] = v;
+                ++vgaGen;
+                if (acLog_++ < 40) log("ac[%02X]=%02X", acIndex_, v);
+                attrFlip_ = 0;
+            }
             break;
         case 0x3C4: seqIndex_ = v & 31; break;
         case 0x3C5:
@@ -638,11 +757,13 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; ++startWrites; }
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;
-            if (port >= 0x220 && port < 0x240) break;
+            if (port >= 0x220 && port < 0x240) { if (port < 0x230) sbOutPort(port, v); break; }
+            if (port < 0x10 || (port >= 0x80 && port <= 0x8F) || (port >= 0xC0 && port <= 0xDF)) { if (dmaOut(port, v)) break; }
             if (portWarn_ < 40) { portWarn_++; log("OUT %04X=%02X (unhandled)", port, v); }
             break;
     }
@@ -724,7 +845,7 @@ void Dos::int16() {
         case 1: case 0x11:
             if (kbd_.empty()) cpu.fl |= F_ZF; else { cpu.fl &= ~F_ZF; cpu.r[AX] = kbd_.front(); }
             break;
-        case 2: case 0x12: cpu.r[AX] = 0; break;
+        case 2: case 0x12: cpu.r[AX] = shiftFlags_; break;
         default: break;
     }
 }
@@ -761,7 +882,26 @@ void Dos::int10() {
             else log("set video mode %02X", mode);
             break;
         }
-        case 0x02: case 0x05: case 0x06: case 0x07: case 0x0B: break;
+        case 0x05: {
+            // Select active display page: games (Cosmo) draw on the hidden page and flip with this call instead of the CRTC.
+            uint32_t pageSize = 0;
+            switch (videoMode) {
+                case 0x0D: pageSize = 0x2000; break;
+                case 0x0E: pageSize = 0x4000; break;
+                case 0x10: pageSize = 0x8000; break;
+                default: break;
+            }
+            if (pageSize && honorPageSelect) {
+                const uint32_t start = (uint32_t)al * pageSize;
+                vgaRegs_[2][0x0C] = (uint8_t)(start >> 8);
+                vgaRegs_[2][0x0D] = (uint8_t)start;
+                ++frameEvt; ++vgaGen; ++startWrites;
+            } else if (!pageSize && warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
+            break;
+        }
+        case 0x02: case 0x06: case 0x07: case 0x0B:
+            if (warned_[0x10][2]++ < 12) log("INT 10h AH=%02X AL=%02X BX=%04X (ignored)", ah, al, cpu.r[BX]);
+            break;
         case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;
         case 0x08: cpu.r[AX] = 0x0720; break;
         case 0x09: case 0x0A: case 0x0E:
@@ -770,9 +910,14 @@ void Dos::int10() {
             break;
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
+            ++vgaGen;
             switch (al) {
-                case 0x00: if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7); break;
+                case 0x00:
+                    if (acLog_++ < 40) log("int10 ac[%02X]=%02X", cpu.r8(3), cpu.r8(7));
+                    if ((cpu.r8(3)) < 16) ac_[cpu.r8(3)] = cpu.r8(7);
+                    break;
                 case 0x02:
+                    if (acLog_++ < 40) log("int10 ac all, table %04X:%04X", cpu.s[ES], cpu.r[DX]);
                     for (int i = 0; i < 17; i++) if (i < 16) ac_[i] = cpu.rd8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i));
                     break;
                 case 0x10:
@@ -797,7 +942,9 @@ void Dos::int10() {
                         for (int k = 0; k < 3; k++)
                             cpu.wr8(cpu.s[ES], (uint16_t)(cpu.r[DX] + i * 3 + k), pal[(cpu.r[BX] + i) & 0xFF][k]);
                     break;
-                default: break;
+                default:
+                    if (warned_[0x10][1]++ < 12) log("INT 10h AH=10 AL=%02X BX=%04X CX=%04X (ignored)", al, cpu.r[BX], cpu.r[CX]);
+                    break;
             }
             break;
         }
@@ -1115,4 +1262,233 @@ void Dos::int21() {
     }
 }
 
+// ---- Sound Blaster 16 / DMA ---------------------------------------------------------------
+// Reimplemented from the public SB DSP command set; DMA transfers are paced by emulated time (instrCount / ips).
+
+static const int kSbIrq = 5;
+
+bool Dos::dmaIn(uint16_t port, uint8_t& v) {
+    int ctl = -1, ch = 0, reg = 0;
+    if (port <= 0x07) { ctl = 0; ch = port >> 1; reg = port & 1; }
+    else if (port >= 0xC0 && port <= 0xCE && !(port & 1)) { const int k = (port - 0xC0) >> 1; ctl = 1; ch = 4 + (k >> 1); reg = k & 1; }
+    if (ctl >= 0) {
+        const DmaCh& d = dma_[ch];
+        const uint16_t val = reg ? d.curCnt : d.cur;
+        v = dmaFlip_[ctl] ? (uint8_t)(val >> 8) : (uint8_t)val;
+        dmaFlip_[ctl] = !dmaFlip_[ctl];
+        return true;
+    }
+    if (port == 0x08 || port == 0xD0) { v = 0; return true; }
+    return false;
+}
+
+bool Dos::dmaOut(uint16_t port, uint8_t v) {
+    int ctl = -1, ch = 0, reg = 0;
+    if (port <= 0x07) { ctl = 0; ch = port >> 1; reg = port & 1; }
+    else if (port >= 0xC0 && port <= 0xCE && !(port & 1)) { const int k = (port - 0xC0) >> 1; ctl = 1; ch = 4 + (k >> 1); reg = k & 1; }
+    if (ctl >= 0) {
+        DmaCh& d = dma_[ch];
+        uint16_t& r = reg ? d.baseCnt : d.base;
+        r = dmaFlip_[ctl] ? (uint16_t)((r & 0x00FF) | (v << 8)) : (uint16_t)((r & 0xFF00) | v);
+        dmaFlip_[ctl] = !dmaFlip_[ctl];
+        if (reg) d.curCnt = d.baseCnt; else d.cur = d.base;
+        if (sbLog_ < 80) { sbLog_++; log("DMA ch%d %s=%04X", ch, reg ? "count" : "addr", r); }
+        return true;
+    }
+    switch (port) {
+        case 0x0A: dma_[v & 3].masked = (v & 4) != 0; return true;
+        case 0xD4: dma_[4 + (v & 3)].masked = (v & 4) != 0; return true;
+        case 0x0B: dma_[v & 3].mode = v; if (sbLog_ < 80) { sbLog_++; log("DMA ch%d mode=%02X", v & 3, v); } return true;
+        case 0xD6: dma_[4 + (v & 3)].mode = v; if (sbLog_ < 80) { sbLog_++; log("DMA ch%d mode=%02X", 4 + (v & 3), v); } return true;
+        case 0x0C: dmaFlip_[0] = false; return true;
+        case 0xD8: dmaFlip_[1] = false; return true;
+        case 0x0D: case 0xDA: case 0x0E: case 0x0F: case 0xDC: case 0xDE: return true;
+        case 0x87: dma_[0].page = v; return true;
+        case 0x83: dma_[1].page = v; return true;
+        case 0x81: dma_[2].page = v; return true;
+        case 0x82: dma_[3].page = v; return true;
+        case 0x8B: dma_[5].page = v; return true;
+        case 0x89: dma_[6].page = v; return true;
+        case 0x8A: dma_[7].page = v; return true;
+        default: return false;
+    }
+}
+
+uint16_t Dos::dmaNext(int ch, uint16_t neutral) {
+    DmaCh& d = dma_[ch];
+    if (d.masked) return neutral;
+    uint16_t v;
+    if (ch < 4) {
+        v = cpu.mem[(((uint32_t)d.page << 16) | d.cur) & 0xFFFFF];
+    } else {
+        const uint32_t p = ((((uint32_t)d.page & 0xFE) << 16) | ((uint32_t)d.cur << 1)) & 0xFFFFF;
+        v = (uint16_t)(cpu.mem[p] | (cpu.mem[(p + 1) & 0xFFFFF] << 8));
+    }
+    d.cur = (uint16_t)(d.cur + 1);
+    if (d.curCnt == 0) {
+        if (d.mode & 0x10) { d.cur = d.base; d.curCnt = d.baseCnt; }
+        else { d.curCnt = 0xFFFF; d.masked = true; }
+    } else {
+        d.curCnt = (uint16_t)(d.curCnt - 1);
+    }
+    return v;
+}
+
+void Dos::sbReset() {
+    sbPlay_ = sbPaused_ = sbAuto_ = sbSilent_ = false;
+    sbIrq8_ = sbIrq16_ = false;
+    sbNeed_ = sbHave_ = 0;
+    sbOutN_ = 0;
+    sbOut_[sbOutN_++] = 0xAA;
+    sbRate_ = 22050;
+    for (int i = 0x04; i <= 0x2E; i++) sbMix_[i] = 0xCC;
+}
+
+void Dos::sbRaise(bool is16, bool force) {
+    bool& flag = is16 ? sbIrq16_ : sbIrq8_;
+    if (flag && !force) return;
+    flag = true;
+    ++sbIrqCount;
+    cpu.raiseIrq(kSbIrq);
+}
+
+bool Dos::sbIn(uint16_t port, uint8_t& v) {
+    if (sbLog_ < 120 && port != 0x22C && port != 0x22E && port != 0x22A) { sbLog_++; log("SB in %03X", port); }
+    switch (port) {
+        case 0x224: v = sbMixIdx_; return true;
+        case 0x225:
+            switch (sbMixIdx_) {
+                case 0x80: v = 0x02; break;   // IRQ 5
+                case 0x81: v = 0x22; break;   // DMA 1 + 5
+                case 0x82: v = (uint8_t)((sbIrq8_ ? 1 : 0) | (sbIrq16_ ? 2 : 0)); break;
+                default: v = sbMix_[sbMixIdx_]; break;
+            }
+            return true;
+        case 0x22A:
+            if (sbOutN_ > 0) { v = sbOut_[0]; memmove(sbOut_, sbOut_ + 1, (size_t)--sbOutN_); }
+            else v = 0;
+            return true;
+        case 0x22C: v = 0x7F; return true;
+        case 0x22E: v = sbOutN_ > 0 ? 0xFF : 0x7F; sbIrq8_ = false; return true;
+        case 0x22F: v = 0xFF; sbIrq16_ = false; return true;
+        default: return false;
+    }
+}
+
+void Dos::sbOutPort(uint16_t port, uint8_t v) {
+    if (sbLog_ < 120) { sbLog_++; log("SB out %03X=%02X", port, v); }
+    switch (port) {
+        case 0x224: sbMixIdx_ = v; break;
+        case 0x225:
+            if (sbMixIdx_ == 0) { memset(sbMix_, 0, sizeof(sbMix_)); for (int i = 0x04; i <= 0x2E; i++) sbMix_[i] = 0xCC; }
+            else sbMix_[sbMixIdx_] = v;
+            break;
+        case 0x226:
+            if (v == 1) sbResetArm_ = true;
+            else if (v == 0 && sbResetArm_) { sbResetArm_ = false; sbReset(); }
+            break;
+        case 0x22C: sbWrite(v); break;
+        default: break;
+    }
+}
+
+void Dos::sbWrite(uint8_t v) {
+    if (sbNeed_ > 0) {
+        sbArg_[sbHave_++] = v;
+        if (sbHave_ >= sbNeed_) { sbNeed_ = 0; sbExec(); }
+        return;
+    }
+    sbCmd_ = v;
+    sbHave_ = 0;
+    if (v == 0x10 || v == 0x40 || v == 0xE0 || v == 0xE4) sbNeed_ = 1;
+    else if (v == 0x14 || v == 0x41 || v == 0x42 || v == 0x48 || v == 0x80 || v == 0x24) sbNeed_ = 2;
+    else if (v >= 0xB0 && v <= 0xCF) sbNeed_ = 3;
+    if (sbNeed_ == 0) sbExec();
+}
+
+void Dos::sbStart(bool is16, bool autoInit, uint32_t units) {
+    sbIs16_ = is16;
+    sbAuto_ = autoInit;
+    sbBlockLen_ = sbLeft_ = units ? units : 1;
+    sbSilent_ = false;
+    sbPaused_ = false;
+    sbPlay_ = true;
+    sbLast_ = instrCount;
+    sbAcc_ = 0;
+}
+
+void Dos::sbExec() {
+    const uint8_t c = sbCmd_;
+    if (sbLog_ < 120) { sbLog_++; log("SB cmd %02X args %02X %02X %02X rate %u", c, sbArg_[0], sbArg_[1], sbArg_[2], (unsigned)sbRate_); }
+    const uint32_t w01 = (uint32_t)sbArg_[0] | ((uint32_t)sbArg_[1] << 8);
+    switch (c) {
+        case 0x10: {
+            const int16_t s = (int16_t)(((int)sbArg_[0] - 128) << 8);
+            if (pcmCb) pcmCb(soundUser, &s, 1, sbRate_);
+            break;
+        }
+        case 0x14: sbSigned_ = false; sbStereo_ = false; sbStart(false, false, w01 + 1); break;
+        case 0x1C: case 0x90: sbSigned_ = false; sbStereo_ = false; sbStart(false, true, sbBlock8_); break;
+        case 0x91: sbSigned_ = false; sbStereo_ = false; sbStart(false, false, sbBlock8_); break;
+        case 0x48: sbBlock8_ = w01 + 1; break;
+        case 0x40: sbRate_ = 1000000u / (256u - sbArg_[0]); break;
+        case 0x41: case 0x42: sbRate_ = ((uint32_t)sbArg_[0] << 8) | sbArg_[1]; if (!sbRate_) sbRate_ = 22050; break;
+        case 0x80: sbStart(false, false, w01 + 1); sbSilent_ = true; break;
+        case 0xD0: case 0xD5: sbPaused_ = true; break;
+        case 0xD4: case 0xD6: sbPaused_ = false; sbLast_ = instrCount; sbAcc_ = 0; break;
+        case 0xD1: sbSpeaker_ = true; break;
+        case 0xD3: sbSpeaker_ = false; break;
+        case 0xD8: if (sbOutN_ < 16) sbOut_[sbOutN_++] = sbSpeaker_ ? 0xFF : 0x00; break;
+        case 0xD9: case 0xDA: sbAuto_ = false; break;
+        case 0xE0: if (sbOutN_ < 16) sbOut_[sbOutN_++] = (uint8_t)~sbArg_[0]; break;
+        case 0xE1: if (sbOutN_ < 15) { sbOut_[sbOutN_++] = 4; sbOut_[sbOutN_++] = 5; } break;
+        case 0xE4: sbTest_ = sbArg_[0]; break;
+        case 0xE8: if (sbOutN_ < 16) sbOut_[sbOutN_++] = sbTest_; break;
+        case 0xF2: sbRaise(false, true); break;
+        case 0xF3: sbRaise(true, true); break;
+        default:
+            if ((c & 0xF0) == 0xB0 || (c & 0xF0) == 0xC0) {
+                if (c & 8) break;   // recording is not supported
+                sbSigned_ = (sbArg_[0] & 0x10) != 0;
+                sbStereo_ = (sbArg_[0] & 0x20) != 0;
+                sbStart((c & 0xF0) == 0xB0, (c & 4) != 0, ((uint32_t)sbArg_[1] | ((uint32_t)sbArg_[2] << 8)) + 1);
+            }
+            break;
+    }
+}
+
+void Dos::sbAdvance() {
+    if (!sbPlay_ || sbPaused_) { sbLast_ = instrCount; return; }
+    sbAcc_ += (instrCount - sbLast_) * sbRate_;
+    sbLast_ = instrCount;
+    uint64_t n = sbAcc_ / ips;
+    sbAcc_ -= n * ips;
+    if (n > 4096) n = 4096;
+    const int ch = sbIs16_ ? 5 : 1;
+    int16_t buf[256];
+    int k = 0;
+    auto unit = [&]() -> int32_t {
+        if (sbSilent_) return 0;
+        if (sbIs16_) {
+            const uint16_t w = dmaNext(ch, sbSigned_ ? 0 : 0x8000);
+            return sbSigned_ ? (int16_t)w : (int32_t)w - 32768;
+        }
+        const uint8_t b = (uint8_t)dmaNext(ch, sbSigned_ ? 0 : 0x80);
+        return sbSigned_ ? (int32_t)(int8_t)b * 256 : ((int32_t)b - 128) * 256;
+    };
+    while (n--) {
+        int32_t s = unit();
+        uint32_t used = 1;
+        if (sbStereo_) { s = (s + unit()) / 2; used = 2; }
+        buf[k++] = (int16_t)s;
+        if (k == 256) { if (pcmCb) pcmCb(soundUser, buf, k, sbRate_); sbSamples += (uint32_t)k; k = 0; }
+        sbLeft_ = sbLeft_ > used ? sbLeft_ - used : 0;
+        if (sbLeft_ == 0) {
+            sbRaise(sbIs16_, false);
+            if (sbAuto_) sbLeft_ = sbBlockLen_;
+            else { sbPlay_ = false; break; }
+        }
+    }
+    if (k) { if (pcmCb) pcmCb(soundUser, buf, k, sbRate_); sbSamples += (uint32_t)k; }
+}
 }  // namespace otr_dos

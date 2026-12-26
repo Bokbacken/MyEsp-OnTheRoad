@@ -8,6 +8,220 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.132
+
+- Tim/Cosmo: optional `ips.txt` in the game folder (one number, 500000-8000000) replaces the emulated clock of 4 000 000 instructions/s. Game timers follow `instrCount / ips`, so a device that sustains fewer MIPS runs the game clock below real time; a lower value is an experiment to run closer to real time. The value is the first line of the perf log. Without the file nothing changes. Effect on audio timing is not yet checked.
+- Build flag `OTR_X86_PROFILE` (default 1); `-DOTR_X86_PROFILE=0` removes the per-opcode cycle profiling from `fastRun` for release-speed measurements. Default builds are unchanged.
+- Tim 0.30.131 hardware log (owner-reported): the unpacker hook fires (about 47 000 hits per 15 s, about 26 cycles/instruction) and gameplay median is 1.6 MIPS against 1.3; frames per second are unchanged at about 14.
+- Not yet verified on hardware.
+
+## 0.30.131
+
+- Tim: fix the unpacker hook from 0.30.129, which never ran because Tim keeps the EGA planar mode on and the hook was disabled then. The hook now also runs in planar mode (all memory accesses still go through the VGA bus in instruction order). The 0.30.129 log confirmed it: the loop block stayed at 21-33 % of samples and ~250 cycles per instruction.
+- The host differential test now covers planar mode and VGA-segment source/destination.
+- The \prof ops\ log line reports how often the hook ran, how many instructions it replaced and its cycle cost. Not yet verified on hardware.
+
+## 0.30.130 (not built)
+
+- Diagnostics only; merged into 0.30.131.
+
+## 0.30.129
+
+- Tim: the hottest loop (4-bit to 8-bit sprite unpacker, 29-35 % of samples in earlier profiles) runs as native code. It is recognised by its machine-code bytes at the current CS:IP, bails out to the normal interpreter when VGA planar memory is active, and touches memory in the same order as the instructions (aliasing with its own stack locals is preserved).
+- Host differential test (	ests/test_x86_fast.cpp) compares the hook with the plain interpreter on 3000 random cases. Not yet verified on hardware; compare MIPS and frames/s with 0.30.128.
+
+## 0.30.128
+
+- Tim: the MPU-401/General MIDI experiment (0.30.126/127) is removed again: through the SoundFont synth it cost about 10 % of a core in the mixer and about 1 frame/s, with no gain in the game (Tim's General Midi driver stayed silent). Tim stays on AdLib/Sound Blaster. The perf log's `prof ops` line now reports the mixer's OPL and PCM cost per block so those paths can be optimised. Not yet verified on hardware.
+
+## 0.30.127
+
+- Tim MIDI diagnostics: the first 48 MIDI messages are written to the perf log, and messages sent before the SoundFont has finished loading are now queued instead of dropped (they carry program changes). Not yet verified on hardware.
+
+## 0.30.126
+
+- The Incredible Machine: MPU-401 (General MIDI) is emulated in UART mode on ports 330/331. The program's reset/UART probe is acknowledged and MIDI bytes (running status, SysEx skipped) go to the SoundFont synth through a queue drained by the mixer task. The synth is loaded whole when Tim starts from the first SoundFont in `/sdcard/otr/sf2` (`default.sf2` or the Adventure font setting first), with at most 32 voices and reverb/chorus off. Without a SoundFont the MPU-401 answers but is silent. Choose *General Midi* in Tim's sound setup. The perf log's `prof ops` line shows MIDI messages, synth cycles per mixer block and peak voices, so the load can be compared with AdLib/Sound Blaster. Cosmo does not load the synth. Not yet verified on hardware.
+
+## 0.30.125
+
+- Diagnostic: the interpreter measures cycles per opcode byte; the log (and perf log) gets a `prof op` line every 15 s with the 14 most expensive opcodes as `opcode:share%/average cycles` (a segment prefix such as 26 includes the instruction after it). Measurement adds a little overhead, so absolute MIPS is slightly lower than 0.30.124. Not yet verified on hardware.
+
+## 0.30.124
+
+- Diagnostic: the `prof ops` line (also in the perf log) now shows CPU cycles spent in port IN/OUT per 15 s. Tim's `0x43000` blit loop does `out dx,al` per pixel row; the OUT path is already a direct switch, so this measures whether port I/O is worth a faster path before changing it. No behaviour change. Not yet verified on hardware.
+
+## 0.30.123
+
+- Tim/Cosmo CPU core: INC/DEC and carry-conditional jumps read the pending carry flag directly instead of computing all lazy flags (the hot decompression loop in Tim uses `inc [bp-n]` in every iteration). Same behaviour, covered by `tests/test_x86_fast.cpp`. Expected: a few percent more MIPS; compare with 0.30.122 (Tim 1.4 MIPS median). Not yet verified on hardware.
+
+## 0.30.122
+
+- The internal-RAM hot window for VGA planes from 0.30.121 is removed again: the window served only 14-37 % of Tim's VGA accesses (64-73 % in Cosmo) and gave no measurable MIPS or render-time gain.
+- Diagnostic: the program-counter profile (`prof pc`, `prof blk`) and the raw bytes of every new hot 128-byte code block (up to 12 blocks) are now also written to the per-run perf log, to find which game loops cost the most. Not yet verified on hardware.
+
+## 0.30.120
+
+- The `heat vga` line from 0.30.119 is now also written to the per-run perf log (it only went to the serial console before). Not yet verified on hardware.
+
+## 0.30.119
+
+- Tim/Cosmo diagnostic: the log now has a `heat vga` line every ~15 s with the VGA read/write counts and the hottest 4 KB blocks of planar memory (share of all accesses, plus the share covered by the 12 hottest blocks = 48 KB). Used to size an internal-RAM hot window; no behaviour change. Not yet verified on hardware.
+
+## 0.30.118
+
+- Tim and Cosmo: more frames per second. The emulator may spend up to ~1/3 of its time publishing frames (was ~1/5) and the minimum frame gap is 50 ms (was 100 ms). Expect roughly 1.5x the frames/s at somewhat lower emulated MIPS. Compare frames/s and MIPS in the perf log against 0.30.117. Not yet verified on hardware.
+
+## 0.30.117
+
+- renderPlanar (EGA/VGA 16-colour, Tim mode 12h): one 32-bit load per 8-pixel group instead of four byte loads from PSRAM, compared against the snapshot before any pixel work. Output is identical (host test). Tim spends ~170 ms/s in renderPlanar at 0.30.116, so compare the perf-log render time. Not yet verified on hardware.
+
+## 0.30.116
+
+- Publish buffer swap again (no copy of changed rows), now correct: each buffer also processes the dirty chunks the other buffer already consumed (Dos::dirtyRead/dirtyMerge), which 0.30.114 missed. Host test checks that alternating buffers equal a full redraw. If glitches return, 0.30.115 is the copy-based fallback. Not yet verified on hardware.
+
+## 0.30.115
+
+- Reverts the 0.30.114 buffer swap: renderPlanar clears its dirty-chunk map after each render, so the second buffer missed changes and showed stale rows (glitches and short jumps back in Tim and Cosmo). Publishing copies the changed rows again, as in 0.30.113. Not yet verified on hardware.
+
+## 0.30.114
+
+- Tim and Cosmo: the emulator publishes by swapping its render and published buffers instead of copying the changed rows (the copy was ~8.7 s of ~21 s publish time in a 109 s Tim run). Each buffer keeps its own plane snapshot, so incremental redraw stays correct. Not yet verified on hardware.
+
+## 0.30.113
+
+- Perf log: the publish time is split into renderPlanar, copy to the UI frame, dirty rows and full redraws per second, to find what limits Tim (12h, ~12 frames/s, ~17 ms per frame). No behaviour change. Not yet verified on hardware.
+
+## 0.30.112
+
+- Tim and Cosmo: every run writes its own performance log to /sdcard/otr/perf/<game>_<firmware>_<date-time>.log (one flat folder, so downloads are self-describing) (download it from the web file manager): header with version and start time, one line per second (MIPS, publish ms/s, planar writes/reads, idle), the emulator log lines and the PPA blit time, and a summary footer with the median/p90 MIPS. Not yet verified on hardware.
+
+## 0.30.111
+
+- Tim and Cosmo: the picture is no longer scaled pixel by pixel on the CPU. The UI converts the palette frame to native-size RGB565 and the PPA scales it (steps of 1/16) and rotates it straight into the panel framebuffer; the pointer is painted into the native frame. The picture is slightly smaller than before (for example 680 instead of 685 px wide) because the scale is quantised. If the PPA refuses a scaled blit the old software path takes over (log line scaled PPA blit failed). The log shows `ppa blit N us avg` every 100 frames. Not yet verified on hardware.
+
+## 0.30.110
+
+- Tim: the tiny386 core bench is removed (about 25 KB internal RAM back). On the same device it was not faster than our interpreter: single pass NOP 23 / MOV AX,imm 28 / MOV AX,[BX] 91 / MOV [BX],AX 88 cycles per instruction against our 23 / 31 / 65 / 71; with FAST_PD pre-decoding and repeated loops 46 / 61 / 114 / 113. Our own CPU core stays.
+
+## 0.30.109
+
+- Tim: the tiny386 core bench is built with FAST_PD (pre-decoded blocks, 2 MB PSRAM arena) and also reports a repeated-loop run, to see whether pre-decoding beats our interpreter in loops. Diagnostic; remove if it does not.
+- Tim/Cosmo: every key event reaching the emulated keyboard is logged (scancode, down/up, shift state, queue depth) so held-key combinations from a BT keyboard can be checked in the serial log; the input queue holds 64 events (was 32).
+
+## 0.30.108
+
+- Tim/Cosmo: the BIOS shift state (0040:0017 and INT 16h AH=02/12) now follows the Shift/Ctrl/Alt scancodes. It was always 0, so a game that tests the shift flag for the capital G (God mode, F10+Shift+G) never saw Shift held, whether from the touch button or a BT keyboard. Not hardware-verified.
+
+## 0.30.107
+
+- Tim/Cosmo: keyboard events that arrive before the game's INT 9 handler has run are queued and delivered one scancode per IRQ1/port 60h read. Previously only the latest survived, so a jump press pressed together with left/right was lost. Not hardware-verified.
+
+## 0.30.106
+
+- Cosmo: INT 10h AH=05 page select is honoured again, so Cosmo and the hints are always visible. It was disabled in 0.30.103 while the lag was unexplained; the lag turned out to be the emulation task starving lvgl (fixed in 0.30.105). Not hardware-verified.
+
+## 0.30.105
+
+- Tim/Cosmo: the emulation task runs at priority 1 instead of 3. Since 0.30.96 it shares core 1 with the lvgl task (priority 2) and, being CPU bound, starved it, so the picture lagged far behind the game (emulation speed itself was unchanged at ~3.5 MIPS). Not hardware-verified.
+
+## 0.30.104
+
+- Diagnostic build: the start-up CPU bench now also runs tiny386's x86 core (`components/tiny386_bench`, vendored from hchunhui/tiny386, BSD-3-Clause, fast path without pre-decoding) on the same instruction mixes as our interpreter and logs `bench tiny386 ...: N cyc/instr`. Compare with the `bench` lines above them. The core's static TLB costs roughly 25 KB of internal RAM; the bench is to be removed once the comparison is done. Not hardware-verified.
+
+## 0.30.103
+
+- DOS/Cosmo: INT 10h AH=05 page select is ignored again (flag `Dos::honorPageSelect`, default off), as before 0.30.97. Cosmo is then sometimes invisible for a moment and hints are not always shown, but the visible frames no longer lag; the owner found 0.30.97+ unplayable. The proper fix is a later task.
+
+## 0.30.102
+
+- DOS: VGA planes are stored interleaved (one 32-bit word per address), so latch loads, latch copies and the renderer touch one cache line instead of four 64 KB-apart ones. Behaviour is unchanged; host tests cover it. Not hardware-verified.
+
+## 0.30.101
+
+- Reverts the 256 KB L2 cache experiment from 0.30.100: in game mode only ~125 KB of internal RAM is free, so 128 KB more cache does not fit. The default 128 KB L2 cache stays.
+
+## 0.30.99
+
+- Tim/Cosmo: forward `REP MOVSB` between VRAM ranges in latch-copy mode and `REP STOSB` in plain write mode now run as per-plane `memmove`/`memset` instead of one bus call per byte. Other VGA states keep the byte path. Host-tested only; speed gain not hardware-verified.
+
+## 0.30.98
+
+- Tim/Cosmo: a page flip (INT 10h AH=05 / CRTC start) is published after at least 30 ms instead of 50 ms, and the publish sampling offset is skipped on flips, so more of the flips reach the display. Cosmo's own frame rate is CPU bound (about 3.3 MIPS measured); not hardware-verified.
+
+## 0.30.97
+
+- Cosmo's Cosmic Adventure: INT 10h AH=05 (select active display page) is now implemented for EGA modes 0Dh/0Eh/10h by setting the CRTC start address (page x 2000h/4000h/8000h bytes). Cosmo draws each frame on the hidden page and flips with this call; it was ignored before, so the emulator always showed page 0. This is the likely cause of the invisible Cosmo and the missing hints seen since the first Cosmo build. The CC1 log shows AL=0/1 alternating with no CRTC start writes. Not yet verified on hardware.
+
+## 0.30.96
+
+- The DOS emulation task (Tim, Cosmo) moved from core 0 to core 1. With sound on (0.30.91+) Tim cost 173-220 cycles/instruction (was ~130 in 0.30.92 without sound) because the audio mixer (priority 6, OPL synth and PCM) runs on core 0 and preempts the emulator and its cache. Expected effect, not measured: back to about 130 cycles/instruction with sound. Not yet verified on hardware.
+
+## 0.30.95
+
+- Frees 16 KB of internal RAM: the Sound Blaster PCM ring (16 KB, added in 0.30.91) moved from a static array in internal RAM to PSRAM. This explains the drop in total internal RAM from 404 859 to 388 459 B between 0.30.90 and 0.30.91. Not yet verified on hardware.
+
+## 0.30.94
+
+- OTA restart is quieter: before the restart the emulators (Tim/Keen/Sky) and audio are stopped, Wi-Fi is stopped and the device waits 1.5 s so DMA/SD traffic ends. Applies to both the web upload and the on-device update. Background: after an OTA restart the owner saw an early-boot Store access fault (in xTaskCreatePinnedToCore, before app_main) twice in a row; the rollback then restored the old version. The root cause is not confirmed; the quiesce is a mitigation, not verified on hardware.
+
+## 0.30.93
+
+- DOS engine speed: the fast CPU path now handles `imul` with immediate (69/6B), `enter` level 0/1 (C8) and indirect far `call`/`jmp` (FF /3, /5), which were the top bail-outs in the Cosmo and Tim profiles. The planar renderer tracks which 64-byte VRAM chunks were written and only rescans those, cutting the cost of each published frame (Tim spent ~25 ms per frame). Checked by the host tests and the fast-vs-step differential test; speed gains not yet measured on hardware.
+
+## 0.30.92
+
+- Tim/Cosmo: a retrace poll (port 3DA) or CRTC start flip now counts as a frame boundary for publishing, so games that redraw continuously (the Cosmo hint box) are no longer sampled mid-redraw only by the 250 ms timeout. The stat line gains `vr polls`. Hypothesis from the 0.30.91 log; not yet verified on hardware. No VRAM-path speed optimisation in this build.
+
+## 0.30.91
+
+- Tim/DOS: Sound Blaster 16 emulation (DSP at 220h, IRQ 5, DMA 1/5, `BLASTER=A220 I5 D1 H5 T6`) with an 8237 DMA controller. Supports 8/16-bit single-cycle and auto-init playback, direct DAC, time constant and sample-rate commands, DSP version 4.05 and a minimal mixer. PCM is resampled to 22050 Hz with a small buffer in the audio task. Playback is paced by emulated time. Not implemented: ADPCM, recording, stereo mixer modes, MPU-401.
+- The first SB/DMA port accesses are logged (`SB in/out/cmd`, `DMA chN`) and the stat line ends with `sb irq N smp N`, to show what Tim probes. Unverified on hardware.
+- Tim/Cosmo: the publish interval alternates by 45 ms so the sampled frame no longer aliases with the player blink (0.30.90 log: no page flips, `start 0000`, so the invisible Cosmo was sampling, not display start).
+- Host test covers the reset handshake, version and DMA playback with IRQ.
+
+## 0.30.90
+
+- Tim/Cosmo diagnostik: statusraden visar CRTC-startadress, antal startadress-skrivningar per sekund och pel-pan, för att se hur Cosmo växlar sida när spelaren/hint-rutan inte syns.
+
+## 0.30.89
+
+- Tim/Cosmo: EGA-bilder publiceras nu när VRAM varit tyst några tidssteg (eller efter 250 ms) i stället för vid retrace-läsning, så sprites och hint-rutan inte fångas halvritade. Statusraden visar `pub quiet/timeout`. Ej verifierat på hårdvara.
+
+## 0.30.88
+
+- Tim: AdLib/OPL2 music. Writes to ports 0x388/0x389 now drive the DOSBox DBOPL core (shared with the ScummVM port via a small wrapper in otr_scumm) and are mixed into the audio output; before, only the PC speaker was audible. The status line in the serial log shows opl wr N. Built only by CI; sound quality, CPU cost and whether Cosmo detects AdLib are unverified on hardware. Sound Blaster (DSP/DMA) is still not emulated.
+
+## 0.30.87
+
+- Tim (Cosmo): God/Warp buttons now hold Shift (F10 + Shift + G/W); owner confirmed God mode needs the capital G on the keyboard. Warp with Shift is the same assumption and unverified.
+- Tim: write-mode-1 latch copy (sprite/background blits) has a fast path in the VGA write, with a host test. Performance effect not measured on hardware yet.
+
+## 0.30.86
+
+- Tim (Cosmo): start-address flips, palette and attribute-register changes now count as a changed frame, so screens drawn without VRAM writes (title/story pages) are published at once instead of after up to 500 ms. Host test passes; not verified on hardware.
+
+## 0.30.85
+
+- Cosmo cheat buttons: the last key is repeated while the combination is held (typematic), like a held key on a real keyboard. The owner found by hand that the keys must be held together; unverified that this makes the buttons work.
+- Diagnostics: ignored INT 10h AH=10/AH=02/05/06/07/0B calls are logged (first 12 each) to find what the Cosmo hint dialog needs; not a fix. The hint dialog is still not shown on the device.
+
+## 0.30.84
+
+- Cosmo: frames are published only after the game reaches vertical retrace or flips the display start (250 ms fallback), so sprites (Cosmo, hits) no longer vanish when a half-drawn frame was shown.
+- Cosmo: the cheat buttons are unchanged; Life only works once per game (registered version rule).
+
+## 0.30.83
+
+- Cosmo: the MIPS/status line moved from over the game picture (it flickered, since the picture is blitted past LVGL) to a strip below it; the picture is 20 px lower in height.
+
+- Cosmo's Cosmic Adventure: the game maps colours 8-15 to attribute palette registers 0x10-0x17 (seen in the 0.30.82 log), whose DAC entries were black. In EGA mode 0Dh they now hold the bright colours, which should fix the black sky and invisible menu text. Needs on-device verification.
+- Cosmo cheat buttons: keys are now pressed 80 ms apart and held about 1 s. Debug worked in 0.30.82; God, Warp and Life did not. Life (C+0+F10) may only work in the registered version, and God/Warp need Debug first.
+
+## 0.30.82
+
+- Cosmo cheat buttons (Life, Debug, God, Warp) did nothing on 0.30.81: the three keys were queued back to back and the emulated keyboard keeps one scancode per IRQ, so only the last key reached the game. The keys are now pressed and released one at a time, 40 ms apart. Needs on-device verification.
+- Diagnostics for the remaining Cosmo colour problem (black areas and invisible menu text with 0.30.81): the log now lists attribute-palette and DAC writes and each distinct VGA write mode combination the game uses. No rendering change.
+
 ## 0.30.81
 
 - TIM/Cosmo emulator: the default VGA DAC entries 8-15 (dark grey and the bright colours) were black after a planar mode set. Programs that map attribute palette i to DAC i (Cosmo's Cosmic Adventure) therefore showed bright colours, such as white hint text, as black. They now hold the standard VGA colours. Needs on-device verification.

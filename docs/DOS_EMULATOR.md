@@ -24,6 +24,19 @@ does not find (`VM.OVL`, `*.PAL`, ...) are normal.
   `AT:kSSAA` (AT in millions of instructions).
 - `tests/test_x86.cpp`, `tests/test_dos.cpp`: run in `build.yaml`.
 
+## Tim sound selection (RESOURCE.CFG)
+
+Owner-supplied reference files from Tim's own setup program (3 bytes: `02 <type> <x>`). Not yet used by the firmware.
+
+| Choice | RESOURCE.CFG bytes |
+|---|---|
+| IBM PC Speaker | `02 00 FE` |
+| Sound Blaster (SB16) | `02 02 00` |
+| Roland MT-32 / LAPC-1 | `02 03 FE` |
+| General MIDI | `02 07 FE` |
+
+The second byte is the driver type; the third is `FE` for the MIDI/speaker drivers and `00` for Sound Blaster. TIM.CFG (`2F 00 04 00` / `2F 00 05 00`) differs between the owner's two saved files; its meaning is not yet identified. A launcher option could write the chosen RESOURCE.CFG before starting Tim, so no setup run is needed.
+
 ## Status
 
 Host runs reach the title screen and the Puzzle 1 tutorial. P4 speed, touch feel and sound are not hardware-verified.

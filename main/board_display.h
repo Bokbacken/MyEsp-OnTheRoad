@@ -54,6 +54,9 @@ bool landscape();
 // P4 only (declared for all boards, defined in board_display_p4.cpp): rotates an RGB565 block of a
 // landscape picture with the PPA straight into the DPI framebuffer, bypassing LVGL. Needs landscape().
 bool videoBlit(const void *src, int picW, int picH, int x, int y, int w, int h);
+// Scales a whole RGB565 picture by kx/16 and ky/16 with the PPA and rotates it into the landscape framebuffer at (x, y);
+// the result is (picW*kx/16) x (picH*ky/16). Returns false if the PPA refuses the operation.
+bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16);
 
 }  // namespace Display
 

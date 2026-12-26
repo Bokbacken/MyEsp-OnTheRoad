@@ -79,6 +79,52 @@ int main() {
         pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
         CHECK(y1 < y0);
     }
+    // Two alternating buffers stay equal to a full redraw when each merges the other one's consumed dirty map.
+    {
+        otr_dos::Dos pd;
+        pd.init(g_mem, root.c_str());
+        pd.cpu.vgaPlanar = true;
+        const int H = pd.planarHeight();
+        std::vector<uint8_t> buf[2] = {std::vector<uint8_t>(640 * 480, 0), std::vector<uint8_t>(640 * 480, 0)}, ref(640 * 480, 0);
+        std::vector<uint32_t> seen[2] = {std::vector<uint32_t>(80 * 480, 0), std::vector<uint32_t>(80 * 480, 0)};
+        bool valid[2] = {false, false};
+        uint32_t carry[32] = {}, cur[32];
+        int y0, y1, w = 0;
+        for (int i = 0; i < 4000; i++) {
+            pd.vgaWr(0xA0000 + (uint32_t)((i * 977) % (80 * H)), (uint8_t)(i * 37));
+            if (i % 40 == 0) {
+                pd.dirtyRead(cur);
+                pd.dirtyMerge(carry);
+                pd.renderPlanar(buf[w].data(), 640, seen[w].data(), !valid[w], &y0, &y1);
+                valid[w] = true;
+                memcpy(carry, cur, sizeof(carry));
+                pd.renderPlanar(ref.data(), 640);
+                CHECK(memcmp(buf[w].data(), ref.data(), size_t(640) * H) == 0);
+                w ^= 1;
+            }
+        }
+    }
+    // Keys pressed before the game's INT 9 handler runs are all delivered in order, one per port 60h read.
+    {
+        otr_dos::Dos kd;
+        kd.init(g_mem, root.c_str());
+        kd.cpu.wr16(0, 9 * 4, 0x1234); kd.cpu.wr16(0, 9 * 4 + 2, 0x2000);
+        kd.key(0x48, 0, true); kd.key(0x4D, 0, true); kd.key(0x48, 0, false);
+        CHECK(kd.in8(0x60) == 0x48);
+        CHECK(kd.in8(0x60) == 0x4D);
+        CHECK(kd.in8(0x60) == 0xC8);
+        CHECK(kd.in8(0x60) == 0xC8);
+        kd.key(0x4D, 0, false);
+        CHECK(kd.in8(0x60) == 0xCD);
+    }
+    {
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        sd.key(0x2A, 0, true);
+        CHECK(sd.cpu.rd8(0x40, 0x17) == 2);
+        sd.key(0x2A, 0, false);
+        CHECK(sd.cpu.rd8(0x40, 0x17) == 0);
+    }
     // EGA mode 0Dh: 320x200 doubled to 640 wide, pel panning shifts the picture left, incremental == full.
     {
         otr_dos::Dos ed;
@@ -100,6 +146,77 @@ int main() {
         ed.renderPlanar(b.data(), 640);
         CHECK(memcmp(a.data(), b.data(), size_t(640) * 200) == 0);
         CHECK(b[10] == 15 && b[11] == 15 && b[9] == 0);
+    }
+    // Write mode 1 latch copy (fast path) copies all four planes of the last read byte.
+    {
+        otr_dos::Dos ld;
+        ld.init(g_mem, root.c_str());
+        ld.cpu.vgaPlanar = true;
+        ld.videoMode = 0x0D;
+        for (int i = 0; i < 16; i++) { ld.out8(0x3C0, (uint8_t)i); ld.out8(0x3C0, (uint8_t)i); }
+        ld.out8(0x3CE, 8); ld.out8(0x3CF, 0xFF);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x0F);
+        ld.vgaWr(0xA0000, 0x80);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x05);   // only planes 0 and 2 get the copy
+        ld.vgaRd(0xA0000);
+        ld.out8(0x3CE, 5); ld.out8(0x3CF, 1);
+        ld.vgaWr(0xA0001, 0x00);
+        CHECK(ld.planarPixel(8, 0) == 5);
+        ld.out8(0x3C4, 2); ld.out8(0x3C5, 0x0F);
+        ld.vgaWr(0xA0002, 0x00);
+        CHECK(ld.planarPixel(16, 0) == 15);
+    }
+    // Bulk REP STOSB / MOVSB helpers match the per-byte VGA path.
+    {
+        otr_dos::Dos a, b;
+        for (otr_dos::Dos* d : {&a, &b}) {
+            d->init(g_mem, root.c_str());
+            d->cpu.vgaPlanar = true;
+            d->videoMode = 0x0D;
+            d->out8(0x3CE, 8); d->out8(0x3CF, 0xFF);
+            d->out8(0x3C4, 2); d->out8(0x3C5, 0x0F);
+        }
+        for (uint32_t i = 0; i < 40; i++) { a.vgaWr(0xA0000 + i, (uint8_t)(i * 3)); b.vgaWr(0xA0000 + i, (uint8_t)(i * 3)); }
+        CHECK(a.vgaFill(0xA0100, 24, 0x5A));
+        for (uint32_t i = 0; i < 24; i++) b.vgaWr(0xA0100 + i, 0x5A);
+        for (otr_dos::Dos* d : {&a, &b}) { d->out8(0x3CE, 5); d->out8(0x3CF, 1); }
+        CHECK(a.vgaCopy(0xA0200, 0xA0000, 40));
+        for (uint32_t i = 0; i < 40; i++) { b.vgaRd(0xA0000 + i); b.vgaWr(0xA0200 + i, 0); }
+        CHECK(!a.vgaCopy(0xA0001, 0xA0000, 8));   // dst above src overlaps: left to the byte path
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 320; x++) CHECK(a.planarPixel(x, y) == b.planarPixel(x, y));
+    }
+    // Sound Blaster: reset handshake, DSP version, and 8-bit single-cycle DMA playback with IRQ 5.
+    {
+        FILE* lf = fopen((root + "/LOOP.COM").c_str(), "wb");
+        const uint8_t loop[] = {0xEB, 0xFE};
+        fwrite(loop, 1, 2, lf);
+        fclose(lf);
+        static int16_t got[64]; static int gotN = 0; static uint32_t gotRate = 0;
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        sd.pcmCb = [](void*, const int16_t* s, int n, uint32_t r) { for (int i = 0; i < n && gotN < 64; i++) got[gotN++] = s[i]; gotRate = r; };
+        CHECK(sd.load("LOOP.COM"));
+        sd.out8(0x226, 1); sd.out8(0x226, 0);
+        CHECK(sd.in8(0x22E) & 0x80);
+        CHECK(sd.in8(0x22A) == 0xAA);
+        sd.out8(0x22C, 0xE1);
+        CHECK(sd.in8(0x22A) == 4 && sd.in8(0x22A) == 5);
+        sd.out8(0x22C, 0xE0); sd.out8(0x22C, 0x5A);
+        CHECK(sd.in8(0x22A) == 0xA5);
+        const uint32_t buf = 0x20000;
+        for (int i = 0; i < 8; i++) g_mem[buf + i] = (uint8_t)(128 + i * 8);
+        sd.out8(0x0A, 5); sd.out8(0x0C, 0); sd.out8(0x0B, 0x49);
+        sd.out8(0x02, 0x00); sd.out8(0x02, 0x00);   // address 0000
+        sd.out8(0x83, 0x02);                        // page 2 -> 20000h
+        sd.out8(0x03, 7); sd.out8(0x03, 0);         // 8 bytes
+        sd.out8(0x0A, 1);
+        sd.out8(0x22C, 0x40); sd.out8(0x22C, 0xB0);   // time constant 176 = 12500 Hz
+        sd.out8(0x22C, 0x14); sd.out8(0x22C, 7); sd.out8(0x22C, 0);
+        for (int i = 0; i < 20; i++) sd.run(2000);
+        CHECK(gotN == 8 && gotRate == 12500);
+        CHECK(gotN == 8 && got[0] == 0 && got[7] == 56 * 256);
+        CHECK(sd.sbIrqCount == 1);
     }
     CHECK_DONE();
 }

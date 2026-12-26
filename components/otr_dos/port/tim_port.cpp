@@ -3,8 +3,12 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#include <algorithm>
+#include <ctime>
+#include <sys/stat.h>
 
 #include "esp_heap_caps.h"
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -12,6 +16,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "otr_dos.h"
+#include "otr_opl.h"
 
 namespace {
 const char *TAG = "tim";
@@ -30,6 +35,11 @@ uint8_t *s_pix = nullptr;    // published frame
 uint32_t *s_seen = nullptr;   // plane bytes behind each 8-pixel group of s_work, for incremental planar redraw
 uint32_t s_seenKey = 0;
 bool s_seenValid = false;
+// s_work and s_pix swap on publish (no copy); each keeps the plane snapshot that matches its own pixels.
+uint32_t s_carry[32] = {};   // changes the other buffer has already consumed
+uint32_t *s_seenPix = nullptr;
+uint32_t s_seenKeyPix = 0;
+bool s_seenValidPix = false;
 uint8_t s_pal[768];
 int s_rows = 400;
 uint32_t s_seq = 0;
@@ -37,9 +47,108 @@ volatile int s_mx = 0, s_my = 0, s_mb = 0;
 volatile uint32_t s_hz = 0;
 volatile int s_mips10 = 0;
 uint32_t s_phase = 0;
+void *s_opl = nullptr;   // AdLib OPL2 core; created per run, guarded by s_oplLock
+SemaphoreHandle_t s_oplLock = nullptr;
+volatile uint32_t s_oplWrites = 0;
+uint32_t s_oplCyc = 0, s_oplBlocks = 0, s_pcmCyc = 0;   // mixer-side cost, measured in audioRender
+// Sound Blaster PCM: single producer (emulation task) and single consumer (audio task).
+constexpr uint32_t kPcmRing = 8192;
+int16_t *s_pcm = nullptr;   // PSRAM; a static array cost 16 KB of internal RAM
+volatile uint32_t s_pcmHead = 0, s_pcmTail = 0;
+volatile uint32_t s_pcmRate = 0;
+uint32_t s_pcmFrac = 0;
+int32_t s_pcmLast = 0;
 
-void logLine(void *, const char *line) { ESP_LOGI(TAG, "%s", line); }
+// Per-run performance log on the SD card: header, one line per second, summary footer.
+FILE *s_perf = nullptr;
+SemaphoreHandle_t s_perfLock = nullptr;
+constexpr int kPerfMax = 1800;
+uint16_t s_perfMips[kPerfMax], s_perfPub[kPerfMax];
+int s_perfN = 0;
+int64_t s_perfStart = 0;
+
+void perfWrite(const char *line)
+{
+    if (!s_perf || !s_perfLock) return;
+    xSemaphoreTake(s_perfLock, portMAX_DELAY);
+    if (s_perf) fprintf(s_perf, "%s\n", line);
+    xSemaphoreGive(s_perfLock);
+}
+
+void perfOpen()
+{
+    s_perfN = 0;
+    s_perfStart = esp_timer_get_time();
+    if (!s_perfLock) s_perfLock = xSemaphoreCreateMutex();
+    const char *slash = strrchr(s_dir, '/');
+    char game[40];
+    strlcpy(game, slash && slash[1] ? slash + 1 : "game", sizeof(game));
+    for (char *c = game; *c; ++c) if (*c == ' ' || *c == '\\') *c = '_';
+    char path[160];
+    mkdir("/sdcard/otr", 0775);
+    mkdir("/sdcard/otr/perf", 0775);
+    const esp_app_desc_t *app = esp_app_get_description();
+    const char *ver = app ? app->version : "unknown";
+    char stamp[32];
+    const time_t now = time(nullptr);
+    struct tm tmv;
+    if (now > 1700000000 && localtime_r(&now, &tmv)) strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tmv);
+    else snprintf(stamp, sizeof(stamp), "up%07u", (unsigned)(esp_timer_get_time() / 1000000));
+    snprintf(path, sizeof(path), "/sdcard/otr/perf/%s_%s_%s.log", game, ver, stamp);
+    FILE *f = fopen(path, "w");
+    if (!f) { ESP_LOGW(TAG, "perf log: cannot create %s", path); return; }
+    ESP_LOGI(TAG, "perf log: %s", path);
+    fprintf(f, "# perf log\n# firmware %s\n# game %s (%s)\n# started %s\n", ver, game, s_exe, stamp);
+    fflush(f);
+    s_perf = f;
+}
+
+void perfClose()
+{
+    if (!s_perf) return;
+    const int n = s_perfN < kPerfMax ? s_perfN : kPerfMax;
+    auto pct = [&](uint16_t *a, int pc) {
+        if (n <= 0) return 0;
+        std::sort(a, a + n);
+        return int(a[(n - 1) * pc / 100]);
+    };
+    const int mm = pct(s_perfMips, 50), m90 = pct(s_perfMips, 90), pm = pct(s_perfPub, 50);
+    char line[200];
+    snprintf(line, sizeof(line), "# summary: %d s, MIPS median %d.%d p90 %d.%d, publish median %d ms/s", int((esp_timer_get_time() - s_perfStart) / 1000000), mm / 10, mm % 10, m90 / 10, m90 % 10, pm);
+    xSemaphoreTake(s_perfLock, portMAX_DELAY);
+    fprintf(s_perf, "%s\n", line);
+    fclose(s_perf);
+    s_perf = nullptr;
+    xSemaphoreGive(s_perfLock);
+    ESP_LOGI(TAG, "%s", line);
+}
+
+void logLine(void *, const char *line)
+{
+    ESP_LOGI(TAG, "%s", line);
+    perfWrite(line);
+}
 void speaker(void *, uint32_t hz) { s_hz = hz; }
+void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
+{
+    if (!s_pcm) return;
+    s_pcmRate = rate;
+    uint32_t h = s_pcmHead;
+    for (int i = 0; i < n; ++i) {
+        if (h - s_pcmTail >= kPcmRing) break;
+        s_pcm[h % kPcmRing] = s[i];
+        h = h + 1;
+    }
+    s_pcmHead = h;
+}
+void oplWrite(void *, uint8_t reg, uint8_t val)
+{
+    s_oplWrites = s_oplWrites + 1;
+    if (s_oplLock && xSemaphoreTake(s_oplLock, pdMS_TO_TICKS(5)) == pdTRUE) {
+        otrOplWrite(s_opl, reg, val);
+        xSemaphoreGive(s_oplLock);
+    }
+}
 
 // Prints where the CPU cycles go: per-instruction average and the opcodes that cost the most (sampled every 64th step).
 void logTop(const char *tag, const uint64_t *cyc, const uint32_t *cnt, uint64_t total)
@@ -105,6 +214,7 @@ void logPc()
         s_pcCnt[b] = 0;
     }
     ESP_LOGI(TAG, "%s", line);
+    perfWrite(line);
     static const char *const kBlkName[4] = {"code", "stack", "ds:si", "es:di"};
     for (int c = 0; c < 4; ++c) {
         char bl[200];
@@ -113,17 +223,23 @@ void logPc()
             if (s_blk[c][k] * 100ull / s_pcTotal) bn += snprintf(bl + bn, sizeof(bl) - bn, " %X=%u", k, (unsigned)(s_blk[c][k] * 100ull / s_pcTotal));
         }
         ESP_LOGI(TAG, "%s", bl);
+        perfWrite(bl);
     }
     memset(s_blk, 0, sizeof(s_blk));
     // Raw bytes of the three hottest blocks (plus the following block) for offline disassembly.
-    if (dumps < 1 && s_mem) {
-        ++dumps;
+    static uint32_t dumped[12] = {};
+    if (dumps < 12 && s_mem) {
         for (int r = 0; r < 3 && hot[r]; ++r) {
+            bool done = false;
+            for (int k = 0; k < dumps; ++k) done |= dumped[k] == hot[r];
+            if (done || dumps >= 12) continue;
+            dumped[dumps++] = hot[r];
             for (uint32_t o = 0; o < 256; o += 32) {
                 char hx[100];
                 int n = snprintf(hx, sizeof(hx), "code %05X:", (unsigned)(hot[r] + o));
                 for (int k = 0; k < 32; ++k) n += snprintf(hx + n, sizeof(hx) - n, "%02X", s_mem[hot[r] + o + k]);
                 ESP_LOGI(TAG, "%s", hx);
+                perfWrite(hx);
             }
         }
     }
@@ -136,8 +252,54 @@ void logPc()
 void logHeat(otr_dos::Dos &dos)
 {
     logPc();
-    ESP_LOGI(TAG, "prof ops: %u port accesses, %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
-    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0;
+    {
+        uint32_t rd[64], wr[64];
+        dos.heatTake(rd, wr);
+        uint64_t tot = 0, tw = 0, tr = 0;
+        for (int i = 0; i < 64; ++i) { tot += (uint64_t)rd[i] + wr[i]; tw += wr[i]; tr += rd[i]; }
+        if (tot) {
+            // Blocks are 1K plane offsets = 4 KB of interleaved data; list the hottest with their share of all VGA accesses.
+            uint32_t acc[64];
+            for (int i = 0; i < 64; ++i) acc[i] = rd[i] + wr[i];
+            char hl[220]; int hn = snprintf(hl, sizeof(hl), "heat vga: %u rd %u wr; top 4K blocks:", (unsigned)tr, (unsigned)tw);
+            uint64_t cum = 0;
+            for (int r = 0; r < 12; ++r) {
+                int b = 0;
+                for (int i = 1; i < 64; ++i) if (acc[i] > acc[b]) b = i;
+                if (!acc[b]) break;
+                cum += acc[b];
+                if (r < 8) hn += snprintf(hl + hn, sizeof(hl) - hn, " %02X=%d%%", b, int(acc[b] * 100ull / tot));
+                acc[b] = 0;
+            }
+            snprintf(hl + hn, sizeof(hl) - hn, " | top12 (48 KB)=%d%%", int(cum * 100 / tot));
+            ESP_LOGI(TAG, "%s", hl);
+            perfWrite(hl);
+        }
+    }
+    {
+        char ol[300];
+        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr; mixer opl %u cyc/block, pcm %u cyc/block (%u blocks); unpack hook %u hits, %u instr, %u cyc", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000), (unsigned)(s_oplBlocks ? s_oplCyc / s_oplBlocks : 0), (unsigned)(s_oplBlocks ? s_pcmCyc / s_oplBlocks : 0), (unsigned)s_oplBlocks, (unsigned)dos.cpu.nibHits, (unsigned)dos.cpu.nibInstr, (unsigned)dos.cpu.nibCyc);
+        s_oplCyc = 0; s_pcmCyc = 0; s_oplBlocks = 0;
+        ESP_LOGI(TAG, "%s", ol);
+        perfWrite(ol);
+        uint64_t tot = 0;
+        for (int i = 0; i < 257; ++i) tot += dos.cpu.fOpCyc[i];
+        char ol2[300];
+        int on = snprintf(ol2, sizeof(ol2), "prof op (%u Mcyc):", (unsigned)(tot / 1000000));
+        bool used[257] = {};
+        for (int k = 0; k < 14 && tot; ++k) {
+            int b = -1;
+            for (int i = 0; i < 257; ++i) if (!used[i] && (b < 0 || dos.cpu.fOpCyc[i] > dos.cpu.fOpCyc[b])) b = i;
+            used[b] = true;
+            if (!dos.cpu.fOpCnt[b]) break;
+            on += snprintf(ol2 + on, sizeof(ol2) - on, " %02X:%d%%/%uc", b, (int)(dos.cpu.fOpCyc[b] * 100ull / tot), (unsigned)(dos.cpu.fOpCyc[b] / dos.cpu.fOpCnt[b]));
+            if (on > (int)sizeof(ol2) - 24) break;
+        }
+        ESP_LOGI(TAG, "%s", ol2);
+        perfWrite(ol2);
+        memset(dos.cpu.fOpCyc, 0, sizeof(dos.cpu.fOpCyc)); memset(dos.cpu.fOpCnt, 0, sizeof(dos.cpu.fOpCnt));
+    }
+    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0; dos.cpu.ioCyc = 0; dos.cpu.nibHits = dos.cpu.nibInstr = dos.cpu.nibCyc = 0;
     otr_x86::Cpu &cpu = dos.cpu;
     uint64_t hleTotal = 0;
     for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];
@@ -250,7 +412,13 @@ void bench(otr_dos::Dos &dos)
             ESP_LOGI(TAG, "bench sweep %u KB: %u cyc/read (idx %u)", (unsigned)(sz >> 10), (unsigned)(dt / 50000), (unsigned)idx);
         }
     }
+    memset(base, 0, 0x10000);
+    c.reset();
 }
+// Publish cost split for the perf log, reset every second.
+int64_t s_renderUs = 0, s_copyUs = 0;
+uint32_t s_dirtyRows = 0, s_fullFrames = 0;
+
 void publish(otr_dos::Dos &dos){
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
@@ -258,8 +426,14 @@ void publish(otr_dos::Dos &dos){
         rows = dos.height();
         const uint32_t key = dos.planarKey();
         const bool full = !s_seenValid || key != s_seenKey || !s_seen;
+        const int64_t r0 = esp_timer_get_time();
+        uint32_t cur[32];
+        dos.dirtyRead(cur);
+        dos.dirtyMerge(s_carry);
         dos.renderPlanar(s_work, OtrTim::W, s_seen, full, &y0, &y1);
-        if (full) { y0 = 0; y1 = rows - 1; }
+        memcpy(s_carry, cur, sizeof(s_carry));
+        s_renderUs += esp_timer_get_time() - r0;
+        if (full) { y0 = 0; y1 = rows - 1; ++s_fullFrames; }
         s_seenKey = key;
         s_seenValid = s_seen != nullptr;
     } else if (dos.videoMode == 0x13) {
@@ -274,9 +448,13 @@ void publish(otr_dos::Dos &dos){
     } else {
         return;   // text and CGA modes are not shown
     }
+    const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    if (rows != s_rows) { y0 = 0; y1 = rows - 1; }
-    if (y1 >= y0) memcpy(s_pix + size_t(y0) * OtrTim::W, s_work + size_t(y0) * OtrTim::W, size_t(OtrTim::W) * (y1 - y0 + 1));
+    if (y1 >= y0) s_dirtyRows += uint32_t(y1 - y0 + 1);
+    std::swap(s_work, s_pix);
+    std::swap(s_seen, s_seenPix);
+    std::swap(s_seenKey, s_seenKeyPix);
+    std::swap(s_seenValid, s_seenValidPix);
     for (int i = 0; i < 256; ++i) {
         for (int c = 0; c < 3; ++c) {
             const uint8_t v = dos.pal[i][c] & 0x3F;   // 6-bit DAC to 8-bit
@@ -286,6 +464,7 @@ void publish(otr_dos::Dos &dos){
     s_rows = rows;
     ++s_seq;
     xSemaphoreGive(s_lock);
+    s_copyUs += esp_timer_get_time() - c0;
 }
 
 void taskMain(void *)
@@ -305,19 +484,32 @@ void taskMain(void *)
     otr_dos::Dos *dos = new (raw) otr_dos::Dos();
     dos->logCb = logLine;
     dos->speakerCb = speaker;
+    dos->oplCb = oplWrite;
+    dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 4000000;   // emulated clock the device can sustain, so game timers run in real time
+    dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
+    // Experiment: ips.txt in the game folder holds an instructions-per-second value (500000..8000000) that replaces the default.
+    char ipsPath[256];
+    snprintf(ipsPath, sizeof(ipsPath), "%s/ips.txt", s_dir);
+    if (FILE* f = fopen(ipsPath, "r")) {
+        unsigned v = 0;
+        if (fscanf(f, "%u", &v) == 1 && v >= 500000 && v <= 8000000) dos->ips = v;
+        fclose(f);
+    }
+    ESP_LOGI(TAG, "emulated clock %u instr/s", (unsigned)dos->ips);
     if (!dos->load(s_exe, "")) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
     } else {
+        perfOpen();
+        { char il[64]; snprintf(il, sizeof(il), "emulated clock %u instr/s, op profile %d", (unsigned)dos->ips, OTR_X86_PROFILE); perfWrite(il); }
         const int64_t t0 = esp_timer_get_time();
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t lastGen = ~0u;
-        int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0; int heatTick = 0;
+        uint32_t prevEvt = 0, vrBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
+        int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0, swBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
             while (s_keys && xQueueReceive(s_keys, &ev, 0) == pdTRUE) dos->key(uint8_t(ev >> 9), uint8_t(ev >> 1), ev & 1);
@@ -337,23 +529,46 @@ void taskMain(void *)
                 vTaskDelay(pdMS_TO_TICKS(ahead / 1000));
                 sleepUs += esp_timer_get_time() - now;
             }
-            if (now - lastFrame >= frameGap) {
+            const uint32_t genNow = dos->vgaGen;
+            if (genNow == prevGen) { if (quietRun < 1000) ++quietRun; } else { prevGen = genNow; quietRun = 0; }
+            // A retrace poll that hits the vertical-retrace window (or a CRTC start flip) marks a frame boundary even when the
+            // game redraws continuously and VRAM never goes quiet.
+            const bool retrace = dos->frameEvt != prevEvt;
+            prevEvt = dos->frameEvt;
+            if (now - lastFrame >= frameGap || (quietRun == 4 && now - lastFrame >= 33000) || (retrace && now - lastFrame >= 30000)) {
                 const uint32_t gen = dos->vgaGen;
-                if (gen != lastGen || now - lastFrame >= 500000 || !dos->planar()) {
+                // EGA games draw sprites straight into the visible page; publish only when VRAM has been quiet for a few
+                // slices (frame finished), or after 250 ms, so a half-drawn frame is not shown.
+                const bool quiet = quietRun >= 4 || retrace;
+                const bool settled = dos->videoMode != 0x0D || quiet || now - lastPubT >= 250000;
+                if (settled && (gen != lastGen || now - lastFrame >= 500000 || !dos->planar())) {
                     lastGen = gen;
+                    if (quiet) ++pubQuiet; else ++pubTimeout;
+                    lastPubT = now;
                     publish(*dos);
                     const int64_t cost = esp_timer_get_time() - now;
                     pubUs += cost; ++pubCnt;
-                    // Keep frame work below ~1/4 of the time so the CPU core gets the rest.
-                    frameGap = cost * 5 > 100000 ? cost * 5 : 100000;
+                    // Frame work may take up to ~1/3 of the time (was 1/5): smoother dragging matters more than game speed.
+                    frameGap = cost * 3 > 50000 ? cost * 3 : 50000;
                     if (frameGap > 500000) frameGap = 500000;
                 }
-                lastFrame = now;
+                // Alternate the next gap so sampling does not lock onto the game's blink period.
+                lastFrame = (pubCnt & 1) || retrace ? now : now + 45000;
                 vTaskDelay(1);   // keep the idle task and watchdog fed
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, vr polls %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)(dos->vrPolls - vrBase), (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                if (s_perfN < kPerfMax) { s_perfMips[s_perfN] = uint16_t(s_mips10); s_perfPub[s_perfN] = uint16_t(pubUs / 1000); }
+                ++s_perfN;
+                if (s_perf) {
+                    char pl[160];
+                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                    perfWrite(pl);
+                    if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
+                }
+                swBase = dos->startWrites; vrBase = dos->vrPolls;
+                s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
@@ -371,6 +586,14 @@ void taskMain(void *)
         }
     }
     s_hz = 0;
+    perfClose();
+    if (s_oplLock) {
+        xSemaphoreTake(s_oplLock, portMAX_DELAY);
+        void *opl = s_opl;
+        s_opl = nullptr;
+        xSemaphoreGive(s_oplLock);
+        otrOplDestroy(opl);
+    }
     dos->~Dos();
     heap_caps_free(dos);
     ESP_LOGI(TAG, "emulator finished");
@@ -385,12 +608,15 @@ bool start(const char *dataDir, const char *exe)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
-    if (!s_keys) s_keys = xQueueCreate(32, sizeof(int32_t));
+    if (!s_keys) s_keys = xQueueCreate(64, sizeof(int32_t));
     if (!s_mem) s_mem = static_cast<uint8_t *>(heap_caps_malloc(otr_dos::Dos::kTotalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pix) s_pix = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_work) s_work = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!s_pcm) s_pcm = static_cast<int16_t *>(heap_caps_calloc(kPcmRing, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_seen) s_seen = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    s_seenValid = false;
+    if (!s_seenPix) s_seenPix = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    s_seenValid = s_seenValidPix = false;
+    memset(s_carry, 0xFF, sizeof(s_carry));
     if (!s_mem || !s_pix || !s_work) {
         strlcpy(s_msg, "out of memory", sizeof(s_msg));
         return false;
@@ -398,6 +624,7 @@ bool start(const char *dataDir, const char *exe)
     xQueueReset(s_keys);
     memset(s_pal, 0, sizeof(s_pal));
     memset(s_pix, 0, W * H);
+    memset(s_work, 0, W * H);
     s_seq = 0;
     s_rows = 400;
     s_msg[0] = 0;
@@ -407,6 +634,14 @@ bool start(const char *dataDir, const char *exe)
     s_mb = 0;
     s_hz = 0;
     s_phase = 0;
+    s_oplWrites = 0;
+    s_pcmHead = 0; s_pcmTail = 0; s_pcmRate = 0; s_pcmFrac = 0; s_pcmLast = 0;
+    if (!s_oplLock) s_oplLock = xSemaphoreCreateMutex();
+    if (s_oplLock) {
+        xSemaphoreTake(s_oplLock, portMAX_DELAY);
+        if (!s_opl) s_opl = otrOplCreate(22050);
+        xSemaphoreGive(s_oplLock);
+    }
     strlcpy(s_dir, dataDir, sizeof(s_dir));
     strlcpy(s_exe, exe, sizeof(s_exe));
     s_state = State::Running;
@@ -419,7 +654,7 @@ bool start(const char *dataDir, const char *exe)
         s_state = State::Failed;
         return false;
     }
-    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 3, stack, &tcb, 0);
+    s_task = xTaskCreateStaticPinnedToCore(taskMain, "tim", kStack / sizeof(StackType_t), nullptr, 1, stack, &tcb, 1);   // prio 1 (below the lvgl task, prio 2, which shares core 1 and must get its turn); core 1: core 0 carries the audio mixer (prio 6, OPL synth), Wi-Fi and the UI; sharing it cost about 35 % emulation speed
     if (!s_task) {
         s_state = State::Failed;
         return false;
@@ -470,6 +705,41 @@ void key(uint8_t scancode, uint8_t ascii, bool down)
 
 void audioRender(int32_t *acc, int n, int gainQ8)
 {
+    if (s_state == State::Running && s_oplWrites && s_oplLock && xSemaphoreTake(s_oplLock, 0) == pdTRUE) {
+        const uint32_t t0 = otr_x86::cpuCycles();
+        int32_t tmp[256];
+        for (int done = 0; s_opl && done < n;) {
+            const int k = n - done > 256 ? 256 : n - done;
+            otrOplGenerate(s_opl, tmp, k);
+            for (int i = 0; i < k; ++i) acc[done + i] += (tmp[i] * gainQ8) >> 9;
+            done += k;
+        }
+        xSemaphoreGive(s_oplLock);
+        s_oplCyc += otr_x86::cpuCycles() - t0;
+        ++s_oplBlocks;
+    }
+    const uint32_t t1 = otr_x86::cpuCycles();
+    if (s_state == State::Running && s_pcmRate && s_pcm) {
+        // Resample to 22050 Hz; slow down slightly when the buffer runs low so a sub-real-time emulator does not gap.
+        const uint32_t tail0 = s_pcmTail, head = s_pcmHead;
+        int32_t avail = (int32_t)(head - tail0);
+        int scale = avail * 256 / 1200;
+        scale = scale < 128 ? 128 : (scale > 288 ? 288 : scale);
+        const uint32_t step = (uint32_t)(((uint64_t)s_pcmRate << 16) / 22050) * scale / 256;
+        uint32_t tail = tail0;
+        for (int i = 0; i < n; ++i) {
+            if (head - tail == 0) break;
+            acc[i] += (s_pcmLast * gainQ8) >> 9;
+            s_pcmFrac += step;
+            while (s_pcmFrac >= 0x10000 && head != tail) {
+                s_pcmFrac -= 0x10000;
+                s_pcmLast = s_pcm[tail % kPcmRing];
+                tail = tail + 1;
+            }
+        }
+        s_pcmTail = tail;
+        s_pcmCyc += otr_x86::cpuCycles() - t1;
+    }
     const uint32_t hz = s_hz;
     if (s_state != State::Running || hz == 0) {
         s_phase = 0;
@@ -484,5 +754,7 @@ void audioRender(int32_t *acc, int n, int gainQ8)
 }
 
 int mips10() { return s_mips10; }
+
+void perfNote(const char *line) { perfWrite(line); }
 
 }  // namespace OtrTim
