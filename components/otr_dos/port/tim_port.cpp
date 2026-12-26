@@ -1,6 +1,9 @@
 #include "otr_tim.h"
 
 #include <cstdio>
+#include <cstdlib>
+#include <dirent.h>
+#include <strings.h>
 #include <cstring>
 #include <new>
 #include <algorithm>
@@ -489,13 +492,16 @@ void taskMain(void *)
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
-    // Experiment: ips.txt in the game folder holds an instructions-per-second value (500000..8000000) that replaces the default.
-    char ipsPath[256];
-    snprintf(ipsPath, sizeof(ipsPath), "%s/ips.txt", s_dir);
-    if (FILE* f = fopen(ipsPath, "r")) {
-        unsigned v = 0;
-        if (fscanf(f, "%u", &v) == 1 && v >= 500000 && v <= 8000000) dos->ips = v;
-        fclose(f);
+    // Experiment: an empty file named <instructions per second>.ips (e.g. 2700000.ips, 500000..8000000) in the game folder replaces the default; rename it to change the value.
+    if (DIR* d = opendir(s_dir)) {
+        while (const dirent* e = readdir(d)) {
+            const char* dot = strrchr(e->d_name, '.');
+            if (!dot || strcasecmp(dot, ".ips") != 0) continue;
+            char* end = nullptr;
+            const unsigned long v = strtoul(e->d_name, &end, 10);
+            if (end == dot && v >= 500000 && v <= 8000000) { dos->ips = (uint32_t)v; break; }
+        }
+        closedir(d);
     }
     ESP_LOGI(TAG, "emulated clock %u instr/s", (unsigned)dos->ips);
     if (!dos->load(s_exe, "")) {

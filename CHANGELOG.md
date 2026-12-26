@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.133
+
+- Tim/Cosmo: the emulated-clock override is now a file name instead of a file content: an empty `<value>.ips` in the game folder (e.g. `2700000.ips`, 500000-8000000) is used, and renaming the file changes the value. `ips.txt` from 0.30.132 is no longer read. Without an `.ips` file the clock stays at 4 000 000.
+- 0.30.132 hardware logs (owner-reported): CC1 at 4 000 000 and 2 700 000 and Tim at 4 000 000 and 1 500 000 all ran; the perf logs show similar MIPS and published frame counts, and the effect on game speed and audio is not measurable from the logs.
+- Not yet verified on hardware.
+
 ## 0.30.132
 
 - Tim/Cosmo: optional `ips.txt` in the game folder (one number, 500000-8000000) replaces the emulated clock of 4 000 000 instructions/s. Game timers follow `instrCount / ips`, so a device that sustains fewer MIPS runs the game clock below real time; a lower value is an experiment to run closer to real time. The value is the first line of the perf log. Without the file nothing changes. Effect on audio timing is not yet checked.
