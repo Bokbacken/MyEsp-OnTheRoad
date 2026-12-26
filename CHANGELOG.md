@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.114
+
+- Tim and Cosmo: the emulator publishes by swapping its render and published buffers instead of copying the changed rows (the copy was ~8.7 s of ~21 s publish time in a 109 s Tim run). Each buffer keeps its own plane snapshot, so incremental redraw stays correct. Not yet verified on hardware.
+
 ## 0.30.113
 
 - Perf log: the publish time is split into renderPlanar, copy to the UI frame, dirty rows and full redraws per second, to find what limits Tim (12h, ~12 frames/s, ~17 ms per frame). No behaviour change. Not yet verified on hardware.
