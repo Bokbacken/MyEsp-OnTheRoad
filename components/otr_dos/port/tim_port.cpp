@@ -275,8 +275,13 @@ void logHeat(otr_dos::Dos &dos)
             perfWrite(hl);
         }
     }
-    ESP_LOGI(TAG, "prof ops: %u port accesses, %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
-    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0;
+    {
+        char ol[160];
+        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
+        ESP_LOGI(TAG, "%s", ol);
+        perfWrite(ol);
+    }
+    dos.cpu.ioOps = 0; dos.cpu.farCalls = 0; dos.cpu.ioCyc = 0;
     otr_x86::Cpu &cpu = dos.cpu;
     uint64_t hleTotal = 0;
     for (int i = 0; i < 256; ++i) hleTotal += dos.hleCyc[i];

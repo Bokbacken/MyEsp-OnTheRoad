@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.124
+
+- Diagnostic: the `prof ops` line (also in the perf log) now shows CPU cycles spent in port IN/OUT per 15 s. Tim's `0x43000` blit loop does `out dx,al` per pixel row; the OUT path is already a direct switch, so this measures whether port I/O is worth a faster path before changing it. No behaviour change. Not yet verified on hardware.
+
 ## 0.30.123
 
 - Tim/Cosmo CPU core: INC/DEC and carry-conditional jumps read the pending carry flag directly instead of computing all lazy flags (the hot decompression loop in Tim uses `inc [bp-n]` in every iteration). Same behaviour, covered by `tests/test_x86_fast.cpp`. Expected: a few percent more MIPS; compare with 0.30.122 (Tim 1.4 MIPS median). Not yet verified on hardware.

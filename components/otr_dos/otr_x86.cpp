@@ -223,15 +223,19 @@ bool Cpu::cond(int n) const {
 
 uint32_t Cpu::in(uint16_t port, int bits) {
     ++ioOps;
+    const uint32_t t0 = cycles();
     uint32_t v = bus->in8(port);
     if (bits == 16) v |= (uint32_t)bus->in8(port + 1) << 8;
+    ioCyc += cycles() - t0;
     return v;
 }
 
 void Cpu::out(uint16_t port, uint32_t v, int bits) {
     ++ioOps;
+    const uint32_t t0 = cycles();
     bus->out8(port, (uint8_t)v);
     if (bits == 16) bus->out8(port + 1, (uint8_t)(v >> 8));
+    ioCyc += cycles() - t0;
 }
 
 void Cpu::group3(int bits) {
