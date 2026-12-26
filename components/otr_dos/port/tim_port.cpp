@@ -356,6 +356,10 @@ void bench(otr_dos::Dos &dos)
     memset(base, 0, 0x10000);
     c.reset();
 }
+// Publish cost split for the perf log, reset every second.
+int64_t s_renderUs = 0, s_copyUs = 0;
+uint32_t s_dirtyRows = 0, s_fullFrames = 0;
+
 void publish(otr_dos::Dos &dos){
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
@@ -363,8 +367,10 @@ void publish(otr_dos::Dos &dos){
         rows = dos.height();
         const uint32_t key = dos.planarKey();
         const bool full = !s_seenValid || key != s_seenKey || !s_seen;
+        const int64_t r0 = esp_timer_get_time();
         dos.renderPlanar(s_work, OtrTim::W, s_seen, full, &y0, &y1);
-        if (full) { y0 = 0; y1 = rows - 1; }
+        s_renderUs += esp_timer_get_time() - r0;
+        if (full) { y0 = 0; y1 = rows - 1; ++s_fullFrames; }
         s_seenKey = key;
         s_seenValid = s_seen != nullptr;
     } else if (dos.videoMode == 0x13) {
@@ -379,8 +385,10 @@ void publish(otr_dos::Dos &dos){
     } else {
         return;   // text and CGA modes are not shown
     }
+    const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (rows != s_rows) { y0 = 0; y1 = rows - 1; }
+    if (y1 >= y0) s_dirtyRows += uint32_t(y1 - y0 + 1);
     if (y1 >= y0) memcpy(s_pix + size_t(y0) * OtrTim::W, s_work + size_t(y0) * OtrTim::W, size_t(OtrTim::W) * (y1 - y0 + 1));
     for (int i = 0; i < 256; ++i) {
         for (int c = 0; c < 3; ++c) {
@@ -391,6 +399,7 @@ void publish(otr_dos::Dos &dos){
     s_rows = rows;
     ++s_seq;
     xSemaphoreGive(s_lock);
+    s_copyUs += esp_timer_get_time() - c0;
 }
 
 void taskMain(void *)
@@ -479,11 +488,12 @@ void taskMain(void *)
                 ++s_perfN;
                 if (s_perf) {
                     char pl[160];
-                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
                     perfWrite(pl);
                     if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
                 }
                 swBase = dos->startWrites; vrBase = dos->vrPolls;
+                s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0;
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;

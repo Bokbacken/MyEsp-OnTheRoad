@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.113
+
+- Perf log: the publish time is split into renderPlanar, copy to the UI frame, dirty rows and full redraws per second, to find what limits Tim (12h, ~12 frames/s, ~17 ms per frame). No behaviour change. Not yet verified on hardware.
+
 ## 0.30.112
 
 - Tim and Cosmo: every run writes its own performance log to /sdcard/otr/perf/<game>_<firmware>_<date-time>.log (one flat folder, so downloads are self-describing) (download it from the web file manager): header with version and start time, one line per second (MIPS, publish ms/s, planar writes/reads, idle), the emulator log lines and the PPA blit time, and a summary footer with the median/p90 MIPS. Not yet verified on hardware.
