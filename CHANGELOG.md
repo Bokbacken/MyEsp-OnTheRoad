@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.128
+
+- Tim: the MPU-401/General MIDI experiment (0.30.126/127) is removed again: through the SoundFont synth it cost about 10 % of a core in the mixer and about 1 frame/s, with no gain in the game (Tim's General Midi driver stayed silent). Tim stays on AdLib/Sound Blaster. The perf log's `prof ops` line now reports the mixer's OPL and PCM cost per block so those paths can be optimised. Not yet verified on hardware.
+
 ## 0.30.127
 
 - Tim MIDI diagnostics: the first 48 MIDI messages are written to the perf log, and messages sent before the SoundFont has finished loading are now queued instead of dropped (they carry program changes). Not yet verified on hardware.

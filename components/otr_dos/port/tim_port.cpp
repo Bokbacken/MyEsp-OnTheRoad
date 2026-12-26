@@ -47,14 +47,10 @@ volatile int s_mx = 0, s_my = 0, s_mb = 0;
 volatile uint32_t s_hz = 0;
 volatile int s_mips10 = 0;
 uint32_t s_phase = 0;
-// MPU-401 MIDI: the emulation task queues messages, the mixer task drains them into the synth (which is not thread safe).
-OtrTim::MidiOut *s_midi = nullptr;
-uint32_t s_midiQ[512];
-volatile uint32_t s_midiHead = 0, s_midiTail = 0;
-uint32_t s_midiCyc = 0, s_midiVoicesMax = 0, s_midiBlocks = 0;
 void *s_opl = nullptr;   // AdLib OPL2 core; created per run, guarded by s_oplLock
 SemaphoreHandle_t s_oplLock = nullptr;
 volatile uint32_t s_oplWrites = 0;
+uint32_t s_oplCyc = 0, s_oplBlocks = 0, s_pcmCyc = 0;   // mixer-side cost, measured in audioRender
 // Sound Blaster PCM: single producer (emulation task) and single consumer (audio task).
 constexpr uint32_t kPcmRing = 8192;
 int16_t *s_pcm = nullptr;   // PSRAM; a static array cost 16 KB of internal RAM
@@ -145,22 +141,6 @@ void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
     }
     s_pcmHead = h;
 }
-void midiPush(void *, uint8_t st, uint8_t a, uint8_t b)
-{
-    static uint32_t logged = 0;
-    if (s_midiHead == 0) logged = 0;
-    if (logged < 48) {
-        char l[64];
-        snprintf(l, sizeof(l), "midi msg %02X %02X %02X (synth %s)", st, a, b, s_midi ? "ready" : "not loaded yet");
-        ++logged;
-        logLine(nullptr, l);
-    }
-    const uint32_t h = s_midiHead;
-    if (h - s_midiTail >= 512) return;
-    s_midiQ[h & 511] = st | (uint32_t)a << 8 | (uint32_t)b << 16;
-    s_midiHead = h + 1;
-}
-
 void oplWrite(void *, uint8_t reg, uint8_t val)
 {
     s_oplWrites = s_oplWrites + 1;
@@ -298,8 +278,8 @@ void logHeat(otr_dos::Dos &dos)
     }
     {
         char ol[300];
-        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr; midi %u msgs, synth %u blocks %u cyc/block, max %u voices", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000), (unsigned)dos.midiMsgs, (unsigned)s_midiBlocks, (unsigned)(s_midiBlocks ? s_midiCyc / s_midiBlocks : 0), (unsigned)s_midiVoicesMax);
-        s_midiCyc = 0; s_midiBlocks = 0; s_midiVoicesMax = 0; dos.midiMsgs = 0;
+        snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr; mixer opl %u cyc/block, pcm %u cyc/block (%u blocks)", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000), (unsigned)(s_oplBlocks ? s_oplCyc / s_oplBlocks : 0), (unsigned)(s_oplBlocks ? s_pcmCyc / s_oplBlocks : 0), (unsigned)s_oplBlocks);
+        s_oplCyc = 0; s_pcmCyc = 0; s_oplBlocks = 0;
         ESP_LOGI(TAG, "%s", ol);
         perfWrite(ol);
         uint64_t tot = 0;
@@ -505,9 +485,6 @@ void taskMain(void *)
     dos->logCb = logLine;
     dos->speakerCb = speaker;
     dos->oplCb = oplWrite;
-    dos->midiCb = midiPush;
-    s_midiHead = 0;
-    s_midiTail = 0;
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
@@ -716,24 +693,10 @@ void key(uint8_t scancode, uint8_t ascii, bool down)
     xQueueSend(s_keys, &v, 0);
 }
 
-void setMidiOut(MidiOut *out) { s_midi = out; }
-
 void audioRender(int32_t *acc, int n, int gainQ8)
 {
-    if (s_state == State::Running && s_midi) {
-        const uint32_t t0 = otr_x86::cpuCycles();
-        for (uint32_t t = s_midiTail; t != s_midiHead; ++t) {
-            const uint32_t m = s_midiQ[t & 511];
-            s_midi->send((uint8_t)m, (uint8_t)(m >> 8), (uint8_t)(m >> 16));
-        }
-        s_midiTail = s_midiHead;
-        s_midi->render(acc, n, gainQ8);
-        s_midiCyc += otr_x86::cpuCycles() - t0;
-        ++s_midiBlocks;
-        const uint32_t v = (uint32_t)s_midi->voices();
-        if (v > s_midiVoicesMax) s_midiVoicesMax = v;
-    }
     if (s_state == State::Running && s_oplWrites && s_oplLock && xSemaphoreTake(s_oplLock, 0) == pdTRUE) {
+        const uint32_t t0 = otr_x86::cpuCycles();
         int32_t tmp[256];
         for (int done = 0; s_opl && done < n;) {
             const int k = n - done > 256 ? 256 : n - done;
@@ -742,7 +705,10 @@ void audioRender(int32_t *acc, int n, int gainQ8)
             done += k;
         }
         xSemaphoreGive(s_oplLock);
+        s_oplCyc += otr_x86::cpuCycles() - t0;
+        ++s_oplBlocks;
     }
+    const uint32_t t1 = otr_x86::cpuCycles();
     if (s_state == State::Running && s_pcmRate && s_pcm) {
         // Resample to 22050 Hz; slow down slightly when the buffer runs low so a sub-real-time emulator does not gap.
         const uint32_t tail0 = s_pcmTail, head = s_pcmHead;
@@ -762,6 +728,7 @@ void audioRender(int32_t *acc, int n, int gainQ8)
             }
         }
         s_pcmTail = tail;
+        s_pcmCyc += otr_x86::cpuCycles() - t1;
     }
     const uint32_t hz = s_hz;
     if (s_state != State::Running || hz == 0) {

@@ -650,8 +650,6 @@ uint8_t Dos::in8(uint16_t port) {
         case 0x20: case 0x21: case 0xA0: case 0xA1: return 0;
         case 0x201: return 0xFF;
         case 0x388: case 0x220: case 0x228: return oplStatus_;
-        case 0x330: if (mpuAck_) { --mpuAck_; return 0xFE; } return 0xFF;
-        case 0x331: return mpuAck_ ? 0x3F : 0xBF;   // bit 7 set: nothing to read; bit 6 clear: ready for a command/byte
         case 0x3C9: {
             uint8_t v = pal[dacReadIndex_][dacReadPhase_];
             if (++dacReadPhase_ == 3) { dacReadPhase_ = 0; dacReadIndex_++; }
@@ -688,33 +686,6 @@ uint8_t Dos::in8(uint16_t port) {
     }
 }
 
-void Dos::mpuCmd(uint8_t v) {
-    if (v == 0xFF) { mpuUart_ = false; mpuNeed_ = mpuGot_ = 0; mpuRun_ = 0; mpuSysex_ = false; }
-    else if (v == 0x3F) mpuUart_ = true;
-    mpuAck_ = 1;   // every command is acknowledged; only reset and UART mode have an effect
-}
-
-void Dos::mpuData(uint8_t v) {
-    if (!mpuUart_) return;
-    if (v >= 0xF8) return;   // real-time bytes carry no message
-    if (mpuSysex_) { if (v & 0x80) mpuSysex_ = false; else return; }
-    if (v & 0x80) {
-        if (v == 0xF0) { mpuSysex_ = true; mpuNeed_ = 0; mpuRun_ = 0; return; }
-        if (v >= 0xF0) { mpuNeed_ = 0; mpuRun_ = 0; return; }
-        mpuRun_ = v;
-        mpuNeed_ = ((v & 0xF0) == 0xC0 || (v & 0xF0) == 0xD0) ? 1 : 2;
-        mpuGot_ = 0;
-        return;
-    }
-    if (!mpuRun_) return;
-    mpuD_[mpuGot_++] = v;
-    if (mpuGot_ >= mpuNeed_) {
-        if (midiCb) midiCb(soundUser, mpuRun_, mpuD_[0], mpuNeed_ == 2 ? mpuD_[1] : 0);
-        ++midiMsgs;
-        mpuGot_ = 0;   // running status: the next data bytes reuse mpuRun_
-    }
-}
-
 void Dos::out8(uint16_t port, uint8_t v) {
     switch (port) {
         case 0x40: case 0x41: case 0x42: {
@@ -744,8 +715,6 @@ void Dos::out8(uint16_t port, uint8_t v) {
             port61_ = v & 0x03;
             if (speakerCb) speakerCb(soundUser, (port61_ & 3) == 3 && pitDiv_[2] ? kPitHz / pitDiv_[2] : 0);
             break;
-        case 0x330: mpuData(v); break;
-        case 0x331: mpuCmd(v); break;
         case 0x388: case 0x220: case 0x228: oplAddr_ = v; break;
         case 0x389: case 0x221: case 0x229:
             if (oplAddr_ == 4) {

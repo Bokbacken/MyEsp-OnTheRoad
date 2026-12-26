@@ -35,10 +35,7 @@ public:
     void (*speakerCb)(void* user, uint32_t hz) = nullptr;  // 0 = off
     // Sound Blaster PCM: mono signed 16-bit samples produced in emulated time at rate Hz (n per call).
     void (*pcmCb)(void* user, const int16_t* s, int n, uint32_t rate) = nullptr;
-    // MPU-401 (UART mode, ports 330/331): complete MIDI messages (status, data1, data2; data2 is 0 for two-byte ones).
-    void (*midiCb)(void* user, uint8_t status, uint8_t d1, uint8_t d2) = nullptr;
     void* soundUser = nullptr;
-    uint32_t midiMsgs = 0;   // diagnostics: messages sent to midiCb
     uint32_t sbIrqCount = 0, sbSamples = 0;   // diagnostics
 
     // Input.
@@ -204,13 +201,6 @@ private:
     bool sbIrq8_ = false, sbIrq16_ = false;
     uint64_t sbLast_ = 0, sbAcc_ = 0;
     int sbLog_ = 0;
-    // MPU-401: the program probes with reset (FF) and waits for the acknowledge (FE); then UART mode (3F) passes bytes through.
-    bool mpuUart_ = false;
-    uint8_t mpuAck_ = 0;      // pending bytes to read on 330 (ack count)
-    uint8_t mpuStatus_ = 0, mpuNeed_ = 0, mpuGot_ = 0, mpuRun_ = 0, mpuD_[2] = {0, 0};
-    bool mpuSysex_ = false;
-    void mpuCmd(uint8_t v);
-    void mpuData(uint8_t v);
     void sbReset();
     bool sbIn(uint16_t port, uint8_t& v);
     void sbOutPort(uint16_t port, uint8_t v);
