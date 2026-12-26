@@ -1259,7 +1259,7 @@ L_sahf: { MAT(); fl = (uint16_t)((fl & 0xFF00) | (r8(4) & 0xD5) | 0x02); NEXT();
 L_lahf: { MAT(); r8(4) = (uint8_t)(fl | 0x02); NEXT(); }
 
 L_les: {
-    if (UNLIKELY(pc[-1] == 0xC4 && pc[0] == 0x5E && pc[1] == 0xFA && ins == pc - 1 && !vgaPlanar &&
+    if (UNLIKELY(pc[-1] == 0xC4 && pc[0] == 0x5E && pc[1] == 0xFA && ins == pc - 1 &&
                  pc + kNibbleLen < wend && memcmp(ins, kNibbleLoop, kNibbleLen) == 0)) {
         // Tim's 4-bit to 8-bit sprite unpacker: run the whole loop natively.
         const uint32_t tn0 = cycles();

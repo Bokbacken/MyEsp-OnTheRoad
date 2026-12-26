@@ -8,9 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
-## 0.30.130
+## 0.30.131
 
-- Tim diagnostics: the \prof ops\ log line reports how often the native unpacker hook ran, how many instructions it replaced and its cycle cost. 0.30.129 showed no change in MIPS (1.4, 13 frames/s vs 1.3, 14), so this checks whether the hook fires at all.
+- Tim: fix the unpacker hook from 0.30.129, which never ran because Tim keeps the EGA planar mode on and the hook was disabled then. The hook now also runs in planar mode (all memory accesses still go through the VGA bus in instruction order). The 0.30.129 log confirmed it: the loop block stayed at 21-33 % of samples and ~250 cycles per instruction.
+- The host differential test now covers planar mode and VGA-segment source/destination.
+- The \prof ops\ log line reports how often the hook ran, how many instructions it replaced and its cycle cost. Not yet verified on hardware.
+
+## 0.30.130 (not built)
+
+- Diagnostics only; merged into 0.30.131.
 
 ## 0.30.129
 
