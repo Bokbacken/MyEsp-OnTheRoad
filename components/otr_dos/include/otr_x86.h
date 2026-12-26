@@ -67,7 +67,8 @@ public:
     uint64_t steps = 0;       // instructions executed
     uint64_t repOps = 0;      // element iterations of REP string instructions
     bool fast = true;         // use the threaded fast path (fastRun) in front of step()
-    uint32_t ioOps = 0, farCalls = 0, ioCyc = 0;   // port accesses and far calls since the last profile report
+    uint32_t ioOps = 0, farCalls = 0, ioCyc = 0;
+    uint32_t fOpCyc[257] = {}, fOpCnt[257] = {};   // cycles and count per opcode byte in fastRun (256 = entry)   // port accesses and far calls since the last profile report
     uint64_t bails = 0;       // instructions the fast path handed to step()
     uint32_t bailOp[256] = {0};
 

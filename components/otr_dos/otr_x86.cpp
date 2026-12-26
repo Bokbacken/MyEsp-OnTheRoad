@@ -746,6 +746,7 @@ int Cpu::fastRun(int maxInstr) {
     int rep = 0;                     // 0 none, 1 REP/REPE, 2 REPNE
     int lop = L_NONE;                // lazy flags: operation, operands, result, saved CF (INC/DEC)
     uint32_t la = 0, lb = 0, lr = 0, lcf = 0;
+    uint32_t popc = 256, ptime = cycles();   // opcode profile: previous opcode and the time it started
 
 #define MAT() do { if (lop != L_NONE) { fl = (uint16_t)((fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)); lop = L_NONE; } } while (0)
 #define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : lazyCf(lop, la, lb, lr, lcf))
@@ -753,6 +754,7 @@ int Cpu::fastRun(int maxInstr) {
         if (UNLIKELY(--left <= 0)) goto out; \
         if (UNLIKELY(pendingIrq && (fl & F_IF))) goto out; \
         if (UNLIKELY(pc >= wend)) goto refill; \
+        { const uint32_t tn = cycles(); fOpCyc[popc] += tn - ptime; ++fOpCnt[popc]; ptime = tn; popc = *pc; } \
         ins = pc; sgo = -1; rep = 0; goto *tab[*pc++]; \
     } while (0)
 #define FETCH16() (pc += 2, (uint32_t)(pc[-2] | (pc[-1] << 8)))

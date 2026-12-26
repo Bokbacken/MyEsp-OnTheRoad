@@ -280,6 +280,22 @@ void logHeat(otr_dos::Dos &dos)
         snprintf(ol, sizeof(ol), "prof ops: %u port accesses (%u cyc, %u/access), %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.ioCyc, (unsigned)(dos.cpu.ioOps ? dos.cpu.ioCyc / dos.cpu.ioOps : 0), (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
         ESP_LOGI(TAG, "%s", ol);
         perfWrite(ol);
+        uint64_t tot = 0;
+        for (int i = 0; i < 257; ++i) tot += dos.cpu.fOpCyc[i];
+        char ol2[300];
+        int on = snprintf(ol2, sizeof(ol2), "prof op (%u Mcyc):", (unsigned)(tot / 1000000));
+        bool used[257] = {};
+        for (int k = 0; k < 14 && tot; ++k) {
+            int b = -1;
+            for (int i = 0; i < 257; ++i) if (!used[i] && (b < 0 || dos.cpu.fOpCyc[i] > dos.cpu.fOpCyc[b])) b = i;
+            used[b] = true;
+            if (!dos.cpu.fOpCnt[b]) break;
+            on += snprintf(ol2 + on, sizeof(ol2) - on, " %02X:%d%%/%uc", b, (int)(dos.cpu.fOpCyc[b] * 100ull / tot), (unsigned)(dos.cpu.fOpCyc[b] / dos.cpu.fOpCnt[b]));
+            if (on > (int)sizeof(ol2) - 24) break;
+        }
+        ESP_LOGI(TAG, "%s", ol2);
+        perfWrite(ol2);
+        memset(dos.cpu.fOpCyc, 0, sizeof(dos.cpu.fOpCyc)); memset(dos.cpu.fOpCnt, 0, sizeof(dos.cpu.fOpCnt));
     }
     dos.cpu.ioOps = 0; dos.cpu.farCalls = 0; dos.cpu.ioCyc = 0;
     otr_x86::Cpu &cpu = dos.cpu;
