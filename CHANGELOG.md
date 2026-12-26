@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.123
+
+- Tim/Cosmo CPU core: INC/DEC and carry-conditional jumps read the pending carry flag directly instead of computing all lazy flags (the hot decompression loop in Tim uses `inc [bp-n]` in every iteration). Same behaviour, covered by `tests/test_x86_fast.cpp`. Expected: a few percent more MIPS; compare with 0.30.122 (Tim 1.4 MIPS median). Not yet verified on hardware.
+
 ## 0.30.122
 
 - The internal-RAM hot window for VGA planes from 0.30.121 is removed again: the window served only 14-37 % of Tim's VGA accesses (64-73 % in Cosmo) and gave no measurable MIPS or render-time gain.

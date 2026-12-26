@@ -667,6 +667,16 @@ inline uint16_t calcFl(int op, uint32_t a, uint32_t b, uint32_t r, uint32_t cf) 
     return (uint16_t)f;
 }
 
+// Carry flag of a pending lazy operation without computing the other flags.
+inline uint32_t lazyCf(int op, uint32_t a, uint32_t b, uint32_t r, uint32_t cf) {
+    switch (op >> 1) {
+        case 0: return r < a;
+        case 1: return a < b;
+        case 2: return 0;
+        default: return cf;
+    }
+}
+
 inline bool condBase(int n, uint32_t fl) {
     switch (n) {
         case 0: return (fl & F_OF) != 0;
@@ -734,7 +744,7 @@ int Cpu::fastRun(int maxInstr) {
     uint32_t la = 0, lb = 0, lr = 0, lcf = 0;
 
 #define MAT() do { if (lop != L_NONE) { fl = (uint16_t)((fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)); lop = L_NONE; } } while (0)
-#define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : (uint32_t)((calcFl(lop, la, lb, lr, lcf) & F_CF) != 0))
+#define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : lazyCf(lop, la, lb, lr, lcf))
 #define NEXT() do { \
         if (UNLIKELY(--left <= 0)) goto out; \
         if (UNLIKELY(pendingIrq && (fl & F_IF))) goto out; \
@@ -902,7 +912,7 @@ L_jcc: {
         case 1:
             if (lop == L_NONE) c = (fl & F_CF) != 0;
             else if ((lop >> 1) == 1) c = la < lb;
-            else c = (calcFl(lop, la, lb, lr, lcf) & F_CF) != 0;
+            else c = lazyCf(lop, la, lb, lr, lcf) != 0;
             break;
         default:
             if (lop != L_NONE && (lop >> 1) == 1) {
