@@ -223,11 +223,11 @@ uint32_t Dos::planarKey() const {
     uint32_t p[kKeyParts];
     planarParts(p);
     uint32_t k = 2166136261u;
-    for (int i = 0; i < kKeyParts; i++) k = (k ^ p[i]) * 16777619u;
+    for (int i = 1; i < kKeyParts; i++) k = (k ^ p[i]) * 16777619u;   // the start address (page flip) is handled by a compare pass, not a full redraw
     return k;
 }
 
-void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, int* yMin, int* yMax) const {
+void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, int* yMin, int* yMax, bool ignoreDirty) const {
     const int h = planarHeight();
     const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
     const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
@@ -255,7 +255,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
             if (seen) {
                 for (int bx = 0; bx < 41; bx++) {
                     const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-                    if (!full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
+                    if (!full && !ignoreDirty && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
                     uint32_t word;
                     memcpy(&word, planes_ + o * 4, 4);
                     uint32_t& sw = seen[y * 80 + bx];
@@ -285,7 +285,7 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
         const uint32_t row = (y > (int)lc) ? (uint32_t)(y - lc - 1) * 80 : start + (uint32_t)y * 80;
         for (int bx = 0; bx < 80; bx++, d += 8) {
             const uint32_t o = (row + (uint32_t)bx) & 0xFFFF;
-            if (seen && !full && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
+            if (seen && !full && !ignoreDirty && !((dirty_[o >> 11] >> ((o >> 6) & 31)) & 1)) continue;
             // One 32-bit load per 8-pixel group (one byte per plane); compare before any pixel work.
             uint32_t word;
             memcpy(&word, planes_ + o * 4, 4);

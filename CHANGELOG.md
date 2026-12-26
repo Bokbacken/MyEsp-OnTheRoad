@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.135
+
+- Tim/Cosmo: a change of the display start address (page flip, scrolling) no longer forces a full planar redraw. The 0.30.134 logs show start-address changes of about 5-7 per second in both Tim and CC1 and almost no palette, pan or mode changes. The frame is now compared group by group against the buffer's previous content and only changed groups are rewritten; palette, pan, line compare, height, mode and offset changes still force a full redraw.
+- Not yet verified on hardware; expect fewer `full` frames and a lower `publish` ms/s in the perf log.
+
 ## 0.30.134
 
 - Tim/Cosmo perf log: a `key changes` line after each second that had full planar redraws, counting how many publishes differed from the previous one in start address, line compare, height, mode, pan, CRTC offset and palette. Measurement only; rendering is unchanged. The planar redraw key is now built from these fields.

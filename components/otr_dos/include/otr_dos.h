@@ -62,7 +62,8 @@ public:
     // Writes planarHeight() rows of 640 DAC indices (0..63, look up in pal) at the given pitch.
     // Draws the planar screen into out. With seen (80 words per row) only 8-pixel groups whose four plane bytes changed
     // are redrawn, unless full; yMin/yMax return the changed row range (yMin > yMax when nothing changed).
-    void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr) const;
+    void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr, bool ignoreDirty = false) const;
+    // ignoreDirty: compare every group against 'seen' instead of trusting the change map (needed after the display start address moved).
     // Changes whenever the planar picture needs a full redraw (display start, line compare, height, colour map).
     uint32_t planarKey() const;
     // The fields planarKey() hashes: start, line compare, height, mode, pan, offset, palette hash.

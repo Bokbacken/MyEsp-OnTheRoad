@@ -37,11 +37,13 @@ uint8_t *s_work = nullptr;   // frame being rendered by the task
 uint8_t *s_pix = nullptr;    // published frame
 uint32_t *s_seen = nullptr;   // plane bytes behind each 8-pixel group of s_work, for incremental planar redraw
 uint32_t s_seenKey = 0;
+uint32_t s_seenStart = 0;
 bool s_seenValid = false;
 // s_work and s_pix swap on publish (no copy); each keeps the plane snapshot that matches its own pixels.
 uint32_t s_carry[32] = {};   // changes the other buffer has already consumed
 uint32_t *s_seenPix = nullptr;
 uint32_t s_seenKeyPix = 0;
+uint32_t s_seenStartPix = 0;
 bool s_seenValidPix = false;
 uint8_t s_pal[768];
 int s_rows = 400;
@@ -440,11 +442,13 @@ void publish(otr_dos::Dos &dos){
         uint32_t cur[32];
         dos.dirtyRead(cur);
         dos.dirtyMerge(s_carry);
-        dos.renderPlanar(s_work, OtrTim::W, s_seen, full, &y0, &y1);
+        const uint32_t start = s_keyPrev[0];
+        dos.renderPlanar(s_work, OtrTim::W, s_seen, full, &y0, &y1, start != s_seenStart);
         memcpy(s_carry, cur, sizeof(s_carry));
         s_renderUs += esp_timer_get_time() - r0;
         if (full) { y0 = 0; y1 = rows - 1; ++s_fullFrames; }
         s_seenKey = key;
+        s_seenStart = start;
         s_seenValid = s_seen != nullptr;
     } else if (dos.videoMode == 0x13) {
         s_seenValid = false;
@@ -464,6 +468,7 @@ void publish(otr_dos::Dos &dos){
     std::swap(s_work, s_pix);
     std::swap(s_seen, s_seenPix);
     std::swap(s_seenKey, s_seenKeyPix);
+    std::swap(s_seenStart, s_seenStartPix);
     std::swap(s_seenValid, s_seenValidPix);
     for (int i = 0; i < 256; ++i) {
         for (int c = 0; c < 3; ++c) {
