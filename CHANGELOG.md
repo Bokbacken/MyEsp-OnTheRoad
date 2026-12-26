@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.132
+
+- Tim/Cosmo: optional `ips.txt` in the game folder (one number, 500000-8000000) replaces the emulated clock of 4 000 000 instructions/s. Game timers follow `instrCount / ips`, so a device that sustains fewer MIPS runs the game clock below real time; a lower value is an experiment to run closer to real time. The value is the first line of the perf log. Without the file nothing changes. Effect on audio timing is not yet checked.
+- Build flag `OTR_X86_PROFILE` (default 1); `-DOTR_X86_PROFILE=0` removes the per-opcode cycle profiling from `fastRun` for release-speed measurements. Default builds are unchanged.
+- Tim 0.30.131 hardware log (owner-reported): the unpacker hook fires (about 47 000 hits per 15 s, about 26 cycles/instruction) and gameplay median is 1.6 MIPS against 1.3; frames per second are unchanged at about 14.
+- Not yet verified on hardware.
+
 ## 0.30.131
 
 - Tim: fix the unpacker hook from 0.30.129, which never ran because Tim keeps the EGA planar mode on and the hook was disabled then. The hook now also runs in planar mode (all memory accesses still go through the VGA bus in instruction order). The 0.30.129 log confirmed it: the loop block stayed at 21-33 % of samples and ~250 cycles per instruction.
