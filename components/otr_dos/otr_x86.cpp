@@ -733,6 +733,55 @@ inline uint16_t ea16(const uint16_t* r, const uint8_t*& pc, uint8_t mb, int& dse
 
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
 
+namespace {
+// Machine code of the hot loop in TIM.EXE (the unpacker at CS:1585 in the code-segment layout the game loads).
+// Matched by its bytes, so it works wherever the segment is placed.
+const uint8_t kNibbleLoop[] = {
+    0xC4, 0x5E, 0xFA, 0x26, 0x8A, 0x07, 0x88, 0x46, 0xE8, 0xFF, 0x46, 0xFA, 0xB4, 0x00, 0xB1, 0x04,
+    0xD3, 0xF8, 0x02, 0x46, 0xE9, 0x8B, 0x5E, 0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF,
+    0x80, 0x7E, 0xFF, 0x00, 0x74, 0x13, 0x8A, 0x46, 0xE8, 0x24, 0x0F, 0x02, 0x46, 0xE9, 0x8B, 0x5E,
+    0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF, 0x80, 0x7E, 0xFF, 0x00, 0x75, 0xC1};
+constexpr int kNibbleLen = (int)sizeof(kNibbleLoop);
+}  // namespace
+
+// Runs the unpacker loop (see kNibbleLoop) until its byte counter [bp-1] reaches zero, touching memory in the
+// same order as the instructions do. Returns the number of x86 instructions it stands for and leaves
+// BX, AX, CL and ES as the last iteration did.
+int Cpu::nibbleLoop() {
+    const uint16_t bp = r[BP], ss = s[SS], ds = s[DS];
+    uint8_t al = 0;
+    uint16_t bx = 0;
+    int n = 0;
+    for (;;) {
+        bx = rd16(ss, (uint16_t)(bp - 6));
+        s[ES] = rd16(ss, (uint16_t)(bp - 4));
+        al = rd8(s[ES], bx);
+        wr8(ss, (uint16_t)(bp - 0x18), al);
+        wr16(ss, (uint16_t)(bp - 6), (uint16_t)(rd16(ss, (uint16_t)(bp - 6)) + 1));
+        al = (uint8_t)((al >> 4) + rd8(ss, (uint16_t)(bp - 0x17)));
+        bx = rd16(ss, (uint16_t)(bp - 0x10));
+        wr8(ds, bx, al);
+        wr16(ss, (uint16_t)(bp - 0x10), (uint16_t)(rd16(ss, (uint16_t)(bp - 0x10)) + 1));
+        wr8(ss, (uint16_t)(bp - 1), (uint8_t)(rd8(ss, (uint16_t)(bp - 1)) - 1));
+        n += 14;
+        if (rd8(ss, (uint16_t)(bp - 1)) != 0) {
+            al = (uint8_t)((rd8(ss, (uint16_t)(bp - 0x18)) & 0x0F) + rd8(ss, (uint16_t)(bp - 0x17)));
+            bx = rd16(ss, (uint16_t)(bp - 0x10));
+            wr8(ds, bx, al);
+            wr16(ss, (uint16_t)(bp - 0x10), (uint16_t)(rd16(ss, (uint16_t)(bp - 0x10)) + 1));
+            wr8(ss, (uint16_t)(bp - 1), (uint8_t)(rd8(ss, (uint16_t)(bp - 1)) - 1));
+            n += 7;
+        }
+        n += 2;
+        if (rd8(ss, (uint16_t)(bp - 1)) == 0) break;
+    }
+    r8(0) = al;
+    r8(4) = 0;
+    r8(1) = 4;
+    r[BX] = bx;
+    return n;
+}
+
 int Cpu::fastRun(int maxInstr) {
     static const void* tab[256];
     static bool tabInit = false;
@@ -1210,6 +1259,16 @@ L_sahf: { MAT(); fl = (uint16_t)((fl & 0xFF00) | (r8(4) & 0xD5) | 0x02); NEXT();
 L_lahf: { MAT(); r8(4) = (uint8_t)(fl | 0x02); NEXT(); }
 
 L_les: {
+    if (UNLIKELY(pc[-1] == 0xC4 && pc[0] == 0x5E && pc[1] == 0xFA && ins == pc - 1 && !vgaPlanar &&
+                 pc + kNibbleLen < wend && memcmp(ins, kNibbleLoop, kNibbleLen) == 0)) {
+        // Tim's 4-bit to 8-bit sprite unpacker: run the whole loop natively.
+        const int n = nibbleLoop();
+        pc = ins + kNibbleLen;
+        lop = L_NONE;
+        fl = (uint16_t)((fl & ~kLazyMask) | F_ZF | F_PF);   // last instruction is CMP byte [bp-1],0 with a zero result
+        left -= n - 1;
+        NEXT();
+    }
     const bool isLds = pc[-1] == 0xC5;
     GETRM(1)
     if (!mp || mv || moff > 0xFFFB) goto bail;

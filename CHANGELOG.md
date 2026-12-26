@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.129
+
+- Tim: the hottest loop (4-bit to 8-bit sprite unpacker, 29-35 % of samples in earlier profiles) runs as native code. It is recognised by its machine-code bytes at the current CS:IP, bails out to the normal interpreter when VGA planar memory is active, and touches memory in the same order as the instructions (aliasing with its own stack locals is preserved).
+- Host differential test (	ests/test_x86_fast.cpp) compares the hook with the plain interpreter on 3000 random cases. Not yet verified on hardware; compare MIPS and frames/s with 0.30.128.
+
 ## 0.30.128
 
 - Tim: the MPU-401/General MIDI experiment (0.30.126/127) is removed again: through the SoundFont synth it cost about 10 % of a core in the mixer and about 1 frame/s, with no gain in the game (Tim's General Midi driver stayed silent). Tim stays on AdLib/Sound Blaster. The perf log's `prof ops` line now reports the mixer's OPL and PCM cost per block so those paths can be optimised. Not yet verified on hardware.

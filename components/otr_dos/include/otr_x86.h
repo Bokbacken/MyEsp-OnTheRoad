@@ -125,6 +125,7 @@ private:
     void strop(uint8_t op);
     int step();
     int fastRun(int maxInstr);
+    int nibbleLoop();
     uint32_t in(uint16_t port, int bits);
     void out(uint16_t port, uint32_t v, int bits);
     void divError();
