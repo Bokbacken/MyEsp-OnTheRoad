@@ -498,7 +498,8 @@ void taskMain(void *)
     dos->speakerCb = speaker;
     dos->oplCb = oplWrite;
     dos->midiCb = midiPush;
-    s_midiHead = s_midiTail = 0;
+    s_midiHead = 0;
+    s_midiTail = 0;
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
