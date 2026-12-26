@@ -207,16 +207,23 @@ uint8_t Dos::planarPixel(int x, int y) const {
     return ac_[c] & 0x3F;
 }
 
-uint32_t Dos::planarKey() const {
+void Dos::planarParts(uint32_t p[kKeyParts]) const {
+    p[0] = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    p[1] = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    p[2] = (uint32_t)planarHeight();
+    p[3] = videoMode;
+    p[4] = ac_[0x13];
+    p[5] = vgaRegs_[2][0x13];
     uint32_t k = 2166136261u;
-    auto mix = [&](uint32_t v) { k = (k ^ v) * 16777619u; };
-    mix(((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]);
-    mix(vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3));
-    mix(planarHeight());
-    mix(videoMode);
-    mix(ac_[0x13]);
-    mix(vgaRegs_[2][0x13]);
-    for (int c = 0; c < 16; c++) mix(ac_[c]);
+    for (int c = 0; c < 16; c++) k = (k ^ ac_[c]) * 16777619u;
+    p[6] = k;
+}
+
+uint32_t Dos::planarKey() const {
+    uint32_t p[kKeyParts];
+    planarParts(p);
+    uint32_t k = 2166136261u;
+    for (int i = 0; i < kKeyParts; i++) k = (k ^ p[i]) * 16777619u;
     return k;
 }
 

@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.134
+
+- Tim/Cosmo perf log: a `key changes` line after each second that had full planar redraws, counting how many publishes differed from the previous one in start address, line compare, height, mode, pan, CRTC offset and palette. Measurement only; rendering is unchanged. The planar redraw key is now built from these fields.
+- Not yet verified on hardware.
+
 ## 0.30.133
 
 - Tim/Cosmo: the emulated-clock override is now a file name instead of a file content: an empty `<value>.ips` in the game folder (e.g. `2700000.ips`, 500000-8000000) is used, and renaming the file changes the value. `ips.txt` from 0.30.132 is no longer read. Without an `.ips` file the clock stays at 4 000 000.

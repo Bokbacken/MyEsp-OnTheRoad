@@ -421,6 +421,8 @@ void bench(otr_dos::Dos &dos)
 // Publish cost split for the perf log, reset every second.
 int64_t s_renderUs = 0, s_copyUs = 0;
 uint32_t s_dirtyRows = 0, s_fullFrames = 0;
+uint32_t s_keyChg[otr_dos::Dos::kKeyParts] = {};   // publishes per second in which each planarKey field differed from the previous publish
+uint32_t s_keyPrev[otr_dos::Dos::kKeyParts] = {};
 
 void publish(otr_dos::Dos &dos){
     int rows;
@@ -428,6 +430,11 @@ void publish(otr_dos::Dos &dos){
     if (dos.planar()) {
         rows = dos.height();
         const uint32_t key = dos.planarKey();
+        {
+            uint32_t kp[otr_dos::Dos::kKeyParts];
+            dos.planarParts(kp);
+            for (int i = 0; i < otr_dos::Dos::kKeyParts; i++) { if (kp[i] != s_keyPrev[i]) ++s_keyChg[i]; s_keyPrev[i] = kp[i]; }
+        }
         const bool full = !s_seenValid || key != s_seenKey || !s_seen;
         const int64_t r0 = esp_timer_get_time();
         uint32_t cur[32];
@@ -571,10 +578,11 @@ void taskMain(void *)
                     char pl[160];
                     snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
                     perfWrite(pl);
+                    if (s_fullFrames) { char kl[120]; snprintf(kl, sizeof(kl), "key changes: start %u, linecmp %u, height %u, mode %u, pan %u, offset %u, palette %u", (unsigned)s_keyChg[0], (unsigned)s_keyChg[1], (unsigned)s_keyChg[2], (unsigned)s_keyChg[3], (unsigned)s_keyChg[4], (unsigned)s_keyChg[5], (unsigned)s_keyChg[6]); perfWrite(kl); }
                     if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
                 }
                 swBase = dos->startWrites; vrBase = dos->vrPolls;
-                s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0;
+                s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0; memset(s_keyChg, 0, sizeof(s_keyChg));
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;

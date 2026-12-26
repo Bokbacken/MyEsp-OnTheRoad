@@ -65,6 +65,9 @@ public:
     void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr) const;
     // Changes whenever the planar picture needs a full redraw (display start, line compare, height, colour map).
     uint32_t planarKey() const;
+    // The fields planarKey() hashes: start, line compare, height, mode, pan, offset, palette hash.
+    static constexpr int kKeyParts = 7;
+    void planarParts(uint32_t p[kKeyParts]) const;
     // With two alternating render buffers each buffer must also see the changes the other one already consumed:
     // read the pending map before rendering and merge the other buffer's consumed map back in.
     // Read and clear the per-1K-block VGA access counters (reads, writes; 64 entries each).
