@@ -35,10 +35,6 @@ uint8_t *s_pix = nullptr;    // published frame
 uint32_t *s_seen = nullptr;   // plane bytes behind each 8-pixel group of s_work, for incremental planar redraw
 uint32_t s_seenKey = 0;
 bool s_seenValid = false;
-// s_work and s_pix swap on publish (no copy); each keeps the plane snapshot that matches its own pixels.
-uint32_t *s_seenPix = nullptr;
-uint32_t s_seenKeyPix = 0;
-bool s_seenValidPix = false;
 uint8_t s_pal[768];
 int s_rows = 400;
 uint32_t s_seq = 0;
@@ -391,11 +387,9 @@ void publish(otr_dos::Dos &dos){
     }
     const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (rows != s_rows) { y0 = 0; y1 = rows - 1; }
     if (y1 >= y0) s_dirtyRows += uint32_t(y1 - y0 + 1);
-    std::swap(s_work, s_pix);
-    std::swap(s_seen, s_seenPix);
-    std::swap(s_seenKey, s_seenKeyPix);
-    std::swap(s_seenValid, s_seenValidPix);
+    if (y1 >= y0) memcpy(s_pix + size_t(y0) * OtrTim::W, s_work + size_t(y0) * OtrTim::W, size_t(OtrTim::W) * (y1 - y0 + 1));
     for (int i = 0; i < 256; ++i) {
         for (int c = 0; c < 3; ++c) {
             const uint8_t v = dos.pal[i][c] & 0x3F;   // 6-bit DAC to 8-bit
@@ -545,8 +539,7 @@ bool start(const char *dataDir, const char *exe)
     if (!s_work) s_work = static_cast<uint8_t *>(heap_caps_calloc(W * H, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_pcm) s_pcm = static_cast<int16_t *>(heap_caps_calloc(kPcmRing, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!s_seen) s_seen = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!s_seenPix) s_seenPix = static_cast<uint32_t *>(heap_caps_calloc(80 * 480, sizeof(uint32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    s_seenValid = s_seenValidPix = false;
+    s_seenValid = false;
     if (!s_mem || !s_pix || !s_work) {
         strlcpy(s_msg, "out of memory", sizeof(s_msg));
         return false;
@@ -554,7 +547,6 @@ bool start(const char *dataDir, const char *exe)
     xQueueReset(s_keys);
     memset(s_pal, 0, sizeof(s_pal));
     memset(s_pix, 0, W * H);
-    memset(s_work, 0, W * H);
     s_seq = 0;
     s_rows = 400;
     s_msg[0] = 0;

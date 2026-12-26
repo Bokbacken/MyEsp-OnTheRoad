@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.115
+
+- Reverts the 0.30.114 buffer swap: renderPlanar clears its dirty-chunk map after each render, so the second buffer missed changes and showed stale rows (glitches and short jumps back in Tim and Cosmo). Publishing copies the changed rows again, as in 0.30.113. Not yet verified on hardware.
+
 ## 0.30.114
 
 - Tim and Cosmo: the emulator publishes by swapping its render and published buffers instead of copying the changed rows (the copy was ~8.7 s of ~21 s publish time in a 109 s Tim run). Each buffer keeps its own plane snapshot, so incremental redraw stays correct. Not yet verified on hardware.
