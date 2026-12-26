@@ -64,6 +64,10 @@ public:
     void renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen = nullptr, bool full = true, int* yMin = nullptr, int* yMax = nullptr) const;
     // Changes whenever the planar picture needs a full redraw (display start, line compare, height, colour map).
     uint32_t planarKey() const;
+    // With two alternating render buffers each buffer must also see the changes the other one already consumed:
+    // read the pending map before rendering and merge the other buffer's consumed map back in.
+    void dirtyRead(uint32_t out[32]) const { memcpy(out, dirty_, sizeof(dirty_)); }
+    void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
 
     bool finished = false;

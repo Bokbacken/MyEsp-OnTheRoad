@@ -79,6 +79,31 @@ int main() {
         pd.renderPlanar(inc.data(), 640, seen.data(), false, &y0, &y1);
         CHECK(y1 < y0);
     }
+    // Two alternating buffers stay equal to a full redraw when each merges the other one's consumed dirty map.
+    {
+        otr_dos::Dos pd;
+        pd.init(g_mem, root.c_str());
+        pd.cpu.vgaPlanar = true;
+        const int H = pd.planarHeight();
+        std::vector<uint8_t> buf[2] = {std::vector<uint8_t>(640 * 480, 0), std::vector<uint8_t>(640 * 480, 0)}, ref(640 * 480, 0);
+        std::vector<uint32_t> seen[2] = {std::vector<uint32_t>(80 * 480, 0), std::vector<uint32_t>(80 * 480, 0)};
+        bool valid[2] = {false, false};
+        uint32_t carry[32] = {}, cur[32];
+        int y0, y1, w = 0;
+        for (int i = 0; i < 4000; i++) {
+            pd.vgaWr(0xA0000 + (uint32_t)((i * 977) % (80 * H)), (uint8_t)(i * 37));
+            if (i % 40 == 0) {
+                pd.dirtyRead(cur);
+                pd.dirtyMerge(carry);
+                pd.renderPlanar(buf[w].data(), 640, seen[w].data(), !valid[w], &y0, &y1);
+                valid[w] = true;
+                memcpy(carry, cur, sizeof(carry));
+                pd.renderPlanar(ref.data(), 640);
+                CHECK(memcmp(buf[w].data(), ref.data(), size_t(640) * H) == 0);
+                w ^= 1;
+            }
+        }
+    }
     // Keys pressed before the game's INT 9 handler runs are all delivered in order, one per port 60h read.
     {
         otr_dos::Dos kd;

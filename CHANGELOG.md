@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.116
+
+- Publish buffer swap again (no copy of changed rows), now correct: each buffer also processes the dirty chunks the other buffer already consumed (Dos::dirtyRead/dirtyMerge), which 0.30.114 missed. Host test checks that alternating buffers equal a full redraw. If glitches return, 0.30.115 is the copy-based fallback. Not yet verified on hardware.
+
 ## 0.30.115
 
 - Reverts the 0.30.114 buffer swap: renderPlanar clears its dirty-chunk map after each render, so the second buffer missed changes and showed stale rows (glitches and short jumps back in Tim and Cosmo). Publishing copies the changed rows again, as in 0.30.113. Not yet verified on hardware.
