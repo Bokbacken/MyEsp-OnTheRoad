@@ -67,6 +67,8 @@ public:
     uint32_t planarKey() const;
     // With two alternating render buffers each buffer must also see the changes the other one already consumed:
     // read the pending map before rendering and merge the other buffer's consumed map back in.
+    // Read and clear the per-1K-block VGA access counters (reads, writes; 64 entries each).
+    void heatTake(uint32_t rd[64], uint32_t wr[64]) { memcpy(rd, heatRd_, sizeof(heatRd_)); memcpy(wr, heatWr_, sizeof(heatWr_)); memset(heatRd_, 0, sizeof(heatRd_)); memset(heatWr_, 0, sizeof(heatWr_)); }
     void dirtyRead(uint32_t out[32]) const { memcpy(out, dirty_, sizeof(dirty_)); }
     void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
@@ -129,6 +131,8 @@ private:
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
     // One bit per 64 plane offsets written since the last renderPlanar() with a change map; lets it skip untouched memory.
     mutable uint32_t dirty_[32] = {};
+    // Access counts per 1K-offset (4 KB of interleaved plane data) block, for sizing an internal-RAM hot window.
+    uint32_t heatRd_[64] = {}, heatWr_[64] = {};
     uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();

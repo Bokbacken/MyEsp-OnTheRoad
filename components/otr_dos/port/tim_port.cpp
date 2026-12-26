@@ -244,6 +244,29 @@ void logPc()
 void logHeat(otr_dos::Dos &dos)
 {
     logPc();
+    {
+        uint32_t rd[64], wr[64];
+        dos.heatTake(rd, wr);
+        uint64_t tot = 0, tw = 0, tr = 0;
+        for (int i = 0; i < 64; ++i) { tot += (uint64_t)rd[i] + wr[i]; tw += wr[i]; tr += rd[i]; }
+        if (tot) {
+            // Blocks are 1K plane offsets = 4 KB of interleaved data; list the hottest with their share of all VGA accesses.
+            uint32_t acc[64];
+            for (int i = 0; i < 64; ++i) acc[i] = rd[i] + wr[i];
+            char hl[220]; int hn = snprintf(hl, sizeof(hl), "heat vga: %u rd %u wr; top 4K blocks:", (unsigned)tr, (unsigned)tw);
+            uint64_t cum = 0;
+            for (int r = 0; r < 12; ++r) {
+                int b = 0;
+                for (int i = 1; i < 64; ++i) if (acc[i] > acc[b]) b = i;
+                if (!acc[b]) break;
+                cum += acc[b];
+                if (r < 8) hn += snprintf(hl + hn, sizeof(hl) - hn, " %02X=%d%%", b, int(acc[b] * 100ull / tot));
+                acc[b] = 0;
+            }
+            snprintf(hl + hn, sizeof(hl) - hn, " | top12 (48 KB)=%d%%", int(cum * 100 / tot));
+            ESP_LOGI(TAG, "%s", hl);
+        }
+    }
     ESP_LOGI(TAG, "prof ops: %u port accesses, %u far calls in ~%u M instr", (unsigned)dos.cpu.ioOps, (unsigned)dos.cpu.farCalls, (unsigned)(dos.cpu.steps / 1000000));
     dos.cpu.ioOps = 0; dos.cpu.farCalls = 0;
     otr_x86::Cpu &cpu = dos.cpu;

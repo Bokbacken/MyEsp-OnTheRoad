@@ -77,6 +77,7 @@ uint8_t Dos::vgaRd(uint32_t a) {
     ++vgaRdCount;
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return 0xFF;
+    ++heatRd_[o >> 10];
     memcpy(latch_, planes_ + o * 4, 4);
     const uint8_t* gc = vgaRegs_[1];
     if (!(gc[5] & 8)) return latch_[gc[4] & 3];
@@ -93,6 +94,7 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     uint32_t o = a - 0xA0000;
     if (!planes_ || o >= 0x10000) return;
     ++vgaGen;
+    ++heatWr_[o >> 10];
     dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
     uint8_t mapMask = vgaRegs_[0][2];
@@ -151,6 +153,8 @@ bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
     if ((vgaRegs_[1][5] & 3) != 1 || vgaRegs_[0][2] != 0x0F || (d > s && d < s + n)) return false;
     vgaGen += n;
     vgaRdCount += n;
+    for (uint32_t b = s >> 10; b <= (s + n - 1) >> 10; b++) heatRd_[b] += n;
+    for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
     memmove(planes_ + d * 4, planes_ + s * 4, (size_t)n * 4);
     memcpy(latch_, planes_ + (s + n - 1) * 4, 4);
     markDirty(dirty_, d, n);
@@ -167,6 +171,7 @@ bool Dos::vgaFill(uint32_t da, uint32_t n, uint8_t v) {
     vgaGen += n;
     uint8_t val[4];
     for (int p = 0; p < 4; p++) val[p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
+    for (uint32_t b = d >> 10; b <= (d + n - 1) >> 10; b++) heatWr_[b] += n;
     uint8_t* dst = planes_ + d * 4;
     if (mapMask == 0x0F) {
         uint32_t w;
