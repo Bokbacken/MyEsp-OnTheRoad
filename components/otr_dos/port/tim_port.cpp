@@ -147,8 +147,16 @@ void pcmPush(void *, const int16_t *s, int n, uint32_t rate)
 }
 void midiPush(void *, uint8_t st, uint8_t a, uint8_t b)
 {
+    static uint32_t logged = 0;
+    if (s_midiHead == 0) logged = 0;
+    if (logged < 48) {
+        char l[64];
+        snprintf(l, sizeof(l), "midi msg %02X %02X %02X (synth %s)", st, a, b, s_midi ? "ready" : "not loaded yet");
+        ++logged;
+        logLine(nullptr, l);
+    }
     const uint32_t h = s_midiHead;
-    if (!s_midi || h - s_midiTail >= 512) return;
+    if (h - s_midiTail >= 512) return;
     s_midiQ[h & 511] = st | (uint32_t)a << 8 | (uint32_t)b << 16;
     s_midiHead = h + 1;
 }

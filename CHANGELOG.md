@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.127
+
+- Tim MIDI diagnostics: the first 48 MIDI messages are written to the perf log, and messages sent before the SoundFont has finished loading are now queued instead of dropped (they carry program changes). Not yet verified on hardware.
+
 ## 0.30.126
 
 - The Incredible Machine: MPU-401 (General MIDI) is emulated in UART mode on ports 330/331. The program's reset/UART probe is acknowledged and MIDI bytes (running status, SysEx skipped) go to the SoundFont synth through a queue drained by the mixer task. The synth is loaded whole when Tim starts from the first SoundFont in `/sdcard/otr/sf2` (`default.sf2` or the Adventure font setting first), with at most 32 voices and reverb/chorus off. Without a SoundFont the MPU-401 answers but is silent. Choose *General Midi* in Tim's sound setup. The perf log's `prof ops` line shows MIDI messages, synth cycles per mixer block and peak voices, so the load can be compared with AdLib/Sound Blaster. Cosmo does not load the synth. Not yet verified on hardware.
