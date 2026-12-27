@@ -985,7 +985,7 @@ void Dos::renderText(uint8_t* out, size_t pitch) const {
         for (int c = 0; c < cols; c++) {
             const uint8_t ch = m[(r * cols + c) * 2], at = m[(r * cols + c) * 2 + 1];
             const uint8_t fg = at & 15, bg = (at >> 4) & 15;
-            const uint8_t* g = kVgaFont + ch * 16;
+            const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
             for (int y = 0; y < 16; y++) {
                 uint8_t* d = out + (size_t)(r * 16 + y) * pitch + c * cw;
                 const uint8_t bits = g[y];
@@ -1090,6 +1090,19 @@ void Dos::int10() {
             break;
         case 0x11:
             if (al == 0x30) { cpu.s[ES] = kRomSeg; cpu.r[BP] = kFontOff; cpu.r[CX] = 16; cpu.r8(2) = 24; }
+            else if (al == 0x00 || al == 0x10) {
+                // Load user font: ES:BP table, CX chars, DX first char, BH bytes per char.
+                const uint8_t bh = cpu.r8(7) ? cpu.r8(7) : 16;
+                const uint32_t src = ((uint32_t)cpu.s[ES] << 4) + cpu.r[BP];
+                for (uint32_t i = 0; i < cpu.r[CX]; i++) {
+                    const uint32_t ch = cpu.r[DX] + i;
+                    if (ch > 255) break;
+                    uint8_t* d = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+                    for (int y = 0; y < 16; y++) d[y] = y < bh ? cpu.mem[(src + i * bh + y) & 0xFFFFF] : 0;
+                }
+                if (fontLog_++ < 4) log("int10 load user font AL=%02X chars=%u first=%u height=%u", al, cpu.r[CX], cpu.r[DX], bh);
+            }
+            else if (fontLog_++ < 8) log("int10 AH=11 AL=%02X ignored", al);
             break;
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {

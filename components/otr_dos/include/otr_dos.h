@@ -152,6 +152,7 @@ private:
     uint16_t wmSeen_[32] = {0};   // distinct VGA write-path combinations already logged (diagnostics)
     int wmSeenN_ = 0;
     int acLog_ = 0;
+    int fontLog_ = 0;
     int dacLog_ = 0;
 
     // keyboard / mouse

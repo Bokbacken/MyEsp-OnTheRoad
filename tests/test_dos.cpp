@@ -294,5 +294,34 @@ int main() {
         for (int y = 16; y < 32; y++) for (int x = 0; x < 8; x++) solid = solid && fb[y * 640 + x] == 14;
         CHECK(solid);
     }
+    // INT 10h AH=11 AL=00 loads a user font (8 rows per glyph); renderText draws it.
+    {
+        static const uint8_t fnt[] = {
+            0xB8, 0x03, 0x00, 0xCD, 0x10,              // set mode 3
+            0x0E, 0x07,                                // push cs ; pop es
+            0xB8, 0x00, 0x11, 0xB7, 0x08,              // ax=1100h, bh=8
+            0xB9, 0x01, 0x00, 0xBA, 0x01, 0x00,        // cx=1 char, dx=first char 1
+            0xBD, 0x1C, 0x01, 0xCD, 0x10,              // bp=data (0x11C) ; int 10h
+            0xB8, 0x00, 0x4C, 0xCD, 0x21,              // exit
+            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        };
+        FILE* ff = fopen((root + "/FN.COM").c_str(), "wb");
+        CHECK(ff != nullptr);
+        if (!ff) CHECK_DONE();
+        fwrite(fnt, 1, sizeof(fnt), ff);
+        fclose(ff);
+        otr_dos::Dos fd;
+        fd.init(g_mem, root.c_str());
+        CHECK(fd.load("FN.COM"));
+        for (int i = 0; i < 100 && !fd.finished; i++) fd.run(1000);
+        CHECK(fd.finished);
+        fd.cpu.mem[0xB8000] = 1;
+        fd.cpu.mem[0xB8001] = 0x1F;
+        static uint8_t fb2[640 * 400];
+        fd.renderText(fb2, 640);
+        int on = 0, off = 0;
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) { if (fb2[y * 640 + x] == 15) on++; else if (fb2[y * 640 + x] == 1) off++; }
+        CHECK(on == 64 && off == 64);
+    }
     CHECK_DONE();
 }

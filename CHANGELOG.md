@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.3
+
+- DOS text modes: INT 10h AH=11 AL=00/10 loads a user font (renderText uses it).
+  Jill of the Jungle's startup menu draws its logo with custom glyphs in codes
+  1-31 (found with the 0.31.2 diagnostics: text in B8000, nothing in A0000).
+  Host test passes; not hardware-verified.
+
 ## 0.31.2
 
 - Diagnostic build: the DOS perf log records where a game puts its text
