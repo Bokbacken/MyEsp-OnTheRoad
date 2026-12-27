@@ -52,8 +52,8 @@ The goal here is a reasonable subset for a 4.3" display, in this order:
 | 0Dh | EGA 320x200x16 planar | works (Cosmo, Captain Comic 2, Jill in EGA) |
 | 12h | VGA 640x480x16 planar | works (Tim) |
 | 13h | VGA 320x200x256 chained | works (linear games) |
-| 13h + chain-4 off | Mode X, unchained 256 colours | implemented 0.31.5, host-tested only |
-| 04h/05h/06h | CGA 320x200x4 / 640x200x2 | implemented 0.31.5, host-tested only |
+| 13h + chain-4 off | Mode X, unchained 256 colours | implemented 0.31.5; works on hardware (Jill VGA, owner-confirmed) |
+| 04h/05h/06h | CGA 320x200x4 / 640x200x2 | implemented 0.31.5; palette fix 0.31.9 (3D8/3D9 ignored), awaiting hardware check of Jill CGA |
 | 00h-03h, 07h | Text 40x25 / 80x25, 8x16 font | 0.31.1: cells in B800:0000 (B000:0000 for 07h), 16 EGA colours; the blink bit is shown as bright background; no cursor drawn; only display page 0 |
 | 04h-06h | CGA 320x200x4, 640x200x2 | planned |
 | 0Eh, 10h | EGA 640x200x16, 640x350x16 | planned (planar code exists) |
