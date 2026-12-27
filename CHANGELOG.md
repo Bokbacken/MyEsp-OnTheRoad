@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.10
+
+- Web: new **Spelhanterare** page (/games) for editing category.ini, game.ini and .opt under /games on the SD card.
+  Form with help texts, a visual touch-button editor (drag/resize on an 800x480 surface with the game picture computed
+  from spect and margin, key picker, colours, grid snap, platformer template), .opt pattern editor, cover upload
+  (cover.png, scaled to at most 160x160 in the browser), raw text view. Unknown ini lines and comments are preserved.
+  Host-tested (logic only); not yet verified on the device.
+- Crystal Caves 1-3 confirmed working on hardware (0.31.8+); Jill CGA palette matches DOSBox (0.31.9).
+
 ## 0.31.9
 
 - DOS emulator: CGA ports 3D8/3D9 are ignored (as on VGA and in DOSBox); only INT 10h AH=0B changes the CGA palette. Jill writes 3D9 directly

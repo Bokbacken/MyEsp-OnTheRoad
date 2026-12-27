@@ -184,12 +184,19 @@ Principer:
 - `type=scumm`: en enda dispatch `start(engine, version, dir)` ersätter dagens `showXxx`/`dataDir()`/`saveRoot()`
   per spel i `ui_loom.cpp`. Statistikfiler (`/<spel>_stats.bin`) flyttas in i spelmappen.
 
-## Webbeditor
+## Webbeditor (Spelhanterare, /games)
 
-Under Files i webbläsaren: en textredigerare för `.ini`, `.opt` (JSON) och rena textfiler. Hjälp i sidopanelen
-för `game.ini` och `category.ini` kommer från ett schema i firmware (nyckel, typ, standard, förklaring). Samma
-schema kan validera värden. Sparning sker atomiskt (tempfil, sedan namnbyte). En liten editor på enheten kommer
-senare om den behövs.
+Implementerad i 0.31.10 (main/web/games.html, logiktest 	ests/test_games_web.js; ej provad på enheten). Använder
+/api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnbyte).
+
+- **Spellista:** kategorier och spel under /games; skapa kategori eller spel (mapp + ini-mall).
+- **Inställningar:** formulär med hjälptext per nyckel (schemat finns i sidans JS och måste hållas lika med game_ini.cpp).
+- **Knappar:** 800x480-yta med spelbilden beräknad från spect/margin; dra och ändra storlek på knappar, tangentväljare, färg, rutnät, mall (platformer). Varnar för okänd tangent eller knapp utanför skärmen.
+- **Optimering:** redigerar .opt (wait-counter, 
+ibble-unpack) med hexkontroll; okända typer och fält behålls.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 160x160 i webbläsaren). Menyn visar ännu inte omslag från den filen.
+- **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
+- Start av spelet från editorn finns inte (beslut: inte i första versionen).
 
 ## Leveransordning
 

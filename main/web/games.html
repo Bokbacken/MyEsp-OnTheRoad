@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>OnTheRoad – Spelhanterare</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/device-name.js"></script>
+<style>
+.gm { display: grid; grid-template-columns: minmax(11rem, 16rem) 1fr; gap: .8rem; align-items: start; }
+@media (max-width: 760px) { .gm { grid-template-columns: 1fr; } }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { padding: .25rem .4rem; border-radius: .4rem; cursor: pointer; }
+.tree li.cat { font-weight: 700; margin-top: .5rem; }
+.tree li.game { margin-left: 1rem; }
+.tree li.sel { background: rgba(255, 156, 61, .18); color: var(--otr-orange); }
+.tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
+.tabs button.on { background: var(--otr-orange); color: #000; }
+.pane[hidden] { display: none; }
+.form { display: grid; grid-template-columns: 11rem 1fr; gap: .35rem .6rem; align-items: center; }
+.form label { margin: 0; }
+.form .help { grid-column: 2; color: var(--otr-muted); font-size: .82rem; margin-top: -.2rem; }
+@media (max-width: 560px) { .form { grid-template-columns: 1fr; } .form .help { grid-column: 1; } }
+.stage { width: 100%; max-width: 800px; aspect-ratio: 800 / 480; background: #05080d; border: 1px solid var(--otr-line);
+  position: relative; touch-action: none; user-select: none; margin: .4rem 0; }
+.stage .screen { position: absolute; background: #2a3a52; border: 1px dashed var(--otr-blue); display: flex;
+  align-items: center; justify-content: center; color: var(--otr-muted); font-size: .8rem; pointer-events: none; }
+.stage .free { position: absolute; border: 1px dotted #555; pointer-events: none; }
+.btn { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, .35); font-size: 12px; overflow: hidden; cursor: move; color: #000; box-sizing: border-box; }
+.btn.sel { outline: 3px solid var(--otr-orange); z-index: 3; }
+.btn .h { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: rgba(0, 0, 0, .55); cursor: nwse-resize; }
+.c-blue { background: #4f8fe0; } .c-red { background: #e05f5f; } .c-green { background: #4fc27a; } .c-gold { background: #e0b84f; }
+.c-teal { background: #1bb6c9; } .c-accent { background: #ff9c3d; } .c-muted { background: #8392a6; }
+.blist { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.blist td, .blist th { padding: .15rem .25rem; }
+.blist tr.sel { background: rgba(255, 156, 61, .16); }
+.blist input, .blist select { margin: 0; padding: .15rem .3rem; width: 100%; }
+.blist input.n { width: 4.5rem; }
+textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+.warn { color: var(--otr-orange); font-size: .85rem; }
+.err { color: var(--otr-red); }
+.ok { color: var(--otr-green); }
+.cover img { max-width: 160px; max-height: 160px; border: 1px solid var(--otr-line); background: #000; }
+.pat { border: 1px solid var(--otr-line); border-radius: .5rem; padding: .4rem; margin: .4rem 0; }
+</style>
+</head>
+<body>
+<header class="otr-brand">
+<h1 data-device-name>OnTheRoad</h1>
+<nav class="otr-nav">
+  <a href="/">Översikt</a>
+  <a href="/game">Live</a>
+  <a href="/players">Spelare</a>
+  <a href="/settings">Inställningar</a>
+  <a href="/diag">Diagnostik</a>
+  <a href="/files">Filer</a>
+  <a href="/games" class="active">Spel</a>
+  <a href="/update">Uppdatera</a>
+</nav>
+</header>
+<main>
+<h2>Spelhanterare</h2>
+<p class="muted">Redigerar <code>category.ini</code>, <code>game.ini</code> och <code>.opt</code> under <code>/games</code> på SD-kortet.
+  Ändringar sparas direkt på kortet; starta om spelet för att de ska gälla.</p>
+<div class="card row" style="align-items:center;flex-wrap:wrap">
+  <label for="pin" style="margin:0">Admin-PIN</label>
+  <input type="password" id="pin" inputmode="numeric" maxlength="8" autocomplete="off" style="max-width:8rem;margin:0">
+  <span id="status" role="status" class="muted"></span>
+</div>
+<div class="gm">
+  <div class="card tree">
+    <div class="row" style="margin:0 0 .4rem">
+      <button type="button" class="secondary" id="new-cat">Ny kategori</button>
+      <button type="button" class="secondary" id="new-game">Nytt spel</button>
+    </div>
+    <ul id="tree"></ul>
+  </div>
+  <div class="card" id="editor" hidden>
+    <h3 id="ed-title" style="margin-top:0"></h3>
+    <div class="tabs" id="tabs">
+      <button type="button" class="secondary on" data-tab="form">Inställningar</button>
+      <button type="button" class="secondary" data-tab="buttons" data-for="dos">Knappar</button>
+      <button type="button" class="secondary" data-tab="opt" data-for="dos">Optimering</button>
+      <button type="button" class="secondary" data-tab="cover">Omslag</button>
+      <button type="button" class="secondary" data-tab="raw">Text</button>
+    </div>
+
+    <div class="pane" id="p-form"><div class="form" id="form"></div></div>
+
+    <div class="pane" id="p-buttons" hidden>
+      <div class="row" style="flex-wrap:wrap;align-items:center;gap:.4rem">
+        <button type="button" class="secondary" id="b-add">Ny knapp</button>
+        <button type="button" class="secondary" id="b-del">Ta bort vald</button>
+        <button type="button" class="secondary" id="b-tpl">Mall: platformer</button>
+        <button type="button" class="secondary" id="b-clear">Rensa alla</button>
+        <label style="margin:0">Rutnät
+          <select id="snap" style="width:auto;margin:0"><option value="0">av</option><option value="0.5">0,5 %</option>
+            <option value="1" selected>1 %</option><option value="2.5">2,5 %</option></select></label>
+      </div>
+      <div class="stage" id="stage"></div>
+      <p class="muted" style="margin:0">Dra en knapp för att flytta den, dra i hörnet för att ändra storlek. Den streckade
+        rutan är spelbilden (utifrån <em>aspect</em> och <em>margin</em>). Utan egna knappar används firmwarens förinställning (<em>layout</em>).</p>
+      <div style="overflow-x:auto">
+      <table class="blist" id="blist"><thead><tr><th>Text</th><th>Tangent(er)</th><th>Färg</th><th>x</th><th>y</th><th>b</th><th>h</th></tr></thead><tbody></tbody></table>
+      </div>
+      <p id="b-warn" class="warn"></p>
+    </div>
+
+    <div class="pane" id="p-opt" hidden>
+      <p class="muted">Optimeringar för spelet (<code>optimize=</code>). Mönstret matchas på bytes; ett fel mönster blir bara overksamt.</p>
+      <div class="row"><label style="margin:0">Filnamn <input id="opt-name" placeholder="spel.opt" style="width:12rem"></label>
+        <button type="button" class="secondary" id="opt-load">Läs</button></div>
+      <div class="form" style="margin-top:.4rem">
+        <label for="opt-game">Spel</label><input id="opt-game">
+        <label for="opt-clock">Klocka (MIPS)</label><input id="opt-clock" inputmode="decimal">
+      </div>
+      <div id="pats"></div>
+      <div class="row"><button type="button" class="secondary" id="pat-wait">+ wait-counter</button>
+        <button type="button" class="secondary" id="pat-nib">+ nibble-unpack</button></div>
+      <details><summary>JSON</summary><textarea class="raw" id="opt-raw" spellcheck="false"></textarea>
+        <button type="button" class="secondary" id="opt-apply">Använd JSON</button></details>
+      <p id="opt-msg" class="warn"></p>
+    </div>
+
+    <div class="pane" id="p-cover" hidden>
+      <div class="cover" id="cover-view"><span class="muted">Inget omslag</span></div>
+      <p class="muted">PNG, helst kvadratiskt. Bilden skalas ned till högst 160×160 i webbläsaren och sparas som <code>cover.png</code>.</p>
+      <input type="file" id="cover-file" accept="image/*">
+    </div>
+
+    <div class="pane" id="p-raw" hidden>
+      <textarea class="raw" id="raw" spellcheck="false"></textarea>
+      <p class="muted">Kommentarer och okända rader behålls när du sparar från formuläret.</p>
+    </div>
+
+    <div class="row" style="margin-top:.8rem;align-items:center">
+      <button type="button" id="save">Spara</button>
+      <button type="button" class="secondary" id="reload">Ladda om</button>
+      <span id="msg" role="status"></span>
+    </div>
+  </div>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const root = 'sd', BASE = '/games';
+const KEYS = ['esc','1','2','3','4','5','6','7','8','9','0','bksp','tab','q','w','e','r','t','y','u','i','o','p','enter','ctrl',
+  'a','s','d','f','g','h','j','k','l','shift','z','x','c','v','b','n','m','alt','space','f1','f2','f3','f4','f5','f6','f7','f8',
+  'f9','f10','f11','f12','home','up','pgup','left','right','end','down','pgdn','ins','del'];
+const COLORS = ['blue','red','green','gold','teal','accent','muted'];
+const FIELDS = {
+  category: [
+    ['title', 'Titel', 'text', 'Namn i huvudmenyn (standard: mappnamnet).'],
+    ['description', 'Beskrivning', 'text', 'Undertext.'],
+    ['sortorder', 'Sortering', 'int', 'Lägre först (standard 1000).'],
+    ['hidden', 'Dold', 'bool', 'Döljer kategorin.']],
+  game: [
+    ['title', 'Titel', 'text', 'Namn i spellistan.'],
+    ['description', 'Beskrivning', 'text', 'Undertext.'],
+    ['sortorder', 'Sortering', 'int', 'Lägre först (standard 1000).'],
+    ['hidden', 'Dold', 'bool', 'Döljer spelet.'],
+    ['type', 'Typ', ['', 'dos', 'scumm', 'esp'], 'Motor. Tomt = gissas (en enda .exe/.com ger dos).'],
+    ['execute', 'Startfil', 'text', 'Relativ sökväg, t.ex. TIM.EXE.', 'dos,scumm'],
+    ['optimize', 'Optimering (.opt)', 'text', 'Filnamn på en .opt i spelmappen.', 'dos'],
+    ['clock', 'Klocka (MIPS)', 'dec', 'Emulerad hastighet 0,5–8,0 (standard 4,0).', 'dos'],
+    ['controls', 'Styrning', ['', 'mouse', 'buttons'], 'mouse = pekplatta som mus, buttons = touchknappar.', 'dos'],
+    ['layout', 'Förinställning', ['', 'mouse', 'platformer', 'none'], 'Fyller i bild och knappar du inte anger själv.', 'dos'],
+    ['aspect', 'Bildform', 'aspect', 'B:H, t.ex. 4:3. Bilden fyller full höjd eller bredd.', 'dos'],
+    ['margin', 'Marginal (%)', 'margin', 'Fri yta: vänster, topp, höger, botten.', 'dos'],
+    ['engine', 'Undermotor', 'text', 'Krävs för scumm: agi, sci, scumm5 …', 'scumm'],
+    ['version', 'Version', 'int', 'Spelversion för motorn.', 'scumm']]
+};
+const SINGLE = new Set(FIELDS.game.map(f => f[0]));
+let cur = null;      // {kind, dir, model, orig}
+let optDoc = null;   // parsed .opt
+let busy = false;
+let selBtn = -1;
+let dirty = false;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function join(a, b) { return (a.endsWith('/') ? a : a + '/') + b; }
+function qs(o) { return new URLSearchParams(o).toString(); }
+function say(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+function num(v) { return Math.round(v * 10) / 10; }
+function fmt(v) { return String(num(v)); }
+
+async function answer(r) {
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+async function list(path) {
+  const r = await fetch('/api/fs/list?' + qs({root, path}), {cache: 'no-store'});
+  if (r.status === 404) return null;
+  const j = await answer(r);
+  return j.entries || [];
+}
+async function readText(path) {
+  const r = await fetch('/api/fs/download?' + qs({root, path}), {cache: 'no-store'});
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.text();
+}
+async function writeFile(path, body, type) {
+  const r = await fetch('/api/fs/upload?' + qs({root, path, overwrite: '1', pin: $('pin').value}),
+    {method: 'POST', headers: {'Content-Type': type || 'application/octet-stream'}, body});
+  await answer(r);
+}
+async function mkdir(path) {
+  await answer(await fetch('/api/files/mkdir', {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Admin-Pin': $('pin').value}, body: JSON.stringify({root, path})}));
+}
+
+/* ---------- ini model ---------- */
+function parseIni(text) {
+  const lines = (text || '').replace(/\r\n?/g, '\n').split('\n');
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  const m = {lines, vals: {}, buttons: [], unknown: []};
+  lines.forEach(l => {
+    const t = l.trim();
+    if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') return;
+    const i = t.indexOf('=');
+    if (i < 0) return;
+    const k = t.slice(0, i).trim().toLowerCase(), v = t.slice(i + 1).trim();
+    if (k === 'button') {
+      const f = v.split('|').map(s => s.trim());
+      if (f.length >= 6) m.buttons.push({label: f[0], keys: f[1], x: pc(f[2]), y: pc(f[3]), w: pc(f[4]), h: pc(f[5]), color: f[6] || ''});
+    } else if (SINGLE.has(k)) { if (!(k in m.vals)) m.vals[k] = v; }
+    else m.unknown.push(k);
+  });
+  return m;
+}
+function pc(s) { const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) ? 0 : v; }
+function serializeIni(m, kind) {
+  const known = new Set((kind === 'game' ? FIELDS.game : FIELDS.category).map(f => f[0]));
+  const out = [], done = new Set();
+  let placed = false;
+  const btn = () => m.buttons.map(b => 'button=' + [b.label, b.keys, fmt(b.x), fmt(b.y), fmt(b.w), fmt(b.h)].concat(b.color ? [b.color] : []).join('|'));
+  for (const l of m.lines) {
+    const t = l.trim(), i = t.indexOf('=');
+    const k = (t && t[0] !== ';' && t[0] !== '#' && t[0] !== '[' && i > 0) ? t.slice(0, i).trim().toLowerCase() : '';
+    if (k === 'button' && kind === 'game') { if (!placed) { out.push(...btn()); placed = true; } continue; }
+    if (k && known.has(k)) {
+      if (done.has(k)) continue;
+      done.add(k);
+      if (m.vals[k] !== undefined && m.vals[k] !== '') out.push(k + '=' + m.vals[k]);
+      continue;
+    }
+    out.push(l);
+  }
+  for (const k of known) if (!done.has(k) && m.vals[k] !== undefined && m.vals[k] !== '') out.push(k + '=' + m.vals[k]);
+  if (!placed && kind === 'game') out.push(...btn());
+  return out.join('\n') + '\n';
+}
+
+/* ---------- tree ---------- */
+async function loadTree() {
+  const ul = $('tree');
+  ul.innerHTML = '';
+  let cats;
+  try { cats = await list(BASE); } catch (e) { ul.innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
+  if (!cats) { ul.innerHTML = '<li class="muted">Ingen /games-mapp. Skapa en kategori.</li>'; return; }
+  for (const c of cats.filter(e => e.dir).sort((a, b) => a.name.localeCompare(b.name))) {
+    const li = document.createElement('li');
+    li.className = 'cat';
+    li.textContent = c.name;
+    li.onclick = () => openItem('category', join(BASE, c.name), li);
+    ul.appendChild(li);
+    const games = (await list(join(BASE, c.name))) || [];
+    for (const g of games.filter(e => e.dir).sort((a, b) => a.name.localeCompare(b.name))) {
+      const gi = document.createElement('li');
+      gi.className = 'game';
+      gi.textContent = g.name;
+      gi.onclick = () => openItem('game', join(join(BASE, c.name), g.name), gi);
+      ul.appendChild(gi);
+    }
+  }
+}
+async function openItem(kind, dir, li) {
+  if (dirty && !confirm('Du har osparade ändringar. Fortsätta ändå?')) return;
+  document.querySelectorAll('#tree li').forEach(x => x.classList.remove('sel'));
+  if (li) li.classList.add('sel');
+  say('');
+  const file = join(dir, kind === 'game' ? 'game.ini' : 'category.ini');
+  let text;
+  try { text = await readText(file); } catch (e) { say(e.message, 'err'); return; }
+  cur = {kind, dir, file, model: parseIni(text || ''), missing: text === null, type: ''};
+  optDoc = null; selBtn = -1; dirty = false;
+  $('editor').hidden = false;
+  $('ed-title').textContent = dir.slice(BASE.length + 1) + (text === null ? ' (ny ini-fil)' : '');
+  document.querySelectorAll('#tabs button').forEach(b => { b.hidden = b.dataset.for === 'dos' && kind !== 'game'; });
+  $('b-warn').textContent = '';
+  showTab('form');
+  buildForm();
+  loadCover();
+}
+
+/* ---------- form ---------- */
+function typeOf() { return (cur.model.vals.type || (cur.model.vals.execute ? 'dos' : 'dos')).toLowerCase(); }
+function buildForm() {
+  const f = $('form');
+  f.innerHTML = '';
+  const t = typeOf();
+  for (const [k, label, type, help, only] of FIELDS[cur.kind]) {
+    if (only && !only.split(',').includes(t)) continue;
+    const id = 'f-' + k;
+    const lab = document.createElement('label');
+    lab.htmlFor = id; lab.textContent = label;
+    f.appendChild(lab);
+    let el;
+    const v = cur.model.vals[k] || '';
+    if (Array.isArray(type)) {
+      el = document.createElement('select');
+      type.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o || '(standard)'; el.appendChild(op); });
+      el.value = v;
+    } else if (type === 'bool') {
+      el = document.createElement('input'); el.type = 'checkbox'; el.checked = /^(1|true|yes|on)$/i.test(v);
+    } else if (type === 'margin') {
+      el = document.createElement('div');
+      const p = v.split('|');
+      el.innerHTML = ['V', 'T', 'H', 'B'].map((n, i) => n + ' <input class="mg" data-i="' + i + '" inputmode="decimal" style="width:4.2rem;margin:0 .5rem 0 0" value="' + esc(p[i] || '') + '">').join('');
+      el.oninput = () => {
+        const a = [...el.querySelectorAll('input')].map(x => x.value.trim());
+        cur.model.vals.margin = a.every(x => x === '') ? '' : a.map(x => x || '0').join('|');
+        dirty = true; drawStage();
+      };
+      f.appendChild(el);
+      help && addHelp(f, help);
+      continue;
+    } else {
+      el = document.createElement('input'); el.type = 'text'; el.value = v;
+      if (type === 'int') el.inputMode = 'numeric';
+      if (type === 'dec') el.inputMode = 'decimal';
+    }
+    el.id = id;
+    el.onchange = el.oninput = () => {
+      cur.model.vals[k] = el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value.trim();
+      dirty = true;
+      if (k === 'type') buildForm();
+      if (k === 'aspect' || k === 'layout' || k === 'controls') drawStage();
+    };
+    f.appendChild(el);
+    addHelp(f, help);
+  }
+  const unk = cur.model.unknown;
+  if (unk.length) { const p = document.createElement('div'); p.className = 'help warn'; p.style.gridColumn = '1 / -1';
+    p.textContent = 'Okända nycklar behålls: ' + [...new Set(unk)].join(', '); f.appendChild(p); }
+}
+function addHelp(f, h) { const d = document.createElement('div'); d.className = 'help'; d.textContent = h; f.appendChild(d); }
+
+/* ---------- tabs ---------- */
+function showTab(n) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === n));
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.id !== 'p-' + n; });
+  if (n === 'buttons') { drawStage(); drawList(); }
+  if (n === 'raw') $('raw').value = serializeIni(cur.model, cur.kind);
+  if (n === 'opt') optInit();
+  cur.tab = n;
+}
+$('tabs').onclick = e => {
+  const t = e.target.dataset && e.target.dataset.tab;
+  if (!t) return;
+  if (cur.tab === 'raw') applyRaw();
+  showTab(t);
+  if (t === 'form') buildForm();
+};
+function applyRaw() {
+  const text = $('raw').value;
+  if (text !== serializeIni(cur.model, cur.kind)) { cur.model = parseIni(text); dirty = true; }
+}
+
+/* ---------- button editor ---------- */
+function geom() {
+  const v = cur.model.vals;
+  let aw = 4, ah = 3;
+  const m = /^(\d+):(\d+)$/.exec((v.aspect || '').trim());
+  if (m && +m[1] > 0 && +m[2] > 0) { aw = +m[1]; ah = +m[2]; }
+  const mg = (v.margin || '0|0|0|0').split('|').map(pc);
+  while (mg.length < 4) mg.push(0);
+  const W = 800, H = 480;
+  const x0 = W * mg[0] / 100, y0 = H * mg[1] / 100;
+  const availW = W * (1 - (mg[0] + mg[2]) / 100), availH = H * (1 - (mg[1] + mg[3]) / 100);
+  let w = availW, h = w * ah / aw;
+  if (h > availH) { h = availH; w = h * aw / ah; }
+  return {x: x0 + (availW - w) / 2, y: y0 + (availH - h) / 2, w, h, free: {x: x0, y: y0, w: availW, h: availH}};
+}
+function drawStage() {
+  const st = $('stage');
+  if (!cur || cur.kind !== 'game') return;
+  const g = geom();
+  const P = (v, t) => (100 * v / t) + '%';
+  let h = '<div class="free" style="left:' + P(g.free.x, 800) + ';top:' + P(g.free.y, 480) + ';width:' + P(g.free.w, 800) + ';height:' + P(g.free.h, 480) + '"></div>';
+  h += '<div class="screen" style="left:' + P(g.x, 800) + ';top:' + P(g.y, 480) + ';width:' + P(g.w, 800) + ';height:' + P(g.h, 480) + '">Spelbild ' + Math.round(g.w) + '×' + Math.round(g.h) + '</div>';
+  cur.model.buttons.forEach((b, i) => {
+    h += '<div class="btn c-' + (COLORS.includes(b.color) ? b.color : 'muted') + (i === selBtn ? ' sel' : '') + '" data-i="' + i +
+      '" style="left:' + b.x + '%;top:' + b.y + '%;width:' + b.w + '%;height:' + b.h + '%">' + esc(b.label) + '<span class="h" data-r="1"></span></div>';
+  });
+  st.innerHTML = h;
+}
+function drawList() {
+  const tb = $('blist').tBodies[0];
+  tb.innerHTML = '';
+  cur.model.buttons.forEach((b, i) => {
+    const tr = document.createElement('tr');
+    if (i === selBtn) tr.className = 'sel';
+    tr.onclick = ev => { if (ev.target.tagName !== 'INPUT' && ev.target.tagName !== 'SELECT') { selBtn = i; drawStage(); drawList(); } };
+    const cell = (html) => { const td = document.createElement('td'); td.innerHTML = html; tr.appendChild(td); return td; };
+    cell('<input value="' + esc(b.label) + '" maxlength="20">').firstChild.oninput = e => { b.label = e.target.value; touch(); };
+    const kl = '<input list="keys" value="' + esc(b.keys) + '">';
+    cell(kl).firstChild.oninput = e => { b.keys = e.target.value.trim(); touch(); };
+    const sel = cell('<select>' + COLORS.map(c => '<option' + (c === b.color ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>').firstChild;
+    sel.onchange = () => { b.color = sel.value; touch(); };
+    ['x', 'y', 'w', 'h'].forEach(k => {
+      const inp = cell('<input class="n" inputmode="decimal" value="' + fmt(b[k]) + '">').firstChild;
+      inp.oninput = () => { b[k] = pc(inp.value); clampBtn(b); touch(true); };
+    });
+    tb.appendChild(tr);
+  });
+  if (!$('keys')) {
+    const dl = document.createElement('datalist'); dl.id = 'keys';
+    dl.innerHTML = ['@back', '@rightclick'].concat(KEYS).map(k => '<option value="' + k + '">').join('');
+    document.body.appendChild(dl);
+  }
+  check();
+}
+function touch(redrawOnly) { dirty = true; drawStage(); check(); }
+function validKeys(s) {
+  if (s === '@back' || s === '@rightclick') return true;
+  const p = s.toLowerCase().split('+');
+  return p.length >= 1 && p.length <= 3 && p.every(k => KEYS.includes(k));
+}
+function check() {
+  const w = [];
+  const bs = cur.model.buttons;
+  if (bs.length > 24) w.push('Fler än 24 knappar: resten hoppas över.');
+  bs.forEach((b, i) => {
+    const n = '“' + (b.label || '#' + (i + 1)) + '”';
+    if (!validKeys(b.keys)) w.push(n + ': okänd tangent “' + b.keys + '”.');
+    if (b.w <= 0 || b.h <= 0 || b.x < 0 || b.y < 0 || b.x + b.w > 100.001 || b.y + b.h > 100.001) w.push(n + ': ligger utanför skärmen.');
+  });
+  $('b-warn').textContent = w.join(' ');
+}
+function clampBtn(b) {
+  b.w = Math.max(1, Math.min(100, b.w)); b.h = Math.max(1, Math.min(100, b.h));
+  b.x = Math.max(0, Math.min(100 - b.w, b.x)); b.y = Math.max(0, Math.min(100 - b.h, b.y));
+}
+let drag = null;
+$('stage').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.btn');
+  if (!el) { selBtn = -1; drawStage(); drawList(); return; }
+  const i = +el.dataset.i, b = cur.model.buttons[i];
+  selBtn = i;
+  const r = $('stage').getBoundingClientRect();
+  drag = {i, resize: !!e.target.dataset.r, px: e.clientX, py: e.clientY, b0: {...b}, r};
+  $('stage').setPointerCapture(e.pointerId);
+  drawStage(); drawList();
+});
+$('stage').addEventListener('pointermove', e => {
+  if (!drag) return;
+  const b = cur.model.buttons[drag.i];
+  const snap = parseFloat($('snap').value) || 0;
+  const q = v => snap ? Math.round(v / snap) * snap : Math.round(v * 10) / 10;
+  const dx = (e.clientX - drag.px) / drag.r.width * 100, dy = (e.clientY - drag.py) / drag.r.height * 100;
+  if (drag.resize) { b.w = q(drag.b0.w + dx); b.h = q(drag.b0.h + dy); }
+  else { b.x = q(drag.b0.x + dx); b.y = q(drag.b0.y + dy); }
+  clampBtn(b);
+  dirty = true; drawStage();
+});
+function endDrag() { if (drag) { drag = null; drawList(); } }
+$('stage').addEventListener('pointerup', endDrag);
+$('stage').addEventListener('pointercancel', endDrag);
+$('b-add').onclick = () => {
+  cur.model.buttons.push({label: 'Ny', keys: 'space', x: 2, y: 2, w: 15, h: 12, color: 'blue'});
+  selBtn = cur.model.buttons.length - 1; dirty = true; drawStage(); drawList();
+};
+$('b-del').onclick = () => { if (selBtn >= 0) { cur.model.buttons.splice(selBtn, 1); selBtn = -1; dirty = true; drawStage(); drawList(); } };
+$('b-clear').onclick = () => { if (confirm('Ta bort alla knappar?')) { cur.model.buttons = []; selBtn = -1; dirty = true; drawStage(); drawList(); } };
+$('b-tpl').onclick = () => {
+  if (cur.model.buttons.length && !confirm('Ersätta nuvarande knappar med mallen?')) return;
+  const T = [['<', '@back', 'muted', 5, 8, 174, 100], ['Menu', 'esc', 'muted', 821, 8, 174, 100], ['^', 'up', 'blue', 5, 113, 174, 141],
+    ['v', 'down', 'blue', 5, 258, 174, 141], ['Bomb', 'alt', 'red', 5, 403, 174, 141], ['Jump', 'ctrl', 'green', 5, 548, 174, 141],
+    ['Enter', 'enter', 'muted', 5, 693, 174, 141], ['^', 'up', 'blue', 821, 113, 174, 141], ['v', 'down', 'blue', 821, 258, 174, 141],
+    ['Bomb', 'alt', 'red', 821, 403, 174, 141], ['Jump', 'ctrl', 'green', 821, 548, 174, 141], ['Enter', 'enter', 'muted', 821, 693, 174, 141],
+    ['<', 'left', 'blue', 5, 842, 174, 150], ['>', 'right', 'blue', 821, 842, 174, 150]];
+  // The firmware templates are in 1/1000 of the screen, laid out in x,y,w,h order.
+  cur.model.buttons = T.map(t => ({label: t[0], keys: t[1], color: t[2], x: t[3] / 10, y: t[4] / 10, w: t[5] / 10, h: t[6] / 10}));
+  cur.model.vals.controls = 'buttons'; cur.model.vals.aspect = '4:3'; cur.model.vals.margin = '18.4|0|18.4|20.8';
+  dirty = true; selBtn = -1; buildForm(); drawStage(); drawList();
+};
+
+/* ---------- .opt ---------- */
+const PTYPES = {
+  'wait-counter': [['match', 'Bytes (hex)'], ['counter', 'Räknare (ds:ADRESS)'], ['limit', 'Gräns']],
+  'nibble-unpack': [['match', 'Bytes (hex)']]
+};
+async function optInit() {
+  if (optDoc) { optRender(); return; }
+  const name = cur.model.vals.optimize || '';
+  $('opt-name').value = name;
+  optDoc = {format: 1, patterns: []};
+  if (name) await optLoad();
+  else optRender();
+}
+async function optLoad() {
+  const name = $('opt-name').value.trim();
+  if (!name) return;
+  $('opt-msg').textContent = '';
+  try {
+    const t = await readText(join(cur.dir, name));
+    optDoc = t === null ? {format: 1, patterns: []} : JSON.parse(t);
+    if (!Array.isArray(optDoc.patterns)) optDoc.patterns = [];
+    if (t === null) $('opt-msg').textContent = 'Filen finns inte än; den skapas vid sparning.';
+  } catch (e) { $('opt-msg').textContent = 'Kunde inte läsa: ' + e.message; optDoc = {format: 1, patterns: []}; }
+  optRender();
+}
+function optRender() {
+  $('opt-game').value = optDoc.game || '';
+  $('opt-clock').value = optDoc.clock !== undefined ? optDoc.clock : '';
+  const box = $('pats');
+  box.innerHTML = '';
+  optDoc.patterns.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'pat';
+    const fields = PTYPES[p.type];
+    let h = '<div class="row" style="align-items:center"><b>' + esc(p.type || '?') + '</b><button type="button" class="secondary" data-del="' + i + '">Ta bort</button></div>';
+    if (!fields) h += '<p class="warn">Okänd typ; behålls oförändrad.</p>';
+    else h += '<div class="form">' + fields.map(([k, l]) => '<label>' + l + '</label><input data-i="' + i + '" data-k="' + k + '" value="' + esc(p[k] === undefined ? '' : p[k]) + '">').join('') + '</div>';
+    d.innerHTML = h;
+    box.appendChild(d);
+  });
+  $('opt-raw').value = JSON.stringify(optDoc, null, 2);
+  optCheck();
+}
+function optCheck() {
+  const w = [];
+  optDoc.patterns.forEach((p, i) => {
+    if (!PTYPES[p.type]) return;
+    if (!/^([0-9A-Fa-f]{2})+$/.test(p.match || '')) w.push('Mönster ' + (i + 1) + ': “match” ska vara hexbytes (jämnt antal tecken).');
+    if (p.type === 'wait-counter') {
+      if (!/^ds:[0-9A-Fa-f]{1,4}$/i.test(p.counter || '')) w.push('Mönster ' + (i + 1) + ': “counter” ska vara t.ex. ds:A44E.');
+      if (!(p.limit > 0)) w.push('Mönster ' + (i + 1) + ': “limit” ska vara ett positivt tal.');
+    }
+  });
+  $('opt-msg').textContent = w.join(' ');
+}
+$('pats').oninput = e => {
+  const i = e.target.dataset.i, k = e.target.dataset.k;
+  if (i === undefined) return;
+  const v = e.target.value.trim();
+  optDoc.patterns[i][k] = k === 'limit' ? (v === '' ? '' : Number(v)) : v;
+  dirty = true; $('opt-raw').value = JSON.stringify(optDoc, null, 2); optCheck();
+};
+$('pats').onclick = e => {
+  const d = e.target.dataset.del;
+  if (d !== undefined) { optDoc.patterns.splice(+d, 1); dirty = true; optRender(); }
+};
+$('pat-wait').onclick = () => { optDoc.patterns.push({type: 'wait-counter', match: '', counter: 'ds:', limit: 13}); dirty = true; optRender(); };
+$('pat-nib').onclick = () => { optDoc.patterns.push({type: 'nibble-unpack', match: ''}); dirty = true; optRender(); };
+$('opt-game').oninput = () => { optDoc.game = $('opt-game').value; if (!optDoc.game) delete optDoc.game; dirty = true; };
+$('opt-clock').oninput = () => {
+  const v = parseFloat($('opt-clock').value.replace(',', '.'));
+  if (isNaN(v)) delete optDoc.clock; else optDoc.clock = v;
+  dirty = true;
+};
+$('opt-load').onclick = () => { optDoc = null; optInit(); };
+$('opt-name').oninput = () => { cur.model.vals.optimize = $('opt-name').value.trim(); dirty = true; };
+$('opt-apply').onclick = () => {
+  try { const d = JSON.parse($('opt-raw').value); if (!Array.isArray(d.patterns)) d.patterns = []; optDoc = d; dirty = true; optRender(); }
+  catch (e) { $('opt-msg').textContent = 'Ogiltig JSON: ' + e.message; }
+};
+
+/* ---------- cover ---------- */
+async function loadCover() {
+  const v = $('cover-view');
+  v.innerHTML = '<span class="muted">Inget omslag</span>';
+  const r = await fetch('/api/fs/download?' + qs({root, path: join(cur.dir, 'cover.png')}), {cache: 'no-store'});
+  if (r.ok) { const u = URL.createObjectURL(await r.blob()); v.innerHTML = '<img alt="Omslag" src="' + u + '">'; }
+}
+$('cover-file').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f || !cur) return;
+  try {
+    const img = await createImageBitmap(f);
+    const s = Math.min(1, 160 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    await writeFile(join(cur.dir, 'cover.png'), blob, 'image/png');
+    say('Omslag sparat (' + c.width + '×' + c.height + ', ' + blob.size + ' byte).', 'ok');
+    loadCover();
+  } catch (err) { say('Omslaget kunde inte sparas: ' + err.message, 'err'); }
+  e.target.value = '';
+};
+
+/* ---------- save / new ---------- */
+async function guarded(fn) {
+  if (busy) return;
+  busy = true;
+  try { await fn(); } catch (e) { say(e.message, 'err'); }
+  busy = false;
+}
+$('save').onclick = () => guarded(async () => {
+  if (!cur) return;
+  if (cur.tab === 'raw') applyRaw();
+  const text = serializeIni(cur.model, cur.kind);
+  await writeFile(cur.file, text, 'text/plain');
+  if (cur.kind === 'game' && optDoc && cur.model.vals.optimize && (optDoc.patterns.length || optDoc.game || optDoc.clock !== undefined)) {
+    optDoc.format = optDoc.format || 1;
+    await writeFile(join(cur.dir, cur.model.vals.optimize), JSON.stringify(optDoc, null, 2) + '\n', 'application/json');
+  }
+  dirty = false;
+  cur.missing = false;
+  say('Sparat ' + new Date().toLocaleTimeString('sv-SE') + '.', 'ok');
+  if ($('raw').offsetParent) $('raw').value = text;
+});
+$('reload').onclick = () => { dirty = false; if (cur) openItem(cur.kind, cur.dir, document.querySelector('#tree li.sel')); };
+function nameOk(n) { return /^[A-Za-z0-9][A-Za-z0-9._ -]{0,39}$/.test(n) && !n.includes('..'); }
+$('new-cat').onclick = () => guarded(async () => {
+  const n = prompt('Mappnamn för den nya kategorin (bokstäver, siffror, - _):');
+  if (!n) return;
+  if (!nameOk(n)) throw new Error('Ogiltigt namn.');
+  await mkdir(BASE).catch(() => {});
+  await mkdir(join(BASE, n));
+  await writeFile(join(join(BASE, n), 'category.ini'), 'title=' + n + '\nsortorder=1000\n', 'text/plain');
+  await loadTree();
+});
+$('new-game').onclick = () => guarded(async () => {
+  const sel = document.querySelector('#tree li.sel');
+  if (!cur) throw new Error('Välj en kategori eller ett spel först.');
+  const catDir = cur.kind === 'category' ? cur.dir : cur.dir.slice(0, cur.dir.lastIndexOf('/'));
+  const n = prompt('Mappnamn för det nya spelet i ' + catDir.slice(BASE.length + 1) + ':');
+  if (!n) return;
+  if (!nameOk(n)) throw new Error('Ogiltigt namn.');
+  const d = join(catDir, n);
+  await mkdir(d);
+  await writeFile(join(d, 'game.ini'), 'title=' + n + '\ntype=dos\ncontrols=mouse\n', 'text/plain');
+  await loadTree();
+  say('Spelet skapades. Lägg spelfilerna i mappen via Filer.', 'ok');
+});
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+loadTree();
+</script>
+</body>
+</html>
