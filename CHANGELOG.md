@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.137
+
+- Cosmo 2 and 3: the frame-limiter spin skip from 0.30.136 now also recognises their counter addresses (the 0.30.136 logs show 54-81 % of samples in the same `cmp word [X],0Dh` / `jb` loop with 0 skips) and the `mov ax,[X] / cmp ax,[bp+6] / jb` delay loop used by Cosmo 3. The pattern is matched by bytes with the address read from the instruction. Not yet verified on hardware; the perf log's `idle skip` count shows whether it fires.
+
 ## 0.30.136
 
 - Cosmo: the frame limiter (`cmp word [A44E],0Dh` / `jb` spin that waits for 13 timer ticks, 48-66 % of the time in the CC1 logs) is no longer executed instruction by instruction. When the interpreter stands in that loop with nothing pending, emulated time jumps to the next timer tick, so the host time goes to the game instead and the clock stays tied to real time. The perf log's `prof ops` line reports `idle skip N times, M instr`. Not yet verified on hardware; expect higher MIPS-independent game speed in CC1 and the `ips` setting to matter less.

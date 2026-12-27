@@ -568,25 +568,41 @@ void Dos::checkMouseCallback() {
     cpu.ip = kMouseStub;
 }
 
-// Cosmo's frame limiter spins on "cmp word [A44E],0Dh / jb back" until the timer ISR has counted 13 ticks.
-// While it spins with nothing pending, nothing else can change, so emulated time jumps to the next timer tick
-// instead of burning host cycles on the loop. Returns the instructions skipped (0 if not in the loop).
+// Cosmo's frame limiters spin on a tick counter that the timer ISR increments, in one of two forms:
+//   A: cmp word [X],0Dh ; jb back             (83 3E X 0D 72 F9)
+//   B: mov ax,[X] ; cmp ax,[bp+6] ; jb back   (A1 X 3B 46 06 72 F8)
+// While one spins with nothing pending, nothing else can change, so emulated time jumps to the next timer
+// tick instead of burning host cycles on the loop. Returns the instructions skipped (0 if not in a spin).
 int Dos::idleSkip(int budget) {
-    static const uint8_t kSpin[7] = {0x83, 0x3E, 0x4E, 0xA4, 0x0D, 0x72, 0xF9};
     if (cpu.pendingIrq || !(cpu.fl & F_IF) || pitNext_ <= instrCount) return 0;
     const uint32_t base = ((uint32_t)cpu.s[CS] << 4) + cpu.ip;
-    if (base + 7 > 0xFFFFF) return 0;
-    const uint8_t* p = cpu.mem + base;
-    if (!(memcmp(p, kSpin, 7) == 0 || (base >= 5 && memcmp(p - 5, kSpin, 7) == 0))) return 0;
-    const uint8_t* v = cpu.mem + (((uint32_t)cpu.s[DS] << 4) + 0xA44E);
-    if ((v[0] | (v[1] << 8)) >= 0x0D) return 0;
+    if (base < 8 || base + 8 > 0xFFFFF) return 0;
+    const uint32_t dsb = (uint32_t)cpu.s[DS] << 4;
+    auto word = [&](uint32_t a) { return (uint32_t)(cpu.mem[a & 0xFFFFF] | (cpu.mem[(a + 1) & 0xFFFFF] << 8)); };
+    bool spinning = false;
+    for (uint32_t off : {0u, 5u}) {   // loop start at IP, or the jb at IP
+        const uint8_t* p = cpu.mem + base - off;
+        if (p[0] == 0x83 && p[1] == 0x3E && p[4] == 0x0D && p[5] == 0x72 && p[6] == 0xF9) {
+            spinning = word(dsb + (p[2] | (p[3] << 8))) < 0x0D;
+            break;
+        }
+    }
+    if (!spinning) {
+        for (uint32_t off : {0u, 3u, 6u}) {
+            const uint8_t* p = cpu.mem + base - off;
+            if (p[0] == 0xA1 && p[3] == 0x3B && p[4] == 0x46 && p[5] == 0x06 && p[6] == 0x72 && p[7] == 0xF8) {
+                spinning = word(dsb + (p[1] | (p[2] << 8))) < word(((uint32_t)cpu.s[SS] << 4) + (uint16_t)(cpu.r[BP] + 6));
+                break;
+            }
+        }
+    }
+    if (!spinning) return 0;
     uint64_t d = pitNext_ - instrCount;
     int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);
     ++spinSkips;
     spinInstr += (uint32_t)skip;
     return skip;
 }
-
 bool Dos::run(int instr) {
     int left = instr;
     while (left > 0 && !finished && !cpu.fault) {

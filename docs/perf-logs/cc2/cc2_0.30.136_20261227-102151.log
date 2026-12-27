@@ -1,0 +1,499 @@
+# perf log
+# firmware 0.30.136
+# game cc2 (COSMO2.EXE)
+# started 20261227-102151
+emulated clock 4000000 instr/s, op profile 1
+INT 10h AH=11 AL=30 unhandled
+set video mode 0D
+int10 ac[00]=00
+int10 ac[01]=00
+int10 ac[02]=00
+int10 ac[03]=00
+int10 ac[04]=00
+int10 ac[05]=00
+int10 ac[06]=00
+int10 ac[07]=00
+int10 ac[08]=00
+int10 ac[09]=00
+int10 ac[0A]=00
+int10 ac[0B]=00
+int10 ac[0C]=00
+int10 ac[0D]=00
+int10 ac[0E]=00
+int10 ac[0F]=00
+int10 ac[00]=00
+int10 ac[01]=01
+int10 ac[02]=02
+int10 ac[03]=03
+2.7 MIPS, publish 66 ms/s (12 frames: render 65 ms, copy 0 ms, 2000 dirty rows, 10 full), planar wr 32021/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 1, height 1, mode 1, pan 0, offset 1, palette 10
+int10 ac[04]=04
+int10 ac[05]=05
+int10 ac[06]=06
+int10 ac[07]=07
+int10 ac[08]=10
+int10 ac[09]=11
+int10 ac[0A]=12
+int10 ac[0B]=13
+int10 ac[0C]=14
+int10 ac[0D]=15
+int10 ac[0E]=16
+int10 ac[0F]=17
+open COSMO2.CFG -> not found
+INT 10h AH=10 AL=01 BX=0000 CX=1922 (ignored)
+2.4 MIPS, publish 33 ms/s (7 frames: render 33 ms, copy 0 ms, 1000 dirty rows, 5 full), planar wr 42857/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 4
+2.6 MIPS, publish 0 ms/s (1 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 28452/s rd 0/s, idle 0 ms/s
+2.6 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+vga write wm=1 latch copy fast path
+int10 ac[00]=00
+int10 ac[01]=00
+int10 ac[02]=00
+int10 ac[03]=00
+int10 ac[04]=00
+int10 ac[05]=00
+int10 ac[06]=00
+int10 ac[07]=00
+2.3 MIPS, publish 68 ms/s (11 frames: render 67 ms, copy 0 ms, 2062 dirty rows, 8 full), planar wr 27168/s rd 27152/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 8
+3.0 MIPS, publish 55 ms/s (12 frames: render 54 ms, copy 0 ms, 1600 dirty rows, 8 full), planar wr 32033/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 7
+3.5 MIPS, publish 6 ms/s (1 frames: render 6 ms, copy 0 ms, 200 dirty rows, 1 full), planar wr 0/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 1
+3.6 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.6 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.6 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+3.5 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+key 1C down (shift 0, queued 0)
+key 1C up (shift 0, queued 0)
+3.5 MIPS, publish 7 ms/s (2 frames: render 7 ms, copy 0 ms, 216 dirty rows, 1 full), planar wr 880/s rd 880/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 0
+2.7 MIPS, publish 15 ms/s (5 frames: render 15 ms, copy 0 ms, 464 dirty rows, 0 full), planar wr 235248/s rd 235248/s, idle 0 ms/s
+key 1C down (shift 0, queued 0)
+2.7 MIPS, publish 9 ms/s (5 frames: render 8 ms, copy 0 ms, 224 dirty rows, 1 full), planar wr 215621/s rd 215616/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 1
+key 1C up (shift 0, queued 0)
+2.8 MIPS, publish 92 ms/s (14 frames: render 91 ms, copy 0 ms, 2800 dirty rows, 14 full), planar wr 32028/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 14
+prof pc (22963 samples): 10180=47%(107c) 11F80=22%(121c) 16B00=11%(162c) 01500=4%(138c) 12100=3%(138c) 02980=2%(148c) 18B80=2%(139c) 02780=1%(139c)
+prof blk code (64K blocks %): 0=8 1=91
+prof blk stack (64K blocks %): 1=1 2=98
+prof blk ds:si (64K blocks %): 1=96 A=2
+prof blk es:di (64K blocks %): 1=16 2=1 5=1 6=1 7=2 8=2 A=71
+code 10180:5F833E1A4A00760B833E6C490C7304FF0E1A4A833E6C490A75076A070EE8D826
+code 101A0:59FF0E604CFF066C496A05FF36604CA15A4C4850A06C492401042E500EE8B133
+code 101C0:83C408833E6C492476166A549A17DF340259FF36C2959A1CF5340259B001EB02
+code 101E0:B000CBC606544B00F606544B8074F9A0544B247FCBE4602480F6D81AC0FEC098
+code 10200:CB558BEC5657C45E0626803F0075088B560C8B460AEB3C33F6EB0BC45E06268A
+code 10220:008884084C46C45E062680380075ECC684084C5C4633FFEB0CC45E0A268A0188
+code 10240:84084C4647C45E0A2680390075EBB8084C8CDA5F5E5DCBC8040000568A4606C4
+code 10260:1E6E05268847091EB86F0A50FF36700553FF36EE95FF36EC950EE884FF83C408
+code 11F80:9700005ECB558BEC0EE8BEFF9CFA833EFC9601753DC45E0643438C06EA96891E
+code 11FA0:E8968C062B97891E29978B5E06268B07A32797A34997C70625970000C7062397
+code 11FC0:0000C7063D970000C7063B9700000EE871FF9D5DCBA1FC963D01007402EB040E
+code 11FE0:E867FFCB558BECC706C0950000A1C0953B460672F85DCB558BECC706C0950000
+code 12000:A1C0953B46067306E460A88075F25DCB558BEC565733FF8BF7EB1E83FE087503
+code 12020:BF08008BC603C750569AF60130015959FF76060EE8ADFF594683FE1072DD5F5E
+code 12040:5DCB558BEC5633F6EB136A17569AF60130015959FF76060EE889FF594683FE10
+code 12060:72E85E5DCB558BEC68020F68C4039A0D00BD188BE568050168CE039A0D00BD18
+code 16B00:57FF760CFF760AC45E04268A470498509A0D00CD1683C4088BF001760A3BF774
+code 16B20:098BC72BC6014608EB5FEB54EB0B8BC6C45E0A268807FF460AFF4E088B46080B
+code 16B40:C074364F7433C45E0426FF0F7C15C45E0426FF470C26C45F0C4B268A07B4008B
+code 16B60:F0EB0FFF7606FF76049ADB00511659598BF08BC63DFFFF75B583FEFF7502EB09
+code 16B80:837E08007403E909FF8B4608EB005F5E5DC20A00558BEC83EC0456578B760A0B
+code 16BA0:F6750433C0EB6B8BC633D28B5E0C33C99A590D30018956FE8946FC83FA017727
+code 16BC0:72040BC07321FF7608FF7606FF76FCFF7610FF760EE8B2FE508B46FC5A2BC233
+code 16BE0:D2F7F6EB2DEB2B8B7E0C47EB030176064F8BC70BC07414FF7608FF760656FF76
+heat vga: 478896 rd 646192 wr; top 4K blocks: 1F=41% 06=39% 03=2% 04=2% 02=2% 05=1% 01=1% 00=1% | top12 (48 KB)=94%
+prof ops: 287505 port accesses (39721847 cyc, 138/access), 243243 far calls in ~46 M instr; mixer opl 176418 cyc/block, pcm 0 cyc/block (1293 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5588 Mcyc): F6:27%/142c 74:13%/67c 3B:9%/152c 26:7%/201c 72:6%/98c A1:6%/96c CD:3%/254616c C4:3%/195c 8B:3%/90c FF:2%/221c 8A:1%/182c 9A:1%/319c CB:1%/245c D1:0%/315c
+2.8 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+4.4 MIPS, publish 0 ms/s (0 frames: render 0 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 0/s rd 0/s, idle 0 ms/s
+2.9 MIPS, publish 7 ms/s (3 frames: render 7 ms, copy 0 ms, 200 dirty rows, 1 full), planar wr 36596/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 0
+2.6 MIPS, publish 2 ms/s (5 frames: render 1 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 55564/s rd 0/s, idle 0 ms/s
+2.7 MIPS, publish 45 ms/s (7 frames: render 45 ms, copy 0 ms, 1400 dirty rows, 7 full), planar wr 3761/s rd 3744/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 7
+ppa blit 3991 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.9 MIPS, publish 69 ms/s (15 frames: render 68 ms, copy 0 ms, 2065 dirty rows, 10 full), planar wr 8480/s rd 8464/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 8
+3.3 MIPS, publish 8 ms/s (13 frames: render 7 ms, copy 0 ms, 79 dirty rows, 0 full), planar wr 416/s rd 416/s, idle 0 ms/s
+4.0 MIPS, publish 3 ms/s (5 frames: render 2 ms, copy 0 ms, 31 dirty rows, 0 full), planar wr 128/s rd 128/s, idle 0 ms/s
+open COSMO2.SVT -> not found
+3.2 MIPS, publish 52 ms/s (8 frames: render 52 ms, copy 0 ms, 1600 dirty rows, 8 full), planar wr 20947/s rd 20928/s, idle 0 ms/s
+key changes: start 1, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 8
+2.7 MIPS, publish 64 ms/s (11 frames: render 63 ms, copy 0 ms, 1944 dirty rows, 9 full), planar wr 31424/s rd 31408/s, idle 0 ms/s
+key changes: start 3, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 8
+key 4D down (shift 0, queued 0)
+key 4D up (shift 0, queued 0)
+key 4D down (shift 0, queued 0)
+2.7 MIPS, publish 11 ms/s (8 frames: render 11 ms, copy 0 ms, 172 dirty rows, 0 full), planar wr 62169/s rd 62160/s, idle 0 ms/s
+2.8 MIPS, publish 16 ms/s (7 frames: render 16 ms, copy 0 ms, 390 dirty rows, 0 full), planar wr 61575/s rd 61568/s, idle 0 ms/s
+2.7 MIPS, publish 28 ms/s (8 frames: render 27 ms, copy 0 ms, 794 dirty rows, 0 full), planar wr 63848/s rd 63840/s, idle 0 ms/s
+2.8 MIPS, publish 29 ms/s (5 frames: render 29 ms, copy 0 ms, 720 dirty rows, 0 full), planar wr 52167/s rd 52160/s, idle 0 ms/s
+2.7 MIPS, publish 39 ms/s (8 frames: render 38 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 59752/s rd 59744/s, idle 0 ms/s
+prof pc (22905 samples): 12000=27%(88c) 11100=25%(127c) 11F80=25%(117c) 02980=3%(146c) 16B00=3%(166c) 01500=2%(166c) 02A80=1%(160c) 13C00=1%(149c)
+prof blk code (64K blocks %): 0=11 1=88
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=97 A=1
+prof blk es:di (64K blocks %): 1=43 2=5 4=6 7=1 8=1 A=42
+code 12000:A1C0953B46067306E460A88075F25DCB558BEC565733FF8BF7EB1E83FE087503
+code 12020:BF08008BC603C750569AF60130015959FF76060EE8ADFF594683FE1072DD5F5E
+code 12040:5DCB558BEC5633F6EB136A17569AF60130015959FF76060EE889FF594683FE10
+code 12060:72E85E5DCB558BEC68020F68C4039A0D00BD188BE568050168CE039A0D00BD18
+code 12080:8BE58B460869C040010346065068783E9A060230018BE55DCB558BEC5633F6EB
+code 120A0:13FF76060EE83CFF596A00569AF601300159594683FE107CE85E5DCB6A030EE8
+code 120C0:4EFF59CB6A030EE8CFFF59CBC8020000C646FF0068020F68C4039A0D00BD1859
+code 120E0:5968050168CE039A0D00BD185959833EC09505760B8306620E08C706C0950000
+code 11100:596A2D0EE871175983FE317604FF06C295FF06C2956896009AF404AF1159EB05
+code 11120:8306C295035ECB558BEC56833EC0950D72F9C706C09500000EE8BF12FF7606FF
+code 11140:36D2010EE879D35959B4008BF083FE017503E9D50083FE0274D10EE862DC833E
+code 11160:BA920074040EE8BBE9833EE495007507833EBC920074040EE8CCED0EE865280E
+code 11180:E8FD290EE873180EE828EE0AC0759C0EE8102B0EE802D30EE863B10EE86BB50E
+code 111A0:E83DB00EE8D9B30EE8EDB60EE8C42B803E4F4B0074126A066A046A126A00680A
+code 111C0:010EE8102183C40AFF36D2019A7602300159A1D201F7D81BC040A3D201509A04
+code 111E0:04300159833E584901750BC706584902009AFA3CAF11833EE29500741EC706E2
+heat vga: 364560 rd 456720 wr; top 4K blocks: 04=9% 0C=8% 0B=7% 03=6% 0A=4% 2D=4% 2B=4% 10=4% | top12 (48 KB)=63%
+prof ops: 2250590 port accesses (111819935 cyc, 49/access), 134110 far calls in ~45 M instr; mixer opl 32372 cyc/block, pcm 0 cyc/block (1286 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5413 Mcyc): 83:18%/167c 3B:16%/147c 72:16%/87c A1:9%/84c 26:5%/212c E4:4%/108c 75:3%/75c 73:3%/76c C4:2%/221c 8B:2%/97c A8:1%/50c FF:1%/253c D1:1%/325c 03:1%/102c
+1.9 MIPS, publish 30 ms/s (6 frames: render 29 ms, copy 0 ms, 864 dirty rows, 0 full), planar wr 39493/s rd 39488/s, idle 0 ms/s
+2.6 MIPS, publish 33 ms/s (8 frames: render 32 ms, copy 0 ms, 916 dirty rows, 0 full), planar wr 55367/s rd 55360/s, idle 0 ms/s
+ppa blit 3910 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.7 MIPS, publish 31 ms/s (9 frames: render 30 ms, copy 0 ms, 842 dirty rows, 0 full), planar wr 52167/s rd 52160/s, idle 0 ms/s
+2.7 MIPS, publish 23 ms/s (8 frames: render 22 ms, copy 0 ms, 619 dirty rows, 0 full), planar wr 55559/s rd 55552/s, idle 0 ms/s
+key 4D up (shift 0, queued 0)
+2.5 MIPS, publish 22 ms/s (13 frames: render 21 ms, copy 0 ms, 455 dirty rows, 0 full), planar wr 45207/s rd 45200/s, idle 0 ms/s
+2.6 MIPS, publish 13 ms/s (13 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 45478/s rd 45471/s, idle 0 ms/s
+2.6 MIPS, publish 13 ms/s (13 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47920/s rd 47913/s, idle 0 ms/s
+2.6 MIPS, publish 14 ms/s (13 frames: render 13 ms, copy 0 ms, 24 dirty rows, 0 full), planar wr 45015/s rd 45008/s, idle 0 ms/s
+2.6 MIPS, publish 13 ms/s (13 frames: render 12 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 46455/s rd 46448/s, idle 0 ms/s
+2.6 MIPS, publish 14 ms/s (13 frames: render 13 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 46063/s rd 46056/s, idle 0 ms/s
+ppa blit 3927 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.6 MIPS, publish 15 ms/s (13 frames: render 14 ms, copy 0 ms, 45 dirty rows, 0 full), planar wr 47359/s rd 47352/s, idle 0 ms/s
+2.7 MIPS, publish 9 ms/s (9 frames: render 9 ms, copy 0 ms, 18 dirty rows, 0 full), planar wr 53776/s rd 53768/s, idle 0 ms/s
+key 0F down (shift 0, queued 0)
+2.7 MIPS, publish 10 ms/s (10 frames: render 9 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+key 58 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+key 53 down (shift 0, queued 0)
+3.5 MIPS, publish 2 ms/s (3 frames: render 2 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 13442/s rd 13440/s, idle 0 ms/s
+key 53 down (shift 0, queued 0)
+key 0F up (shift 0, queued 0)
+key 58 up (shift 0, queued 0)
+key 53 up (shift 0, queued 0)
+3.3 MIPS, publish 7 ms/s (7 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 26884/s rd 26880/s, idle 0 ms/s
+prof pc (20374 samples): 11100=67%(129c) 11F80=12%(98c) 01500=5%(183c) 02A80=4%(190c) 02B80=0%(183c) 02C00=0%(199c) 02B00=0%(163c) 02D00=0%(204c)
+prof blk code (64K blocks %): 0=19 1=80
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=95 A=3
+prof blk es:di (64K blocks %): 1=82 4=5 7=2 8=1 A=7
+code 01500:7E08CD105DCB558BEC1E56572E8B16CB018EC2BA00A48EDA8B76068B7E088A04
+code 01520:2688058A4401268845288A4402268845508A4403268845788A4404268885A000
+code 01540:8A4405268885C8008A4406268885F0008A440726888518015F5E1F5DCB558BEC
+code 01560:1E2EA1C90186E0D0E4BB00A003D82E891ECB011F5DCB558BEC8B46062EA3C901
+code 01580:9A5D0230015DCB558BEC1E5756C576062E8B16CB018EC28B5E0C8BC3D1E0D1E0
+code 015A0:03C3D1E0D1E0D1E0D1E0D1E0D1E08B5E0A03D8BAC403B002EEB90800BACE03AC
+code 015C0:F6D0B40886E0EFBAC503B008EE46B0FF26860746464683C328E2E15E5F1F5DCB
+code 015E0:558BEC1E57562E8B16CB018EC28B7E08D1E78B9D100C035E06BAC503B008EEBA
+heat vga: 667136 rd 667136 wr; top 4K blocks: 29=6% 2A=6% 2D=6% 01=6% 09=6% 03=6% 0B=6% 2B=6% | top12 (48 KB)=74%
+prof ops: 65965 port accesses (17630031 cyc, 267/access), 78015 far calls in ~40 M instr; mixer opl 139857 cyc/block, pcm 0 cyc/block (1288 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5484 Mcyc): 83:41%/166c 72:23%/83c 26:6%/276c 3B:4%/137c D1:3%/349c A1:2%/79c 8B:2%/123c 8A:2%/206c 03:1%/121c C4:1%/263c CB:0%/402c C1:0%/430c 9A:0%/412c 89:0%/220c
+2.1 MIPS, publish 10 ms/s (10 frames: render 9 ms, copy 0 ms, 12 dirty rows, 0 full), planar wr 40326/s rd 40320/s, idle 0 ms/s
+key 44 down (shift 0, queued 0)
+key 2A down (shift 0, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+2.6 MIPS, publish 10 ms/s (10 frames: render 9 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+key 22 up (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 2A down (shift 0, queued 0)
+2.5 MIPS, publish 12 ms/s (12 frames: render 11 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+2.6 MIPS, publish 12 ms/s (10 frames: render 12 ms, copy 0 ms, 99 dirty rows, 0 full), planar wr 47687/s rd 47680/s, idle 0 ms/s
+key 44 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+key 22 up (shift 0, queued 0)
+2.8 MIPS, publish 7 ms/s (7 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 53768/s rd 53760/s, idle 0 ms/s
+key 44 down (shift 0, queued 0)
+key 2A down (shift 0, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+2.5 MIPS, publish 14 ms/s (12 frames: render 13 ms, copy 0 ms, 38 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+key 22 up (shift 0, queued 0)
+ppa blit 3898 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.6 MIPS, publish 13 ms/s (11 frames: render 12 ms, copy 0 ms, 50 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+2.7 MIPS, publish 14 ms/s (10 frames: render 13 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47175/s rd 47168/s, idle 0 ms/s
+key 2E down (shift 0, queued 0)
+key 0B down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+2.7 MIPS, publish 12 ms/s (7 frames: render 11 ms, copy 0 ms, 266 dirty rows, 0 full), planar wr 179281/s rd 179280/s, idle 0 ms/s
+key 44 down (shift 0, queued 0)
+key 44 down (shift 0, queued 0)
+key 2E up (shift 0, queued 0)
+key 0B up (shift 0, queued 0)
+key 44 up (shift 0, queued 0)
+2.8 MIPS, publish 2 ms/s (3 frames: render 1 ms, copy 0 ms, 21 dirty rows, 0 full), planar wr 259064/s rd 259064/s, idle 0 ms/s
+key 39 down (shift 0, queued 0)
+key 39 up (shift 0, queued 0)
+2.6 MIPS, publish 13 ms/s (8 frames: render 13 ms, copy 0 ms, 644 dirty rows, 0 full), planar wr 132645/s rd 132640/s, idle 0 ms/s
+key 44 down (shift 0, queued 0)
+key 2A down (shift 0, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+2.6 MIPS, publish 11 ms/s (10 frames: render 10 ms, copy 0 ms, 55 dirty rows, 0 full), planar wr 47239/s rd 47232/s, idle 0 ms/s
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 22 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+key 22 up (shift 0, queued 0)
+2.6 MIPS, publish 13 ms/s (12 frames: render 12 ms, copy 0 ms, 38 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+2.8 MIPS, publish 6 ms/s (7 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 53768/s rd 53760/s, idle 0 ms/s
+2.8 MIPS, publish 8 ms/s (8 frames: render 7 ms, copy 0 ms, 47 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+prof pc (20064 samples): 11100=67%(131c) 01500=10%(153c) 02A80=4%(184c) 12100=4%(141c) 18B80=2%(134c) 12080=2%(131c) 11F80=1%(128c) 02B80=0%(158c)
+prof blk code (64K blocks %): 0=22 1=77
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=91 A=6
+prof blk es:di (64K blocks %): 1=70 4=5 7=1 A=21
+code 02A80:D25803C28946FC68020F68C4039A0D00BD18595968050168CE039A0D00BD1859
+code 02AA0:59A11A4A0512008A0E704BD3E08946F48B3E1A4A8A0E704BD3E733F68BC7D1E0
+code 02AC0:C41E6A4B03D88BC6D1E003D8A1184AD1E003D88C46FA895EF826833F5073228B
+code 02AE0:C60346F2508B5EFCD1E38BC6D1E003D88B872E320346FE509A060230015959EB
+code 02B00:60C45EF826813F803E72438BC60346F2508B5EFCD1E38BC6D1E003D88B872E32
+code 02B20:0346FE509A060230015959FF76F68BC64050C45EF8268B078B0E1E4A8B1E1C4A
+code 02B40:03D851539A3B06300183C408EB138BC60346F250C45EF826FF379A0602300159
+code 02B60:594683FE267D03E952FF8146F24001FF46F68346FC50033EDA953B7EF47303E9
+heat vga: 1143144 rd 1143144 wr; top 4K blocks: 0B=25% 1F=22% 09=3% 0A=3% 29=3% 2A=3% 2D=3% 2B=3% | top12 (48 KB)=84%
+prof ops: 197510 port accesses (37053144 cyc, 187/access), 266911 far calls in ~40 M instr; mixer opl 240548 cyc/block, pcm 0 cyc/block (1293 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5522 Mcyc): 83:40%/164c 72:22%/89c 26:7%/257c 8A:3%/198c 8B:3%/117c D1:2%/340c CB:1%/277c 9A:1%/325c 03:1%/112c 3B:1%/186c C4:0%/251c EF:0%/214c A1:0%/86c 59:0%/84c
+2.3 MIPS, publish 4 ms/s (5 frames: render 4 ms, copy 0 ms, 3 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+2.8 MIPS, publish 6 ms/s (8 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+2.8 MIPS, publish 8 ms/s (8 frames: render 7 ms, copy 0 ms, 28 dirty rows, 0 full), planar wr 54088/s rd 54080/s, idle 0 ms/s
+key 44 down (shift 0, queued 0)
+2.7 MIPS, publish 12 ms/s (9 frames: render 11 ms, copy 0 ms, 162 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+ppa blit 3909 us avg (640x200 -> 480x362, k 12/16 29/16)
+key 22 down (shift 0, queued 0)
+key 22 up (shift 0, queued 0)
+key 44 up (shift 0, queued 0)
+2.7 MIPS, publish 11 ms/s (10 frames: render 10 ms, copy 0 ms, 77 dirty rows, 0 full), planar wr 54088/s rd 54080/s, idle 0 ms/s
+2.8 MIPS, publish 7 ms/s (8 frames: render 7 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 47047/s rd 47040/s, idle 0 ms/s
+2.8 MIPS, publish 6 ms/s (8 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 53768/s rd 53760/s, idle 0 ms/s
+key 2A down (shift 0, queued 0)
+key 44 down (shift 2, queued 0)
+2.8 MIPS, publish 6 ms/s (7 frames: render 6 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 53095/s rd 53088/s, idle 0 ms/s
+key 22 down (shift 2, queued 0)
+key 22 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+key 44 up (shift 0, queued 0)
+2.8 MIPS, publish 7 ms/s (8 frames: render 6 ms, copy 0 ms, 6 dirty rows, 0 full), planar wr 47848/s rd 47840/s, idle 0 ms/s
+key 2A down (shift 0, queued 0)
+key 22 down (shift 2, queued 0)
+2.8 MIPS, publish 8 ms/s (8 frames: render 7 ms, copy 0 ms, 104 dirty rows, 0 full), planar wr 53960/s rd 53952/s, idle 0 ms/s
+key 44 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+2.8 MIPS, publish 6 ms/s (7 frames: render 5 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 50279/s rd 50272/s, idle 0 ms/s
+key 44 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+key 44 down (shift 2, queued 0)
+key 44 up (shift 2, queued 0)
+key 22 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+2.7 MIPS, publish 7 ms/s (8 frames: render 7 ms, copy 0 ms, 3 dirty rows, 0 full), planar wr 50536/s rd 50528/s, idle 0 ms/s
+key 2A down (shift 0, queued 0)
+key 22 down (shift 2, queued 0)
+2.8 MIPS, publish 8 ms/s (8 frames: render 8 ms, copy 0 ms, 32 dirty rows, 0 full), planar wr 54280/s rd 54272/s, idle 0 ms/s
+key 22 up (shift 2, queued 0)
+key 2A up (shift 2, queued 0)
+2.8 MIPS, publish 7 ms/s (7 frames: render 7 ms, copy 0 ms, 35 dirty rows, 0 full), planar wr 47175/s rd 47168/s, idle 0 ms/s
+key 4B down (shift 0, queued 0)
+2.8 MIPS, publish 11 ms/s (7 frames: render 11 ms, copy 0 ms, 244 dirty rows, 0 full), planar wr 54088/s rd 54080/s, idle 0 ms/s
+prof pc (21066 samples): 11100=81%(126c) 01500=5%(172c) 02A80=5%(182c) 02B00=1%(160c) 02B80=0%(147c) 0E280=0%(146c) 01800=0%(163c) 01880=0%(168c)
+prof blk code (64K blocks %): 0=17 1=82
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=94 A=3
+prof blk es:di (64K blocks %): 1=83 4=5 7=1 A=8
+heat vga: 761280 rd 761280 wr; top 4K blocks: 29=6% 2A=6% 2D=6% 01=6% 09=6% 2B=6% 2C=6% 03=6% | top12 (48 KB)=76%
+prof ops: 80327 port accesses (25411744 cyc, 316/access), 88804 far calls in ~42 M instr; mixer opl 313573 cyc/block, pcm 0 cyc/block (1286 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5550 Mcyc): 83:49%/161c 72:25%/82c 26:5%/256c D1:2%/333c 8A:2%/202c 8B:1%/113c 03:1%/110c CB:0%/347c C4:0%/234c 89:0%/293c 9A:0%/395c 8C:0%/247c 100:0%/221c 0A:0%/146c
+2.4 MIPS, publish 24 ms/s (7 frames: render 23 ms, copy 0 ms, 622 dirty rows, 0 full), planar wr 46535/s rd 46528/s, idle 0 ms/s
+2.7 MIPS, publish 34 ms/s (7 frames: render 33 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 44807/s rd 44800/s, idle 0 ms/s
+ppa blit 3923 us avg (640x200 -> 480x362, k 12/16 29/16)
+vga write wm=0 fn=2 rot=0 bm=FF sre=00 rm1=1 mask=F
+2.7 MIPS, publish 34 ms/s (7 frames: render 34 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 47759/s rd 47752/s, idle 0 ms/s
+key 4B up (shift 0, queued 0)
+2.6 MIPS, publish 45 ms/s (9 frames: render 45 ms, copy 0 ms, 1296 dirty rows, 0 full), planar wr 47199/s rd 47192/s, idle 0 ms/s
+key 4B down (shift 0, queued 0)
+key 4B up (shift 0, queued 0)
+2.7 MIPS, publish 40 ms/s (8 frames: render 40 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 41800/s rd 41792/s, idle 0 ms/s
+key 4B down (shift 0, queued 0)
+key 4B up (shift 0, queued 0)
+2.8 MIPS, publish 36 ms/s (7 frames: render 35 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 41671/s rd 41664/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 47624/s rd 47616/s, idle 0 ms/s
+2.6 MIPS, publish 52 ms/s (10 frames: render 51 ms, copy 0 ms, 1440 dirty rows, 0 full), planar wr 41671/s rd 41664/s, idle 0 ms/s
+key 4D down (shift 0, queued 0)
+key 4D up (shift 0, queued 0)
+key 4B down (shift 0, queued 0)
+2.6 MIPS, publish 45 ms/s (9 frames: render 45 ms, copy 0 ms, 1296 dirty rows, 0 full), planar wr 42951/s rd 42944/s, idle 0 ms/s
+key 4B up (shift 0, queued 0)
+2.7 MIPS, publish 41 ms/s (8 frames: render 40 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 42695/s rd 42688/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 50696/s rd 50688/s, idle 0 ms/s
+key 4D down (shift 0, queued 0)
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 45511/s rd 45504/s, idle 0 ms/s
+key 4D up (shift 0, queued 0)
+key 4D down (shift 0, queued 0)
+key 4D up (shift 0, queued 0)
+2.7 MIPS, publish 50 ms/s (8 frames: render 40 ms, copy 10 ms, 1152 dirty rows, 0 full), planar wr 43911/s rd 43904/s, idle 0 ms/s
+key 4B down (shift 0, queued 0)
+key 4B up (shift 0, queued 0)
+2.8 MIPS, publish 35 ms/s (7 frames: render 34 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 55176/s rd 55168/s, idle 0 ms/s
+ppa blit 3907 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.6 MIPS, publish 45 ms/s (9 frames: render 44 ms, copy 0 ms, 1296 dirty rows, 0 full), planar wr 43143/s rd 43136/s, idle 0 ms/s
+prof pc (20381 samples): 11100=83%(128c) 01500=6%(172c) 02A80=5%(163c) 02B00=0%(155c) 02B80=0%(147c) 0E280=0%(156c) 01780=0%(177c) 01800=0%(174c)
+prof blk code (64K blocks %): 0=16 1=83
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=95 A=3
+prof blk es:di (64K blocks %): 1=84 4=5 7=1 A=7
+heat vga: 683040 rd 683040 wr; top 4K blocks: 0C=6% 04=6% 0B=5% 3B=5% 3A=5% 3C=5% 3D=5% 03=5% | top12 (48 KB)=66%
+prof ops: 63090 port accesses (26565066 cyc, 421/access), 82914 far calls in ~40 M instr; mixer opl 290798 cyc/block, pcm 0 cyc/block (1293 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5381 Mcyc): 83:50%/160c 72:26%/84c 26:4%/256c D1:2%/333c 8A:2%/192c 8B:1%/115c 03:1%/108c CB:0%/411c C4:0%/273c 9A:0%/349c 100:0%/216c 89:0%/200c 8C:0%/201c FF:0%/602c
+key 4B down (shift 0, queued 0)
+key 4B up (shift 0, queued 0)
+2.4 MIPS, publish 35 ms/s (7 frames: render 35 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 43014/s rd 43008/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 40 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 48207/s rd 48200/s, idle 0 ms/s
+2.6 MIPS, publish 45 ms/s (9 frames: render 44 ms, copy 0 ms, 1296 dirty rows, 0 full), planar wr 52160/s rd 52152/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 40 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 46599/s rd 46592/s, idle 0 ms/s
+2.7 MIPS, publish 35 ms/s (7 frames: render 34 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 47815/s rd 47808/s, idle 0 ms/s
+2.7 MIPS, publish 39 ms/s (8 frames: render 38 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 54280/s rd 54272/s, idle 0 ms/s
+2.7 MIPS, publish 36 ms/s (7 frames: render 35 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 45703/s rd 45696/s, idle 0 ms/s
+2.7 MIPS, publish 34 ms/s (7 frames: render 33 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 54663/s rd 54656/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 44360/s rd 44352/s, idle 0 ms/s
+2.7 MIPS, publish 35 ms/s (7 frames: render 35 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 50343/s rd 50336/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 50248/s rd 50240/s, idle 0 ms/s
+2.7 MIPS, publish 34 ms/s (7 frames: render 34 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 54919/s rd 54912/s, idle 0 ms/s
+ppa blit 3912 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.7 MIPS, publish 34 ms/s (7 frames: render 34 ms, copy 0 ms, 1008 dirty rows, 0 full), planar wr 55431/s rd 55424/s, idle 0 ms/s
+2.7 MIPS, publish 40 ms/s (8 frames: render 39 ms, copy 0 ms, 1152 dirty rows, 0 full), planar wr 57480/s rd 57472/s, idle 0 ms/s
+2.8 MIPS, publish 49 ms/s (8 frames: render 48 ms, copy 0 ms, 1488 dirty rows, 6 full), planar wr 40305/s rd 40288/s, idle 0 ms/s
+key changes: start 1, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 6
+prof pc (20516 samples): 11100=80%(127c) 01500=5%(167c) 02A80=4%(166c) 11F80=2%(123c) 02B00=1%(170c) 02B80=0%(145c) 01880=0%(164c) 01700=0%(160c)
+prof blk code (64K blocks %): 0=16 1=83
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=94 A=3
+prof blk es:di (64K blocks %): 1=84 4=5 A=8
+heat vga: 745408 rd 745408 wr; top 4K blocks: 13=9% 12=8% 04=7% 0C=7% 03=5% 0B=5% 01=4% 0A=4% | top12 (48 KB)=71%
+prof ops: 82758 port accesses (30039449 cyc, 362/access), 83679 far calls in ~41 M instr; mixer opl 295885 cyc/block, pcm 0 cyc/block (1292 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5412 Mcyc): 83:48%/161c 72:25%/83c 26:5%/253c D1:2%/342c 8A:2%/185c 8B:1%/103c 3B:1%/154c A1:0%/108c 03:0%/106c C4:0%/257c CB:0%/353c 9A:0%/411c 100:0%/234c 0A:0%/148c
+2.3 MIPS, publish 13 ms/s (4 frames: render 13 ms, copy 0 ms, 400 dirty rows, 2 full), planar wr 38936/s rd 0/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 1
+2.6 MIPS, publish 2 ms/s (5 frames: render 1 ms, copy 0 ms, 0 dirty rows, 0 full), planar wr 53228/s rd 0/s, idle 0 ms/s
+2.7 MIPS, publish 46 ms/s (7 frames: render 46 ms, copy 0 ms, 1400 dirty rows, 7 full), planar wr 8129/s rd 8112/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 7
+key 4D down (shift 0, queued 0)
+3.2 MIPS, publish 14 ms/s (12 frames: render 14 ms, copy 0 ms, 308 dirty rows, 1 full), planar wr 4320/s rd 4320/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 0
+key 4D up (shift 0, queued 0)
+key 1C down (shift 0, queued 0)
+key 1C up (shift 0, queued 0)
+3.4 MIPS, publish 7 ms/s (11 frames: render 6 ms, copy 0 ms, 67 dirty rows, 0 full), planar wr 320/s rd 320/s, idle 0 ms/s
+key 4D down (shift 0, queued 0)
+key 4D up (shift 0, queued 0)
+3.5 MIPS, publish 46 ms/s (8 frames: render 46 ms, copy 0 ms, 1407 dirty rows, 7 full), planar wr 11680/s rd 11664/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 7
+open COSMO2.SVT -> not found
+2.5 MIPS, publish 72 ms/s (12 frames: render 72 ms, copy 0 ms, 2181 dirty rows, 10 full), planar wr 26691/s rd 26672/s, idle 0 ms/s
+key changes: start 3, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 9
+2.5 MIPS, publish 41 ms/s (10 frames: render 41 ms, copy 0 ms, 1135 dirty rows, 0 full), planar wr 40073/s rd 40066/s, idle 0 ms/s
+key 4B down (shift 0, queued 0)
+2.6 MIPS, publish 50 ms/s (10 frames: render 49 ms, copy 0 ms, 1440 dirty rows, 0 full), planar wr 42597/s rd 42590/s, idle 0 ms/s
+ppa blit 3900 us avg (640x200 -> 480x362, k 12/16 29/16)
+2.4 MIPS, publish 46 ms/s (10 frames: render 46 ms, copy 0 ms, 1451 dirty rows, 0 full), planar wr 55207/s rd 55200/s, idle 0 ms/s
+2.6 MIPS, publish 34 ms/s (8 frames: render 34 ms, copy 0 ms, 1128 dirty rows, 0 full), planar wr 65158/s rd 65152/s, idle 0 ms/s
+key 4B up (shift 0, queued 0)
+2.7 MIPS, publish 21 ms/s (9 frames: render 20 ms, copy 0 ms, 1137 dirty rows, 0 full), planar wr 57351/s rd 57344/s, idle 0 ms/s
+2.7 MIPS, publish 18 ms/s (7 frames: render 17 ms, copy 0 ms, 960 dirty rows, 0 full), planar wr 70959/s rd 70952/s, idle 0 ms/s
+key 4D down (shift 0, queued 0)
+open COSMO2.SVT -> not found
+key 4D up (shift 0, queued 0)
+2.7 MIPS, publish 21 ms/s (9 frames: render 21 ms, copy 0 ms, 1106 dirty rows, 1 full), planar wr 54854/s rd 54840/s, idle 0 ms/s
+key changes: start 5, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 1
+2.5 MIPS, publish 40 ms/s (6 frames: render 40 ms, copy 0 ms, 1191 dirty rows, 5 full), planar wr 8011/s rd 8000/s, idle 0 ms/s
+key changes: start 1, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 4
+prof pc (20915 samples): 11100=31%(130c) 11F80=30%(117c) 16B00=8%(154c) 12000=6%(89c) 02980=4%(145c) 01500=2%(166c) 02A80=2%(166c) 13C00=1%(149c)
+prof blk code (64K blocks %): 0=16 1=83
+prof blk stack (64K blocks %): 2=100
+prof blk ds:si (64K blocks %): 1=96 A=1
+prof blk es:di (64K blocks %): 0=3 1=49 2=6 4=8 7=1 8=3 A=25
+heat vga: 445232 rd 537392 wr; top 4K blocks: 05=6% 0C=5% 0D=5% 04=5% 02=5% 0B=5% 03=5% 0A=4% | top12 (48 KB)=58%
+prof ops: 624876 port accesses (41509901 cyc, 66/access), 143419 far calls in ~41 M instr; mixer opl 92463 cyc/block, pcm 0 cyc/block (1293 blocks); unpack hook 0 hits, 0 instr, 0 cyc; idle skip 0 times, 0 instr
+prof op (5440 Mcyc): 83:20%/162c 72:17%/88c 3B:13%/148c A1:8%/95c 26:7%/215c C4:3%/222c 8B:3%/95c CD:2%/251439c FF:2%/236c D1:2%/332c 03:1%/109c 8A:1%/201c CB:1%/348c 75:0%/79c
+2.6 MIPS, publish 56 ms/s (12 frames: render 55 ms, copy 0 ms, 1658 dirty rows, 8 full), planar wr 4221/s rd 4208/s, idle 0 ms/s
+key changes: start 0, linecmp 0, height 0, mode 0, pan 0, offset 0, palette 7
+3.4 MIPS, publish 6 ms/s (10 frames: render 6 ms, copy 0 ms, 60 dirty rows, 0 full), planar wr 416/s rd 416/s, idle 0 ms/s
+4.0 MIPS, publish 2 ms/s (4 frames: render 2 ms, copy 0 ms, 25 dirty rows, 0 full), planar wr 128/s rd 128/s, idle 0 ms/s
+# summary: 123 s, MIPS median 2.7 p90 3.3, publish median 15 ms/s

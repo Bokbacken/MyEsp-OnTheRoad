@@ -78,6 +78,28 @@ int main() {
         for (int i = 0; i < 20 && !sd.finished; i++) sd.run(1000);
         CHECK(sd.finished);
     }
+    // Form B: mov ax,[X] / cmp ax,[bp+6] / jb (bp = 0 so the limit is the word at SS:6).
+    {
+        static const uint8_t spin[] = {0xFB, 0xA1, 0x6E, 0x98, 0x3B, 0x46, 0x06, 0x72, 0xF8, 0xB8, 0x00, 0x4C, 0xCD, 0x21};
+        FILE* sf = fopen((root + "/B.COM").c_str(), "wb");
+        CHECK(sf != nullptr);
+        if (!sf) CHECK_DONE();
+        fwrite(spin, 1, sizeof(spin), sf);
+        fclose(sf);
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        CHECK(sd.load("B.COM"));
+        sd.cpu.r[otr_x86::BP] = 0;
+        uint8_t* lim = sd.cpu.mem + ((uint32_t)sd.cpu.s[otr_x86::SS] << 4) + 6;
+        lim[0] = 5; lim[1] = 0;
+        for (int i = 0; i < 20; i++) sd.run(1000);
+        CHECK(!sd.finished);
+        CHECK(sd.spinSkips > 0);
+        uint8_t* cnt = sd.cpu.mem + ((uint32_t)sd.cpu.s[otr_x86::DS] << 4) + 0x986E;
+        cnt[0] = 5;
+        for (int i = 0; i < 20 && !sd.finished; i++) sd.run(1000);
+        CHECK(sd.finished);
+    }
     // Incremental planar redraw must equal a full redraw.
     {
         otr_dos::Dos pd;
