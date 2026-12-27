@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.6
+
+- Diagnostics: the perf log gets a `state:` line (timer/keyboard vectors, PIT divisor, IF, pending IRQs, a game variable) to find why
+  Crystal Caves 1 stalls after Game Start (its main loop waits for a tick counter that never advances).
+
 ## 0.31.5
 
 - DOS emulator: Mode X (mode 13h with chain-4 switched off via sequencer register 04h; 256 colours in four planes,

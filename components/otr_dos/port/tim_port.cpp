@@ -259,6 +259,11 @@ void logHeat(otr_dos::Dos &dos)
 {
     logPc();
     {
+        char st[240];
+        dos.stateLine(st, sizeof st);
+        perfWrite(st);
+    }
+    {
         uint32_t rd[64], wr[64];
         dos.heatTake(rd, wr);
         uint64_t tot = 0, tw = 0, tr = 0;

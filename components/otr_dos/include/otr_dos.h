@@ -79,6 +79,8 @@ public:
 
     // Mode X: mode 13h with chain-4 switched off by the game (sequencer register 04h), 256 colours in four planes.
     bool modeX() const { return modeX_; }
+    // One-line interrupt/timer snapshot (vectors 08/09/1C, PIT divisor, IF, pending IRQs, DS:2B60) for hang diagnostics.
+    void stateLine(char* buf, size_t n) const;
     uint16_t modeXHeight() const;   // rows, from the CRTC vertical timing and the scan-line doubling
     void renderModeX(uint8_t* out, size_t pitch) const;   // modeXHeight() rows of 640 DAC indices (pixels doubled)
     // CGA graphics modes 04h/05h (320x200, 4 colours) and 06h (640x200, 2 colours) in B800:0000, two interlaced banks.
