@@ -1,0 +1,341 @@
+#include "game_ini.h"
+
+#include <ctype.h>
+#include <string.h>
+#include <strings.h>
+
+namespace GameIni {
+namespace {
+
+void copy(char *dst, size_t cap, const char *src, size_t len)
+{
+    if (len >= cap) len = cap - 1;
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+bool parseInt(const char *s, int &out)
+{
+    if (!*s) return false;
+    int sign = 1;
+    if (*s == '-') { sign = -1; ++s; }
+    if (!*s) return false;
+    long v = 0;
+    for (; *s; ++s) {
+        if (*s < '0' || *s > '9') return false;
+        v = v * 10 + (*s - '0');
+        if (v > 1000000) return false;
+    }
+    out = int(sign * v);
+    return true;
+}
+
+bool parseBool(const char *s)
+{
+    return !strcmp(s, "1") || !strcasecmp(s, "true") || !strcasecmp(s, "yes") || !strcasecmp(s, "on");
+}
+
+// One "key=value" line. `key` is lower-cased; both are trimmed.
+struct Line { char key[24]; char val[128]; };
+
+bool nextLine(const char *&p, Line &ln)
+{
+    while (*p) {
+        const char *end = p;
+        while (*end && *end != '\n') ++end;
+        const char *a = p;
+        const char *b = end;
+        p = *end ? end + 1 : end;
+        while (a < b && (isspace((unsigned char)*a))) ++a;
+        while (b > a && isspace((unsigned char)b[-1])) --b;
+        if (a == b || *a == '#' || *a == ';') continue;
+        const char *eq = (const char *)memchr(a, '=', size_t(b - a));
+        if (!eq) continue;
+        const char *ke = eq;
+        while (ke > a && isspace((unsigned char)ke[-1])) --ke;
+        const char *vs = eq + 1;
+        while (vs < b && isspace((unsigned char)*vs)) ++vs;
+        if (b - vs >= 2 && ((*vs == '"' && b[-1] == '"'))) { ++vs; --b; }
+        if (ke == a) continue;
+        copy(ln.key, sizeof(ln.key), a, size_t(ke - a));
+        for (char *c = ln.key; *c; ++c) *c = char(tolower((unsigned char)*c));
+        copy(ln.val, sizeof(ln.val), vs, size_t(b - vs));
+        return true;
+    }
+    return false;
+}
+
+const char *skipBom(const char *t)
+{
+    return (uint8_t(t[0]) == 0xEF && uint8_t(t[1]) == 0xBB && uint8_t(t[2]) == 0xBF) ? t + 3 : t;
+}
+
+// Handles the keys common to both files; returns false if the key is not one of them.
+bool commonKey(Entry &e, const Line &ln)
+{
+    if (!strcmp(ln.key, "title")) copy(e.title, sizeof(e.title), ln.val, strlen(ln.val));
+    else if (!strcmp(ln.key, "description")) copy(e.description, sizeof(e.description), ln.val, strlen(ln.val));
+    else if (!strcmp(ln.key, "sortorder")) { int v; if (parseInt(ln.val, v)) e.sortOrder = v; }
+    else if (!strcmp(ln.key, "hidden")) e.hidden = parseBool(ln.val);
+    else return false;
+    return true;
+}
+
+void unknown(Entry &e, const Line &ln)
+{
+    if (!e.unknownKeys++) copy(e.firstUnknown, sizeof(e.firstUnknown), ln.key, strlen(ln.key));
+}
+
+void defaults(Entry &e, const char *folder)
+{
+    if (!e.title[0]) copy(e.title, sizeof(e.title), folder, strlen(folder));
+}
+
+}  // namespace
+
+// Decimal with '.' or ',' -> value * `unit` (unit 10: tenths, 1000000: millionths), at most `maxWhole` whole units.
+static bool parseFixed(const char *text, uint32_t maxWhole, uint32_t unit, uint32_t &out)
+{
+    if (!text || !*text) return false;
+    uint32_t whole = 0, frac = 0, scale = 1;
+    bool seenSep = false, digits = false;
+    for (const char *s = text; *s; ++s) {
+        if ((*s == '.' || *s == ',') && !seenSep) { seenSep = true; continue; }
+        if (*s < '0' || *s > '9') return false;
+        digits = true;
+        if (!seenSep) {
+            whole = whole * 10 + uint32_t(*s - '0');
+            if (whole > maxWhole) return false;
+        } else if (scale < unit) {   // surplus decimals are dropped
+            frac = frac * 10 + uint32_t(*s - '0');
+            scale *= 10;
+        }
+    }
+    if (!digits) return false;
+    out = whole * unit + frac * (unit / scale);
+    return true;
+}
+
+bool parseMips(const char *text, uint32_t &ips)
+{
+    uint32_t v = 0;
+    if (!parseFixed(text, 1000, 1000000, v) || v < 500000u || v > 8000000u) return false;
+    ips = v;
+    return true;
+}
+
+bool parsePercent(const char *text, int &tenths)
+{
+    uint32_t v = 0;
+    if (!parseFixed(text, 100, 10, v)) return false;
+    tenths = int(v);
+    return true;
+}
+
+namespace {
+struct KeyName { const char *name; uint8_t sc; };
+const KeyName kKeys[] = {
+    {"esc", 0x01}, {"1", 0x02}, {"2", 0x03}, {"3", 0x04}, {"4", 0x05}, {"5", 0x06}, {"6", 0x07}, {"7", 0x08},
+    {"8", 0x09}, {"9", 0x0A}, {"0", 0x0B}, {"bksp", 0x0E}, {"tab", 0x0F},
+    {"q", 0x10}, {"w", 0x11}, {"e", 0x12}, {"r", 0x13}, {"t", 0x14}, {"y", 0x15}, {"u", 0x16}, {"i", 0x17},
+    {"o", 0x18}, {"p", 0x19}, {"enter", 0x1C}, {"ctrl", 0x1D},
+    {"a", 0x1E}, {"s", 0x1F}, {"d", 0x20}, {"f", 0x21}, {"g", 0x22}, {"h", 0x23}, {"j", 0x24}, {"k", 0x25},
+    {"l", 0x26}, {"shift", 0x2A}, {"z", 0x2C}, {"x", 0x2D}, {"c", 0x2E}, {"v", 0x2F}, {"b", 0x30},
+    {"n", 0x31}, {"m", 0x32}, {"alt", 0x38}, {"space", 0x39},
+    {"f1", 0x3B}, {"f2", 0x3C}, {"f3", 0x3D}, {"f4", 0x3E}, {"f5", 0x3F}, {"f6", 0x40}, {"f7", 0x41},
+    {"f8", 0x42}, {"f9", 0x43}, {"f10", 0x44}, {"f11", 0x57}, {"f12", 0x58},
+    {"home", 0x47}, {"up", 0x48}, {"pgup", 0x49}, {"left", 0x4B}, {"right", 0x4D}, {"end", 0x4F},
+    {"down", 0x50}, {"pgdn", 0x51}, {"ins", 0x52}, {"del", 0x53},
+};
+
+bool keyCode(const char *s, size_t n, uint8_t &sc)
+{
+    for (const KeyName &k : kKeys)
+        if (strlen(k.name) == n && !strncasecmp(k.name, s, n)) { sc = k.sc; return true; }
+    return false;
+}
+}  // namespace
+
+bool resolveKeys(const char *spec, KeySpec &out)
+{
+    out = KeySpec();
+    if (!spec || !*spec) return false;
+    if (!strcasecmp(spec, "@back")) { out.kind = KeySpec::Back; return true; }
+    if (!strcasecmp(spec, "@rightclick")) { out.kind = KeySpec::RightClick; return true; }
+    for (const char *s = spec;;) {
+        const char *plus = strchr(s, '+');
+        const size_t n = plus ? size_t(plus - s) : strlen(s);
+        if (out.n >= 3 || !keyCode(s, n, out.sc[out.n])) return false;
+        ++out.n;
+        if (!plus) break;
+        s = plus + 1;
+    }
+    out.kind = out.n > 1 ? KeySpec::Macro : KeySpec::Key;
+    return true;
+}
+
+namespace {
+struct Preset { const char *label, *keys, *color; int16_t x, y, w, h; };
+
+// Reference panel 800x480. Touch buttons (platformer): picture 4:3 between two button columns, cheat strip below.
+const Preset kPlatformer[] = {
+    {"<", "@back", "muted", 5, 8, 174, 100}, {"Menu", "esc", "muted", 821, 8, 174, 100},
+    {"^", "up", "blue", 5, 113, 174, 141}, {"v", "down", "blue", 5, 258, 174, 141},
+    {"Bomb", "alt", "red", 5, 403, 174, 141}, {"Jump", "ctrl", "green", 5, 548, 174, 141},
+    {"Enter", "enter", "muted", 5, 693, 174, 141},
+    {"^", "up", "blue", 821, 113, 174, 141}, {"v", "down", "blue", 821, 258, 174, 141},
+    {"Bomb", "alt", "red", 821, 403, 174, 141}, {"Jump", "ctrl", "green", 821, 548, 174, 141},
+    {"Enter", "enter", "muted", 821, 693, 174, 141},
+    {"<", "left", "blue", 5, 842, 174, 150}, {">", "right", "blue", 821, 842, 174, 150},
+    {"Life", "c+0+f10", "muted", 184, 842, 156, 150}, {"Debug", "tab+f12+del", "muted", 343, 842, 156, 150},
+    {"God", "f10+shift+g", "muted", 502, 842, 156, 150}, {"Warp", "f10+shift+w", "muted", 661, 842, 156, 150},
+};
+// Mouse emulation (touch pad): button column on the left, picture fills the rest.
+const Preset kMouse[] = {
+    {"<", "@back", "muted", 5, 8, 120, 150}, {"R", "@rightclick", "muted", 5, 167, 120, 150},
+    {"Esc", "esc", "muted", 5, 325, 120, 150},
+};
+
+void fill(Layout &l, const Preset *p, int n)
+{
+    for (int i = 0; i < n && l.nButtons < kMaxButtons; ++i) {
+        ButtonDef &b = l.buttons[l.nButtons++];
+        copy(b.label, sizeof(b.label), p[i].label, strlen(p[i].label));
+        copy(b.keys, sizeof(b.keys), p[i].keys, strlen(p[i].keys));
+        copy(b.color, sizeof(b.color), p[i].color, strlen(p[i].color));
+        b.x = p[i].x; b.y = p[i].y; b.w = p[i].w; b.h = p[i].h;
+    }
+}
+}  // namespace
+
+void applyPreset(Layout &l, bool buttonsControls)
+{
+    if (!l.preset[0]) { const char *d = buttonsControls ? "platformer" : "mouse"; copy(l.preset, sizeof(l.preset), d, strlen(d)); };
+    const bool plat = !strcasecmp(l.preset, "platformer");
+    const bool mouse = !strcasecmp(l.preset, "mouse");
+    if (!plat && !mouse) return;   // "none" or unknown: only what the game.ini says
+    if (!l.aspectW) { l.aspectW = plat ? 4 : 10; l.aspectH = plat ? 3 : 7; }
+    if (!l.hasMargin) {
+        l.hasMargin = true;
+        if (plat) { l.margin[0] = 184; l.margin[1] = 0; l.margin[2] = 184; l.margin[3] = 208; }
+        else { l.margin[0] = 125; l.margin[1] = l.margin[2] = l.margin[3] = 0; }
+    }
+    if (l.nButtons == 0) {
+        if (plat) fill(l, kPlatformer, int(sizeof(kPlatformer) / sizeof(kPlatformer[0])));
+        else fill(l, kMouse, int(sizeof(kMouse) / sizeof(kMouse[0])));
+    }
+}
+
+bool safeRelPath(const char *rel)
+{
+    if (!rel || !*rel || rel[0] == '/' || rel[0] == '\\') return false;
+    if (strchr(rel, '\\') || strchr(rel, ':')) return false;
+    for (const char *s = rel; *s;) {
+        const char *e = strchr(s, '/');
+        const size_t n = e ? size_t(e - s) : strlen(s);
+        if (n == 2 && s[0] == '.' && s[1] == '.') return false;
+        if (!e) break;
+        s = e + 1;
+    }
+    return true;
+}
+
+void parseCategory(const char *text, const char *folder, Entry &out)
+{
+    out = Entry();
+    Line ln;
+    const char *p = skipBom(text ? text : "");
+    while (nextLine(p, ln))
+        if (!commonKey(out, ln)) unknown(out, ln);
+    defaults(out, folder);
+}
+
+void parseGame(const char *text, const char *folder, Game &out)
+{
+    out = Game();
+    Line ln;
+    const char *p = skipBom(text ? text : "");
+    while (nextLine(p, ln)) {
+        if (commonKey(out, ln)) continue;
+        if (!strcmp(ln.key, "type")) {
+            copy(out.type, sizeof(out.type), ln.val, strlen(ln.val));
+            for (char *c = out.type; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "execute")) {
+            if (safeRelPath(ln.val)) copy(out.execute, sizeof(out.execute), ln.val, strlen(ln.val));
+            else out.pathRejected = true;
+        } else if (!strcmp(ln.key, "optimize")) {
+            if (safeRelPath(ln.val)) copy(out.optimize, sizeof(out.optimize), ln.val, strlen(ln.val));
+            else out.pathRejected = true;
+        } else if (!strcmp(ln.key, "clock")) {
+            if (!parseMips(ln.val, out.clockIps)) out.clockRejected = true;
+        } else if (!strcmp(ln.key, "controls")) {
+            copy(out.controls, sizeof(out.controls), ln.val, strlen(ln.val));
+            for (char *c = out.controls; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "engine")) {
+            copy(out.engine, sizeof(out.engine), ln.val, strlen(ln.val));
+            for (char *c = out.engine; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "layout")) {
+            copy(out.layout.preset, sizeof(out.layout.preset), ln.val, strlen(ln.val));
+            for (char *c = out.layout.preset; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "aspect")) {
+            const char *colon = strchr(ln.val, ':');
+            int w = 0, h = 0;
+            char a[8], b[8];
+            if (colon) { copy(a, sizeof(a), ln.val, size_t(colon - ln.val)); copy(b, sizeof(b), colon + 1, strlen(colon + 1)); }
+            if (colon && parseInt(a, w) && parseInt(b, h) && w > 0 && h > 0) { out.layout.aspectW = w; out.layout.aspectH = h; }
+            else ++out.layout.badLines;
+        } else if (!strcmp(ln.key, "margin")) {
+            int m[4] = {0, 0, 0, 0}, n = 0;
+            bool ok = true;
+            for (const char *s = ln.val; ok;) {
+                const char *bar = strchr(s, '|');
+                char f[12];
+                copy(f, sizeof(f), s, bar ? size_t(bar - s) : strlen(s));
+                if (n >= 4 || !parsePercent(f, m[n])) ok = false;
+                else ++n;
+                if (!bar) break;
+                s = bar + 1;
+            }
+            if (ok && n == 4 && m[0] + m[2] < 1000 && m[1] + m[3] < 1000) {
+                out.layout.hasMargin = true;
+                for (int i = 0; i < 4; ++i) out.layout.margin[i] = m[i];
+            } else {
+                ++out.layout.badLines;
+            }
+        } else if (!strcmp(ln.key, "button")) {
+            // label|keys|x|y|w|h[|color]
+            char f[7][28];
+            int n = 0;
+            for (const char *s = ln.val; n < 7;) {
+                const char *bar = strchr(s, '|');
+                copy(f[n], sizeof(f[n]), s, bar ? size_t(bar - s) : strlen(s));
+                for (char *q = f[n]; *q; ++q) if (*q == ' ') memmove(q, q + 1, strlen(q));
+                ++n;
+                if (!bar) break;
+                s = bar + 1;
+            }
+            ButtonDef b;
+            KeySpec ks;
+            int v[4] = {0, 0, 0, 0};
+            bool ok = (n == 6 || n == 7) && resolveKeys(f[1], ks);
+            for (int i = 0; ok && i < 4; ++i) ok = parsePercent(f[2 + i], v[i]);
+            if (ok && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1000 && v[1] + v[3] <= 1000 && out.layout.nButtons < kMaxButtons) {
+                copy(b.label, sizeof(b.label), f[0], strlen(f[0]));
+                copy(b.keys, sizeof(b.keys), f[1], strlen(f[1]));
+                if (n == 7) copy(b.color, sizeof(b.color), f[6], strlen(f[6]));
+                b.x = int16_t(v[0]); b.y = int16_t(v[1]); b.w = int16_t(v[2]); b.h = int16_t(v[3]);
+                out.layout.buttons[out.layout.nButtons++] = b;
+            } else {
+                ++out.layout.badLines;
+            }
+        } else if (!strcmp(ln.key, "version")) {
+            int v; if (parseInt(ln.val, v)) out.version = v;
+        } else {
+            unknown(out, ln);
+        }
+    }
+    defaults(out, folder);
+    applyPreset(out.layout, !strcmp(out.controls, "buttons"));
+}
+
+}  // namespace GameIni

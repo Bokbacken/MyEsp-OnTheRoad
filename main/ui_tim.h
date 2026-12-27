@@ -1,8 +1,16 @@
 #pragma once
 
+#include <stdint.h>
+
+#include "game_ini.h"
+
 namespace UiTim {
-// Runs The Incredible Machine from /sdcard/otr/tim/ in the DOS emulator (experimental).
-void show();
-// Runs another DOS program: id is the game-mode id, dir the SD folder, exe the program inside it.
-void showGame(const char *id, const char *dir, const char *exe);
+struct Options {
+    uint32_t clockIps = 0;   // emulated clock in instr/s; 0 = default
+    bool buttons = false;    // touch buttons for a platformer instead of mouse emulation
+    GameIni::Layout layout;  // picture area and touch buttons (presets already applied)
+};
+// Runs a DOS program in the emulator (experimental): id is the game-mode boot id, dir the SD folder, exe the
+// program inside it. Called from the game library (game.ini).
+void showGame(const char *id, const char *dir, const char *exe, const Options &opt);
 }

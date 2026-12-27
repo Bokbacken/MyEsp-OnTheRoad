@@ -246,6 +246,8 @@ extern const Entry LANG_SV[] = {
     {Str::COSMO3_TITLE, "Cosmos Cosmic Adventure 3"},
     {Str::COSMO_SUBTITLE, "Experimentell DOS-emulator: kräver spelfilerna på SD-kortet"},
     {Str::COSMO_NO_DATA, "Spelfiler saknas. Kopiera COSMOn.EXE, COSMOn.STN, COSMOn.VOL, COSMO.DAT och COSMOn.CFG till spelmappen på SD-kortet."},
+    {Str::LIB_EMPTY, "Inga spel i den här mappen."},
+    {Str::LIB_UNSUPPORTED, "Spelet stöds inte (type= och execute= saknas eller okänd typ)."},
     {Str::KEEN1_TITLE, "Commander Keen 1"},
     {Str::KEEN2_TITLE, "Commander Keen 2"},
     {Str::KEEN3_TITLE, "Commander Keen 3"},

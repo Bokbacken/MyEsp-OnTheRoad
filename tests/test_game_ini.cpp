@@ -1,0 +1,80 @@
+// Host test for main/game_ini.{h,cpp}
+#include <string.h>
+
+#include "check.h"
+#include "game_ini.h"
+
+int main()
+{
+    uint32_t ips = 0;
+    CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
+    CHECK(GameIni::parseMips("2,7", ips) && ips == 2700000);
+    CHECK(GameIni::parseMips("0.5", ips) && ips == 500000);
+    CHECK(GameIni::parseMips("8", ips) && ips == 8000000);
+    CHECK(GameIni::parseMips("3,05", ips) && ips == 3050000);
+    CHECK(!GameIni::parseMips("0.4", ips));
+    CHECK(!GameIni::parseMips("8.1", ips));
+    CHECK(!GameIni::parseMips("", ips));
+    CHECK(!GameIni::parseMips("abc", ips));
+    CHECK(!GameIni::parseMips("2.7.1", ips));
+    CHECK(!GameIni::parseMips(".", ips));
+
+    CHECK(GameIni::safeRelPath("TIM.EXE"));
+    CHECK(GameIni::safeRelPath("bin/tim.opt"));
+    CHECK(!GameIni::safeRelPath("../x"));
+    CHECK(!GameIni::safeRelPath("a/../x"));
+    CHECK(!GameIni::safeRelPath("/etc/x"));
+    CHECK(!GameIni::safeRelPath("C:/x"));
+    CHECK(!GameIni::safeRelPath("a\\b"));
+    CHECK(!GameIni::safeRelPath(""));
+    CHECK(GameIni::safeRelPath("a..b"));
+
+    GameIni::Entry cat;
+    GameIni::parseCategory("\xEF\xBB\xBF# comment\r\nTitle=\xC3\x84ventyr\r\nDescription = Samling\r\nSortorder=10\r\nHidden=0\r\nbogus=1\r\n", "adventure", cat);
+    CHECK(!strcmp(cat.title, "\xC3\x84ventyr"));
+    CHECK(!strcmp(cat.description, "Samling"));
+    CHECK(cat.sortOrder == 10 && !cat.hidden);
+    CHECK(cat.unknownKeys == 1 && !strcmp(cat.firstUnknown, "bogus"));
+
+    GameIni::parseCategory("", "oldies", cat);
+    CHECK(!strcmp(cat.title, "oldies") && cat.sortOrder == 1000 && !cat.description[0]);
+    GameIni::parseCategory(nullptr, "x", cat);
+    CHECK(!strcmp(cat.title, "x"));
+    GameIni::parseCategory("sortorder=abc\nhidden=yes\n", "x", cat);
+    CHECK(cat.sortOrder == 1000 && cat.hidden);
+
+    GameIni::Game g;
+    GameIni::parseGame("type=DOS\nexecute=COSMO1.EXE\nclock=2,7\ncontrols=Buttons\n;x\nTITLE=\"Cosmo 1\"\n", "cc1", g);
+    CHECK(!strcmp(g.type, "dos") && !strcmp(g.execute, "COSMO1.EXE"));
+    CHECK(g.clockIps == 2700000 && !g.clockRejected);
+    CHECK(!strcmp(g.controls, "buttons") && !strcmp(g.title, "Cosmo 1"));
+    CHECK(g.unknownKeys == 0 && !g.pathRejected);
+
+    GameIni::parseGame("execute=..\\x.exe\noptimize=/abs\nclock=99\nversion=3\nengine=AGI\nweird=1\n", "g", g);
+    CHECK(g.pathRejected && !g.execute[0] && !g.optimize[0]);
+    CHECK(g.clockRejected && g.clockIps == 0);
+    CHECK(g.version == 3 && !strcmp(g.engine, "agi"));
+    CHECK(g.unknownKeys == 1 && !strcmp(g.title, "g"));
+
+    GameIni::parseGame("noequals\n=novalue\ntitle=A=B\n", "g", g);
+    CHECK(!strcmp(g.title, "A=B") && g.unknownKeys == 0);
+    // Layout: presets, explicit values, decimals with comma, rejects.
+    GameIni::parseGame("controls=buttons\n", "g", g);
+    CHECK(!strcmp(g.layout.preset, "platformer") && g.layout.aspectW == 4 && g.layout.nButtons == 18);
+    GameIni::parseGame("", "g", g);
+    CHECK(!strcmp(g.layout.preset, "mouse") && g.layout.nButtons == 3 && g.layout.margin[0] == 125);
+    GameIni::parseGame("aspect=16:9\nmargin=0|5,5|0|10\nbutton=Jump|ctrl|1,5|80|20|15|green\nbutton=Cheat|c+0+f10|50|80|10|10\n"
+                       "button=Bad|nokey|0|0|10|10\nbutton=Over|ctrl|95|0|10|10\nbutton=Mid|a+b+c+d|0|0|1|1\n", "g", g);
+    CHECK(g.layout.aspectW == 16 && g.layout.aspectH == 9 && g.layout.hasMargin);
+    CHECK(g.layout.margin[1] == 55 && g.layout.margin[3] == 100);
+    CHECK(g.layout.nButtons == 2 && g.layout.badLines == 3);
+    CHECK(g.layout.buttons[0].x == 15 && g.layout.buttons[0].w == 200 && !strcmp(g.layout.buttons[0].color, "green"));
+    GameIni::parseGame("layout=none\ncontrols=buttons\nmargin=60|0|50|0\naspect=0:3\n", "g", g);
+    CHECK(g.layout.nButtons == 0 && !g.layout.hasMargin && g.layout.badLines == 2);
+    GameIni::KeySpec ks;
+    CHECK(GameIni::resolveKeys("CTRL", ks) && ks.kind == GameIni::KeySpec::Key && ks.sc[0] == 0x1D);
+    CHECK(GameIni::resolveKeys("f10+shift+g", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 3 && ks.sc[2] == 0x22);
+    CHECK(GameIni::resolveKeys("@back", ks) && ks.kind == GameIni::KeySpec::Back);
+    CHECK(!GameIni::resolveKeys("", ks) && !GameIni::resolveKeys("a+", ks));
+    CHECK_DONE();
+}

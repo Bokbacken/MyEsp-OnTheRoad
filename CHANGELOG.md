@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.138
+
+- Game library: games are read from `/sdcard/games/<category>/<game>/` (`category.ini`, `game.ini`, see `docs/GAME_LIBRARY.md`) and shown as category cards in the main menu with a game list per category. `type=dos` games start in the emulator with `clock=` (`.` or `,` decimals). Tim and Cosmo 1-3 are no longer in the fixed Adventure list: move them to e.g. `games/oldies/<game>/` (a folder with a single `.exe` works without `game.ini`, with default clock and mouse controls).
+- Screen area and touch buttons are data-driven from `game.ini` (`controls`, `layout`, `aspect`, `margin`, `button`); the defaults reproduce the previous Tim and Cosmo layouts.
+- `optimize=` (`.opt` JSON) is parsed but not used yet; covers are not shown yet. Not yet verified on hardware.
+- Host test `tests/test_game_ini.cpp`.
+
 ## 0.30.137
 
 - Cosmo 2 and 3: the frame-limiter spin skip from 0.30.136 now also recognises their counter addresses (the 0.30.136 logs show 54-81 % of samples in the same `cmp word [X],0Dh` / `jb` loop with 0 skips) and the `mov ax,[X] / cmp ax,[bp+6] / jb` delay loop used by Cosmo 3. The pattern is matched by bytes with the address read from the instruction. Not yet verified on hardware; the perf log's `idle skip` count shows whether it fires.

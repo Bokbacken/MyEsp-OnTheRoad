@@ -56,7 +56,7 @@
 #include "ui_chips.h"
 #include "ui_loom.h"
 #include "ui_keen.h"
-#include "ui_tim.h"
+#include "game_library.h"
 #include "ui_update.h"
 #include "ui_sky.h"
 #include "game_mode.h"
@@ -221,7 +221,7 @@ extern "C" void app_main(void)
 {
     // --- Core services: NVS, log capture, filesystem, settings, clock, diagnostics ---
     MyNvs::initFlash();
-    char gameId[16];
+    char gameId[100];   // a short id, or lib:<category>/<game> for the SD card game library
     const bool gameMode = GameMode::consumeBootFlag(gameId, sizeof(gameId));   // One-shot: a crash returns to normal mode
     const bool updateMode = gameMode && !strcmp(gameId, "update");   // Lean boot: Wi-Fi + web + OTA upload only
     const bool lean = gameMode && !updateMode;   // Game mode proper: no network at all
@@ -485,10 +485,7 @@ extern "C" void app_main(void)
                 memMark("after UiOta");
             }
             else if (!strcmp(gameId, "sky")) UiSky::show();
-            else if (!strcmp(gameId, "tim")) UiTim::show();
-            else if (!strcmp(gameId, "cc1")) UiTim::showGame("cc1", "/sdcard/otr/cc1", "COSMO1.EXE");
-            else if (!strcmp(gameId, "cc2")) UiTim::showGame("cc2", "/sdcard/otr/cc2", "COSMO2.EXE");
-            else if (!strcmp(gameId, "cc3")) UiTim::showGame("cc3", "/sdcard/otr/cc3", "COSMO3.EXE");
+            else if (!strncmp(gameId, "lib:", 4)) { if (!GameLibrary::run(gameId)) UiYatzy::showMenu(); }
             else if (!strcmp(gameId, "keen1")) UiKeen::show(1);
             else if (!strcmp(gameId, "keen2")) UiKeen::show(2);
             else if (!strcmp(gameId, "keen3")) UiKeen::show(3);

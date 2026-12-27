@@ -25,7 +25,8 @@ namespace {
 const char *TAG = "tim";
 
 char s_dir[200];
-char s_exe[40];
+uint32_t s_clockIps = 0;   // from game.ini; 0 = default
+char s_exe[64];
 char s_msg[300];
 volatile OtrTim::State s_state = OtrTim::State::Idle;
 volatile bool s_stopReq = false;
@@ -503,7 +504,7 @@ void taskMain(void *)
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
+    dos->ips = (s_clockIps >= 500000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
     // Experiment: an empty file named <instructions per second>.ips (e.g. 2700000.ips, 500000..8000000) in the game folder replaces the default; rename it to change the value.
     if (DIR* d = opendir(s_dir)) {
         while (const dirent* e = readdir(d)) {
@@ -623,7 +624,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -662,6 +663,7 @@ bool start(const char *dataDir, const char *exe)
         xSemaphoreGive(s_oplLock);
     }
     strlcpy(s_dir, dataDir, sizeof(s_dir));
+    s_clockIps = clockIps;
     strlcpy(s_exe, exe, sizeof(s_exe));
     s_state = State::Running;
     static StaticTask_t tcb;

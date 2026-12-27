@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "app_config.h"
 #include "app_web.h"
 #include "ble_hid_map.h"
@@ -14,6 +15,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "game_ini.h"
 #include "game_mode.h"
 #include "lang.h"
 #include "my_theme.h"
@@ -58,8 +60,11 @@ struct Btn {
     lv_obj_t *obj;
     bool down;
 };
-Btn s_btns[16];
+constexpr int MAX_BTNS = GameIni::kMaxButtons;
+Btn s_btns[MAX_BTNS];   // buttons that hold a key while touched (buttons mode)
 int s_nBtns = 0;
+int s_viewTop = 0;
+int s_aspW = 4, s_aspH = 3;   // shape of the picture on screen
 uint8_t s_cheatKeys[3] = {0, 0, 0};
 
 void freeBuffers()
@@ -134,7 +139,7 @@ void blitView(int vx, int vy, int w, int h)
     if (vx + w > s_viewW) w = s_viewW - vx;
     if (vy + h > s_viewH) h = s_viewH - vy;
     if (w <= 0 || h <= 0) return;
-    if (!Display::videoBlit(s_fb, s_scrW, s_scrH, s_side + vx, vy, w, h) && !s_blitWarned) {
+    if (!Display::videoBlit(s_fb, s_scrW, s_scrH, s_side + vx, s_viewTop + vy, w, h) && !s_blitWarned) {
         s_blitWarned = true;
         ESP_LOGW(TAG, "video blit failed");
     }
@@ -144,7 +149,7 @@ void scaleRect(int vx, int vy, int w, int h)
 {
     for (int y = vy < 0 ? 0 : vy; y < vy + h && y < s_viewH; ++y) {
         const uint8_t *src = s_pix + size_t(s_ymap[y]) * OtrTim::W;
-        uint16_t *dst = s_fb + size_t(y) * s_scrW + s_side;
+        uint16_t *dst = s_fb + size_t(y + s_viewTop) * s_scrW + s_side;
         for (int x = vx < 0 ? 0 : vx; x < vx + w && x < s_viewW; ++x) dst[x] = s_lut[src[s_xmap[x]]];
     }
 }
@@ -159,7 +164,7 @@ void paintCursor(int vx, int vy)
 {
     for (int y = 0; y < CUR_H; ++y) {
         if (vy + y < 0 || vy + y >= s_viewH) continue;
-        uint16_t *dst = s_fb + size_t(vy + y) * s_scrW + s_side;
+        uint16_t *dst = s_fb + size_t(s_viewTop + vy + y) * s_scrW + s_side;
         for (int x = 0; x < CUR_W; ++x) {
             const char c = kCursor[y][x];
             if (c == ' ' || vx + x < 0 || vx + x >= s_viewW) continue;
@@ -221,14 +226,14 @@ bool presentPpa()
     const int rows = s_frameRows;
     const int kx = s_viewW * 16 / OtrTim::W;
     int ky = s_viewH * 16 / rows;
-    if (s_cosmo) {
-        const int k43 = (kx * OtrTim::W / 16 * 3 / 4 * 16 + rows / 2) / rows;   // keep the 4:3 picture shape
-        if (k43 < ky) ky = k43;
+    {
+        const int ka = (kx * OtrTim::W / 16 * s_aspH / s_aspW * 16 + rows / 2) / rows;   // keep the picture shape
+        if (ka < ky) ky = ka;
     }
     if (kx < 1 || ky < 1) return false;
     const int dw = OtrTim::W * kx / 16, dh = rows * ky / 16;
     const int64_t t0 = esp_timer_get_time();
-    const bool ok = Display::videoBlitScaled(s_src, OtrTim::W, rows, s_side + (s_viewW - dw) / 2, (s_viewH - dh) / 2, kx, ky);
+    const bool ok = Display::videoBlitScaled(s_src, OtrTim::W, rows, s_side + (s_viewW - dw) / 2, s_viewTop + (s_viewH - dh) / 2, kx, ky);
     static int64_t s_acc = 0;
     static int s_n = 0;
     s_acc += esp_timer_get_time() - t0;
@@ -399,61 +404,76 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
     }, 80, nullptr);
 }
 
-void addBtn(lv_obj_t *screen, uint8_t sc, const char *text, uint32_t color, int x, int y, int w, int h)
+uint32_t colorOf(const char *name)
 {
-    if (s_nBtns >= int(sizeof(s_btns) / sizeof(s_btns[0]))) return;
-    Btn &b = s_btns[s_nBtns++];
-    b = Btn{sc, x, y, w, h, nullptr, false};
-    b.obj = Theme::button(screen, text, w, h, color);
-    lv_obj_set_pos(b.obj, x, y);
+    if (!strcasecmp(name, "blue")) return Theme::BLUE;
+    if (!strcasecmp(name, "red")) return Theme::RED;
+    if (!strcasecmp(name, "green")) return Theme::GREEN;
+    if (!strcasecmp(name, "accent")) return Theme::ACCENT;
+    if (!strcasecmp(name, "gold")) return 0xF2B632;
+    if (!strcasecmp(name, "teal")) return 0x2DD4BF;
+    return Theme::MUTED;
 }
 
-void cheatBtn(lv_obj_t *screen, const char *text, int x, int y, int w, int h, lv_event_cb_t cb)
-{
-    lv_obj_t *b = Theme::button(screen, text, w, h, Theme::MUTED);
-    lv_obj_set_pos(b, x, y);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
-}
-
-// Scan codes (set 1) used by the Cosmo buttons.
-constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C, SC_CTRL = 0x1D, SC_ALT = 0x38, SC_SPACE = 0x39;
-constexpr uint8_t SC_UP = 0x48, SC_LEFT = 0x4B, SC_RIGHT = 0x4D, SC_DOWN = 0x50, SC_F10 = 0x44, SC_F12 = 0x58, SC_DEL = 0x53;
-constexpr uint8_t SC_C = 0x2E, SC_G = 0x22, SC_W = 0x11, SC_0 = 0x0B, SC_SHIFT = 0x2A;
-
-void buildCosmoButtons(lv_obj_t *screen, int sw, int sh)
+// Builds the touch buttons of the game.ini layout (positions are tenths of a percent of the screen).
+void buildButtons(lv_obj_t *screen, const GameIni::Layout &lay, int sw, int sh)
 {
     s_nBtns = 0;
-    const int side = s_side, gap = 2, rowH = 72;
-    const int colW = side - 8, lx = 4, rx = sw - side + 4;
-    const int rowY = sh - 4 - rowH;
-    const int bh = (rowY - gap - (4 + 48 + gap)) / 5 - gap;
-    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 48, Theme::MUTED);
-    lv_obj_set_pos(back, lx, 4);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
-    addBtn(screen, SC_ESC, tr(Str::KEEN_MENU), Theme::MUTED, rx, 4, colW, 48);
-    const int cols[2] = {lx, rx};
-    for (int x : cols) {
-        int yy = 4 + 48 + gap;
-        addBtn(screen, SC_UP, "^", Theme::BLUE, x, yy, colW, bh);
-        yy += bh + gap;
-        addBtn(screen, SC_DOWN, "v", Theme::BLUE, x, yy, colW, bh);
-        yy += bh + gap;
-        addBtn(screen, SC_ALT, "Bomb", Theme::RED, x, yy, colW, bh);
-        yy += bh + gap;
-        addBtn(screen, SC_CTRL, tr(Str::KEEN_JUMP), Theme::GREEN, x, yy, colW, bh);
-        yy += bh + gap;
-        addBtn(screen, SC_ENTER, "Enter", Theme::MUTED, x, yy, colW, bh);
+    for (int i = 0; i < lay.nButtons; ++i) {
+        const GameIni::ButtonDef &d = lay.buttons[i];
+        GameIni::KeySpec ks;
+        if (!GameIni::resolveKeys(d.keys, ks)) continue;
+        const int x = d.x * sw / 1000, y = d.y * sh / 1000, w = d.w * sw / 1000, h = d.h * sh / 1000;
+        const char *text = d.label;
+        if (ks.kind == GameIni::KeySpec::Back && !strcmp(text, "<")) text = LV_SYMBOL_LEFT;
+        const uint32_t color = colorOf(d.color);
+        if (ks.kind == GameIni::KeySpec::Key && s_cosmo) {
+            if (s_nBtns >= MAX_BTNS) continue;
+            Btn &b = s_btns[s_nBtns++];
+            b = Btn{ks.sc[0], x, y, w, h, nullptr, false};
+            b.obj = Theme::button(screen, text, w, h, color);
+            lv_obj_set_pos(b.obj, x, y);
+            continue;
+        }
+        lv_obj_t *o = Theme::button(screen, text, w, h, color);
+        lv_obj_set_pos(o, x, y);
+        switch (ks.kind) {
+        case GameIni::KeySpec::Back:
+            lv_obj_add_event_cb(o, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+            break;
+        case GameIni::KeySpec::RightClick:
+            lv_obj_add_event_cb(o, [](lv_event_t *e) {
+                s_right = !s_right;
+                lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
+                                          lv_color_hex(s_right ? Theme::GREEN : Theme::MUTED), 0);
+            }, LV_EVENT_CLICKED, nullptr);
+            break;
+        case GameIni::KeySpec::Macro: {
+            // Held-key combinations (Cosmo cheats) are pulsed; the spec is decoded again at click time.
+            static char s_specs[MAX_BTNS][28];
+            strlcpy(s_specs[i], d.keys, sizeof(s_specs[i]));
+            lv_obj_add_event_cb(o, [](lv_event_t *e) {
+                GameIni::KeySpec k;
+                if (GameIni::resolveKeys(static_cast<const char *>(lv_event_get_user_data(e)), k))
+                    pulseKeys(k.sc[0], k.n > 1 ? k.sc[1] : 0, k.n > 2 ? k.sc[2] : 0);
+            }, LV_EVENT_CLICKED, s_specs[i]);
+            break;
+        }
+        case GameIni::KeySpec::Key: {
+            // Mouse mode: a tap presses and releases the key.
+            static uint8_t s_taps[MAX_BTNS];
+            s_taps[i] = ks.sc[0];
+            lv_obj_add_event_cb(o, [](lv_event_t *e) {
+                const uint8_t sc = *static_cast<const uint8_t *>(lv_event_get_user_data(e));
+                const uint8_t ascii = sc == 0x01 ? 27 : 0;
+                OtrTim::key(sc, ascii, true);
+                OtrTim::key(sc, ascii, false);
+            }, LV_EVENT_CLICKED, &s_taps[i]);
+            break;
+        }
+        }
     }
-    addBtn(screen, SC_LEFT, "<", Theme::BLUE, lx, rowY, colW, rowH);
-    addBtn(screen, SC_RIGHT, ">", Theme::BLUE, rx, rowY, colW, rowH);
-    // Cheat strip: full health and bombs (C+0+F10), debug mode (Tab+F12+Del), then god mode / level warp (F10+G, F10+W).
-    const int cw = (s_viewW - 3 * gap) / 4;
-    cheatBtn(screen, "Life", side, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_C, SC_0, SC_F10); });
-    cheatBtn(screen, "Debug", side + cw + gap, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_TAB, SC_F12, SC_DEL); });
-    cheatBtn(screen, "God", side + 2 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_G); });
-    cheatBtn(screen, "Warp", side + 3 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_W); });
 }
-
 void tick(lv_timer_t *)
 {
     if (s_cosmo) pollButtons();
@@ -488,15 +508,18 @@ void tick(lv_timer_t *)
 
 }  // namespace
 
-void showGame(const char *id, const char *dir, const char *exe)
+void showGame(const char *id, const char *dir, const char *exe, const Options &opt)
 {
     if (GameMode::enterFor(id)) return;   // Reboots into the lean game mode first
-    s_dir = dir;
-    s_exe = exe;
-    s_cosmo = strcmp(id, "tim") != 0;
+    static char dirBuf[160], exeBuf[64];   // the emulator task keeps reading these after this call returns
+    strlcpy(dirBuf, dir, sizeof(dirBuf));
+    strlcpy(exeBuf, exe, sizeof(exeBuf));
+    s_dir = dirBuf;
+    s_exe = exeBuf;
+    s_cosmo = opt.buttons;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
-    char path[80];
+    char path[240];
     snprintf(path, sizeof(path), "%s/%s", s_dir, s_exe);
     if (FILE *f = fopen(path, "rb")) {
         fclose(f);
@@ -506,7 +529,7 @@ void showGame(const char *id, const char *dir, const char *exe)
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -522,29 +545,31 @@ void showGame(const char *id, const char *dir, const char *exe)
     }
     freeBuffers();
     const int sw = UiMetrics::screenW(), sh = UiMetrics::screenH();
-    constexpr int colW = 96;
     s_scrW = sw;
     s_scrH = sh;
-    if (s_cosmo) {
-        // 4:3 picture centred between two button columns, with a strip for the cheat buttons below it.
-        s_frameRows = 200;
-        s_viewH = sh - 100;
-        s_viewW = s_viewH * 4 / 3;
-        if (s_viewW > sw - 160) {
-            s_viewW = sw - 160;
-            s_viewH = s_viewW * 3 / 4;
+    static GameIni::Layout s_layout;
+    s_layout = opt.layout;
+    s_frameRows = s_cosmo ? 200 : 400;
+    s_aspW = s_layout.aspectW > 0 ? s_layout.aspectW : 4;
+    s_aspH = s_layout.aspectH > 0 ? s_layout.aspectH : 3;
+    {
+        // Largest picture of the given shape inside the screen minus the margins, centred there.
+        const int mL = s_layout.margin[0] * sw / 1000, mT = s_layout.margin[1] * sh / 1000;
+        const int availW = sw - mL - s_layout.margin[2] * sw / 1000;
+        const int availH = sh - mT - s_layout.margin[3] * sh / 1000;
+        s_viewW = availW;
+        s_viewH = s_viewW * s_aspH / s_aspW;
+        if (s_viewH > availH) {
+            s_viewH = availH;
+            s_viewW = s_viewH * s_aspW / s_aspH;
         }
-        s_side = (sw - s_viewW) / 2;
-    } else {
-        // Largest picture that fits beside the button column; the 640x448 game screen is the tallest in practice.
-        s_frameRows = 400;
-        s_viewH = sh;
-        s_viewW = s_viewH * OtrTim::W / 448;
-        if (s_viewW > sw - colW - 8) s_viewW = sw - colW - 8;
-        s_viewH = s_viewW * 448 / OtrTim::W;
-        s_side = colW + 4;
-    }
-    s_pix = static_cast<uint8_t *>(heap_caps_calloc(size_t(OtrTim::W) * OtrTim::H, 1, MALLOC_CAP_SPIRAM));
+        if (s_viewW < 64 || s_viewH < 48) {
+            s_viewW = sw / 2;
+            s_viewH = sh / 2;
+        }
+        s_side = mL + (availW - s_viewW) / 2;
+        s_viewTop = mT + (availH - s_viewH) / 2;
+    }    s_pix = static_cast<uint8_t *>(heap_caps_calloc(size_t(OtrTim::W) * OtrTim::H, 1, MALLOC_CAP_SPIRAM));
     s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
     s_lut = static_cast<uint16_t *>(heap_caps_calloc(256, sizeof(uint16_t), MALLOC_CAP_8BIT));
     s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
@@ -574,53 +599,23 @@ void showGame(const char *id, const char *dir, const char *exe)
 
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    if (s_cosmo) {
-        buildCosmoButtons(screen, sw, sh);
-        Touch::setMultiTouch(true);
-    }
+    buildButtons(screen, s_layout, sw, sh);
+    if (s_cosmo) Touch::setMultiTouch(true);
     // Invisible touch surface: the picture itself is blitted past LVGL, which must not draw here.
     s_pad = lv_obj_create(screen);
     lv_obj_remove_style_all(s_pad);
     lv_obj_set_size(s_pad, s_viewW, s_viewH);
-    lv_obj_set_pos(s_pad, s_side, 0);
+    lv_obj_set_pos(s_pad, s_side, s_viewTop);
     lv_obj_remove_flag(s_pad, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(s_pad, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_pad, [](lv_event_t *e) {
         padEvent(lv_event_get_code(e));
     }, LV_EVENT_ALL, nullptr);
 
-    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, colW, 72, Theme::MUTED);
-    lv_obj_set_pos(back, 4, 4);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
-    auto *rb = Theme::button(screen, "R", colW, 72, Theme::MUTED);
-    lv_obj_set_pos(rb, 4, 4 + 72 + 4);
-    lv_obj_add_event_cb(rb, [](lv_event_t *e) {
-        s_right = !s_right;
-        lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
-                                  lv_color_hex(s_right ? Theme::GREEN : Theme::MUTED), 0);
-    }, LV_EVENT_CLICKED, nullptr);
-    auto *esc = Theme::button(screen, "Esc", colW, 72, Theme::MUTED);
-    lv_obj_set_pos(esc, 4, 4 + 2 * (72 + 4));
-    lv_obj_add_event_cb(esc, [](lv_event_t *) {
-        OtrTim::key(0x01, 27, true);
-        OtrTim::key(0x01, 27, false);
-    }, LV_EVENT_CLICKED, nullptr);
-    if (s_cosmo) {
-        lv_obj_add_flag(back, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(rb, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(esc, LV_OBJ_FLAG_HIDDEN);
-    }
-
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
-    lv_obj_set_width(s_status, colW);
+    lv_obj_set_width(s_status, s_viewW - 16);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    if (s_cosmo) {
-        lv_obj_set_width(s_status, s_viewW - 16);
-        lv_obj_set_pos(s_status, s_side + 8, s_viewH + 2);
-    } else {
-        lv_obj_set_pos(s_status, 4, sh - 80);
-    }
-
+    lv_obj_set_pos(s_status, s_side + 8, LV_MIN(s_viewTop + s_viewH + 2, sh - 18));
     auto *timer = lv_timer_create(tick, 20, nullptr);
     s_cursorTimer = lv_timer_create([](lv_timer_t *) { updateCursor(); }, 8, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
@@ -655,11 +650,6 @@ void showGame(const char *id, const char *dir, const char *exe)
             OtrTim::mouse(int(s_cx), int(s_cy), (buttons & 1) ? 1 : (buttons & 2) ? 2 : 0);
         });
     }
-}
-
-void show()
-{
-    showGame("tim", "/sdcard/otr/tim", "TIM.EXE");
 }
 
 }  // namespace UiTim

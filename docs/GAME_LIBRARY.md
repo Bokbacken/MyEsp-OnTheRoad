@@ -79,6 +79,39 @@ Samma syntax som `category.ini`.
 | `engine` | Undermotor för `scumm`, t.ex. `agi`, `sci`, `scumm5`, `monkey`, `zak` | krävs för `scumm` |
 | `version` | Spelversion för motorn (t.ex. 1..4 för AGI) | motorns standard |
 
+| `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
+| `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
+| `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |
+| `margin` | Skärmyta som lämnas fri: `vänster\|topp\|höger\|botten` i procent (`dos`) | efter förinställningen |
+| `button` | En touchknapp, kan upprepas, se nedan (`dos`) | efter förinställningen |
+
+### Skärmyta och touchknappar (`dos`)
+
+Bilden blir den största rektangeln med formen `aspect` som ryms inuti skärmen minus `margin`, centrerad där.
+Spelet använder alltså full höjd eller full bredd beroende på formen. Allt anges i procent av skärmen
+(0-100, decimaler med `.` eller `,`), så samma fil fungerar på alla paneler.
+
+```ini
+controls=buttons
+aspect=4:3
+margin=18,4|0|18,4|20,8
+; label | tangent(er) | x | y | bredd | höjd | färg
+button=Hopp|ctrl|0,5|67,5|17,4|14,1|green
+button=Liv|c+0+f10|18,4|88,3|15,6|15|muted
+button=<|@back|0,5|1,7|17,4|10
+```
+
+- Tangent: ett namn (`ctrl`, `alt`, `shift`, `enter`, `esc`, `tab`, `space`, `up`, `down`, `left`, `right`,
+  `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`). Med `controls=buttons`
+  hålls tangenten så länge knappen berörs (flera knappar samtidigt). Med `controls=mouse` trycks den en gång.
+- `a+b+c` (högst tre) är ett makro som trycks i tur och ordning (t.ex. fuskkoder), `@back` lämnar spelet och
+  `@rightclick` växlar högerklick (`mouse`).
+- Färg: `blue`, `red`, `green`, `gold`, `teal`, `accent`, `muted` (standard).
+- Ogiltiga `aspect`/`margin`/`button`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
+- `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`
+  (640x448-bild med knappkolumn till vänster) fyller i det du inte själv anger. Anger du några `button`-rader
+  ersätter de förinställningens knappar. `layout=none` ger bara det som står i filen.
+
 Regler:
 
 - **Decimaltecken:** `.` och `,` accepteras båda i alla numeriska nycklar. Internt sparas klockan som heltal
