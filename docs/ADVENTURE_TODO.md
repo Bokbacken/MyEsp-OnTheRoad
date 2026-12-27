@@ -307,3 +307,6 @@ Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanni
 - [ ] Webbeditor för `.ini`/`.opt`/text under Files, med hjälpschema.
 - [ ] SCUMM-spelen flyttas över ett i taget (ligger kvar i fasta Äventyr-menyn tills dess).
 - [ ] Chip's Challenge och övriga inbyggda spel som `type=esp`.
+- [x] Owner-rapporterat (0.30.138): Captain Comic 1 och 2 startar och har ljud (troligen PC-speaker); Jill of the Jungle startar och går att spela i EGA. Jills startmeny och Comic 1 är textskärmar som var svarta innan textläget.
+- [ ] Textläge 00-03/07 (0.31.1, `Dos::renderText`, 8x16-font): hårdvarutest med Jills meny och Comic 1.
+- [ ] Fler grafiklägen enligt tabellen i `docs/DOS_EMULATOR.md`: CGA 04-06, EGA 0Eh/10h, Mode X (Jill i VGA visar åtta miniatyrer idag). SVGA/VESA och PC-98 utanför.

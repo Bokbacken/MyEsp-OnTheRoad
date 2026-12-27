@@ -260,5 +260,39 @@ int main() {
         CHECK(gotN == 8 && got[0] == 0 && got[7] == 56 * 256);
         CHECK(sd.sbIrqCount == 1);
     }
+    // Text mode: teletype output lands in B800:0000 with the cursor advanced, and renderText draws it.
+    {
+        static const uint8_t txt[] = {
+            0xB8, 0x03, 0x00, 0xCD, 0x10,              // mov ax,3 ; int 10h
+            0xB8, 0x41, 0x0E, 0xCD, 0x10,              // teletype 'A'
+            0xB8, 0x42, 0x0E, 0xCD, 0x10,              // teletype 'B'
+            0xB4, 0x0F, 0xCD, 0x10,                    // get video mode
+            0xB8, 0x00, 0x4C, 0xCD, 0x21,              // exit
+        };
+        FILE* tf = fopen((root + "/TX.COM").c_str(), "wb");
+        CHECK(tf != nullptr);
+        if (!tf) CHECK_DONE();
+        fwrite(txt, 1, sizeof(txt), tf);
+        fclose(tf);
+        otr_dos::Dos td;
+        td.init(g_mem, root.c_str());
+        CHECK(td.load("TX.COM"));
+        for (int i = 0; i < 100 && !td.finished; i++) td.run(1000);
+        CHECK(td.finished);
+        CHECK(td.textMode() && td.textCols() == 80);
+        const uint8_t* m = td.textMem();
+        CHECK(m[0] == 'A' && m[1] == 7 && m[2] == 'B' && m[3] == 7 && m[4] == ' ');
+        CHECK(td.cpu.mem[0x450] == 2 && td.cpu.mem[0x451] == 0);
+        td.cpu.mem[0xB8000 + 160] = 0xDB;   // solid block, yellow on red
+        td.cpu.mem[0xB8000 + 161] = 0x4E;
+        static uint8_t fb[640 * 400];
+        td.renderText(fb, 640);
+        int fg = 0, bg = 0;
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) { if (fb[y * 640 + x] == 7) fg++; else if (fb[y * 640 + x] == 0) bg++; }
+        CHECK(fg > 10 && bg > 10 && fg + bg == 128);
+        bool solid = true;
+        for (int y = 16; y < 32; y++) for (int x = 0; x < 8; x++) solid = solid && fb[y * 640 + x] == 14;
+        CHECK(solid);
+    }
     CHECK_DONE();
 }

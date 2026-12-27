@@ -1,4 +1,5 @@
 #include "otr_dos.h"
+#include "vga_font.h"
 
 #include <dirent.h>
 #ifdef _WIN32
@@ -19,6 +20,7 @@ namespace {
 constexpr uint16_t kRomSeg = 0xF000;
 constexpr uint16_t kMouseStub = 0x0F00;
 constexpr uint16_t kMouseVec = 0x0F80;
+constexpr uint16_t kFontOff = 0xC000;
 constexpr uint32_t kPitHz = 1193182;
 constexpr uint16_t kTopSeg = 0xA000;
 
@@ -364,6 +366,9 @@ void Dos::buildBios() {
     m[0x410] = 0x22;
     m[0x413] = 0x80;
     m[0x414] = 0x02;
+    m[0x484] = 24;
+    for (int i = 0; i < 80 * 25; i++) { m[0xB8000 + i * 2] = ' '; m[0xB8000 + i * 2 + 1] = 7; }
+    memcpy(m + ((uint32_t)kRomSeg << 4) + kFontOff, kVgaFont, sizeof(kVgaFont));   // INT 10h AH=11 AL=30 returns this pointer
     // 0xF000:FFF0 reset vector area and the machine id byte at F000:FFFE.
     m[0xFFFFE] = 0xFC;
 }
@@ -910,6 +915,86 @@ void Dos::int1a() {
     }
 }
 
+// ---- text mode ---------------------------------------------------------------------------
+
+static const uint8_t kEgaRgb[16][3] = {{0,0,0},{0,0,42},{0,42,0},{0,42,42},{42,0,0},{42,0,42},{42,21,0},{42,42,42},
+                                       {21,21,21},{21,21,63},{21,63,21},{21,63,63},{63,21,21},{63,21,63},{63,63,21},{63,63,63}};
+
+void Dos::textClear() {
+    uint8_t* b = textBase();
+    for (int i = 0; i < textCols() * 25; i++) { b[i * 2] = ' '; b[i * 2 + 1] = 7; }
+    cpu.mem[0x450] = 0; cpu.mem[0x451] = 0;
+}
+
+void Dos::textPut(int col, int row, uint8_t ch, int attr) {
+    if (col < 0 || row < 0 || col >= textCols() || row >= 25) return;
+    uint8_t* b = textBase() + (row * textCols() + col) * 2;
+    b[0] = ch;
+    if (attr >= 0) b[1] = (uint8_t)attr;
+}
+
+void Dos::textScroll(bool up, int lines, int attr, int top, int left, int bottom, int right) {
+    const int cols = textCols();
+    bottom = std::min(bottom, 24);
+    right = std::min(right, cols - 1);
+    if (top > bottom || left > right) return;
+    const int h = bottom - top + 1;
+    uint8_t* b = textBase();
+    if (lines <= 0 || lines >= h) {
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++) { b[(y * cols + x) * 2] = ' '; b[(y * cols + x) * 2 + 1] = (uint8_t)attr; }
+        return;
+    }
+    for (int i = 0; i < h; i++) {
+        const int y = up ? top + i : bottom - i;
+        const int sy = up ? y + lines : y - lines;
+        for (int x = left; x <= right; x++) {
+            if (sy >= top && sy <= bottom) memcpy(b + (y * cols + x) * 2, b + (sy * cols + x) * 2, 2);
+            else { b[(y * cols + x) * 2] = ' '; b[(y * cols + x) * 2 + 1] = (uint8_t)attr; }
+        }
+    }
+}
+
+void Dos::teletype(uint8_t ch) {
+    const int cols = textCols();
+    int col = cpu.mem[0x450], row = cpu.mem[0x451];
+    switch (ch) {
+        case 7: return;
+        case 8: if (col > 0) col--; break;
+        case 10: row++; break;
+        case 13: col = 0; break;
+        default:
+            textPut(col, row, ch, -1);
+            if (++col >= cols) { col = 0; row++; }
+            break;
+    }
+    if (row >= 25) { textScroll(true, 1, 7, 0, 0, 24, cols - 1); row = 24; }
+    cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
+}
+
+void Dos::conOut(uint8_t ch) {
+    if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+    if (textMode()) teletype(ch);
+}
+
+void Dos::renderText(uint8_t* out, size_t pitch) const {
+    const int cols = textCols();
+    const int cw = 640 / cols;   // 8 px for 80 columns, 16 px for 40 (each font pixel doubled)
+    const uint8_t* m = textMem();
+    for (int r = 0; r < 25; r++) {
+        for (int c = 0; c < cols; c++) {
+            const uint8_t ch = m[(r * cols + c) * 2], at = m[(r * cols + c) * 2 + 1];
+            const uint8_t fg = at & 15, bg = (at >> 4) & 15;
+            const uint8_t* g = kVgaFont + ch * 16;
+            for (int y = 0; y < 16; y++) {
+                uint8_t* d = out + (size_t)(r * 16 + y) * pitch + c * cw;
+                const uint8_t bits = g[y];
+                if (cw == 8) for (int x = 0; x < 8; x++) d[x] = (bits >> (7 - x)) & 1 ? fg : bg;
+                else for (int x = 0; x < 8; x++) d[2 * x] = d[2 * x + 1] = (bits >> (7 - x)) & 1 ? fg : bg;
+            }
+        }
+    }
+}
 void Dos::int10() {
     uint8_t ah = cpu.r8(4), al = cpu.r8(0);
     switch (ah) {
@@ -926,8 +1011,15 @@ void Dos::int10() {
                 cpu.vgaPlanar = false;
                 mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
                 if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
+                if (textMode()) {
+                    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
+                    paletteDirty = true;
+                    cpu.mem[0x44A] = (uint8_t)textCols();
+                    cpu.mem[0x484] = 24;
+                    if (!(al & 0x80)) textClear();
+                }
             }
-            if (mode != 0x13 && mode != 3 && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }
@@ -948,14 +1040,56 @@ void Dos::int10() {
             } else if (!pageSize && warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
             break;
         }
-        case 0x02: case 0x06: case 0x07: case 0x0B:
-            if (warned_[0x10][2]++ < 12) log("INT 10h AH=%02X AL=%02X BX=%04X (ignored)", ah, al, cpu.r[BX]);
+        case 0x02:
+            if (textMode() && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
             break;
-        case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;
-        case 0x08: cpu.r[AX] = 0x0720; break;
-        case 0x09: case 0x0A: case 0x0E:
+        case 0x06: case 0x07:
+            if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
+            break;
+        case 0x0B:
+            break;
+        case 0x03:
+            cpu.r[DX] = textMode() ? (uint16_t)((cpu.mem[0x451] << 8) | cpu.mem[0x450]) : 0;
+            cpu.r[CX] = 0x0607;
+            break;
+        case 0x08:
+            if (textMode()) {
+                const uint8_t* b = textMem() + (cpu.mem[0x451] * textCols() + cpu.mem[0x450]) * 2;
+                cpu.r[AX] = (uint16_t)(b[0] | (b[1] << 8));
+            } else cpu.r[AX] = 0x0720;
+            break;
+        case 0x09: case 0x0A: {
+            if (textMode()) {
+                const int n = cpu.r[CX];
+                for (int i = 0; i < n; i++) textPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, ah == 0x09 ? cpu.r8(3) : -1);
+            }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
+            break;
+        }
+        case 0x0E:
+            conOut(al);
+            break;
+        case 0x13:
+            if (textMode()) {
+                int col = cpu.r8(2), row = cpu.r8(6);
+                uint16_t off = cpu.r[BP];
+                for (int i = 0; i < cpu.r[CX]; i++) {
+                    const uint8_t ch = cpu.rd8(cpu.s[ES], off++);
+                    int at = cpu.r8(3);
+                    if (al & 2) at = cpu.rd8(cpu.s[ES], off++);
+                    if (ch == 13) col = 0;
+                    else if (ch == 10) row++;
+                    else if (ch == 8) { if (col > 0) col--; }
+                    else { textPut(col, row, ch, at); col++; }
+                    if (col >= textCols()) { col = 0; row++; }
+                    if (row >= 25) { textScroll(true, 1, 7, 0, 0, 24, textCols() - 1); row = 24; }
+                }
+                if (al & 1) { cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row; }
+            }
+            break;
+        case 0x11:
+            if (al == 0x30) { cpu.s[ES] = kRomSeg; cpu.r[BP] = kFontOff; cpu.r[CX] = 16; cpu.r8(2) = 24; }
             break;
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
@@ -1089,15 +1223,14 @@ void Dos::int21() {
             kbd_.erase(kbd_.begin());
             break;
         case 0x02: {
-            uint8_t ch = c.r8(2);
-            if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+            conOut(c.r8(2));
             break;
         }
         case 0x06:
             if (c.r8(2) == 0xFF) {
                 if (kbd_.empty()) { c.fl |= F_ZF; c.r8(0) = 0; }
                 else { c.fl &= ~F_ZF; c.r8(0) = (uint8_t)kbd_.front(); kbd_.erase(kbd_.begin()); }
-            }
+            } else if (textMode()) teletype(c.r8(2));
             break;
         case 0x09: {
             std::string s;
@@ -1105,6 +1238,7 @@ void Dos::int21() {
                 uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
                 if (ch == '$') break;
                 s += (char)ch;
+                if (textMode()) teletype(ch);
             }
             log("con: %s", s.c_str());
             break;
@@ -1214,8 +1348,7 @@ void Dos::int21() {
             uint16_t cnt = c.r[CX];
             if (h == 1 || h == 2) {
                 for (uint16_t i = 0; i < cnt; i++) {
-                    uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
-                    if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+                    conOut(c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i)));
                 }
                 c.r[AX] = cnt;
                 break;

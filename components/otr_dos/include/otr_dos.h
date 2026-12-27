@@ -77,6 +77,13 @@ public:
     void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
 
+    // Text modes 00-03 and 07: 80x25 (40x25 for 00/01) cells in B800:0000 (B000:0000 for 07), drawn with the 8x16 font.
+    bool textMode() const { return videoMode <= 3 || videoMode == 7; }
+    int textCols() const { return videoMode <= 1 ? 40 : 80; }
+    const uint8_t* textMem() const { return cpu.mem + (videoMode == 7 ? 0xB0000 : 0xB8000); }
+    // Draws the 25 text rows as 640x400 indices 0..15 (EGA colour order) at the given pitch.
+    void renderText(uint8_t* out, size_t pitch) const;
+
     bool finished = false;
     int exitCode = 0;
     uint64_t instrCount = 0;
@@ -173,6 +180,13 @@ private:
     int allocHandle();
     void int21();
     void int10();
+    // Text-mode BIOS helpers (cursor lives in the BIOS data area, page 0).
+    uint8_t* textBase() { return cpu.mem + (videoMode == 7 ? 0xB0000 : 0xB8000); }
+    void textClear();
+    void textScroll(bool up, int lines, int attr, int top, int left, int bottom, int right);   // lines 0 = clear the window
+    void textPut(int col, int row, uint8_t ch, int attr);   // attr < 0 keeps the cell's attribute
+    void teletype(uint8_t ch);
+    void conOut(uint8_t ch);   // DOS console output: log line and, in text mode, the screen
     void int16();
     void int1a();
     void int33();

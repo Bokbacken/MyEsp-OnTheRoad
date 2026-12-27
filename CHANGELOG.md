@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.1
+
+- Larger change: the new game library structure (`/sdcard/games/<category>/<game>/`, `category.ini`, `game.ini`, data-driven screen area and touch buttons; see 0.30.138 and `docs/GAME_LIBRARY.md`) is delivered in this version.
+- DOS emulator: text modes 00-03 and 07 (80x25 and 40x25, 8x16 CP437 font, 16 colours) are drawn, including INT 10h cursor/scroll/write functions, INT 10h AH=11 AL=30 and DOS console output. Jill of the Jungle's start menu and Captain Comic's text screen were black before. Not verified on hardware yet. CGA, EGA 0Eh/10h and Mode X are still not supported (Jill in VGA shows eight miniatures); see `docs/DOS_EMULATOR.md`.
+
 ## 0.30.138
 
 - Game library: games are read from `/sdcard/games/<category>/<game>/` (`category.ini`, `game.ini`, see `docs/GAME_LIBRARY.md`) and shown as category cards in the main menu with a game list per category. `type=dos` games start in the emulator with `clock=` (`.` or `,` decimals). Tim and Cosmo 1-3 are no longer in the fixed Adventure list: move them to e.g. `games/oldies/<game>/` (a folder with a single `.exe` works without `game.ini`, with default clock and mouse controls).

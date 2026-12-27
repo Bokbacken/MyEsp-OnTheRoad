@@ -427,7 +427,10 @@ uint32_t s_dirtyRows = 0, s_fullFrames = 0;
 uint32_t s_keyChg[otr_dos::Dos::kKeyParts] = {};   // publishes per second in which each planarKey field differed from the previous publish
 uint32_t s_keyPrev[otr_dos::Dos::kKeyParts] = {};
 
+bool s_textValid = false;   // the last published frame is the text screen kept in publish()'s static copy
+
 void publish(otr_dos::Dos &dos){
+    if (!dos.textMode()) s_textValid = false;
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
     if (dos.planar()) {
@@ -460,8 +463,20 @@ void publish(otr_dos::Dos &dos){
         }
         rows = 200;
         y0 = 0; y1 = 199;
+    } else if (dos.textMode()) {
+        // Text modes: republish only when the character cells changed.
+        static uint8_t prev[80 * 25 * 2];
+        static uint8_t prevMode = 0xFF;
+        const size_t n = size_t(dos.textCols()) * 25 * 2;
+        if (s_textValid && prevMode == dos.videoMode && memcmp(prev, dos.textMem(), n) == 0) return;
+        memcpy(prev, dos.textMem(), n);
+        s_textValid = true; prevMode = dos.videoMode;
+        s_seenValid = false;
+        dos.renderText(s_work, OtrTim::W);
+        rows = 400;
+        y0 = 0; y1 = 399;
     } else {
-        return;   // text and CGA modes are not shown
+        return;   // CGA modes are not shown
     }
     const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
