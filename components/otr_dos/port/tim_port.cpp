@@ -25,7 +25,8 @@ namespace {
 const char *TAG = "tim";
 
 char s_dir[200];
-char s_exe[40];
+uint32_t s_clockIps = 0;   // from game.ini; 0 = default
+char s_exe[64];
 char s_msg[300];
 volatile OtrTim::State s_state = OtrTim::State::Idle;
 volatile bool s_stopReq = false;
@@ -258,6 +259,11 @@ void logHeat(otr_dos::Dos &dos)
 {
     logPc();
     {
+        char st[240];
+        dos.stateLine(st, sizeof st);
+        perfWrite(st);
+    }
+    {
         uint32_t rd[64], wr[64];
         dos.heatTake(rd, wr);
         uint64_t tot = 0, tw = 0, tr = 0;
@@ -426,10 +432,18 @@ uint32_t s_dirtyRows = 0, s_fullFrames = 0;
 uint32_t s_keyChg[otr_dos::Dos::kKeyParts] = {};   // publishes per second in which each planarKey field differed from the previous publish
 uint32_t s_keyPrev[otr_dos::Dos::kKeyParts] = {};
 
+bool s_textValid = false;   // the last published frame is the text screen kept in publish()'s static copy
+
 void publish(otr_dos::Dos &dos){
+    if (!dos.textMode()) s_textValid = false;
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
-    if (dos.planar()) {
+    if (dos.modeX()) {
+        s_seenValid = false;
+        rows = dos.height();
+        dos.renderModeX(s_work, OtrTim::W);
+        y0 = 0; y1 = rows - 1;
+    } else if (dos.planar()) {
         rows = dos.height();
         const uint32_t key = dos.planarKey();
         {
@@ -459,8 +473,40 @@ void publish(otr_dos::Dos &dos){
         }
         rows = 200;
         y0 = 0; y1 = 199;
+    } else if (dos.textMode()) {
+        // Text modes: republish only when the character cells changed.
+        static uint8_t prev[80 * 25 * 2];
+        static uint8_t prevMode = 0xFF;
+        const size_t n = size_t(dos.textCols()) * 25 * 2;
+        if (s_textValid && prevMode == dos.videoMode && memcmp(prev, dos.textMem(), n) == 0) return;
+        memcpy(prev, dos.textMem(), n);
+        s_textValid = true; prevMode = dos.videoMode;
+        s_seenValid = false;
+        static int diag = 0;
+        if (diag < 6) {   // diagnostic: where does the game put its text?
+            ++diag;
+            int nb8 = 0, nb0 = 0, nbA = 0;
+            for (int i = 0; i < 80 * 25; ++i) {
+                if (dos.cpu.mem[0xB8000 + i * 2] > ' ') ++nb8;
+                if (dos.cpu.mem[0xB0000 + i * 2] > ' ') ++nb0;
+            }
+            for (int i = 0; i < 0x10000; ++i) if (dos.cpu.mem[0xA0000 + i]) ++nbA;
+            char l0[81] = {};
+            for (int i = 0; i < 80; ++i) { uint8_t c = dos.textMem()[i * 2]; l0[i] = c >= ' ' && c < 127 ? char(c) : '.'; }
+            char msg[200];
+            snprintf(msg, sizeof msg, "text publish %d: mode %02X cols %d nonblank B8=%d B0=%d A0bytes=%d row0=[%s]", diag, dos.videoMode, dos.textCols(), nb8, nb0, nbA, l0);
+            perfWrite(msg);
+        }
+        dos.renderText(s_work, OtrTim::W);
+        rows = 400;
+        y0 = 0; y1 = 399;
+    } else if (dos.cgaMode()) {
+        s_seenValid = false;
+        dos.renderCga(s_work, OtrTim::W);
+        rows = 200;
+        y0 = 0; y1 = 199;
     } else {
-        return;   // text and CGA modes are not shown
+        return;
     }
     const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -503,7 +549,7 @@ void taskMain(void *)
     dos->pcmCb = pcmPush;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
+    dos->ips = (s_clockIps >= 500000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
     // Experiment: an empty file named <instructions per second>.ips (e.g. 2700000.ips, 500000..8000000) in the game folder replaces the default; rename it to change the value.
     if (DIR* d = opendir(s_dir)) {
         while (const dirent* e = readdir(d)) {
@@ -623,7 +669,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -662,6 +708,7 @@ bool start(const char *dataDir, const char *exe)
         xSemaphoreGive(s_oplLock);
     }
     strlcpy(s_dir, dataDir, sizeof(s_dir));
+    s_clockIps = clockIps;
     strlcpy(s_exe, exe, sizeof(s_exe));
     s_state = State::Running;
     static StaticTask_t tcb;

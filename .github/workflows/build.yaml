@@ -209,6 +209,8 @@ jobs:
           /tmp/test_dos
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fspath.cpp main/fs_path.cpp -o /tmp/test_fspath
           /tmp/test_fspath
+          g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_game_ini.cpp main/game_ini.cpp -o /tmp/test_game_ini
+          /tmp/test_game_ini
           g++ -std=c++17 -Wall -Wextra -Werror -Imain -Itests tests/test_fw_update_logic.cpp -o /tmp/test_fw_update_logic
           /tmp/test_fw_update_logic
           g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/my_time/include tests/test_time_crumb.cpp -o /tmp/test_time_crumb

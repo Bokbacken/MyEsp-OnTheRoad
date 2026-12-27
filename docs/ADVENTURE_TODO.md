@@ -297,12 +297,16 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 
 ## AB. Spelbibliotek (kategorier, `game.ini`, `.opt`)
 
-Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). Ingen del är byggd ännu.
+Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanning, meny och start samt layout i `game.ini`. Owner-rapporterat: CC1 och Tim fungerar som före, menyn fungerar; CC2/CC3 och egna `button=`-layouter ej provade. Loggar i `docs/perf-logs/` (CC1 2.8 MIPS, Tim 1.4 MIPS median). Nästa bygge blir 0.31.1.
 
-- [ ] Tolkare för `category.ini`/`game.ini` med värdtester.
-- [ ] `GameLibrary`-skanning, kategorimeny, spellista med omslag, ny startväg (sökväg i bootflaggan).
+- [x] Tolkare för `category.ini`/`game.ini` med värdtester (inkl. `aspect`, `margin`, `button`, `layout`).
+- [x] `GameLibrary`-skanning, kategorimeny, spellista, ny startväg (sökväg i bootflaggan). Omslag (`cover.png`) visas inte ännu.
+- [ ] Hårdvarutest av biblioteksmenyn och layouten (Tim: mus, Cosmo: knappar) på 0.30.138.
 - [ ] Tim och Cosmo flyttas till `/sdcard/games/dos/<spel>/`; hårdkodade optimeringar till `.opt` (JSON).
 - [ ] Nya DOS-spel i samma kategori (Crystal Caves, Captain Comic m.fl.); CC2/CC3 spinn-hopp (0.30.137) väntar på hårdvarutest.
 - [ ] Webbeditor för `.ini`/`.opt`/text under Files, med hjälpschema.
 - [ ] SCUMM-spelen flyttas över ett i taget (ligger kvar i fasta Äventyr-menyn tills dess).
 - [ ] Chip's Challenge och övriga inbyggda spel som `type=esp`.
+- [x] Owner-rapporterat (0.30.138): Captain Comic 1 och 2 startar och har ljud (troligen PC-speaker); Jill of the Jungle startar och går att spela i EGA. Jills startmeny och Comic 1 är textskärmar som var svarta innan textläget.
+- [ ] Textläge 00-03/07 (0.31.1, `Dos::renderText`, 8x16-font): hårdvarutest med Jills meny och Comic 1.
+- [ ] Fler grafiklägen enligt tabellen i `docs/DOS_EMULATOR.md`: CGA 04-06, EGA 0Eh/10h, Mode X (Jill i VGA visar åtta miniatyrer idag). SVGA/VESA och PC-98 utanför.

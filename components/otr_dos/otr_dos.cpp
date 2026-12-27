@@ -1,4 +1,5 @@
 #include "otr_dos.h"
+#include "vga_font.h"
 
 #include <dirent.h>
 #ifdef _WIN32
@@ -19,6 +20,9 @@ namespace {
 constexpr uint16_t kRomSeg = 0xF000;
 constexpr uint16_t kMouseStub = 0x0F00;
 constexpr uint16_t kMouseVec = 0x0F80;
+constexpr uint16_t kFontOff = 0xC000;
+static const uint8_t kEgaRgb[16][3] = {{0,0,0},{0,0,42},{0,42,0},{0,42,42},{42,0,0},{42,0,42},{42,21,0},{42,42,42},
+                                       {21,21,21},{21,21,63},{21,63,21},{21,63,63},{63,21,21},{63,21,63},{63,63,21},{63,63,63}};
 constexpr uint32_t kPitHz = 1193182;
 constexpr uint16_t kTopSeg = 0xA000;
 
@@ -306,6 +310,97 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
     if (yMin) *yMin = seen ? lo : 0;
     if (yMax) *yMax = seen ? hi : h - 1;
 }
+void Dos::setLinearVga() {
+    memset(vgaRegs_, 0, sizeof(vgaRegs_));
+    vgaRegs_[0][2] = 0x0F;
+    vgaRegs_[0][4] = 0x0E;   // chain-4 on
+    vgaRegs_[1][5] = 0x40;
+    vgaRegs_[1][7] = 0x0F;
+    vgaRegs_[1][8] = 0xFF;
+    static const uint8_t kCrtc[][2] = {{7, 0x1F}, {9, 0x41}, {0x12, 0x8F}, {0x13, 0x28}, {0x14, 0x40}, {0x17, 0xA3}, {0x18, 0xFF}};
+    for (const auto& r : kCrtc) vgaRegs_[2][r[0]] = r[1];
+    ac_[0x13] = 0;
+}
+
+void Dos::syncModeX() {
+    if (videoMode != 0x13 || !planes_) return;
+    const bool x = !(vgaRegs_[0][4] & 8);
+    if (x == modeX_) return;
+    // Chain-4 maps linear address a to plane a&3, offset a>>2; carry the picture over so the switch does not blank the screen.
+    if (x) {
+        for (uint32_t a = 0; a < 0x10000; a++) planes_[(a >> 2) * 4 + (a & 3)] = cpu.mem[0xA0000 + a];
+        memset(dirty_, 0xFF, sizeof(dirty_));
+    } else {
+        for (uint32_t a = 0; a < 0x10000; a++) cpu.mem[0xA0000 + a] = planes_[(a >> 2) * 4 + (a & 3)];
+    }
+    modeX_ = x;
+    cpu.vgaPlanar = x;
+    ++vgaGen;
+    log("mode 13h chain-4 %s (%s)", x ? "off" : "on", x ? "Mode X" : "linear");
+}
+
+void Dos::stateLine(char* buf, size_t n) const {
+    auto vec = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4)); };
+    auto vseg = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4 + 2)); };
+    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
+             vseg(8), vec(8), vseg(9), vec(9), vseg(0x1C), vec(0x1C), (unsigned)pitDiv_[0], (cpu.fl & F_IF) ? 1 : 0, (unsigned)cpu.pendingIrq,
+             cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
+}
+
+uint16_t Dos::modeXHeight() const {
+    const uint8_t* c = vgaRegs_[2];
+    const int vde = (c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1;
+    const int lines = (c[9] & 0x1F) + 1;
+    const int h = vde / lines;
+    return (uint16_t)(h < 100 ? 200 : (h > 480 ? 480 : h));
+}
+
+void Dos::renderModeX(uint8_t* out, size_t pitch) const {
+    const uint8_t* c = vgaRegs_[2];
+    const int h = modeXHeight();
+    const int lines = (c[9] & 0x1F) + 1;
+    const uint32_t start = ((uint32_t)c[0x0C] << 8) | c[0x0D];
+    const uint32_t stride = c[0x13] ? (uint32_t)c[0x13] * 2 : 80;   // byte mode: offset register counts byte pairs
+    const int lc = c[0x18] | ((c[7] & 0x10) << 4) | ((c[9] & 0x40) << 3);
+    const int pan = (ac_[0x13] & 7) >> 1;   // 256-colour panning moves in whole pixels, two register units each
+    for (int y = 0; y < h; y++) {
+        const int ly = y * lines;
+        const bool split = ly > lc;
+        const uint32_t row = split ? (uint32_t)((ly - lc - 1) / lines) * stride : start + (uint32_t)y * stride;
+        const int p = split ? 0 : pan;
+        uint8_t* d = out + (size_t)y * pitch;
+        for (int x = 0; x < 320; x++) {
+            const int sx = x + p;
+            d[2 * x] = d[2 * x + 1] = planes_[(((row + (uint32_t)(sx >> 2)) & 0xFFFF) << 2) + (sx & 3)];
+        }
+    }
+}
+
+void Dos::renderCga(uint8_t* out, size_t pitch) const {
+    const uint8_t* m = cpu.mem + 0xB8000;
+    const int bg = cgaColor_ & 15;
+    if (videoMode == 6) {
+        const uint8_t fg = (uint8_t)(cgaColor_ & 15 ? cgaColor_ & 15 : 15);
+        for (int y = 0; y < 200; y++) {
+            const uint8_t* r = m + (y & 1) * 0x2000 + (y >> 1) * 80;
+            uint8_t* d = out + (size_t)y * pitch;
+            for (int bx = 0; bx < 80; bx++)
+                for (int i = 0; i < 8; i++) d[bx * 8 + i] = (r[bx] >> (7 - i)) & 1 ? fg : 0;
+        }
+        return;
+    }
+    const int sel = (cgaCtl_ & 4) ? 2 : (cgaColor_ >> 5) & 1;   // 0 green/red/brown, 1 cyan/magenta/white, 2 cyan/red/white
+    static const uint8_t kPal[3][3] = {{2, 4, 6}, {3, 5, 7}, {3, 4, 7}};
+    const int hi = (cgaColor_ & 0x10) ? 8 : 0;
+    uint8_t col[4] = {(uint8_t)bg, (uint8_t)(kPal[sel][0] + hi), (uint8_t)(kPal[sel][1] + hi), (uint8_t)(kPal[sel][2] + hi)};
+    for (int y = 0; y < 200; y++) {
+        const uint8_t* r = m + (y & 1) * 0x2000 + (y >> 1) * 80;
+        uint8_t* d = out + (size_t)y * pitch;
+        for (int bx = 0; bx < 80; bx++)
+            for (int i = 0; i < 4; i++) d[bx * 8 + 2 * i] = d[bx * 8 + 2 * i + 1] = col[(r[bx] >> (6 - 2 * i)) & 3];
+    }
+}
+
 void Dos::flushFileCache() {
     for (auto& e : fileCache_) fclose(e.f);
     fileCache_.clear();
@@ -339,12 +434,16 @@ void Dos::init(uint8_t* mem, const char* rootDir) {
 
 void Dos::buildBios() {
     uint8_t* m = cpu.mem;
+    // Text mode is the power-on state; games like Jill never issue a mode set before their text menu.
+    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
     for (int n = 0; n < 256; n++) {
         uint8_t* st = m + ((uint32_t)kRomSeg << 4) + n * 8;
         bool irq = (n >= 8 && n <= 15) || n == 0x1C || n == 0x23 || n == 0x24;
         st[0] = 0xF1;
         st[1] = (uint8_t)n;
-        if (irq) {
+        if (n == 8) {
+            st[0] = 0xCD; st[1] = 0x1C; st[2] = 0xCF;   // BIOS timer tick chains to INT 1Ch; games like Crystal Caves hook only that
+        } else if (irq) {
             st[2] = 0xCF;
         } else {
             st[2] = 0xCA; st[3] = 0x02; st[4] = 0x00;
@@ -364,6 +463,9 @@ void Dos::buildBios() {
     m[0x410] = 0x22;
     m[0x413] = 0x80;
     m[0x414] = 0x02;
+    m[0x484] = 24;
+    for (int i = 0; i < 80 * 25; i++) { m[0xB8000 + i * 2] = ' '; m[0xB8000 + i * 2 + 1] = 7; }
+    memcpy(m + ((uint32_t)kRomSeg << 4) + kFontOff, kVgaFont, sizeof(kVgaFont));   // INT 10h AH=11 AL=30 returns this pointer
     // 0xF000:FFF0 reset vector area and the machine id byte at F000:FFFE.
     m[0xFFFFE] = 0xFC;
 }
@@ -798,6 +900,11 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C4: seqIndex_ = v & 31; break;
         case 0x3C5:
             vgaRegs_[0][seqIndex_] = v;
+            if (seqIndex_ == 4) syncModeX();
+            break;
+        // CGA mode/colour-select ports do nothing on an EGA/VGA (and in DOSBox with machine=vgaonly): only INT 10h AH=0B sets the CGA palette.
+        case 0x3D8: case 0x3D9:
+            if (warned_[0x10][3]++ < 4) log("CGA port %03X=%02X ignored (VGA)", port, v);
             break;
         case 0x3CE: gcIndex_ = v & 31; break;
         case 0x3CF:
@@ -910,12 +1017,91 @@ void Dos::int1a() {
     }
 }
 
+// ---- text mode ---------------------------------------------------------------------------
+
+
+void Dos::textClear() {
+    uint8_t* b = textBase();
+    for (int i = 0; i < textCols() * 25; i++) { b[i * 2] = ' '; b[i * 2 + 1] = 7; }
+    cpu.mem[0x450] = 0; cpu.mem[0x451] = 0;
+}
+
+void Dos::textPut(int col, int row, uint8_t ch, int attr) {
+    if (col < 0 || row < 0 || col >= textCols() || row >= 25) return;
+    uint8_t* b = textBase() + (row * textCols() + col) * 2;
+    b[0] = ch;
+    if (attr >= 0) b[1] = (uint8_t)attr;
+}
+
+void Dos::textScroll(bool up, int lines, int attr, int top, int left, int bottom, int right) {
+    const int cols = textCols();
+    bottom = std::min(bottom, 24);
+    right = std::min(right, cols - 1);
+    if (top > bottom || left > right) return;
+    const int h = bottom - top + 1;
+    uint8_t* b = textBase();
+    if (lines <= 0 || lines >= h) {
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++) { b[(y * cols + x) * 2] = ' '; b[(y * cols + x) * 2 + 1] = (uint8_t)attr; }
+        return;
+    }
+    for (int i = 0; i < h; i++) {
+        const int y = up ? top + i : bottom - i;
+        const int sy = up ? y + lines : y - lines;
+        for (int x = left; x <= right; x++) {
+            if (sy >= top && sy <= bottom) memcpy(b + (y * cols + x) * 2, b + (sy * cols + x) * 2, 2);
+            else { b[(y * cols + x) * 2] = ' '; b[(y * cols + x) * 2 + 1] = (uint8_t)attr; }
+        }
+    }
+}
+
+void Dos::teletype(uint8_t ch) {
+    const int cols = textCols();
+    int col = cpu.mem[0x450], row = cpu.mem[0x451];
+    switch (ch) {
+        case 7: return;
+        case 8: if (col > 0) col--; break;
+        case 10: row++; break;
+        case 13: col = 0; break;
+        default:
+            textPut(col, row, ch, -1);
+            if (++col >= cols) { col = 0; row++; }
+            break;
+    }
+    if (row >= 25) { textScroll(true, 1, 7, 0, 0, 24, cols - 1); row = 24; }
+    cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
+}
+
+void Dos::conOut(uint8_t ch) {
+    if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+    if (textMode()) teletype(ch);
+}
+
+void Dos::renderText(uint8_t* out, size_t pitch) const {
+    const int cols = textCols();
+    const int cw = 640 / cols;   // 8 px for 80 columns, 16 px for 40 (each font pixel doubled)
+    const uint8_t* m = textMem();
+    for (int r = 0; r < 25; r++) {
+        for (int c = 0; c < cols; c++) {
+            const uint8_t ch = m[(r * cols + c) * 2], at = m[(r * cols + c) * 2 + 1];
+            const uint8_t fg = at & 15, bg = (at >> 4) & 15;
+            const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+            for (int y = 0; y < 16; y++) {
+                uint8_t* d = out + (size_t)(r * 16 + y) * pitch + c * cw;
+                const uint8_t bits = g[y];
+                if (cw == 8) for (int x = 0; x < 8; x++) d[x] = (bits >> (7 - x)) & 1 ? fg : bg;
+                else for (int x = 0; x < 8; x++) d[2 * x] = d[2 * x + 1] = (bits >> (7 - x)) & 1 ? fg : bg;
+            }
+        }
+    }
+}
 void Dos::int10() {
     uint8_t ah = cpu.r8(4), al = cpu.r8(0);
     switch (ah) {
         case 0x00: {
             uint8_t mode = al & 0x7F;
             videoMode = mode;
+            modeX_ = false;
             cpu.mem[0x449] = mode;
             if (mode == 0x12) setPlanarMode();
             else if (mode == 0x0D) {
@@ -926,8 +1112,24 @@ void Dos::int10() {
                 cpu.vgaPlanar = false;
                 mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
                 if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
+                if (mode == 0x13) setLinearVga();
+                if (cgaMode()) {
+                    if (!(al & 0x80)) memset(cpu.mem + 0xB8000, 0, 0x4000);
+                    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
+                    paletteDirty = true;
+                    cgaColor_ = 0x30;
+                    cgaCtl_ = mode == 5 ? 0x0E : 0x0A;
+                    cpu.mem[0x44A] = mode == 6 ? 80 : 40;
+                }
+                if (textMode()) {
+                    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
+                    paletteDirty = true;
+                    cpu.mem[0x44A] = (uint8_t)textCols();
+                    cpu.mem[0x484] = 24;
+                    if (!(al & 0x80)) textClear();
+                }
             }
-            if (mode != 0x13 && mode != 3 && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }
@@ -948,14 +1150,72 @@ void Dos::int10() {
             } else if (!pageSize && warned_[0x10][2]++ < 12) log("INT 10h AH=05 AL=%02X ignored in mode %02X", al, videoMode);
             break;
         }
-        case 0x02: case 0x06: case 0x07: case 0x0B:
-            if (warned_[0x10][2]++ < 12) log("INT 10h AH=%02X AL=%02X BX=%04X (ignored)", ah, al, cpu.r[BX]);
+        case 0x02:
+            if (textMode() && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
             break;
-        case 0x03: cpu.r[DX] = 0; cpu.r[CX] = 0x0607; break;
-        case 0x08: cpu.r[AX] = 0x0720; break;
-        case 0x09: case 0x0A: case 0x0E:
+        case 0x06: case 0x07:
+            if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
+            break;
+        case 0x0B:
+            if (warned_[0x10][5]++ < 20) log("INT 10h AH=0B BH=%02X BL=%02X", cpu.r8(7), cpu.r8(3));
+            if (cpu.r8(7) == 0) cgaColor_ = (uint8_t)((cgaColor_ & 0xF0) | (cpu.r8(3) & 15) | ((cpu.r8(3) & 0x10) ? 0x10 : 0));
+            else if (cpu.r8(7) == 1) { cgaColor_ = (uint8_t)((cgaColor_ & ~0x20) | ((cpu.r8(3) & 1) << 5)); cgaCtl_ &= (uint8_t)~4; }
+            break;
+        case 0x03:
+            cpu.r[DX] = textMode() ? (uint16_t)((cpu.mem[0x451] << 8) | cpu.mem[0x450]) : 0;
+            cpu.r[CX] = 0x0607;
+            break;
+        case 0x08:
+            if (textMode()) {
+                const uint8_t* b = textMem() + (cpu.mem[0x451] * textCols() + cpu.mem[0x450]) * 2;
+                cpu.r[AX] = (uint16_t)(b[0] | (b[1] << 8));
+            } else cpu.r[AX] = 0x0720;
+            break;
+        case 0x09: case 0x0A: {
+            if (textMode()) {
+                const int n = cpu.r[CX];
+                for (int i = 0; i < n; i++) textPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, ah == 0x09 ? cpu.r8(3) : -1);
+            }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
+            break;
+        }
+        case 0x0E:
+            conOut(al);
+            break;
+        case 0x13:
+            if (textMode()) {
+                int col = cpu.r8(2), row = cpu.r8(6);
+                uint16_t off = cpu.r[BP];
+                for (int i = 0; i < cpu.r[CX]; i++) {
+                    const uint8_t ch = cpu.rd8(cpu.s[ES], off++);
+                    int at = cpu.r8(3);
+                    if (al & 2) at = cpu.rd8(cpu.s[ES], off++);
+                    if (ch == 13) col = 0;
+                    else if (ch == 10) row++;
+                    else if (ch == 8) { if (col > 0) col--; }
+                    else { textPut(col, row, ch, at); col++; }
+                    if (col >= textCols()) { col = 0; row++; }
+                    if (row >= 25) { textScroll(true, 1, 7, 0, 0, 24, textCols() - 1); row = 24; }
+                }
+                if (al & 1) { cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row; }
+            }
+            break;
+        case 0x11:
+            if (al == 0x30) { cpu.s[ES] = kRomSeg; cpu.r[BP] = kFontOff; cpu.r[CX] = 16; cpu.r8(2) = 24; }
+            else if (al == 0x00 || al == 0x10) {
+                // Load user font: ES:BP table, CX chars, DX first char, BH bytes per char.
+                const uint8_t bh = cpu.r8(7) ? cpu.r8(7) : 16;
+                const uint32_t src = ((uint32_t)cpu.s[ES] << 4) + cpu.r[BP];
+                for (uint32_t i = 0; i < cpu.r[CX]; i++) {
+                    const uint32_t ch = cpu.r[DX] + i;
+                    if (ch > 255) break;
+                    uint8_t* d = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+                    for (int y = 0; y < 16; y++) d[y] = y < bh ? cpu.mem[(src + i * bh + y) & 0xFFFFF] : 0;
+                }
+                if (fontLog_++ < 4) log("int10 load user font AL=%02X chars=%u first=%u height=%u", al, cpu.r[CX], cpu.r[DX], bh);
+            }
+            else if (fontLog_++ < 8) log("int10 AH=11 AL=%02X ignored", al);
             break;
         case 0x0F: cpu.r[AX] = (uint16_t)(0x5000 | videoMode); cpu.r8(7) = 0; break;
         case 0x10: {
@@ -1089,15 +1349,14 @@ void Dos::int21() {
             kbd_.erase(kbd_.begin());
             break;
         case 0x02: {
-            uint8_t ch = c.r8(2);
-            if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+            conOut(c.r8(2));
             break;
         }
         case 0x06:
             if (c.r8(2) == 0xFF) {
                 if (kbd_.empty()) { c.fl |= F_ZF; c.r8(0) = 0; }
                 else { c.fl &= ~F_ZF; c.r8(0) = (uint8_t)kbd_.front(); kbd_.erase(kbd_.begin()); }
-            }
+            } else if (textMode()) teletype(c.r8(2));
             break;
         case 0x09: {
             std::string s;
@@ -1105,6 +1364,7 @@ void Dos::int21() {
                 uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
                 if (ch == '$') break;
                 s += (char)ch;
+                if (textMode()) teletype(ch);
             }
             log("con: %s", s.c_str());
             break;
@@ -1214,8 +1474,7 @@ void Dos::int21() {
             uint16_t cnt = c.r[CX];
             if (h == 1 || h == 2) {
                 for (uint16_t i = 0; i < cnt; i++) {
-                    uint8_t ch = c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i));
-                    if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
+                    conOut(c.rd8(c.s[DS], (uint16_t)(c.r[DX] + i)));
                 }
                 c.r[AX] = cnt;
                 break;

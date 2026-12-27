@@ -10,7 +10,8 @@ constexpr int H = 480;   // the program uses 400..480 of these rows
 enum class State { Idle, Running, Ended, Failed };
 
 // dataDir holds the game files; exe is the program to run (e.g. "TIM.EXE").
-bool start(const char *dataDir, const char *exe);
+// clockIps: emulated clock in instructions per second (0 = default 4 M); an NNN.ips file in the folder still overrides it.
+bool start(const char *dataDir, const char *exe, uint32_t clockIps = 0);
 void stop();
 State state();
 const char *message();

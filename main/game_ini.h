@@ -1,0 +1,87 @@
+// game_ini.h - parser for category.ini and game.ini of the game library (see docs/GAME_LIBRARY.md).
+// Pure C++ without ESP dependencies; host-tested by tests/test_game_ini.cpp.
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+namespace GameIni {
+
+constexpr int kDefaultSort = 1000;
+
+// Fields shared by category.ini and game.ini.
+struct Entry {
+    char title[64] = "";
+    char description[96] = "";
+    int sortOrder = kDefaultSort;
+    bool hidden = false;
+    int unknownKeys = 0;       // keys the parser does not know (ignored; the caller may log them)
+    char firstUnknown[24] = "";
+};
+
+constexpr int kMaxButtons = 24;
+
+// One touch button. Positions and sizes are tenths of a percent of the screen (0-1000), so a layout does not
+// depend on the panel resolution.
+struct ButtonDef {
+    char label[12] = "";
+    char keys[28] = "";    // key name (held / tapped), "a+b+c" (pulsed in order), "@back" or "@rightclick"
+    char color[8] = "";    // blue red green gold teal accent muted (default muted)
+    int16_t x = 0, y = 0, w = 0, h = 0;
+};
+
+// Screen use of a DOS game: the picture is the largest `aspect` rectangle that fits inside the screen minus the
+// margins, centred there; buttons are placed freely.
+struct Layout {
+    int aspectW = 0, aspectH = 0;      // 0 = preset default
+    bool hasMargin = false;
+    int margin[4] = {0, 0, 0, 0};      // left, top, right, bottom (tenths of a percent of the screen)
+    char preset[12] = "";              // "platformer", "mouse" or "none"; used when no button= line is given
+    int nButtons = 0;
+    ButtonDef buttons[kMaxButtons];
+    int badLines = 0;                  // margin/aspect/button lines that could not be used
+};
+
+// Decoded keys of a ButtonDef.
+struct KeySpec {
+    enum Kind { Key, Macro, Back, RightClick } kind = Key;
+    uint8_t sc[3] = {0, 0, 0};         // PC/XT set 1 scan codes
+    int n = 0;
+};
+
+struct Game : Entry {
+    char type[8] = "";         // "dos", "scumm" or "esp"; empty = not given
+    char execute[64] = "";     // start file, relative to the game folder
+    char optimize[64] = "";    // .opt file, relative to the game folder
+    char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
+    char engine[16] = "";      // scumm sub engine
+    int version = 0;
+    uint32_t clockIps = 0;     // emulated clock in instructions per second; 0 = engine default
+    bool clockRejected = false;   // clock was given but is outside 0.5-8.0 MIPS or not a number
+    bool pathRejected = false;    // execute/optimize contained ".." or an absolute path
+    Layout layout;
+};
+
+// "2.7" or "2,7" (MIPS) -> instructions per second. False outside 0.5-8.0 MIPS or on malformed text.
+bool parseMips(const char *text, uint32_t &ips);
+
+// True if `rel` is a non-empty relative path without "..", drive letters, backslashes or leading '/'.
+bool safeRelPath(const char *rel);
+
+// "12.5" or "12,5" (percent of the screen, 0-100) -> tenths of a percent.
+bool parsePercent(const char *text, int &tenths);
+
+// Decodes a key spec ("ctrl", "c+0+f10", "@back"). False for unknown names or more than three keys.
+bool resolveKeys(const char *spec, KeySpec &out);
+
+// Fills in the preset's picture area and buttons where the game.ini gave none. `buttonsControls` selects the
+// default preset (platformer for touch buttons, mouse otherwise).
+void applyPreset(Layout &l, bool buttonsControls);
+
+// Parses the text of a category.ini. Missing title falls back to `folder`.
+void parseCategory(const char *text, const char *folder, Entry &out);
+
+// Parses the text of a game.ini. Missing title falls back to `folder`.
+void parseGame(const char *text, const char *folder, Game &out);
+
+}  // namespace GameIni

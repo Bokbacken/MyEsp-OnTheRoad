@@ -8,6 +8,65 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.9
+
+- DOS emulator: CGA ports 3D8/3D9 are ignored (as on VGA and in DOSBox); only INT 10h AH=0B changes the CGA palette. Jill writes 3D9 directly
+  after setting the background; DOSBox shows palette 1 there, we showed palette 0. Host-tested; not yet verified on hardware.
+
+## 0.31.8
+
+- DOS emulator: the default INT 08h timer handler now chains to INT 1Ch like the real BIOS. Crystal Caves hooks only INT 1Ch for its
+  frame timer and stalled after Game Start because that tick never arrived. Host-tested; not yet verified on hardware.
+
+## 0.31.7
+
+- Diagnostics: CGA colour-register writes (ports 3D8/3D9, INT 10h AH=0B) are logged to find why Jill's CGA colours look wrong.
+
+## 0.31.6
+
+- Diagnostics: the perf log gets a `state:` line (timer/keyboard vectors, PIT divisor, IF, pending IRQs, a game variable) to find why
+  Crystal Caves 1 stalls after Game Start (its main loop waits for a tick counter that never advances).
+
+## 0.31.5
+
+- DOS emulator: Mode X (mode 13h with chain-4 switched off via sequencer register 04h; 256 colours in four planes,
+  panning, split screen, 320x240-style timing) and CGA modes 04h/05h/06h (interlaced B8000, palettes, port 3D9 and
+  INT 10h AH=0B) are rendered. Intended for Jill of the Jungle's VGA and CGA choices.
+- Verified by host tests only; not yet tested on hardware.
+
+## 0.31.4
+
+- DOS text modes: the 16-colour text palette is now initialised at start. It was
+  only set by a video mode call, so games that never issue one (Jill of the
+  Jungle's startup menu) rendered an all-black screen in 0.31.1-0.31.3. Host
+  test passes; not hardware-verified.
+
+## 0.31.3
+
+- DOS text modes: INT 10h AH=11 AL=00/10 loads a user font (renderText uses it).
+  Jill of the Jungle's startup menu draws its logo with custom glyphs in codes
+  1-31 (found with the 0.31.2 diagnostics: text in B8000, nothing in A0000).
+  Host test passes; not hardware-verified.
+
+## 0.31.2
+
+- Diagnostic build: the DOS perf log records where a game puts its text
+  (B8000/B0000/A0000 occupancy and the first text row) for the first text
+  publishes. Used to find why Jill of the Jungle's startup menu stays black
+  in 0.31.1 (Captain Comic's text screen works). No behavior change.
+
+## 0.31.1
+
+- Larger change: the new game library structure (`/sdcard/games/<category>/<game>/`, `category.ini`, `game.ini`, data-driven screen area and touch buttons; see 0.30.138 and `docs/GAME_LIBRARY.md`) is delivered in this version.
+- DOS emulator: text modes 00-03 and 07 (80x25 and 40x25, 8x16 CP437 font, 16 colours) are drawn, including INT 10h cursor/scroll/write functions, INT 10h AH=11 AL=30 and DOS console output. Jill of the Jungle's start menu and Captain Comic's text screen were black before. Not verified on hardware yet. CGA, EGA 0Eh/10h and Mode X are still not supported (Jill in VGA shows eight miniatures); see `docs/DOS_EMULATOR.md`.
+
+## 0.30.138
+
+- Game library: games are read from `/sdcard/games/<category>/<game>/` (`category.ini`, `game.ini`, see `docs/GAME_LIBRARY.md`) and shown as category cards in the main menu with a game list per category. `type=dos` games start in the emulator with `clock=` (`.` or `,` decimals). Tim and Cosmo 1-3 are no longer in the fixed Adventure list: move them to e.g. `games/oldies/<game>/` (a folder with a single `.exe` works without `game.ini`, with default clock and mouse controls).
+- Screen area and touch buttons are data-driven from `game.ini` (`controls`, `layout`, `aspect`, `margin`, `button`); the defaults reproduce the previous Tim and Cosmo layouts.
+- `optimize=` (`.opt` JSON) is parsed but not used yet; covers are not shown yet. Not yet verified on hardware.
+- Host test `tests/test_game_ini.cpp`.
+
 ## 0.30.137
 
 - Cosmo 2 and 3: the frame-limiter spin skip from 0.30.136 now also recognises their counter addresses (the 0.30.136 logs show 54-81 % of samples in the same `cmp word [X],0Dh` / `jb` loop with 0 skips) and the `mov ax,[X] / cmp ax,[bp+6] / jb` delay loop used by Cosmo 3. The pattern is matched by bytes with the address read from the instruction. Not yet verified on hardware; the perf log's `idle skip` count shows whether it fires.
