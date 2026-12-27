@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.8
+
+- DOS emulator: the default INT 08h timer handler now chains to INT 1Ch like the real BIOS. Crystal Caves hooks only INT 1Ch for its
+  frame timer and stalled after Game Start because that tick never arrived. Host-tested; not yet verified on hardware.
+
 ## 0.31.7
 
 - Diagnostics: CGA colour-register writes (ports 3D8/3D9, INT 10h AH=0B) are logged to find why Jill's CGA colours look wrong.

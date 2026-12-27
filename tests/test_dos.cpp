@@ -372,5 +372,24 @@ int main() {
         d.out8(0x3D9, 0x00);   // palette 0, background black
         d.renderCga(fb, 640);
         CHECK(fb[2] == 2 && fb[4] == 4 && fb[6] == 6);
+    }    // The default INT 08h handler chains to INT 1Ch (user timer tick).
+    {
+        static const uint8_t tk[] = {
+            0x31, 0xC0, 0x8E, 0xC0, 0x26, 0xC7, 0x06, 0x70, 0x00, 0x20, 0x01,   // es:[1Ch*4] = 0120h
+            0x8C, 0xC8, 0x26, 0xA3, 0x72, 0x00, 0xFB,                           // es:[1Ch*4+2] = cs ; sti
+            0x83, 0x3E, 0x00, 0x02, 0x03, 0x72, 0xF9,                           // wait until [0200h] >= 3
+            0xB8, 0x00, 0x4C, 0xCD, 0x21, 0x90, 0x90,
+            0xFF, 0x06, 0x00, 0x02, 0xCF,                                       // handler: inc word [0200h] ; iret
+        };
+        FILE* ff = fopen((root + "/TK.COM").c_str(), "wb");
+        CHECK(ff != nullptr);
+        if (!ff) CHECK_DONE();
+        fwrite(tk, 1, sizeof(tk), ff);
+        fclose(ff);
+        otr_dos::Dos d;
+        d.init(g_mem, root.c_str());
+        CHECK(d.load("TK.COM"));
+        for (int i = 0; i < 5000 && !d.finished; i++) d.run(1000);
+        CHECK(d.finished);
     }    CHECK_DONE();
 }

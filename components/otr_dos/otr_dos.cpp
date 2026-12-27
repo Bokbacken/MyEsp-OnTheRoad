@@ -441,7 +441,9 @@ void Dos::buildBios() {
         bool irq = (n >= 8 && n <= 15) || n == 0x1C || n == 0x23 || n == 0x24;
         st[0] = 0xF1;
         st[1] = (uint8_t)n;
-        if (irq) {
+        if (n == 8) {
+            st[0] = 0xCD; st[1] = 0x1C; st[2] = 0xCF;   // BIOS timer tick chains to INT 1Ch; games like Crystal Caves hook only that
+        } else if (irq) {
             st[2] = 0xCF;
         } else {
             st[2] = 0xCA; st[3] = 0x02; st[4] = 0x00;
