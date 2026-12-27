@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.5
+
+- DOS emulator: Mode X (mode 13h with chain-4 switched off via sequencer register 04h; 256 colours in four planes,
+  panning, split screen, 320x240-style timing) and CGA modes 04h/05h/06h (interlaced B8000, palettes, port 3D9 and
+  INT 10h AH=0B) are rendered. Intended for Jill of the Jungle's VGA and CGA choices.
+- Verified by host tests only; not yet tested on hardware.
+
 ## 0.31.4
 
 - DOS text modes: the 16-colour text palette is now initialised at start. It was

@@ -310,6 +310,89 @@ void Dos::renderPlanar(uint8_t* out, size_t pitch, uint32_t* seen, bool full, in
     if (yMin) *yMin = seen ? lo : 0;
     if (yMax) *yMax = seen ? hi : h - 1;
 }
+void Dos::setLinearVga() {
+    memset(vgaRegs_, 0, sizeof(vgaRegs_));
+    vgaRegs_[0][2] = 0x0F;
+    vgaRegs_[0][4] = 0x0E;   // chain-4 on
+    vgaRegs_[1][5] = 0x40;
+    vgaRegs_[1][7] = 0x0F;
+    vgaRegs_[1][8] = 0xFF;
+    static const uint8_t kCrtc[][2] = {{7, 0x1F}, {9, 0x41}, {0x12, 0x8F}, {0x13, 0x28}, {0x14, 0x40}, {0x17, 0xA3}, {0x18, 0xFF}};
+    for (const auto& r : kCrtc) vgaRegs_[2][r[0]] = r[1];
+    ac_[0x13] = 0;
+}
+
+void Dos::syncModeX() {
+    if (videoMode != 0x13 || !planes_) return;
+    const bool x = !(vgaRegs_[0][4] & 8);
+    if (x == modeX_) return;
+    // Chain-4 maps linear address a to plane a&3, offset a>>2; carry the picture over so the switch does not blank the screen.
+    if (x) {
+        for (uint32_t a = 0; a < 0x10000; a++) planes_[(a >> 2) * 4 + (a & 3)] = cpu.mem[0xA0000 + a];
+        memset(dirty_, 0xFF, sizeof(dirty_));
+    } else {
+        for (uint32_t a = 0; a < 0x10000; a++) cpu.mem[0xA0000 + a] = planes_[(a >> 2) * 4 + (a & 3)];
+    }
+    modeX_ = x;
+    cpu.vgaPlanar = x;
+    ++vgaGen;
+    log("mode 13h chain-4 %s (%s)", x ? "off" : "on", x ? "Mode X" : "linear");
+}
+
+uint16_t Dos::modeXHeight() const {
+    const uint8_t* c = vgaRegs_[2];
+    const int vde = (c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1;
+    const int lines = (c[9] & 0x1F) + 1;
+    const int h = vde / lines;
+    return (uint16_t)(h < 100 ? 200 : (h > 480 ? 480 : h));
+}
+
+void Dos::renderModeX(uint8_t* out, size_t pitch) const {
+    const uint8_t* c = vgaRegs_[2];
+    const int h = modeXHeight();
+    const int lines = (c[9] & 0x1F) + 1;
+    const uint32_t start = ((uint32_t)c[0x0C] << 8) | c[0x0D];
+    const uint32_t stride = c[0x13] ? (uint32_t)c[0x13] * 2 : 80;   // byte mode: offset register counts byte pairs
+    const int lc = c[0x18] | ((c[7] & 0x10) << 4) | ((c[9] & 0x40) << 3);
+    const int pan = (ac_[0x13] & 7) >> 1;   // 256-colour panning moves in whole pixels, two register units each
+    for (int y = 0; y < h; y++) {
+        const int ly = y * lines;
+        const bool split = ly > lc;
+        const uint32_t row = split ? (uint32_t)((ly - lc - 1) / lines) * stride : start + (uint32_t)y * stride;
+        const int p = split ? 0 : pan;
+        uint8_t* d = out + (size_t)y * pitch;
+        for (int x = 0; x < 320; x++) {
+            const int sx = x + p;
+            d[2 * x] = d[2 * x + 1] = planes_[(((row + (uint32_t)(sx >> 2)) & 0xFFFF) << 2) + (sx & 3)];
+        }
+    }
+}
+
+void Dos::renderCga(uint8_t* out, size_t pitch) const {
+    const uint8_t* m = cpu.mem + 0xB8000;
+    const int bg = cgaColor_ & 15;
+    if (videoMode == 6) {
+        const uint8_t fg = (uint8_t)(cgaColor_ & 15 ? cgaColor_ & 15 : 15);
+        for (int y = 0; y < 200; y++) {
+            const uint8_t* r = m + (y & 1) * 0x2000 + (y >> 1) * 80;
+            uint8_t* d = out + (size_t)y * pitch;
+            for (int bx = 0; bx < 80; bx++)
+                for (int i = 0; i < 8; i++) d[bx * 8 + i] = (r[bx] >> (7 - i)) & 1 ? fg : 0;
+        }
+        return;
+    }
+    const int sel = (cgaCtl_ & 4) ? 2 : (cgaColor_ >> 5) & 1;   // 0 green/red/brown, 1 cyan/magenta/white, 2 cyan/red/white
+    static const uint8_t kPal[3][3] = {{2, 4, 6}, {3, 5, 7}, {3, 4, 7}};
+    const int hi = (cgaColor_ & 0x10) ? 8 : 0;
+    uint8_t col[4] = {(uint8_t)bg, (uint8_t)(kPal[sel][0] + hi), (uint8_t)(kPal[sel][1] + hi), (uint8_t)(kPal[sel][2] + hi)};
+    for (int y = 0; y < 200; y++) {
+        const uint8_t* r = m + (y & 1) * 0x2000 + (y >> 1) * 80;
+        uint8_t* d = out + (size_t)y * pitch;
+        for (int bx = 0; bx < 80; bx++)
+            for (int i = 0; i < 4; i++) d[bx * 8 + 2 * i] = d[bx * 8 + 2 * i + 1] = col[(r[bx] >> (6 - 2 * i)) & 3];
+    }
+}
+
 void Dos::flushFileCache() {
     for (auto& e : fileCache_) fclose(e.f);
     fileCache_.clear();
@@ -807,7 +890,10 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C4: seqIndex_ = v & 31; break;
         case 0x3C5:
             vgaRegs_[0][seqIndex_] = v;
+            if (seqIndex_ == 4) syncModeX();
             break;
+        case 0x3D8: cgaCtl_ = v; break;
+        case 0x3D9: cgaColor_ = v; break;
         case 0x3CE: gcIndex_ = v & 31; break;
         case 0x3CF:
             vgaRegs_[1][gcIndex_] = v;
@@ -1003,6 +1089,7 @@ void Dos::int10() {
         case 0x00: {
             uint8_t mode = al & 0x7F;
             videoMode = mode;
+            modeX_ = false;
             cpu.mem[0x449] = mode;
             if (mode == 0x12) setPlanarMode();
             else if (mode == 0x0D) {
@@ -1013,6 +1100,15 @@ void Dos::int10() {
                 cpu.vgaPlanar = false;
                 mouseMinX_ = 0; mouseMaxX_ = 639; mouseMinY_ = 0; mouseMaxY_ = 199;
                 if (!(al & 0x80)) memset(cpu.mem + 0xA0000, 0, 0x10000);
+                if (mode == 0x13) setLinearVga();
+                if (cgaMode()) {
+                    if (!(al & 0x80)) memset(cpu.mem + 0xB8000, 0, 0x4000);
+                    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
+                    paletteDirty = true;
+                    cgaColor_ = 0x30;
+                    cgaCtl_ = mode == 5 ? 0x0E : 0x0A;
+                    cpu.mem[0x44A] = mode == 6 ? 80 : 40;
+                }
                 if (textMode()) {
                     for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
                     paletteDirty = true;
@@ -1021,7 +1117,7 @@ void Dos::int10() {
                     if (!(al & 0x80)) textClear();
                 }
             }
-            if (mode != 0x13 && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }
@@ -1049,6 +1145,8 @@ void Dos::int10() {
             if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
             break;
         case 0x0B:
+            if (cpu.r8(7) == 0) cgaColor_ = (uint8_t)((cgaColor_ & 0xF0) | (cpu.r8(3) & 15) | ((cpu.r8(3) & 0x10) ? 0x10 : 0));
+            else if (cpu.r8(7) == 1) { cgaColor_ = (uint8_t)((cgaColor_ & ~0x20) | ((cpu.r8(3) & 1) << 5)); cgaCtl_ &= (uint8_t)~4; }
             break;
         case 0x03:
             cpu.r[DX] = textMode() ? (uint16_t)((cpu.mem[0x451] << 8) | cpu.mem[0x450]) : 0;

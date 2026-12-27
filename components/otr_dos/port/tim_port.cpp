@@ -433,7 +433,12 @@ void publish(otr_dos::Dos &dos){
     if (!dos.textMode()) s_textValid = false;
     int rows;
     int y0 = 0, y1 = -1;   // rows of s_work that changed
-    if (dos.planar()) {
+    if (dos.modeX()) {
+        s_seenValid = false;
+        rows = dos.height();
+        dos.renderModeX(s_work, OtrTim::W);
+        y0 = 0; y1 = rows - 1;
+    } else if (dos.planar()) {
         rows = dos.height();
         const uint32_t key = dos.planarKey();
         {
@@ -490,8 +495,13 @@ void publish(otr_dos::Dos &dos){
         dos.renderText(s_work, OtrTim::W);
         rows = 400;
         y0 = 0; y1 = 399;
+    } else if (dos.cgaMode()) {
+        s_seenValid = false;
+        dos.renderCga(s_work, OtrTim::W);
+        rows = 200;
+        y0 = 0; y1 = 199;
     } else {
-        return;   // CGA modes are not shown
+        return;
     }
     const int64_t c0 = esp_timer_get_time();
     xSemaphoreTake(s_lock, portMAX_DELAY);

@@ -324,5 +324,53 @@ int main() {
         for (int y = 0; y < 16; y++) for (int x = 0; x < 8; x++) { if (fb2[y * 640 + x] == 15) on++; else if (fb2[y * 640 + x] == 1) off++; }
         CHECK(on == 64 && off == 64);
     }
-    CHECK_DONE();
+    // Mode X: mode 13h, chain-4 off, writes are map-masked into planes, render reads x&3 planes.
+    {
+        static const uint8_t mx[] = {0xB8, 0x13, 0x00, 0xCD, 0x10, 0xB8, 0x00, 0x4C, 0xCD, 0x21};
+        FILE* ff = fopen((root + "/MX.COM").c_str(), "wb");
+        CHECK(ff != nullptr);
+        if (!ff) CHECK_DONE();
+        fwrite(mx, 1, sizeof(mx), ff);
+        fclose(ff);
+        otr_dos::Dos d;
+        d.init(g_mem, root.c_str());
+        CHECK(d.load("MX.COM"));
+        for (int i = 0; i < 100 && !d.finished; i++) d.run(1000);
+        CHECK(d.videoMode == 0x13 && !d.modeX() && d.width() == 320 && d.height() == 200);
+        d.cpu.mem[0xA0000 + 5] = 77;   // linear pixel 5 survives the switch
+        d.out8(0x3C4, 4); d.out8(0x3C5, 0x06);   // chain-4 off
+        CHECK(d.modeX() && d.planar() && d.height() == 200);
+        d.out8(0x3C4, 2); d.out8(0x3C5, 0x04);   // map mask: plane 2 only
+        d.cpu.wr8(0xA000, 0x0000, 9);
+        d.out8(0x3C5, 0x0F);
+        static uint8_t fb[640 * 480];
+        d.renderModeX(fb, 640);
+        CHECK(fb[10] == 77 && fb[11] == 77);   // pixel 5 = plane 1, offset 1
+        CHECK(fb[4] == 9 && fb[0] == 0 && fb[2] == 0);   // pixel 2 = plane 2, offset 0
+        d.out8(0x3C4, 4); d.out8(0x3C5, 0x0E);   // chain-4 on again
+        CHECK(!d.modeX() && d.cpu.mem[0xA0000 + 2] == 9 && d.cpu.mem[0xA0000 + 5] == 77);
+    }
+    // CGA mode 04h: interlaced banks, palette 1, 2 bits per pixel; mode 06h: 1 bpp.
+    {
+        static const uint8_t cg[] = {0xB8, 0x04, 0x00, 0xCD, 0x10, 0xB8, 0x00, 0x4C, 0xCD, 0x21};
+        FILE* ff = fopen((root + "/CG.COM").c_str(), "wb");
+        CHECK(ff != nullptr);
+        if (!ff) CHECK_DONE();
+        fwrite(cg, 1, sizeof(cg), ff);
+        fclose(ff);
+        otr_dos::Dos d;
+        d.init(g_mem, root.c_str());
+        CHECK(d.load("CG.COM"));
+        for (int i = 0; i < 100 && !d.finished; i++) d.run(1000);
+        CHECK(d.cgaMode() && d.width() == 320 && d.height() == 200);
+        d.cpu.mem[0xB8000] = 0x1B;            // pixels 0,1,2,3 = 0,1,2,3 on row 0
+        d.cpu.mem[0xB8000 + 0x2000 + 80] = 0xC0;   // row 3, pixel 0 = colour 3
+        static uint8_t fb[640 * 200];
+        d.renderCga(fb, 640);
+        CHECK(fb[0] == 0 && fb[2] == 11 && fb[4] == 13 && fb[6] == 15 && fb[1] == 0);
+        CHECK(fb[3 * 640] == 15 && fb[1 * 640] == 0);
+        d.out8(0x3D9, 0x00);   // palette 0, background black
+        d.renderCga(fb, 640);
+        CHECK(fb[2] == 2 && fb[4] == 4 && fb[6] == 6);
+    }    CHECK_DONE();
 }

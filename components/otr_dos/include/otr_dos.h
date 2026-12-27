@@ -53,8 +53,8 @@ public:
     uint32_t vrPolls = 0;   // reads of port 3DA (retrace polling), diagnostics
     uint32_t frameEvt = 0;   // bumped when the game reaches vertical retrace or flips the CRTC start address: a finished frame
     uint32_t vgaGen = 0;   // bumped on every planar VRAM write, lets the port skip unchanged frames
-    uint16_t width() const { return videoMode == 0x13 ? 320 : 640; }
-    uint16_t height() const { return cpu.vgaPlanar ? planarHeight() : videoMode == 0x13 ? 200 : 480; }
+    uint16_t width() const { return videoMode == 0x13 || videoMode == 4 || videoMode == 5 ? 320 : 640; }
+    uint16_t height() const { return modeX_ ? modeXHeight() : cpu.vgaPlanar ? planarHeight() : videoMode == 0x13 || cgaMode() ? 200 : 480; }
     uint16_t planarHeight() const;
     const uint8_t* vram() const { return cpu.mem + 0xA0000; }
     // Mode 12h (640x480x16 planar): returns the DAC index of a pixel, honouring the attribute palette and CRTC start.
@@ -76,6 +76,14 @@ public:
     void dirtyRead(uint32_t out[32]) const { memcpy(out, dirty_, sizeof(dirty_)); }
     void dirtyMerge(const uint32_t in[32]) const { for (int i = 0; i < 32; i++) dirty_[i] |= in[i]; }
     bool planar() const { return cpu.vgaPlanar; }
+
+    // Mode X: mode 13h with chain-4 switched off by the game (sequencer register 04h), 256 colours in four planes.
+    bool modeX() const { return modeX_; }
+    uint16_t modeXHeight() const;   // rows, from the CRTC vertical timing and the scan-line doubling
+    void renderModeX(uint8_t* out, size_t pitch) const;   // modeXHeight() rows of 640 DAC indices (pixels doubled)
+    // CGA graphics modes 04h/05h (320x200, 4 colours) and 06h (640x200, 2 colours) in B800:0000, two interlaced banks.
+    bool cgaMode() const { return videoMode >= 4 && videoMode <= 6; }
+    void renderCga(uint8_t* out, size_t pitch) const;   // 200 rows of 640 indices 0..15 (EGA colour order)
 
     // Text modes 00-03 and 07: 80x25 (40x25 for 00/01) cells in B800:0000 (B000:0000 for 07), drawn with the 8x16 font.
     bool textMode() const { return videoMode <= 3 || videoMode == 7; }
@@ -148,6 +156,11 @@ private:
     uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
     void setPlanarMode();
+    void setLinearVga();   // mode 13h register defaults (chain-4 on)
+    void syncModeX();      // follow sequencer register 04h: chain-4 off enters Mode X, on leaves it
+    bool modeX_ = false;
+    uint8_t cgaColor_ = 0x30;   // port 3D9: background/border colour, intensity and palette select
+    uint8_t cgaCtl_ = 0x0A;     // port 3D8: bit 2 selects the red/cyan/white palette in mode 04h
     int portWarn_ = 0;
     uint16_t wmSeen_[32] = {0};   // distinct VGA write-path combinations already logged (diagnostics)
     int wmSeenN_ = 0;
