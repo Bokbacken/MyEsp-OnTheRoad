@@ -80,6 +80,7 @@ public:
     bool finished = false;
     int exitCode = 0;
     uint64_t instrCount = 0;
+    uint32_t spinSkips = 0, spinInstr = 0;   // Cosmo frame-limiter spin skips and the instructions they stood for
     uint32_t vgaRdCount = 0;   // planar reads, for the Tim profiling log
     uint32_t ips = 3000000;   // emulated instructions per second (drives timers)
 
@@ -178,6 +179,7 @@ private:
     void findFile(bool first);
     std::string readDosString(uint16_t seg, uint16_t off, uint32_t maxLen = 128);
     void advanceTime();
+    int idleSkip(int budget);
     void checkMouseCallback();
 
     std::string findPattern_;

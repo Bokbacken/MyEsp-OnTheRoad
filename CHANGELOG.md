@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.30.136
+
+- Cosmo: the frame limiter (`cmp word [A44E],0Dh` / `jb` spin that waits for 13 timer ticks, 48-66 % of the time in the CC1 logs) is no longer executed instruction by instruction. When the interpreter stands in that loop with nothing pending, emulated time jumps to the next timer tick, so the host time goes to the game instead and the clock stays tied to real time. The perf log's `prof ops` line reports `idle skip N times, M instr`. Not yet verified on hardware; expect higher MIPS-independent game speed in CC1 and the `ips` setting to matter less.
+
 ## 0.30.135
 
 - Tim/Cosmo: a change of the display start address (page flip, scrolling) no longer forces a full planar redraw. The 0.30.134 logs show start-address changes of about 5-7 per second in both Tim and CC1 and almost no palette, pan or mode changes. The frame is now compared group by group against the buffer's previous content and only changed groups are rewritten; palette, pan, line compare, height, mode and offset changes still force a full redraw.

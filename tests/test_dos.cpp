@@ -58,6 +58,26 @@ int main() {
         CHECK(fread(b, 1, 2, o) == 2 && b[0] == 'H' && b[1] == 'I');
         fclose(o);
     }
+    // Cosmo's frame limiter spin: skipped in emulated time until the counter reaches 13.
+    {
+        static const uint8_t spin[] = {0xFB, 0x83, 0x3E, 0x4E, 0xA4, 0x0D, 0x72, 0xF9, 0xB8, 0x00, 0x4C, 0xCD, 0x21};
+        FILE* sf = fopen((root + "/S.COM").c_str(), "wb");
+        CHECK(sf != nullptr);
+        if (!sf) CHECK_DONE();
+        fwrite(spin, 1, sizeof(spin), sf);
+        fclose(sf);
+        otr_dos::Dos sd;
+        sd.init(g_mem, root.c_str());
+        CHECK(sd.load("S.COM"));
+        for (int i = 0; i < 20; i++) sd.run(1000);
+        CHECK(!sd.finished);
+        CHECK(sd.spinSkips > 0);
+        CHECK(sd.spinInstr > 10000);
+        uint8_t* cnt = sd.cpu.mem + ((uint32_t)sd.cpu.s[otr_x86::DS] << 4) + 0xA44E;
+        cnt[0] = 13;
+        for (int i = 0; i < 20 && !sd.finished; i++) sd.run(1000);
+        CHECK(sd.finished);
+    }
     // Incremental planar redraw must equal a full redraw.
     {
         otr_dos::Dos pd;

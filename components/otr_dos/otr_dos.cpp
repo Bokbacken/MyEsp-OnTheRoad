@@ -568,9 +568,35 @@ void Dos::checkMouseCallback() {
     cpu.ip = kMouseStub;
 }
 
+// Cosmo's frame limiter spins on "cmp word [A44E],0Dh / jb back" until the timer ISR has counted 13 ticks.
+// While it spins with nothing pending, nothing else can change, so emulated time jumps to the next timer tick
+// instead of burning host cycles on the loop. Returns the instructions skipped (0 if not in the loop).
+int Dos::idleSkip(int budget) {
+    static const uint8_t kSpin[7] = {0x83, 0x3E, 0x4E, 0xA4, 0x0D, 0x72, 0xF9};
+    if (cpu.pendingIrq || !(cpu.fl & F_IF) || pitNext_ <= instrCount) return 0;
+    const uint32_t base = ((uint32_t)cpu.s[CS] << 4) + cpu.ip;
+    if (base + 7 > 0xFFFFF) return 0;
+    const uint8_t* p = cpu.mem + base;
+    if (!(memcmp(p, kSpin, 7) == 0 || (base >= 5 && memcmp(p - 5, kSpin, 7) == 0))) return 0;
+    const uint8_t* v = cpu.mem + (((uint32_t)cpu.s[DS] << 4) + 0xA44E);
+    if ((v[0] | (v[1] << 8)) >= 0x0D) return 0;
+    uint64_t d = pitNext_ - instrCount;
+    int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);
+    ++spinSkips;
+    spinInstr += (uint32_t)skip;
+    return skip;
+}
+
 bool Dos::run(int instr) {
     int left = instr;
     while (left > 0 && !finished && !cpu.fault) {
+        if (int skip = idleSkip(left)) {
+            instrCount += (uint64_t)skip;
+            left -= skip;
+            advanceTime();
+            sbAdvance();
+            continue;
+        }
         int chunk = std::min(left, 400);
         int n = cpu.run(chunk);
         if (n == 0) n = chunk;  // halted: let emulated time pass so timers fire
