@@ -511,7 +511,7 @@ void tick(lv_timer_t *)
 void showGame(const char *id, const char *dir, const char *exe, const Options &opt)
 {
     if (GameMode::enterFor(id)) return;   // Reboots into the lean game mode first
-    static char dirBuf[160], exeBuf[64];   // the emulator task keeps reading these after this call returns
+    static char dirBuf[300], exeBuf[64];   // the emulator task keeps reading these after this call returns
     strlcpy(dirBuf, dir, sizeof(dirBuf));
     strlcpy(exeBuf, exe, sizeof(exeBuf));
     s_dir = dirBuf;

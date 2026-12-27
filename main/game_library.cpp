@@ -77,12 +77,12 @@ bool load(const char *category, const char *folder, Game &out)
     if (!folderOk(category) || !folderOk(folder)) return false;
     strlcpy(out.category, category, sizeof(out.category));
     strlcpy(out.folder, folder, sizeof(out.folder));
-    char dir[160];
+    char dir[300];
     snprintf(dir, sizeof(dir), "%s/%s/%s", kRoot, category, folder);
     if (!isDir(dir)) return false;
 
     char text[2048];
-    char path[200];
+    char path[400];
     snprintf(path, sizeof(path), "%s/game.ini", dir);
     const bool haveIni = readFile(path, text, sizeof(text));
     GameIni::parseGame(haveIni ? text : "", folder, out.ini);
@@ -108,14 +108,14 @@ std::vector<Category> categories()
     if (!d) return out;
     while (const dirent *e = readdir(d)) {
         if (!folderOk(e->d_name)) continue;
-        char path[160];
+        char path[400];
         snprintf(path, sizeof(path), "%s/%s", kRoot, e->d_name);
         if (!isDir(path)) continue;
         bool any = false;
         if (DIR *sub = opendir(path)) {
             while (const dirent *s = readdir(sub)) {
                 if (!folderOk(s->d_name)) continue;
-                char sp[240];
+                char sp[400];
                 snprintf(sp, sizeof(sp), "%s/%s", path, s->d_name);
                 if (isDir(sp)) { any = true; break; }
             }
@@ -125,7 +125,7 @@ std::vector<Category> categories()
         Category c;
         strlcpy(c.folder, e->d_name, sizeof(c.folder));
         char text[1024];
-        char ini[200];
+        char ini[400];
         snprintf(ini, sizeof(ini), "%s/category.ini", path);
         GameIni::parseCategory(readFile(ini, text, sizeof(text)) ? text : "", c.folder, c.info);
         if (c.info.unknownKeys) ESP_LOGW(TAG, "%s/category.ini: unknown key '%s' (+%d)", c.folder, c.info.firstUnknown, c.info.unknownKeys - 1);
@@ -140,7 +140,7 @@ std::vector<Game> games(const char *category)
 {
     std::vector<Game> out;
     if (!folderOk(category)) return out;
-    char path[160];
+    char path[400];
     snprintf(path, sizeof(path), "%s/%s", kRoot, category);
     DIR *d = opendir(path);
     if (!d) return out;
@@ -198,7 +198,7 @@ bool run(const char *id)
         ESP_LOGW(TAG, "cannot start %s", id);
         return false;
     }
-    char dir[160];
+    char dir[300];
     gameDir(g, dir, sizeof(dir));
     UiTim::Options opt;
     opt.clockIps = g.ini.clockIps;
