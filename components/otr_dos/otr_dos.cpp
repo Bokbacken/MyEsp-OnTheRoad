@@ -21,6 +21,8 @@ constexpr uint16_t kRomSeg = 0xF000;
 constexpr uint16_t kMouseStub = 0x0F00;
 constexpr uint16_t kMouseVec = 0x0F80;
 constexpr uint16_t kFontOff = 0xC000;
+static const uint8_t kEgaRgb[16][3] = {{0,0,0},{0,0,42},{0,42,0},{0,42,42},{42,0,0},{42,0,42},{42,21,0},{42,42,42},
+                                       {21,21,21},{21,21,63},{21,63,21},{21,63,63},{63,21,21},{63,21,63},{63,63,21},{63,63,63}};
 constexpr uint32_t kPitHz = 1193182;
 constexpr uint16_t kTopSeg = 0xA000;
 
@@ -341,6 +343,8 @@ void Dos::init(uint8_t* mem, const char* rootDir) {
 
 void Dos::buildBios() {
     uint8_t* m = cpu.mem;
+    // Text mode is the power-on state; games like Jill never issue a mode set before their text menu.
+    for (int i = 0; i < 16; i++) for (int k = 0; k < 3; k++) pal[i][k] = kEgaRgb[i][k];
     for (int n = 0; n < 256; n++) {
         uint8_t* st = m + ((uint32_t)kRomSeg << 4) + n * 8;
         bool irq = (n >= 8 && n <= 15) || n == 0x1C || n == 0x23 || n == 0x24;
@@ -917,8 +921,6 @@ void Dos::int1a() {
 
 // ---- text mode ---------------------------------------------------------------------------
 
-static const uint8_t kEgaRgb[16][3] = {{0,0,0},{0,0,42},{0,42,0},{0,42,42},{42,0,0},{42,0,42},{42,21,0},{42,42,42},
-                                       {21,21,21},{21,21,63},{21,63,21},{21,63,63},{63,21,21},{63,21,63},{63,63,21},{63,63,63}};
 
 void Dos::textClear() {
     uint8_t* b = textBase();

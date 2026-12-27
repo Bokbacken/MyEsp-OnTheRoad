@@ -312,6 +312,7 @@ int main() {
         fclose(ff);
         otr_dos::Dos fd;
         fd.init(g_mem, root.c_str());
+        CHECK(fd.pal[7][0] == 42 && fd.pal[15][2] == 63);   // palette valid before any mode set
         CHECK(fd.load("FN.COM"));
         for (int i = 0; i < 100 && !fd.finished; i++) fd.run(1000);
         CHECK(fd.finished);

@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.4
+
+- DOS text modes: the 16-colour text palette is now initialised at start. It was
+  only set by a video mode call, so games that never issue one (Jill of the
+  Jungle's startup menu) rendered an all-black screen in 0.31.1-0.31.3. Host
+  test passes; not hardware-verified.
+
 ## 0.31.3
 
 - DOS text modes: INT 10h AH=11 AL=00/10 loads a user font (renderText uses it).
