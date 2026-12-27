@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.2
+
+- Diagnostic build: the DOS perf log records where a game puts its text
+  (B8000/B0000/A0000 occupancy and the first text row) for the first text
+  publishes. Used to find why Jill of the Jungle's startup menu stays black
+  in 0.31.1 (Captain Comic's text screen works). No behavior change.
+
 ## 0.31.1
 
 - Larger change: the new game library structure (`/sdcard/games/<category>/<game>/`, `category.ini`, `game.ini`, data-driven screen area and touch buttons; see 0.30.138 and `docs/GAME_LIBRARY.md`) is delivered in this version.

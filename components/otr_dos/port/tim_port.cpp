@@ -472,6 +472,21 @@ void publish(otr_dos::Dos &dos){
         memcpy(prev, dos.textMem(), n);
         s_textValid = true; prevMode = dos.videoMode;
         s_seenValid = false;
+        static int diag = 0;
+        if (diag < 6) {   // diagnostic: where does the game put its text?
+            ++diag;
+            int nb8 = 0, nb0 = 0, nbA = 0;
+            for (int i = 0; i < 80 * 25; ++i) {
+                if (dos.cpu.mem[0xB8000 + i * 2] > ' ') ++nb8;
+                if (dos.cpu.mem[0xB0000 + i * 2] > ' ') ++nb0;
+            }
+            for (int i = 0; i < 0x10000; ++i) if (dos.cpu.mem[0xA0000 + i]) ++nbA;
+            char l0[81] = {};
+            for (int i = 0; i < 80; ++i) { uint8_t c = dos.textMem()[i * 2]; l0[i] = c >= ' ' && c < 127 ? char(c) : '.'; }
+            char msg[200];
+            snprintf(msg, sizeof msg, "text publish %d: mode %02X cols %d nonblank B8=%d B0=%d A0bytes=%d row0=[%s]", diag, dos.videoMode, dos.textCols(), nb8, nb0, nbA, l0);
+            perfWrite(msg);
+        }
         dos.renderText(s_work, OtrTim::W);
         rows = 400;
         y0 = 0; y1 = 399;
