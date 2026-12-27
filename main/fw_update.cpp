@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "app_web.h"
 #include "app_web_files.h"
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
@@ -317,7 +318,8 @@ static void installTask(void *)
     if (ok) ok = MyOta::end();
     else if (MyOta::busy()) MyOta::abort("Nedladdningen avbröts");
     if (ok) {
-        MySys::delayMs(2500);
+        MySys::delayMs(1000);
+        AppWeb::prepareRestart();
         esp_restart();
     }
     s_phase = Phase::IDLE;   // The overlay shows MyOta's error; the running firmware is untouched

@@ -19,6 +19,10 @@
 #include "board_pins.h"
 #include "battery_math.h"
 #include "esp_heap_caps.h"
+#include "esp_wifi.h"
+#include "otr_keen.h"
+#include "otr_sky.h"
+#include "otr_tim.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
@@ -1520,12 +1524,23 @@ static esp_err_t handleReset(httpd_req_t *r)
 
 static bool s_suspended = false;
 
+void prepareRestart()
+{
+    OtrTim::stop();
+    OtrKeen::stop();
+    OtrSky::stop();
+    Audio::stopMusic();
+    MyLog::setEventFile(nullptr);
+    esp_wifi_stop();
+    vTaskDelay(pdMS_TO_TICKS(1500));
+}
+
 bool begin()
 {
     MyWeb::Config c;
     c.adminOk = Config::adminOk;
     c.canReboot = [] { return !MyOta::busy() && !AppWebFiles::busy(); };
-    c.onReboot = [] { MyLog::setEventFile(nullptr); };
+    c.onReboot = [] { prepareRestart(); };
     c.maxUris = sizeof(WEB_ASSETS) / sizeof(WEB_ASSETS[0]) + 74;  // Static assets plus API/WebSocket routes
     c.maxSockets = 12;   // Room for 4 WebSocket clients next to normal page loads (LWIP: 16)
     if (!MyWeb::begin(c)) return false;

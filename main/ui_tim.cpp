@@ -35,6 +35,8 @@ bool s_cosmo = false;   // the folder is a Cosmo game: another data-missing mess
 uint8_t *s_pix = nullptr;      // W*H palette indices
 uint8_t *s_pal = nullptr;      // 256 RGB triplets
 uint16_t *s_fb = nullptr;      // full-screen RGB565 landscape buffer, blitted by the PPA straight into the DPI framebuffer
+uint16_t *s_src = nullptr;     // native-size RGB565 frame; the PPA scales and rotates it into the panel
+bool s_ppa = true;             // false after the PPA refused a scaled blit: software scaling through s_fb
 uint16_t *s_lut = nullptr;
 int *s_xmap = nullptr;
 int *s_ymap = nullptr;
@@ -65,11 +67,13 @@ void freeBuffers()
     heap_caps_free(s_pix);
     heap_caps_free(s_pal);
     heap_caps_free(s_fb);
+    heap_caps_free(s_src);
     heap_caps_free(s_lut);
     heap_caps_free(s_xmap);
     heap_caps_free(s_ymap);
     s_pix = s_pal = nullptr;
     s_fb = nullptr;
+    s_src = nullptr;
     s_lut = nullptr;
     s_xmap = s_ymap = nullptr;
     s_pad = s_status = nullptr;
@@ -169,8 +173,10 @@ void paintCursor(int vx, int vy)
 
 // Moves only the pointer: restores the pixels under the old one from the frame, paints the new one, and
 // blits the two small rectangles.
+void updateCursorPpa();
 void updateCursor()
 {
+    if (s_ppa) { updateCursorPpa(); return; }
     if (!s_fb || s_cosmo) return;
     int nx, ny;
     cursorPos(nx, ny);
@@ -182,14 +188,100 @@ void updateCursor()
     blitView(nx, ny, CUR_W, CUR_H);
 }
 
-// Nearest-neighbour scale of the palette frame into the landscape buffer, then one PPA blit to the panel.
+// PPA path: the palette frame is converted to native-size RGB565 (no per-pixel scaling on the CPU), then the PPA scales
+// it by a multiple of 1/16 and rotates it into the panel. The picture is centred in the layout box.
+void convertRows(int y0, int y1, int x0, int x1)
+{
+    for (int y = y0; y < y1; ++y) {
+        const uint8_t *src = s_pix + size_t(y) * OtrTim::W;
+        uint16_t *dst = s_src + size_t(y) * OtrTim::W;
+        for (int x = x0; x < x1; ++x) dst[x] = s_lut[src[x]];
+    }
+}
+
+void paintCursorSrc()
+{
+    const int cx = int(s_cx), cy = int(s_cy);
+    for (int y = 0; y < CUR_H; ++y) {
+        if (cy + y >= s_frameRows) break;
+        for (int x = 0; x < CUR_W; ++x) {
+            const char c = kCursor[y][x];
+            if (c == ' ' || cx + x >= OtrTim::W) continue;
+            s_src[size_t(cy + y) * OtrTim::W + cx + x] = c == '#' ? 0x0000 : 0xFFFF;
+        }
+    }
+    s_curX = cx;
+    s_curY = cy;
+    s_curDrawn = true;
+}
+
+// Returns false (and switches to software scaling) when the PPA cannot do it.
+bool presentPpa()
+{
+    const int rows = s_frameRows;
+    const int kx = s_viewW * 16 / OtrTim::W;
+    int ky = s_viewH * 16 / rows;
+    if (s_cosmo) {
+        const int k43 = (kx * OtrTim::W / 16 * 3 / 4 * 16 + rows / 2) / rows;   // keep the 4:3 picture shape
+        if (k43 < ky) ky = k43;
+    }
+    if (kx < 1 || ky < 1) return false;
+    const int dw = OtrTim::W * kx / 16, dh = rows * ky / 16;
+    const int64_t t0 = esp_timer_get_time();
+    const bool ok = Display::videoBlitScaled(s_src, OtrTim::W, rows, s_side + (s_viewW - dw) / 2, (s_viewH - dh) / 2, kx, ky);
+    static int64_t s_acc = 0;
+    static int s_n = 0;
+    s_acc += esp_timer_get_time() - t0;
+    if (++s_n >= 100) {
+        char pl[120];
+        snprintf(pl, sizeof(pl), "ppa blit %d us avg (%dx%d -> %dx%d, k %d/16 %d/16)", int(s_acc / s_n), OtrTim::W, rows, dw, dh, kx, ky);
+        ESP_LOGI(TAG, "%s", pl);
+        OtrTim::perfNote(pl);
+        s_acc = 0;
+        s_n = 0;
+    }
+    return ok;
+}
+
+void fallbackSoftware()
+{
+    ESP_LOGW(TAG, "scaled PPA blit failed, using software scaling");
+    s_ppa = false;
+    if (!s_fb) s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(s_scrW) * s_scrH, 2, MALLOC_CAP_SPIRAM));
+    s_rows = 0;
+    s_curDrawn = false;
+    s_forceFull = 3;
+}
+
+void updateCursorPpa()
+{
+    if (!s_src || s_cosmo) return;
+    if (s_curDrawn && int(s_cx) == s_curX && int(s_cy) == s_curY) return;
+    if (s_curDrawn) {
+        const int x1 = s_curX + CUR_W < OtrTim::W ? s_curX + CUR_W : OtrTim::W;
+        const int y1 = s_curY + CUR_H < s_frameRows ? s_curY + CUR_H : s_frameRows;
+        for (int y = s_curY; y < y1; ++y) {
+            const uint8_t *src = s_pix + size_t(y) * OtrTim::W;
+            for (int x = s_curX; x < x1; ++x) s_src[size_t(y) * OtrTim::W + x] = s_lut[src[x]];
+        }
+    }
+    paintCursorSrc();
+    if (!presentPpa()) fallbackSoftware();
+}
+
 void redraw()
 {
-    if (!s_fb) return;
     for (int i = 0; i < 256; ++i) {
         const uint8_t r = s_pal[i * 3], g = s_pal[i * 3 + 1], b = s_pal[i * 3 + 2];
         s_lut[i] = uint16_t(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
     }
+    if (s_ppa && s_src) {
+        convertRows(0, s_frameRows, 0, OtrTim::W);
+        if (!s_cosmo) paintCursorSrc();
+        if (presentPpa()) return;
+        fallbackSoftware();
+    }
+    if (!s_fb) return;
     if (s_frameRows != s_rows) rebuildYMap(s_frameRows);
     scaleRect(0, 0, s_viewW, s_viewH);
     if (!s_cosmo) {
@@ -281,18 +373,30 @@ void pollButtons()
     }
 }
 
-// Presses a key combination together and releases it after 400 ms (Cosmo reads cheats from held keys).
+// Holds a key combination (Cosmo reads cheats from held keys). The emulated keyboard has one scancode register
+// per IRQ, so the keys are pressed and released one at a time, 80 ms apart.
+lv_timer_t *s_pulse = nullptr;
+int s_pulseStep = 0;
+
 void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
 {
+    if (s_pulse) return;
     s_cheatKeys[0] = a;
     s_cheatKeys[1] = b;
     s_cheatKeys[2] = c;
-    for (uint8_t k : s_cheatKeys) if (k) OtrTim::key(k, 0, true);
-    lv_timer_t *timer = lv_timer_create([](lv_timer_t *tm) {
-        for (uint8_t k : s_cheatKeys) if (k) OtrTim::key(k, 0, false);
-        lv_timer_delete(tm);
-    }, 400, nullptr);
-    lv_timer_set_repeat_count(timer, 1);
+    s_pulseStep = 0;
+    s_pulse = lv_timer_create([](lv_timer_t *tm) {
+        const int n = s_cheatKeys[2] ? 3 : 2;
+        const int hold = 12;
+        const int st = s_pulseStep++;
+        if (st < n) OtrTim::key(s_cheatKeys[st], 0, true);
+        else if (st < n + hold) OtrTim::key(s_cheatKeys[n - 1], 0, true);   // typematic repeat of the last key, as a held key on a real keyboard
+        else if (st < 2 * n + hold) OtrTim::key(s_cheatKeys[st - n - hold], 0, false);
+        else if (st >= 2 * n + hold) {
+            s_pulse = nullptr;
+            lv_timer_delete(tm);
+        }
+    }, 80, nullptr);
 }
 
 void addBtn(lv_obj_t *screen, uint8_t sc, const char *text, uint32_t color, int x, int y, int w, int h)
@@ -314,7 +418,7 @@ void cheatBtn(lv_obj_t *screen, const char *text, int x, int y, int w, int h, lv
 // Scan codes (set 1) used by the Cosmo buttons.
 constexpr uint8_t SC_ESC = 0x01, SC_TAB = 0x0F, SC_ENTER = 0x1C, SC_CTRL = 0x1D, SC_ALT = 0x38, SC_SPACE = 0x39;
 constexpr uint8_t SC_UP = 0x48, SC_LEFT = 0x4B, SC_RIGHT = 0x4D, SC_DOWN = 0x50, SC_F10 = 0x44, SC_F12 = 0x58, SC_DEL = 0x53;
-constexpr uint8_t SC_C = 0x2E, SC_G = 0x22, SC_W = 0x11, SC_0 = 0x0B;
+constexpr uint8_t SC_C = 0x2E, SC_G = 0x22, SC_W = 0x11, SC_0 = 0x0B, SC_SHIFT = 0x2A;
 
 void buildCosmoButtons(lv_obj_t *screen, int sw, int sh)
 {
@@ -346,8 +450,8 @@ void buildCosmoButtons(lv_obj_t *screen, int sw, int sh)
     const int cw = (s_viewW - 3 * gap) / 4;
     cheatBtn(screen, "Life", side, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_C, SC_0, SC_F10); });
     cheatBtn(screen, "Debug", side + cw + gap, rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_TAB, SC_F12, SC_DEL); });
-    cheatBtn(screen, "God", side + 2 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_G, 0); });
-    cheatBtn(screen, "Warp", side + 3 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_W, 0); });
+    cheatBtn(screen, "God", side + 2 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_G); });
+    cheatBtn(screen, "Warp", side + 3 * (cw + gap), rowY, cw, rowH, [](lv_event_t *) { pulseKeys(SC_F10, SC_SHIFT, SC_W); });
 }
 
 void tick(lv_timer_t *)
@@ -424,7 +528,7 @@ void showGame(const char *id, const char *dir, const char *exe)
     if (s_cosmo) {
         // 4:3 picture centred between two button columns, with a strip for the cheat buttons below it.
         s_frameRows = 200;
-        s_viewH = sh - 80;
+        s_viewH = sh - 100;
         s_viewW = s_viewH * 4 / 3;
         if (s_viewW > sw - 160) {
             s_viewW = sw - 160;
@@ -445,8 +549,9 @@ void showGame(const char *id, const char *dir, const char *exe)
     s_lut = static_cast<uint16_t *>(heap_caps_calloc(256, sizeof(uint16_t), MALLOC_CAP_8BIT));
     s_xmap = static_cast<int *>(heap_caps_calloc(size_t(s_viewW), sizeof(int), MALLOC_CAP_8BIT));
     s_ymap = static_cast<int *>(heap_caps_calloc(size_t(s_viewH), sizeof(int), MALLOC_CAP_8BIT));
-    s_fb = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(s_scrW) * s_scrH, 2, MALLOC_CAP_SPIRAM));
-    if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_fb) {
+    s_src = static_cast<uint16_t *>(heap_caps_aligned_calloc(64, size_t(OtrTim::W) * OtrTim::H, 2, MALLOC_CAP_SPIRAM));
+    s_ppa = true;
+    if (!s_pix || !s_pal || !s_lut || !s_xmap || !s_ymap || !s_src) {
         stopTim();
         freeBuffers();
         Display::setLandscape(false);
@@ -511,7 +616,7 @@ void showGame(const char *id, const char *dir, const char *exe)
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
     if (s_cosmo) {
         lv_obj_set_width(s_status, s_viewW - 16);
-        lv_obj_set_pos(s_status, s_side + 8, s_viewH - 60);
+        lv_obj_set_pos(s_status, s_side + 8, s_viewH + 2);
     } else {
         lv_obj_set_pos(s_status, 4, sh - 80);
     }
@@ -526,6 +631,7 @@ void showGame(const char *id, const char *dir, const char *exe)
         BleHid::stop();
         BleHid::stop(BleHid::Kind::Mouse);
         if (s_cosmo) Touch::setMultiTouch(false);
+        if (s_pulse) { lv_timer_delete(s_pulse); s_pulse = nullptr; }
         stopTim();
         Display::setLandscape(false);
         freeBuffers();

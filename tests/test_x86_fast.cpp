@@ -88,6 +88,49 @@ int main() {
         }
         bails += b.bails;
     }
+    // The native unpacker hook must match the plain interpreter, including when its stores alias its own locals.
+    {
+        static const uint8_t loopCode[] = {
+            0xC4, 0x5E, 0xFA, 0x26, 0x8A, 0x07, 0x88, 0x46, 0xE8, 0xFF, 0x46, 0xFA, 0xB4, 0x00, 0xB1, 0x04,
+            0xD3, 0xF8, 0x02, 0x46, 0xE9, 0x8B, 0x5E, 0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF,
+            0x80, 0x7E, 0xFF, 0x00, 0x74, 0x13, 0x8A, 0x46, 0xE8, 0x24, 0x0F, 0x02, 0x46, 0xE9, 0x8B, 0x5E,
+            0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF, 0x80, 0x7E, 0xFF, 0x00, 0x75, 0xC1, 0xF4};
+        int lbad = 0;
+        for (uint32_t iter = 0; iter < 3000 && lbad < 5; iter++) {
+            rs = 0x1234567ull + iter * 977;
+            for (uint32_t i = 0; i < Cpu::kMemSize; i++) ma[i] = (uint8_t)rnd();
+            memcpy(ma + 0x10100, loopCode, sizeof(loopCode));
+            const uint16_t bp = (uint16_t)(0x200 + rnd() % 0x100);
+            const uint16_t ssg = 0x3000, dsg = (iter & 16) ? 0xA000 : (iter & 1) ? ssg : 0x5000, esg = (iter & 32) ? 0xA000 : (iter & 2) ? ssg : 0x6000;
+            auto w16 = [&](uint16_t seg, uint16_t off, uint16_t v) { ma[(seg << 4) + off] = (uint8_t)v; ma[(seg << 4) + off + 1] = (uint8_t)(v >> 8); };
+            w16(ssg, (uint16_t)(bp - 6), (uint16_t)(rnd() % 0x300));
+            w16(ssg, (uint16_t)(bp - 4), esg);
+            w16(ssg, (uint16_t)(bp - 0x10), (iter & 4) ? (uint16_t)(bp - 0x30 + rnd() % 0x40) : (uint16_t)(rnd() % 0x300));
+            ma[(ssg << 4) + (uint16_t)(bp - 1)] = (iter % 7 == 0) ? 0 : (uint8_t)(1 + rnd() % 255);
+            memcpy(mb, ma, sizeof(ma));
+            Cpu a, b;
+            NullBus bus, bus2;
+            a.mem = ma; b.mem = mb; a.bus = &bus; b.bus = &bus2;
+            a.reset(); b.reset();
+            a.fast = false; b.fast = true;
+            for (int i = 0; i < 8; i++) a.r[i] = b.r[i] = (uint16_t)rnd();
+            a.r[BP] = b.r[BP] = bp;
+            a.s[CS] = b.s[CS] = 0x1000; a.s[SS] = b.s[SS] = ssg; a.s[DS] = b.s[DS] = dsg; a.s[ES] = b.s[ES] = 0x7000;
+            a.ip = b.ip = 0x100;
+            a.vgaPlanar = b.vgaPlanar = (iter & 8) != 0;
+            a.fl = b.fl = (uint16_t)(0x0002 | (rnd() & (F_CF | F_PF | F_AF | F_ZF | F_SF | F_OF)));
+            const int da = a.run(100000), db = b.run(100000);
+            const bool ok = !memcmp(a.r, b.r, sizeof(a.r)) && !memcmp(a.s, b.s, sizeof(a.s)) && a.ip == b.ip && a.fl == b.fl &&
+                            da == db && bus.h == bus2.h && !memcmp(ma, mb, sizeof(ma));
+            if (!ok) {
+                printf("LOOP MISMATCH iter %u: done %d/%d ip %04X/%04X fl %04X/%04X\n", iter, da, db, a.ip, b.ip, a.fl, b.fl);
+                for (int i = 0; i < 8; i++) if (a.r[i] != b.r[i]) printf("  r%d %04X/%04X\n", i, a.r[i], b.r[i]);
+                lbad++;
+            }
+        }
+        bad += lbad;
+        printf("unpacker loop hook: %s\n", lbad ? "FAIL" : "OK");
+    }
     printf("%s: %llu instructions compared, %llu bails\n", bad ? "FAIL" : "OK", (unsigned long long)total, (unsigned long long)bails);
     return bad ? 1 : 0;
 }

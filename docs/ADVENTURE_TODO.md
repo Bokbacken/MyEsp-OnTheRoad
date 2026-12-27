@@ -294,3 +294,15 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Startmenyn: kategorier/underkategorier (Aventyr / Plattformsspel / Pussel och kort / Verktyg, samt senast spelade).
 - [ ] Cosmos Cosmic Adventure 1-3 via DOS-emulatorn (0.30.80, mapparna cc1-cc3, COSMOn.EXE): EGA-läge 0Dh med pel panning, host-test OK, CC1 startar på P4 (0.30.80, ägarrapport): PC-högtalare och tangentbord fungerar, men delar av grafiken och hint-text var svarta. 0.30.81: DAC 8-15 får VGA-standardfärger och Keen-lik touch med fuskknappar (ej verifierat på enhet). Kvar: ljud (MPU-401 till SoundFont, SB16, OPL), timer, INT10/1130-typsnitt om det behövs.
 - [ ] SD-logg (otr_log): kraschboot saknas (t.ex. #580 mellan två `reset: panic`) eftersom RAM-ringen skrivs till SD bara var 2:a s. Åtgärder att utreda: flusha ringen i panik-/shutdown-hanteraren, boot-nummer + enhets-ID i `SD attached`-raden, större FILE_COUNT/FILE_MAX. Oförklarat: boot-numren i otr_0/1/2 går bakåt (581 -> 116 -> 95) trots samma enhet och kort; troligen nollställd boot-räknare (NVS) efter omformatering av intern flash, ej verifierat. Relaterat: `/ffat` FILESYSTEM_CORRUPT (256 av 258 rotposter ogiltiga) sågs första gången i boot #556 (v0.30.70), uppstod mellan boot #198 och #555, orsak okänd.
+
+## AB. Spelbibliotek (kategorier, `game.ini`, `.opt`)
+
+Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). Ingen del är byggd ännu.
+
+- [ ] Tolkare för `category.ini`/`game.ini` med värdtester.
+- [ ] `GameLibrary`-skanning, kategorimeny, spellista med omslag, ny startväg (sökväg i bootflaggan).
+- [ ] Tim och Cosmo flyttas till `/sdcard/games/dos/<spel>/`; hårdkodade optimeringar till `.opt` (JSON).
+- [ ] Nya DOS-spel i samma kategori (Crystal Caves, Captain Comic m.fl.); CC2/CC3 spinn-hopp (0.30.137) väntar på hårdvarutest.
+- [ ] Webbeditor för `.ini`/`.opt`/text under Files, med hjälpschema.
+- [ ] SCUMM-spelen flyttas över ett i taget (ligger kvar i fasta Äventyr-menyn tills dess).
+- [ ] Chip's Challenge och övriga inbyggda spel som `type=esp`.

@@ -7,6 +7,11 @@
 #include "esp_cpu.h"
 #endif
 
+// Set OTR_X86_PROFILE to 0 (e.g. -DOTR_X86_PROFILE=0) to remove the per-opcode cycle profiling from fastRun for release-speed measurements.
+#ifndef OTR_X86_PROFILE
+#define OTR_X86_PROFILE 1
+#endif
+
 namespace otr_x86 {
 
 // CPU cycle counter for the profiling logs (0 on the host).
@@ -39,6 +44,9 @@ public:
     // Planar VGA memory window (A0000-BFFFF); only called while Cpu::vgaPlanar is set.
     virtual uint8_t vgaRd(uint32_t) { return 0xFF; }
     virtual void vgaWr(uint32_t, uint8_t) {}
+    // Bulk forms for forward REP MOVSB / STOSB; return false when the current VGA state needs the per-byte path.
+    virtual bool vgaCopy(uint32_t, uint32_t, uint32_t) { return false; }
+    virtual bool vgaFill(uint32_t, uint32_t, uint8_t) { return false; }
 };
 
 class Cpu {
@@ -64,7 +72,9 @@ public:
     uint64_t steps = 0;       // instructions executed
     uint64_t repOps = 0;      // element iterations of REP string instructions
     bool fast = true;         // use the threaded fast path (fastRun) in front of step()
-    uint32_t ioOps = 0, farCalls = 0;   // port accesses and far calls since the last profile report
+    uint32_t ioOps = 0, farCalls = 0, ioCyc = 0;
+    uint32_t nibHits = 0, nibInstr = 0, nibCyc = 0;   // native unpacker hook: entries, instructions replaced, cycles spent
+    uint32_t fOpCyc[257] = {}, fOpCnt[257] = {};   // cycles and count per opcode byte in fastRun (256 = entry)   // port accesses and far calls since the last profile report
     uint64_t bails = 0;       // instructions the fast path handed to step()
     uint32_t bailOp[256] = {0};
 
@@ -121,6 +131,7 @@ private:
     void strop(uint8_t op);
     int step();
     int fastRun(int maxInstr);
+    int nibbleLoop();
     uint32_t in(uint16_t port, int bits);
     void out(uint16_t port, uint32_t v, int bits);
     void divError();

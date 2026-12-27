@@ -3,6 +3,7 @@ file(GLOB_RECURSE OTR_SCUMM_SCUMMVM_SRCS "${CMAKE_CURRENT_LIST_DIR}/scummvm/*.cp
 idf_component_register(
     SRCS
         port/scumm_runner.cpp
+        port/otr_opl.cpp
         port/agi_glue.cpp
         port/sci_stubs.cpp
         port/scumm_stubs.cpp

@@ -223,15 +223,19 @@ bool Cpu::cond(int n) const {
 
 uint32_t Cpu::in(uint16_t port, int bits) {
     ++ioOps;
+    const uint32_t t0 = cycles();
     uint32_t v = bus->in8(port);
     if (bits == 16) v |= (uint32_t)bus->in8(port + 1) << 8;
+    ioCyc += cycles() - t0;
     return v;
 }
 
 void Cpu::out(uint16_t port, uint32_t v, int bits) {
     ++ioOps;
+    const uint32_t t0 = cycles();
     bus->out8(port, (uint8_t)v);
     if (bits == 16) bus->out8(port + 1, (uint8_t)(v >> 8));
+    ioCyc += cycles() - t0;
 }
 
 void Cpu::group3(int bits) {
@@ -667,6 +671,16 @@ inline uint16_t calcFl(int op, uint32_t a, uint32_t b, uint32_t r, uint32_t cf) 
     return (uint16_t)f;
 }
 
+// Carry flag of a pending lazy operation without computing the other flags.
+inline uint32_t lazyCf(int op, uint32_t a, uint32_t b, uint32_t r, uint32_t cf) {
+    switch (op >> 1) {
+        case 0: return r < a;
+        case 1: return a < b;
+        case 2: return 0;
+        default: return cf;
+    }
+}
+
 inline bool condBase(int n, uint32_t fl) {
     switch (n) {
         case 0: return (fl & F_OF) != 0;
@@ -719,6 +733,55 @@ inline uint16_t ea16(const uint16_t* r, const uint8_t*& pc, uint8_t mb, int& dse
 
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
 
+namespace {
+// Machine code of the hot loop in TIM.EXE (the unpacker at CS:1585 in the code-segment layout the game loads).
+// Matched by its bytes, so it works wherever the segment is placed.
+const uint8_t kNibbleLoop[] = {
+    0xC4, 0x5E, 0xFA, 0x26, 0x8A, 0x07, 0x88, 0x46, 0xE8, 0xFF, 0x46, 0xFA, 0xB4, 0x00, 0xB1, 0x04,
+    0xD3, 0xF8, 0x02, 0x46, 0xE9, 0x8B, 0x5E, 0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF,
+    0x80, 0x7E, 0xFF, 0x00, 0x74, 0x13, 0x8A, 0x46, 0xE8, 0x24, 0x0F, 0x02, 0x46, 0xE9, 0x8B, 0x5E,
+    0xF0, 0x88, 0x07, 0xFF, 0x46, 0xF0, 0xFE, 0x4E, 0xFF, 0x80, 0x7E, 0xFF, 0x00, 0x75, 0xC1};
+constexpr int kNibbleLen = (int)sizeof(kNibbleLoop);
+}  // namespace
+
+// Runs the unpacker loop (see kNibbleLoop) until its byte counter [bp-1] reaches zero, touching memory in the
+// same order as the instructions do. Returns the number of x86 instructions it stands for and leaves
+// BX, AX, CL and ES as the last iteration did.
+int Cpu::nibbleLoop() {
+    const uint16_t bp = r[BP], ss = s[SS], ds = s[DS];
+    uint8_t al = 0;
+    uint16_t bx = 0;
+    int n = 0;
+    for (;;) {
+        bx = rd16(ss, (uint16_t)(bp - 6));
+        s[ES] = rd16(ss, (uint16_t)(bp - 4));
+        al = rd8(s[ES], bx);
+        wr8(ss, (uint16_t)(bp - 0x18), al);
+        wr16(ss, (uint16_t)(bp - 6), (uint16_t)(rd16(ss, (uint16_t)(bp - 6)) + 1));
+        al = (uint8_t)((al >> 4) + rd8(ss, (uint16_t)(bp - 0x17)));
+        bx = rd16(ss, (uint16_t)(bp - 0x10));
+        wr8(ds, bx, al);
+        wr16(ss, (uint16_t)(bp - 0x10), (uint16_t)(rd16(ss, (uint16_t)(bp - 0x10)) + 1));
+        wr8(ss, (uint16_t)(bp - 1), (uint8_t)(rd8(ss, (uint16_t)(bp - 1)) - 1));
+        n += 14;
+        if (rd8(ss, (uint16_t)(bp - 1)) != 0) {
+            al = (uint8_t)((rd8(ss, (uint16_t)(bp - 0x18)) & 0x0F) + rd8(ss, (uint16_t)(bp - 0x17)));
+            bx = rd16(ss, (uint16_t)(bp - 0x10));
+            wr8(ds, bx, al);
+            wr16(ss, (uint16_t)(bp - 0x10), (uint16_t)(rd16(ss, (uint16_t)(bp - 0x10)) + 1));
+            wr8(ss, (uint16_t)(bp - 1), (uint8_t)(rd8(ss, (uint16_t)(bp - 1)) - 1));
+            n += 7;
+        }
+        n += 2;
+        if (rd8(ss, (uint16_t)(bp - 1)) == 0) break;
+    }
+    r8(0) = al;
+    r8(4) = 0;
+    r8(1) = 4;
+    r[BX] = bx;
+    return n;
+}
+
 int Cpu::fastRun(int maxInstr) {
     static const void* tab[256];
     static bool tabInit = false;
@@ -732,13 +795,20 @@ int Cpu::fastRun(int maxInstr) {
     int rep = 0;                     // 0 none, 1 REP/REPE, 2 REPNE
     int lop = L_NONE;                // lazy flags: operation, operands, result, saved CF (INC/DEC)
     uint32_t la = 0, lb = 0, lr = 0, lcf = 0;
+#if OTR_X86_PROFILE
+    uint32_t popc = 256, ptime = cycles();   // opcode profile: previous opcode and the time it started
+#define OPPROF() { const uint32_t tn = cycles(); fOpCyc[popc] += tn - ptime; ++fOpCnt[popc]; ptime = tn; popc = *pc; }
+#else
+#define OPPROF() ((void)0)
+#endif
 
 #define MAT() do { if (lop != L_NONE) { fl = (uint16_t)((fl & ~kLazyMask) | calcFl(lop, la, lb, lr, lcf)); lop = L_NONE; } } while (0)
-#define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : (uint32_t)((calcFl(lop, la, lb, lr, lcf) & F_CF) != 0))
+#define CURCF() (lop == L_NONE ? (uint32_t)((fl & F_CF) != 0) : lazyCf(lop, la, lb, lr, lcf))
 #define NEXT() do { \
         if (UNLIKELY(--left <= 0)) goto out; \
         if (UNLIKELY(pendingIrq && (fl & F_IF))) goto out; \
         if (UNLIKELY(pc >= wend)) goto refill; \
+        OPPROF(); \
         ins = pc; sgo = -1; rep = 0; goto *tab[*pc++]; \
     } while (0)
 #define FETCH16() (pc += 2, (uint32_t)(pc[-2] | (pc[-1] << 8)))
@@ -836,6 +906,7 @@ int Cpu::fastRun(int maxInstr) {
         tab[0xC4] = tab[0xC5] = &&L_les; tab[0xF6] = &&L_grp3_8; tab[0xF7] = &&L_grp3_16;
         tab[0x68] = &&L_push_i16; tab[0x6A] = &&L_push_i8; tab[0xC9] = &&L_leave; tab[0x8F] = &&L_pop_rm;
         tab[0x86] = &&L_xchg8; tab[0x87] = &&L_xchg16; tab[0xD7] = &&L_xlat; tab[0xE0] = &&L_loopne; tab[0xE1] = &&L_loope;
+        tab[0x69] = tab[0x6B] = &&L_imul_i; tab[0xC8] = &&L_enter;
         tabInit = true;    }
 
 reload:
@@ -901,7 +972,7 @@ L_jcc: {
         case 1:
             if (lop == L_NONE) c = (fl & F_CF) != 0;
             else if ((lop >> 1) == 1) c = la < lb;
-            else c = (calcFl(lop, la, lb, lr, lcf) & F_CF) != 0;
+            else c = lazyCf(lop, la, lb, lr, lcf) != 0;
             break;
         default:
             if (lop != L_NONE && (lop >> 1) == 1) {
@@ -1032,6 +1103,18 @@ L_grp_ff: {
         case 2: { if (mv) goto bail; const uint16_t t = (uint16_t)RM_RD16(); PUSH16(IPNOW()); JABS(t); break; }
         case 4: { const uint16_t t = (uint16_t)RM_RD16(); JABS(t); break; }
         case 6: { if (mv) goto bail; const uint16_t v = (uint16_t)RM_RD16(); PUSH16(v); break; }
+        case 3: case 5: {
+            // Far call/jump through a memory pointer: offset, then segment.
+            if (!mp || mv || moff > 0xFFFB) goto bail;
+            const uint32_t a0 = (uint32_t)(mp - M);
+            if (a0 > 0xFFFFCu || (UNLIKELY(vgaPlanar) && a0 + 3 >= 0xA0000u && a0 < 0xC0000u)) goto bail;
+            const uint16_t o = (uint16_t)(mp[0] | (mp[1] << 8)), sg = (uint16_t)(mp[2] | (mp[3] << 8));
+            ip = IPNOW();
+            MAT();
+            if (mreg == 3) { ++farCalls; push(s[CS]); push(ip); }
+            ip = o; s[CS] = sg;
+            goto afterop;
+        }
         default: goto bail;
     }
     NEXT();
@@ -1081,6 +1164,10 @@ L_str: {
         auto wb = [&](uint32_t a, uint32_t v) { if (a - 0xA0000u < 0x20000u) bus->vgaWr(a, (uint8_t)v); else M[a] = (uint8_t)v; };
         auto rd = [&](uint32_t a) -> uint32_t { return w ? (rb(a) | (rb(a + 1) << 8)) : rb(a); };
         auto wr = [&](uint32_t a, uint32_t v) { wb(a, v); if (w) wb(a + 1, v >> 8); };
+        if (rep && st > 0) {
+            if (op == 0xA4 && bus->vgaCopy(da, sa, total)) { done = cnt; goto strdone; }
+            if ((op == 0xAA || (op == 0xAB && (uint8_t)r[AX] == (uint8_t)(r[AX] >> 8))) && bus->vgaFill(da, total, (uint8_t)r[AX])) { done = cnt; goto strdone; }
+        }
         uint32_t x = 0, y = 0, i = 0;
         while (i < cnt) {
             switch (op) {
@@ -1177,6 +1264,18 @@ L_sahf: { MAT(); fl = (uint16_t)((fl & 0xFF00) | (r8(4) & 0xD5) | 0x02); NEXT();
 L_lahf: { MAT(); r8(4) = (uint8_t)(fl | 0x02); NEXT(); }
 
 L_les: {
+    if (UNLIKELY(pc[-1] == 0xC4 && pc[0] == 0x5E && pc[1] == 0xFA && ins == pc - 1 &&
+                 pc + kNibbleLen < wend && memcmp(ins, kNibbleLoop, kNibbleLen) == 0)) {
+        // Tim's 4-bit to 8-bit sprite unpacker: run the whole loop natively.
+        const uint32_t tn0 = cycles();
+        const int n = nibbleLoop();
+        nibCyc += cycles() - tn0; nibInstr += (uint32_t)n; ++nibHits;
+        pc = ins + kNibbleLen;
+        lop = L_NONE;
+        fl = (uint16_t)((fl & ~kLazyMask) | F_ZF | F_PF);   // last instruction is CMP byte [bp-1],0 with a zero result
+        left -= n - 1;
+        NEXT();
+    }
     const bool isLds = pc[-1] == 0xC5;
     GETRM(1)
     if (!mp || mv || moff > 0xFFFB) goto bail;
@@ -1277,6 +1376,33 @@ L_xchg16: { GETRM(1) const uint32_t x = RM_RD16(), y = r[mreg]; RM_WR16(y); r[mr
 L_xlat: { ADDR(a, sgo >= 0 ? sgo : DS, r[BX] + r8(0), 0) r8(0) = M[a]; NEXT(); }
 L_loopne: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && !z) JREL(d); NEXT(); }
 L_loope: { const int8_t d = (int8_t)*pc++; const bool z = lop == L_NONE ? (fl & F_ZF) != 0 : lr == 0; if (--r[CX] && z) JREL(d); NEXT(); }
+L_imul_i: {
+    const uint8_t iop = pc[-1];
+    GETRM(1)
+    const int32_t x = (int16_t)RM_RD16();
+    const int32_t y = iop == 0x69 ? (int32_t)(int16_t)FETCH16() : (int32_t)(int8_t)*pc++;
+    const int32_t pr = x * y;
+    r[mreg] = (uint16_t)pr;
+    MAT();
+    if (pr != (int16_t)pr) fl |= (F_CF | F_OF); else fl &= ~(F_CF | F_OF);
+    NEXT();
+}
+L_enter: {
+    // Levels 0 and 1 only; the check of both stack slots comes before any state changes.
+    if (pc[2] > 1) goto bail;
+    const uint16_t size = (uint16_t)(pc[0] | (pc[1] << 8));
+    const unsigned level = pc[2];
+    const uint16_t sp1 = (uint16_t)(r[SP] - 2), sp2 = (uint16_t)(r[SP] - 4);
+    STK(pa1, sp1)
+    STK(pa2, sp2)
+    pc += 3;
+    M[pa1] = (uint8_t)r[BP]; M[pa1 + 1] = (uint8_t)(r[BP] >> 8);
+    if (level) { M[pa2] = (uint8_t)sp1; M[pa2 + 1] = (uint8_t)(sp1 >> 8); r[SP] = sp2; }
+    else r[SP] = sp1;
+    r[BP] = sp1;
+    r[SP] = (uint16_t)(r[SP] - size);
+    NEXT();
+}
 L_bail:
 bail:
     bails++;

@@ -17,6 +17,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and migration notes.
 | [File management](docs/FILE_MANAGEMENT.md) | SD uploads, folders, formatting and performance |
 | [P4 resource inventory](docs/P4_RESOURCE_INVENTORY.md) | Background tasks, RAM/PSRAM/CPU estimates and candidates for a dedicated Supernova mode |
 | [P4 SD/Wi-Fi investigation](docs/P4_SD_WIFI_INVESTIGATION.md) | Failure timeline, shared-controller clock findings and testing on other P4 boards |
+| [Game library design](docs/GAME_LIBRARY.md) | Planned category/game folders, game.ini and .opt optimisation files |
 | [Karaoke and SoundFonts](docs/MUSIC_KARAOKE_PLAN.md) | Audio architecture and memory/quality tradeoffs |
 | [Multiplayer design](docs/MULTIPLAYER_DESIGN.md) | Host-authoritative Yatzy and joining devices |
 | [Hardware profile model](docs/HARDWARE_PROFILE_MODEL.md) | Profile structure, physical display metrics, evidence and future extensions |
