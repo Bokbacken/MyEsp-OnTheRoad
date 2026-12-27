@@ -1,0 +1,181 @@
+# Spelbibliotek: kategorier, `game.ini` och `.opt`
+
+Status: **design, ännu inte implementerad.** Dokumentet beskriver målbilden och leveransordningen.
+Uppdatera det när något byggs; genomförda delar markeras i `docs/ADVENTURE_TODO.md`.
+
+## Mål
+
+- Ett spel är en mapp på SD-kortet. Mappen beskriver själv hur den visas och körs.
+- Ett nytt spel (eller en ny samling) på en motor som redan finns i firmware ska gå att lägga på kortet och
+  starta **utan ny firmware**.
+- DOS-optimeringar ligger som data bredvid spelet, inte i firmware, så att en fristående PC-optimerare senare
+  kan skapa dem.
+- Ingen bakåtkompatibilitet med dagens `/sdcard/otr/<spel>`-mappar krävs.
+
+## Mappstruktur
+
+Roten ligger parallellt med `otr` (som fortsätter att innehålla systemdata, loggar och konfiguration):
+
+```
+/sdcard/games/
+  <kategori>/
+    category.ini        # posten i huvudmenyn
+    cover.png           # valfri bild till kategorin
+    <spel>/
+      game.ini          # hur spelet visas och körs
+      cover.png         # valfri bild till spelet
+      ...               # spelets egna filer
+      saves/            # sparfiler och spelets egna inställningar
+```
+
+Exakt två nivåer: `games/<kategori>/<spel>/`. Ett exempel:
+
+```
+/sdcard/games/dos/category.ini
+/sdcard/games/dos/tim/game.ini
+/sdcard/games/dos/tim/TIM.EXE
+/sdcard/games/dos/tim/tim.opt
+/sdcard/games/dos/cosmo1/game.ini
+```
+
+Allt som saknas får ett standardvärde: titel = mappnamn, sortering = 1000, ingen bild = generisk ikon.
+En mapp utan `game.ini` visas inte (utom när `type` går att gissa, se nedan).
+Sparfiler och spelets egna inställningar ligger alltid i spelets mapp, så att ett spel kan flyttas eller raderas
+som en enhet.
+
+## `category.ini`
+
+Textfil med `nyckel=värde`, en per rad. `#` och `;` inleder kommentarer. Nycklar är skiftlägesokänsliga.
+
+| Nyckel | Betydelse | Standard |
+|---|---|---|
+| `title` | Texten i menyn | mappnamnet |
+| `description` | Undertext i menyn | tom |
+| `sortorder` | Heltal, lägre först; lika värden sorteras på titel | 1000 |
+| `hidden` | `1` döljer kategorin | 0 |
+
+Exempel:
+
+```ini
+Title=Äventyr
+Description=Samling av klassiska äventyr
+Sortorder=10
+```
+
+## `game.ini`
+
+Samma syntax som `category.ini`.
+
+| Nyckel | Betydelse | Standard |
+|---|---|---|
+| `title` | Namn i spellistan | mappnamnet |
+| `description` | Undertext | tom |
+| `sortorder` | Som ovan | 1000 |
+| `hidden` | `1` döljer spelet | 0 |
+| `type` | `dos`, `scumm` eller `esp` (se nedan) | gissas, se nedan |
+| `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
+| `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |
+| `clock` | Emulerad klocka i MIPS, t.ex. `2.7` eller `2,7` (`dos`) | 4.0 |
+| `engine` | Undermotor för `scumm`, t.ex. `agi`, `sci`, `scumm5`, `monkey`, `zak` | krävs för `scumm` |
+| `version` | Spelversion för motorn (t.ex. 1..4 för AGI) | motorns standard |
+
+Regler:
+
+- **Decimaltecken:** `.` och `,` accepteras båda i alla numeriska nycklar. Internt sparas klockan som heltal
+  (instruktioner per sekund). Värden utanför 0,5-8,0 MIPS avvisas med en loggrad och standardvärdet används.
+- **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
+  slutar fungera.
+- **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.
+- **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
+  `game.ini`.
+
+### Spelmotorer (`type`)
+
+| `type` | Motor | Anmärkning |
+|---|---|---|
+| `dos` | `otr_dos` (real-mode x86, EGA/VGA, AdLib/SB) | Tim, Cosmo och nya DOS-spel |
+| `scumm` | `otr_scumm`: AGI, SCI, SCUMM, Sky m.fl. | Välj motor med `engine`/`version`; endast motorer som finns i firmware |
+| `esp` | Inbyggda spel (t.ex. Chip's Challenge) | `game.ini` ger bara namn och bild; startfunktionen ligger i firmware |
+
+Ett spel på en motor som saknas i firmware kräver ny firmware.
+
+## `.opt`: optimeringsfil (JSON)
+
+`.opt` ligger i spelmappen och pekas ut med `optimize=`. Formatet är JSON med versionsfält. Firmware ignorerar
+okända fält men **avvisar** en fil vars `format` är nyare än firmware förstår; spelet kör då utan optimering.
+
+```json
+{
+  "format": 1,
+  "game": "The Incredible Machine",
+  "clock": 2.7,
+  "patterns": [
+    {
+      "type": "wait-counter",
+      "match": "833E4EA40D72F9",
+      "counter": "ds:A44E",
+      "limit": 13
+    },
+    {
+      "type": "nibble-unpack",
+      "match": "C45EFA268A078846E8FF46FA..."
+    }
+  ]
+}
+```
+
+Principer:
+
+- **Nivå 1 (först):** deklarativa mönster av kända typer. Firmware har ett litet bibliotek av mönstertyper;
+  `.opt` talar om var de gäller. De dagens hårdkodade optimeringarna flyttas hit:
+  - `wait-counter`: väntloopar på ett räkneord som timern räknar upp (Cosmo form A och B).
+  - `nibble-unpack`: Tims 4-bitars till 8-bitars uppackare.
+- **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
+  Ett fel mönster kan då bara bli overksamt, inte felaktigt.
+- **Verifieringsläge:** för utveckling kan emulatorn köra både interpretatorn och ett mönster och jämföra
+  resultaten (samma princip som host-differentialtesten i `tests/test_x86_fast.cpp`).
+- **Nivå 2 (senare, bara om mätning motiverar):** ett litet VM-format för ersättningsrutiner som en PC-optimerare
+  kan generera. Ingen kompilerad maskinkod från SD-kortet.
+- **PC-optimerare (senare):** läser perf-loggar (`prof pc`) och föreslår `.opt`.
+- `clock` i `.opt` är bara ett förslag från optimeraren; `game.ini` har företräde.
+
+## Ändringar i firmware
+
+- `GameLibrary`: skannar `/sdcard/games/*/category.ini` och `*/*/game.ini`, tolkar nycklar, applicerar
+  standardvärden och cachar listan (en skanning vid menystart räcker).
+- Huvudmenyn visar kategorierna (plus dagens fasta poster, tills de flyttats). En kategori öppnar sin spellista.
+- Start: bootflaggan (`GameMode`) bär i dag ett `gameId` på max 16 tecken. Den ska i stället bära spelmappens
+  sökväg, och ett krascharbete ska fortfarande återgå till normalläge.
+- `type=dos`: generisk start med `UiTim::showGame(id, mapp, exe)` som grund, `clock`/`optimize` från `game.ini`.
+  Dagens `.ips`-fil ersätts av `clock=`.
+- `type=scumm`: en enda dispatch `start(engine, version, dir)` ersätter dagens `showXxx`/`dataDir()`/`saveRoot()`
+  per spel i `ui_loom.cpp`. Statistikfiler (`/<spel>_stats.bin`) flyttas in i spelmappen.
+
+## Webbeditor
+
+Under Files i webbläsaren: en textredigerare för `.ini`, `.opt` (JSON) och rena textfiler. Hjälp i sidopanelen
+för `game.ini` och `category.ini` kommer från ett schema i firmware (nyckel, typ, standard, förklaring). Samma
+schema kan validera värden. Sparning sker atomiskt (tempfil, sedan namnbyte). En liten editor på enheten kommer
+senare om den behövs.
+
+## Leveransordning
+
+1. **Dokumentet** (detta) och tolkare för `category.ini`/`game.ini` med värdtester (decimalkomma, gränser,
+   okända nycklar, avvisade sökvägar).
+2. **Meny och start:** `GameLibrary`, kategorimeny, spellista med omslag, ny startväg med sökväg i bootflaggan.
+3. **Tim och Cosmo** flyttas till `/sdcard/games/dos/<spel>/` med `game.ini` och `.opt` (hårdkodade optimeringar
+   flyttas till mönster). Resultatet måste motsvara dagens perf-loggar.
+4. **Nya DOS-spel** i samma kategori (först små real-mode-spel, t.ex. Crystal Caves och Captain Comic), för att
+   visa att ett nytt spel fungerar utan ny firmware.
+5. **Webbeditor** med hjälpschema.
+6. **SCUMM-spelen** flyttas över ett i taget; tills dess ligger de kvar i den fasta Äventyr-menyn.
+7. **Chip's Challenge** och övriga inbyggda spel som `type=esp`.
+
+## Öppna frågor och risker
+
+- SCUMM/AGI/SCI-motorerna kan inte köras på värden; varje flyttat spel måste provas på enheten.
+- `game.ini` får inte kunna peka utanför spelmappen (sökvägsregler ovan).
+- Skanningstid vid många spel: cacha om listan blir lång.
+- Fel i en `.opt` ska aldrig kunna orsaka felaktig körning: mönster matchas på bytes och faller tillbaka på
+  interpretatorn.
+- Kategorin `Äventyr` i dagens meny är fast; hur den slås ihop med en `games/adventure/`-kategori avgörs i steg 6.
