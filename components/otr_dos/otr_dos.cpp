@@ -900,8 +900,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             vgaRegs_[0][seqIndex_] = v;
             if (seqIndex_ == 4) syncModeX();
             break;
-        case 0x3D8: cgaCtl_ = v; break;
-        case 0x3D9: cgaColor_ = v; break;
+        case 0x3D8: cgaCtl_ = v; if (warned_[0x10][3]++ < 20) log("cga 3D8=%02X (mode %02X)", v, videoMode); break;
+        case 0x3D9: cgaColor_ = v; if (warned_[0x10][4]++ < 20) log("cga 3D9=%02X (mode %02X)", v, videoMode); break;
         case 0x3CE: gcIndex_ = v & 31; break;
         case 0x3CF:
             vgaRegs_[1][gcIndex_] = v;
@@ -1153,6 +1153,7 @@ void Dos::int10() {
             if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
             break;
         case 0x0B:
+            if (warned_[0x10][5]++ < 20) log("INT 10h AH=0B BH=%02X BL=%02X", cpu.r8(7), cpu.r8(3));
             if (cpu.r8(7) == 0) cgaColor_ = (uint8_t)((cgaColor_ & 0xF0) | (cpu.r8(3) & 15) | ((cpu.r8(3) & 0x10) ? 0x10 : 0));
             else if (cpu.r8(7) == 1) { cgaColor_ = (uint8_t)((cgaColor_ & ~0x20) | ((cpu.r8(3) & 1) << 5)); cgaCtl_ &= (uint8_t)~4; }
             break;

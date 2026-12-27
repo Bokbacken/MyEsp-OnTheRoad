@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.7
+
+- Diagnostics: CGA colour-register writes (ports 3D8/3D9, INT 10h AH=0B) are logged to find why Jill's CGA colours look wrong.
+
 ## 0.31.6
 
 - Diagnostics: the perf log gets a `state:` line (timer/keyboard vectors, PIT divisor, IF, pending IRQs, a game variable) to find why
