@@ -108,14 +108,14 @@ std::vector<Category> categories()
     if (!d) return out;
     while (const dirent *e = readdir(d)) {
         if (!folderOk(e->d_name)) continue;
-        char path[400];
+        char path[300];
         snprintf(path, sizeof(path), "%s/%s", kRoot, e->d_name);
         if (!isDir(path)) continue;
         bool any = false;
         if (DIR *sub = opendir(path)) {
             while (const dirent *s = readdir(sub)) {
                 if (!folderOk(s->d_name)) continue;
-                char sp[400];
+                char sp[600];
                 snprintf(sp, sizeof(sp), "%s/%s", path, s->d_name);
                 if (isDir(sp)) { any = true; break; }
             }
@@ -125,7 +125,7 @@ std::vector<Category> categories()
         Category c;
         strlcpy(c.folder, e->d_name, sizeof(c.folder));
         char text[1024];
-        char ini[400];
+        char ini[600];
         snprintf(ini, sizeof(ini), "%s/category.ini", path);
         GameIni::parseCategory(readFile(ini, text, sizeof(text)) ? text : "", c.folder, c.info);
         if (c.info.unknownKeys) ESP_LOGW(TAG, "%s/category.ini: unknown key '%s' (+%d)", c.folder, c.info.firstUnknown, c.info.unknownKeys - 1);
@@ -140,7 +140,7 @@ std::vector<Game> games(const char *category)
 {
     std::vector<Game> out;
     if (!folderOk(category)) return out;
-    char path[400];
+    char path[300];
     snprintf(path, sizeof(path), "%s/%s", kRoot, category);
     DIR *d = opendir(path);
     if (!d) return out;
