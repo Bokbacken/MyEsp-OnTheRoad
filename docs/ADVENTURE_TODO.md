@@ -297,7 +297,7 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 
 ## AB. Spelbibliotek (kategorier, `game.ini`, `.opt`)
 
-Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanning, meny och start samt layout i `game.ini`; ej provat på enheten.
+Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanning, meny och start samt layout i `game.ini`. Owner-rapporterat: CC1 och Tim fungerar som före, menyn fungerar; CC2/CC3 och egna `button=`-layouter ej provade. Loggar i `docs/perf-logs/` (CC1 2.8 MIPS, Tim 1.4 MIPS median). Nästa bygge blir 0.31.1.
 
 - [x] Tolkare för `category.ini`/`game.ini` med värdtester (inkl. `aspect`, `margin`, `button`, `layout`).
 - [x] `GameLibrary`-skanning, kategorimeny, spellista, ny startväg (sökväg i bootflaggan). Omslag (`cover.png`) visas inte ännu.
