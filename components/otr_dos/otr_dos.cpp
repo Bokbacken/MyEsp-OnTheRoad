@@ -902,8 +902,10 @@ void Dos::out8(uint16_t port, uint8_t v) {
             vgaRegs_[0][seqIndex_] = v;
             if (seqIndex_ == 4) syncModeX();
             break;
-        case 0x3D8: cgaCtl_ = v; if (warned_[0x10][3]++ < 20) log("cga 3D8=%02X (mode %02X)", v, videoMode); break;
-        case 0x3D9: cgaColor_ = v; if (warned_[0x10][4]++ < 20) log("cga 3D9=%02X (mode %02X)", v, videoMode); break;
+        // CGA mode/colour-select ports do nothing on an EGA/VGA (and in DOSBox with machine=vgaonly): only INT 10h AH=0B sets the CGA palette.
+        case 0x3D8: case 0x3D9:
+            if (warned_[0x10][3]++ < 4) log("CGA port %03X=%02X ignored (VGA)", port, v);
+            break;
         case 0x3CE: gcIndex_ = v & 31; break;
         case 0x3CF:
             vgaRegs_[1][gcIndex_] = v;

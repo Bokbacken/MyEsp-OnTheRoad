@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.9
+
+- DOS emulator: CGA ports 3D8/3D9 are ignored (as on VGA and in DOSBox); only INT 10h AH=0B changes the CGA palette. Jill writes 3D9 directly
+  after setting the background; DOSBox shows palette 1 there, we showed palette 0. Host-tested; not yet verified on hardware.
+
 ## 0.31.8
 
 - DOS emulator: the default INT 08h timer handler now chains to INT 1Ch like the real BIOS. Crystal Caves hooks only INT 1Ch for its

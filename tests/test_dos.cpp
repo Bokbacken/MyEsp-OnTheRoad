@@ -369,9 +369,9 @@ int main() {
         d.renderCga(fb, 640);
         CHECK(fb[0] == 0 && fb[2] == 11 && fb[4] == 13 && fb[6] == 15 && fb[1] == 0);
         CHECK(fb[3 * 640] == 15 && fb[1 * 640] == 0);
-        d.out8(0x3D9, 0x00);   // palette 0, background black
+        d.out8(0x3D9, 0x00);   // VGA ignores the CGA colour-select port
         d.renderCga(fb, 640);
-        CHECK(fb[2] == 2 && fb[4] == 4 && fb[6] == 6);
+        CHECK(fb[2] == 11 && fb[4] == 13 && fb[6] == 15);
     }    // The default INT 08h handler chains to INT 1Ch (user timer tick).
     {
         static const uint8_t tk[] = {
