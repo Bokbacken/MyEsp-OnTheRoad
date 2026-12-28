@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.1
+
+- Commander Keen 1-3 moved to the game library: `/games/<category>/keenN/game.ini` with `type=keen` and `version=1..3`. The Keen entries in the Adventure list and the old `/otr/keen1..3` folders are gone; move the folders. Owner-confirmed on hardware: Keen 1-3 start from the library and the cheats work (the older `a+b+c` macros still work).
+
 ## 0.31.15
 
 - Fix: starting a library game crashed (stack protection fault) in 0.31.14. The longer button key field made GameIni::Layout about 1.2 KB larger and GameLibrary::run held two copies on the boot stack; they now live on the heap, and the key-spec check no longer uses a stack buffer. Owner-reported on hardware: Jill starts again and the `>x{*3}` macro works.

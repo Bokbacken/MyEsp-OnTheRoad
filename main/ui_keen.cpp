@@ -187,15 +187,11 @@ void addBtn(lv_obj_t *screen, int key, const char *text, Str str, uint32_t color
 
 }  // namespace
 
-void show(int episode)
+void show(int episode, const char *dir, const char *bootId)
 {
-    char id[8];
-    snprintf(id, sizeof(id), "keen%d", episode);
-    if (GameMode::enterFor(id)) return;   // Reboots into the lean game mode first
+    if (GameMode::enterFor(bootId)) return;   // Reboots into the lean game mode first
     s_episode = episode;
 
-    char dir[40];
-    snprintf(dir, sizeof(dir), "/sdcard/otr/keen%d", episode);
     AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
     if (!OtrKeen::start(dir, episode)) {
         AppWeb::resume();

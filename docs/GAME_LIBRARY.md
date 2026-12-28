@@ -72,7 +72,7 @@ Samma syntax som `category.ini`.
 | `description` | Undertext | tom |
 | `sortorder` | Som ovan | 1000 |
 | `hidden` | `1` döljer spelet | 0 |
-| `type` | `dos`, `scumm` eller `esp` (se nedan) | gissas, se nedan |
+| `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
 | `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |
 | `clock` | Emulerad klocka i MIPS, t.ex. `2.7` eller `2,7` (`dos`) | 4.0 |

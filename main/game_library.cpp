@@ -13,6 +13,7 @@
 #include "esp_log.h"
 #include "fs_path.h"
 #include "game_mode.h"
+#include "ui_keen.h"
 #include "ui_tim.h"
 
 static const char *TAG = "gamelib";
@@ -100,6 +101,7 @@ bool load(const char *category, const char *folder, Game &out)
 
 bool supported(const Game &g)
 {
+    if (!strcmp(g.ini.type, "keen")) return g.ini.version >= 1 && g.ini.version <= 3;
     return !strcmp(g.ini.type, "dos") && g.ini.execute[0];
 }
 
@@ -206,6 +208,10 @@ bool run(const char *id)
     }
     char dir[300];
     gameDir(g, dir, sizeof(dir));
+    if (!strcmp(g.ini.type, "keen")) {
+        UiKeen::show(g.ini.version, dir, id);
+        return true;
+    }
     UiTim::Options &opt = *op;
     opt.clockIps = g.ini.clockIps;
     opt.buttons = !strcmp(g.ini.controls, "buttons");
