@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.13
+
+- Web: the **Spel** link was missing in 0.31.12 because the menu is built by device-name.js, which overrides the links in the HTML; it is now in that list (between Diagnostik and Filer). Owner-reported: the touch buttons in Jill work as of 0.31.12.
+
 ## 0.31.12
 
 - DOS: touch buttons (hold and tap) now send the key's ASCII code as well as its scancode (letters, digits, Enter, Esc, Space, Tab, Backspace). Games that read the BIOS keyboard (INT 16h), such as Jill's configuration menu, ignored letter buttons before; a BLE keyboard worked because it already sent ASCII. Not yet verified on hardware.

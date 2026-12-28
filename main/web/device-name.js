@@ -16,7 +16,7 @@
       ['/karaoke', 'Karaoke', 'Karaoke'], ['/karaoke/songs', 'Låtar', 'Songs'],
       ['/karaoke/playlists', 'Spellistor', 'Playlists'],
       ['/players', 'Spelare', 'Players'], ['/settings', 'Inställningar', 'Settings'],
-      ['/diag', 'Diagnostik', 'Diagnostics'], ['/files', 'Filer', 'Files'], ['/update', 'Uppdatera', 'Update']
+      ['/diag', 'Diagnostik', 'Diagnostics'], ['/games', 'Spel', 'Games'], ['/files', 'Filer', 'Files'], ['/update', 'Uppdatera', 'Update']
     ];
     const aliases = {'/index.html': '/', '/diagnostics.html': '/diag', '/songs_picker.html': '/karaoke/songs',
       '/playlists.html': '/karaoke/playlists'};
