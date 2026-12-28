@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.11
+
+- Web Spelhanterare: **Startfil** väljs i en lista över körbara filer i spelmappen. **Bilddefinition** (Bildförhållande, x, y, b, h) flyttad till Knappar-fliken under ytan; bildförhållande tas som 4:3/16:9 eller upplösning (640x480, 320x200), x/y/b/h i procent som knapparna. **Mallar:** inbyggda platformer/mouse (nu med fuskknapparna) och egna *.ini i /games/.template/ (spara som mall, använd mall, välj mall för nytt spel). Tomma bildfält visar firmwarens förinställning. Endast logiktestat (	ests/test_games_web.js), inte provat i webbläsare eller på enheten. Ingen firmware-logik ändrad.
+
 ## 0.31.10
 
 - Web: new **Spelhanterare** page (/games) for editing category.ini, game.ini and .opt under /games on the SD card.

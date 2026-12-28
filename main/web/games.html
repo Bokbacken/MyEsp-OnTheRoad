@@ -42,6 +42,8 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
 .warn { color: var(--otr-orange); font-size: .85rem; }
 .err { color: var(--otr-red); }
 .ok { color: var(--otr-green); }
+.imgdef { border: 1px solid var(--otr-line); border-radius: .5rem; padding: .4rem .6rem; margin: .4rem 0; }
+.imgdef input.n { width: 4.5rem; margin: 0; }
 .cover img { max-width: 160px; max-height: 160px; border: 1px solid var(--otr-line); background: #000; }
 .pat { border: 1px solid var(--otr-line); border-radius: .5rem; padding: .4rem; margin: .4rem 0; }
 </style>
@@ -74,6 +76,7 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
     <div class="row" style="margin:0 0 .4rem">
       <button type="button" class="secondary" id="new-cat">Ny kategori</button>
       <button type="button" class="secondary" id="new-game">Nytt spel</button>
+      <select id="new-tpl" title="Mall för nytt spel" style="margin:0"></select>
     </div>
     <ul id="tree"></ul>
   </div>
@@ -93,15 +96,33 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
       <div class="row" style="flex-wrap:wrap;align-items:center;gap:.4rem">
         <button type="button" class="secondary" id="b-add">Ny knapp</button>
         <button type="button" class="secondary" id="b-del">Ta bort vald</button>
-        <button type="button" class="secondary" id="b-tpl">Mall: platformer</button>
         <button type="button" class="secondary" id="b-clear">Rensa alla</button>
+        <select id="tpl" style="width:auto;margin:0" title="Mall"></select>
+        <button type="button" class="secondary" id="tpl-use">Använd mall</button>
+        <button type="button" class="secondary" id="tpl-save">Spara som mall</button>
         <label style="margin:0">Rutnät
           <select id="snap" style="width:auto;margin:0"><option value="0">av</option><option value="0.5">0,5 %</option>
             <option value="1" selected>1 %</option><option value="2.5">2,5 %</option></select></label>
       </div>
       <div class="stage" id="stage"></div>
+      <div class="imgdef">
+        <b>Bilddefinition</b>
+        <div class="row" style="align-items:center;flex-wrap:wrap;gap:.4rem">
+          <label for="img-aspect" style="margin:0">Bildförhållande</label>
+          <input id="img-aspect" list="aspects" style="width:8rem;margin:0" placeholder="4:3" autocomplete="off">
+          <label style="margin:0">x <input class="n" id="img-x" inputmode="decimal"></label>
+          <label style="margin:0">y <input class="n" id="img-y" inputmode="decimal"></label>
+          <label style="margin:0">b <input class="n" id="img-w" inputmode="decimal"></label>
+          <label style="margin:0">h <input class="n" id="img-h" inputmode="decimal"></label>
+          <button type="button" class="secondary" id="img-reset">Standard</button>
+        </div>
+        <p class="muted" style="margin:.2rem 0" id="img-hint"></p>
+      </div>
+      <datalist id="aspects"><option value="4:3"><option value="16:9"><option value="16:10"><option value="8:5"><option value="5:4"><option value="1:1">
+        <option value="320x200"><option value="320x240"><option value="640x400"><option value="640x480"><option value="800x600"><option value="1024x768"></datalist>
       <p class="muted" style="margin:0">Dra en knapp för att flytta den, dra i hörnet för att ändra storlek. Den streckade
-        rutan är spelbilden (utifrån <em>aspect</em> och <em>margin</em>). Utan egna knappar används firmwarens förinställning (<em>layout</em>).</p>
+        rutan är spelbilden: den största bilden med valt bildförhållande som ryms i ytan x, y, b, h (procent av skärmen,
+        samma enhet som knapparna). Tomma fält = firmwarens förinställning (<em>layout</em>).</p>
       <div style="overflow-x:auto">
       <table class="blist" id="blist"><thead><tr><th>Text</th><th>Tangent(er)</th><th>Färg</th><th>x</th><th>y</th><th>b</th><th>h</th></tr></thead><tbody></tbody></table>
       </div>
@@ -163,13 +184,13 @@ const FIELDS = {
     ['sortorder', 'Sortering', 'int', 'Lägre först (standard 1000).'],
     ['hidden', 'Dold', 'bool', 'Döljer spelet.'],
     ['type', 'Typ', ['', 'dos', 'scumm', 'esp'], 'Motor. Tomt = gissas (en enda .exe/.com ger dos).'],
-    ['execute', 'Startfil', 'text', 'Relativ sökväg, t.ex. TIM.EXE.', 'dos,scumm'],
+    ['execute', 'Startfil', 'exe', 'Körbar fil i spelmappen (.exe/.com). Tomt = den enda som finns.', 'dos,scumm'],
     ['optimize', 'Optimering (.opt)', 'text', 'Filnamn på en .opt i spelmappen.', 'dos'],
     ['clock', 'Klocka (MIPS)', 'dec', 'Emulerad hastighet 0,5–8,0 (standard 4,0).', 'dos'],
     ['controls', 'Styrning', ['', 'mouse', 'buttons'], 'mouse = pekplatta som mus, buttons = touchknappar.', 'dos'],
     ['layout', 'Förinställning', ['', 'mouse', 'platformer', 'none'], 'Fyller i bild och knappar du inte anger själv.', 'dos'],
-    ['aspect', 'Bildform', 'aspect', 'B:H, t.ex. 4:3. Bilden fyller full höjd eller bredd.', 'dos'],
-    ['margin', 'Marginal (%)', 'margin', 'Fri yta: vänster, topp, höger, botten.', 'dos'],
+    ['aspect', '', 'img'],
+    ['margin', '', 'img'],
     ['engine', 'Undermotor', 'text', 'Krävs för scumm: agi, sci, scumm5 …', 'scumm'],
     ['version', 'Version', 'int', 'Spelversion för motorn.', 'scumm']]
 };
@@ -257,6 +278,61 @@ function serializeIni(m, kind) {
   return out.join('\n') + '\n';
 }
 
+/* ---------- image definition + templates (pure) */
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+// "4:3", "16:9" or a resolution such as "640x480" -> normalised "B:H" (or null).
+function parseAspect(s) {
+  const m = /^\s*(\d+)\s*[:xX*×]\s*(\d+)\s*$/.exec(s || '');
+  if (!m || +m[1] <= 0 || +m[2] <= 0) return null;
+  const g = gcd(+m[1], +m[2]);
+  return (m[1] / g) + ':' + (m[2] / g);
+}
+// Image area x,y,b,h (percent of screen) <-> firmware margin l|t|r|b.
+function areaToMargin(a) {
+  const e = s => String(s == null ? '' : s).trim() === '';
+  if (e(a.x) && e(a.y) && e(a.w) && e(a.h)) return {margin: ''};
+  const x = e(a.x) ? 0 : pc(a.x), y = e(a.y) ? 0 : pc(a.y);
+  const w = e(a.w) ? 100 - x : pc(a.w), h = e(a.h) ? 100 - y : pc(a.h);
+  if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 100.001 || y + h > 100.001) return {error: 'Ytan x, y, b, h måste rymmas i 0–100 %.'};
+  return {margin: [x, y, 100 - x - w, 100 - y - h].map(v => fmt(Math.round(v * 10) / 10)).join('|')};
+}
+function marginToArea(margin) {
+  const p = String(margin || '0|0|0|0').split('|').map(pc);
+  while (p.length < 4) p.push(0);
+  const r = v => Math.round(v * 10) / 10;
+  return {x: r(p[0]), y: r(p[1]), w: r(100 - p[0] - p[2]), h: r(100 - p[1] - p[3])};
+}
+// What the firmware uses when aspect/margin are left empty.
+function defaultImage(vals) {
+  const l = (vals.layout || ((vals.controls || '').toLowerCase() === 'buttons' ? 'platformer' : 'mouse')).toLowerCase();
+  if (l === 'platformer') return {aspect: '4:3', margin: '18.4|0|18.4|20.8'};
+  if (l === 'mouse') return {aspect: '10:7', margin: '12.5|0|0|0'};
+  return {aspect: '4:3', margin: '0|0|0|0'};
+}
+const TPL_PLATFORMER = [['<', '@back', 'muted', 0.5, 0.8, 17.4, 10], ['Menu', 'esc', 'muted', 82.1, 0.8, 17.4, 10],
+  ['^', 'up', 'blue', 0.5, 11.3, 17.4, 14.1], ['v', 'down', 'blue', 0.5, 25.8, 17.4, 14.1], ['Bomb', 'alt', 'red', 0.5, 40.3, 17.4, 14.1],
+  ['Jump', 'ctrl', 'green', 0.5, 54.8, 17.4, 14.1], ['Enter', 'enter', 'muted', 0.5, 69.3, 17.4, 14.1],
+  ['^', 'up', 'blue', 82.1, 11.3, 17.4, 14.1], ['v', 'down', 'blue', 82.1, 25.8, 17.4, 14.1], ['Bomb', 'alt', 'red', 82.1, 40.3, 17.4, 14.1],
+  ['Jump', 'ctrl', 'green', 82.1, 54.8, 17.4, 14.1], ['Enter', 'enter', 'muted', 82.1, 69.3, 17.4, 14.1],
+  ['<', 'left', 'blue', 0.5, 84.2, 17.4, 15], ['>', 'right', 'blue', 82.1, 84.2, 17.4, 15],
+  ['Life', 'c+0+f10', 'gold', 18.4, 84.2, 15.6, 15], ['Debug', 'tab+f12+del', 'gold', 34.3, 84.2, 15.6, 15],
+  ['God', 'f10+shift+g', 'gold', 50.2, 84.2, 15.6, 15], ['Warp', 'f10+shift+w', 'gold', 66.1, 84.2, 15.6, 15]];
+const TPL_MOUSE = [['<', '@back', 'muted', 0.5, 0.8, 12, 15], ['R', '@rightclick', 'muted', 0.5, 16.7, 12, 15], ['Esc', 'esc', 'muted', 0.5, 32.5, 12, 15]];
+function builtinTemplates() {
+  const mk = (desc, controls, layout, aspect, margin, btns) => ['description=' + desc, 'controls=' + controls, 'layout=' + layout,
+    'aspect=' + aspect, 'margin=' + margin].concat(btns.map(b => 'button=' + b.join('|'))).join('\n') + '\n';
+  return {
+    platformer: mk('Platformspel: knappar på båda sidor, 4:3', 'buttons', 'platformer', '4:3', '18.4|0|18.4|20.8', TPL_PLATFORMER),
+    mouse: mk('Mus: små knappar till vänster, 10:7', 'mouse', 'mouse', '10:7', '12.5|0|0|0', TPL_MOUSE)
+  };
+}
+// Copy only the layout keys of a template into a game model.
+function applyTemplate(model, text) {
+  const t = parseIni(text);
+  for (const k of ['controls', 'layout', 'aspect', 'margin']) model.vals[k] = t.vals[k] || '';
+  model.buttons = t.buttons.map(b => Object.assign({}, b));
+}
+function templateLabel(name, text) { const d = parseIni(text).vals.description; return d ? name + ' – ' + d : name; }
 /* ---------- tree ---------- */
 async function loadTree() {
   const ul = $('tree');
@@ -264,14 +340,14 @@ async function loadTree() {
   let cats;
   try { cats = await list(BASE); } catch (e) { ul.innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
   if (!cats) { ul.innerHTML = '<li class="muted">Ingen /games-mapp. Skapa en kategori.</li>'; return; }
-  for (const c of cats.filter(e => e.dir).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const c of cats.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
     const li = document.createElement('li');
     li.className = 'cat';
     li.textContent = c.name;
     li.onclick = () => openItem('category', join(BASE, c.name), li);
     ul.appendChild(li);
     const games = (await list(join(BASE, c.name))) || [];
-    for (const g of games.filter(e => e.dir).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const g of games.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
       const gi = document.createElement('li');
       gi.className = 'game';
       gi.textContent = g.name;
@@ -295,8 +371,23 @@ async function openItem(kind, dir, li) {
   document.querySelectorAll('#tabs button').forEach(b => { b.hidden = b.dataset.for === 'dos' && kind !== 'game'; });
   $('b-warn').textContent = '';
   showTab('form');
+  cur.exes = [];
+  imgSync();
   buildForm();
   loadCover();
+  if (kind === 'game') findExes(dir).then(x => { if (cur && cur.dir === dir) { cur.exes = x; buildForm(); } }).catch(() => {});
+}
+async function findExes(dir) {
+  const out = [];
+  const scan = async (d, pre, depth) => {
+    const es = (await list(d)) || [];
+    for (const e of es.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!e.dir && /\.(exe|com|bat)$/i.test(e.name)) out.push(pre + e.name);
+    }
+    if (depth < 1) for (const e of es.filter(e => e.dir).slice(0, 8)) await scan(join(d, e.name), pre + e.name + '/', depth + 1);
+  };
+  await scan(dir, '', 0);
+  return out;
 }
 
 /* ---------- form ---------- */
@@ -319,17 +410,23 @@ function buildForm() {
       el.value = v;
     } else if (type === 'bool') {
       el = document.createElement('input'); el.type = 'checkbox'; el.checked = /^(1|true|yes|on)$/i.test(v);
-    } else if (type === 'margin') {
-      el = document.createElement('div');
-      const p = v.split('|');
-      el.innerHTML = ['V', 'T', 'H', 'B'].map((n, i) => n + ' <input class="mg" data-i="' + i + '" inputmode="decimal" style="width:4.2rem;margin:0 .5rem 0 0" value="' + esc(p[i] || '') + '">').join('');
-      el.oninput = () => {
-        const a = [...el.querySelectorAll('input')].map(x => x.value.trim());
-        cur.model.vals.margin = a.every(x => x === '') ? '' : a.map(x => x || '0').join('|');
-        dirty = true; drawStage();
+    } else if (type === 'img') {
+      continue;
+    } else if (type === 'exe') {
+      el = document.createElement('select');
+      const opts = [['', '(automatiskt)']].concat((cur.exes || []).map(x => [x, x]));
+      if (v && !opts.some(o => o[0] === v)) opts.push([v, v + ' (saknas)']);
+      opts.push(['$other', 'Annan…']);
+      opts.forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; el.appendChild(op); });
+      el.value = v;
+      el.onchange = () => {
+        let nv = el.value;
+        if (nv === '$other') { nv = (prompt('Startfil (relativ sökväg):', v) || '').trim(); if (!nv) { el.value = v; return; } }
+        cur.model.vals.execute = nv; dirty = true; buildForm();
       };
+      el.id = id;
       f.appendChild(el);
-      help && addHelp(f, help);
+      addHelp(f, help);
       continue;
     } else {
       el = document.createElement('input'); el.type = 'text'; el.value = v;
@@ -341,7 +438,7 @@ function buildForm() {
       cur.model.vals[k] = el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value.trim();
       dirty = true;
       if (k === 'type') buildForm();
-      if (k === 'aspect' || k === 'layout' || k === 'controls') drawStage();
+      if (k === 'layout' || k === 'controls') { drawStage(); imgSync(); }
     };
     f.appendChild(el);
     addHelp(f, help);
@@ -376,10 +473,10 @@ function applyRaw() {
 /* ---------- button editor ---------- */
 function geom() {
   const v = cur.model.vals;
-  let aw = 4, ah = 3;
-  const m = /^(\d+):(\d+)$/.exec((v.aspect || '').trim());
-  if (m && +m[1] > 0 && +m[2] > 0) { aw = +m[1]; ah = +m[2]; }
-  const mg = (v.margin || '0|0|0|0').split('|').map(pc);
+  const df = defaultImage(v);
+  const asp = parseAspect(v.aspect) || df.aspect;
+  const [aw, ah] = asp.split(':').map(Number);
+  const mg = (v.margin || df.margin).split('|').map(pc);
   while (mg.length < 4) mg.push(0);
   const W = 800, H = 480;
   const x0 = W * mg[0] / 100, y0 = H * mg[1] / 100;
@@ -479,19 +576,77 @@ $('b-add').onclick = () => {
 };
 $('b-del').onclick = () => { if (selBtn >= 0) { cur.model.buttons.splice(selBtn, 1); selBtn = -1; dirty = true; drawStage(); drawList(); } };
 $('b-clear').onclick = () => { if (confirm('Ta bort alla knappar?')) { cur.model.buttons = []; selBtn = -1; dirty = true; drawStage(); drawList(); } };
-$('b-tpl').onclick = () => {
-  if (cur.model.buttons.length && !confirm('Ersätta nuvarande knappar med mallen?')) return;
-  const T = [['<', '@back', 'muted', 5, 8, 174, 100], ['Menu', 'esc', 'muted', 821, 8, 174, 100], ['^', 'up', 'blue', 5, 113, 174, 141],
-    ['v', 'down', 'blue', 5, 258, 174, 141], ['Bomb', 'alt', 'red', 5, 403, 174, 141], ['Jump', 'ctrl', 'green', 5, 548, 174, 141],
-    ['Enter', 'enter', 'muted', 5, 693, 174, 141], ['^', 'up', 'blue', 821, 113, 174, 141], ['v', 'down', 'blue', 821, 258, 174, 141],
-    ['Bomb', 'alt', 'red', 821, 403, 174, 141], ['Jump', 'ctrl', 'green', 821, 548, 174, 141], ['Enter', 'enter', 'muted', 821, 693, 174, 141],
-    ['<', 'left', 'blue', 5, 842, 174, 150], ['>', 'right', 'blue', 821, 842, 174, 150]];
-  // The firmware templates are in 1/1000 of the screen, laid out in x,y,w,h order.
-  cur.model.buttons = T.map(t => ({label: t[0], keys: t[1], color: t[2], x: t[3] / 10, y: t[4] / 10, w: t[5] / 10, h: t[6] / 10}));
-  cur.model.vals.controls = 'buttons'; cur.model.vals.aspect = '4:3'; cur.model.vals.margin = '18.4|0|18.4|20.8';
-  dirty = true; selBtn = -1; buildForm(); drawStage(); drawList();
-};
+/* ---------- image definition ---------- */
+function imgSync() {
+  if (!cur || cur.kind !== 'game') return;
+  const v = cur.model.vals, df = defaultImage(v);
+  const ar = marginToArea(v.margin), dr = marginToArea(df.margin);
+  $('img-aspect').value = v.aspect || '';
+  $('img-aspect').placeholder = df.aspect;
+  for (const k of ['x', 'y', 'w', 'h']) { $('img-' + k).value = v.margin ? ar[k] : ''; $('img-' + k).placeholder = dr[k]; }
+  const n = parseAspect(v.aspect);
+  $('img-hint').textContent = v.aspect && n && n !== v.aspect.trim() ? 'Sparas som ' + n + '.' : '';
+}
+function imgInput() {
+  const v = cur.model.vals;
+  const raw = $('img-aspect').value.trim();
+  const n = parseAspect(raw);
+  let msg = '';
+  if (raw && !n) msg = 'Bildförhållande: skriv t.ex. 4:3, 16:9 eller 640x480.';
+  else v.aspect = n || '';
+  if (n && n !== raw) msg = 'Sparas som ' + n + '.';
+  const r = areaToMargin({x: $('img-x').value, y: $('img-y').value, w: $('img-w').value, h: $('img-h').value});
+  if (r.error) msg = r.error; else v.margin = r.margin;
+  $('img-hint').textContent = msg;
+  dirty = true; drawStage();
+}
+['img-aspect', 'img-x', 'img-y', 'img-w', 'img-h'].forEach(i => { $(i).oninput = imgInput; });
+$('img-reset').onclick = () => { cur.model.vals.aspect = ''; cur.model.vals.margin = ''; dirty = true; imgSync(); drawStage(); };
 
+/* ---------- templates ---------- */
+let tplDir = {};
+async function loadTemplates() {
+  tplDir = {};
+  let es = [];
+  try { es = (await list(join(BASE, '.template'))) || []; } catch (e) { /* ignore */ }
+  for (const e of es.filter(e => !e.dir && /\.ini$/i.test(e.name))) {
+    try { tplDir[e.name.replace(/\.ini$/i, '')] = (await readText(join(join(BASE, '.template'), e.name))) || ''; } catch (x) { /* ignore */ }
+  }
+  const all = Object.assign({}, builtinTemplates(), tplDir);
+  for (const id of ['tpl', 'new-tpl']) {
+    const s = $(id), keep = s.value;
+    s.innerHTML = id === 'new-tpl' ? '<option value="">Tomt spel</option>' : '';
+    Object.keys(all).sort().forEach(n => {
+      const o = document.createElement('option');
+      o.value = n; o.textContent = (id === 'new-tpl' ? 'Mall: ' : '') + templateLabel(n, all[n]) + (n in tplDir ? '' : ' (inbyggd)');
+      s.appendChild(o);
+    });
+    if (keep) s.value = keep;
+  }
+}
+function tplText(n) { return n in tplDir ? tplDir[n] : builtinTemplates()[n]; }
+$('tpl-use').onclick = () => {
+  const n = $('tpl').value, txt = tplText(n);
+  if (!txt) return;
+  if (cur.model.buttons.length && !confirm('Ersätta nuvarande knappar och bilddefinition med mallen ' + n + '?')) return;
+  applyTemplate(cur.model, txt);
+  dirty = true; selBtn = -1; buildForm(); imgSync(); drawStage(); drawList();
+};
+$('tpl-save').onclick = () => guarded(async () => {
+  const n = (prompt('Mallnamn (sparas i /games/.template):', '') || '').trim();
+  if (!n) return;
+  if (!nameOk(n)) throw new Error('Ogiltigt namn.');
+  const m = cur.model, v = m.vals;
+  const desc = (prompt('Beskrivning (valfri):', '') || '').trim();
+  const lines = desc ? ['description=' + desc] : [];
+  for (const k of ['controls', 'layout', 'aspect', 'margin']) if (v[k]) lines.push(k + '=' + v[k]);
+  m.buttons.forEach(b => lines.push('button=' + [b.label, b.keys, fmt(b.x), fmt(b.y), fmt(b.w), fmt(b.h)].concat(b.color ? [b.color] : []).join('|')));
+  await mkdir(join(BASE, '.template')).catch(() => {});
+  await writeFile(join(join(BASE, '.template'), n + '.ini'), lines.join('\n') + '\n', 'text/plain');
+  await loadTemplates();
+  $('tpl').value = n;
+  say('Mallen sparades.', 'ok');
+});
 /* ---------- .opt ---------- */
 const PTYPES = {
   'wait-counter': [['match', 'Bytes (hex)'], ['counter', 'Räknare (ds:ADRESS)'], ['limit', 'Gräns']],
@@ -638,11 +793,15 @@ $('new-game').onclick = () => guarded(async () => {
   if (!nameOk(n)) throw new Error('Ogiltigt namn.');
   const d = join(catDir, n);
   await mkdir(d);
-  await writeFile(join(d, 'game.ini'), 'title=' + n + '\ntype=dos\ncontrols=mouse\n', 'text/plain');
+  const tn = $('new-tpl').value, tt = tn ? tplText(tn) : null;
+  let ini = 'title=' + n + '\ntype=dos\n';
+  if (tt) { const m = parseIni(ini); applyTemplate(m, tt); ini = serializeIni(m, 'game'); } else ini += 'controls=mouse\n';
+  await writeFile(join(d, 'game.ini'), ini, 'text/plain');
   await loadTree();
   say('Spelet skapades. Lägg spelfilerna i mappen via Filer.', 'ok');
 });
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+loadTemplates();
 loadTree();
 </script>
 </body>
