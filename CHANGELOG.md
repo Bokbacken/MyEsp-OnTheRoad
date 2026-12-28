@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.12
+
+- DOS: touch buttons (hold and tap) now send the key's ASCII code as well as its scancode (letters, digits, Enter, Esc, Space, Tab, Backspace). Games that read the BIOS keyboard (INT 16h), such as Jill's configuration menu, ignored letter buttons before; a BLE keyboard worked because it already sent ASCII. Not yet verified on hardware.
+- Web: the **Spel** menu link now sits between Diagnostik and Filer on all pages.
+
 ## 0.31.11
 
 - Web Spelhanterare: **Startfil** väljs i en lista över körbara filer i spelmappen. **Bilddefinition** (Bildförhållande, x, y, b, h) flyttad till Knappar-fliken under ytan; bildförhållande tas som 4:3/16:9 eller upplösning (640x480, 320x200), x/y/b/h i procent som knapparna. **Mallar:** inbyggda platformer/mouse (nu med fuskknapparna) och egna *.ini i /games/.template/ (spara som mall, använd mall, välj mall för nytt spel). Tomma bildfält visar firmwarens förinställning. Endast logiktestat (	ests/test_games_web.js), inte provat i webbläsare eller på enheten. Ingen firmware-logik ändrad.
