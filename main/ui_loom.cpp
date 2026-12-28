@@ -66,7 +66,7 @@ int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
-char s_saveDir[224] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
+char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
 int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak, 6 = Space Quest I (AGI) (with s_tentacle set)
@@ -74,8 +74,8 @@ char s_typed[40] = {0};    // AGI parser line waiting to be fed to the engine, k
 int s_typedPos = 0;
 uint32_t s_typedNext = 0;
 // Game-library folder (game.ini type=scumm) overriding the legacy /sdcard/otr/<game> location; empty = legacy.
-char s_libDir[170] = "";
-char s_libSave[190] = "";
+char s_libDir[64] = "";   // short so every path built from it fits the existing buffers
+char s_libSave[72] = "";
 char s_libId[100] = "";
 const char *bootTag(const char *legacy) { return s_libId[0] ? s_libId : legacy; }
 const char *dataDir() { if (s_libDir[0]) return s_libDir; return s_mi == 16 ? "/sdcard/otr/lb1" : s_mi == 17 ? "/sdcard/otr/lb2" : s_mi == 18 ? "/sdcard/otr/drbrain" : s_mi == 19 ? "/sdcard/otr/mh1" : s_mi == 20 ? "/sdcard/otr/mh2" : s_mi == 15 ? "/sdcard/otr/goldrush" : s_mi == 14 ? "/sdcard/otr/pq3" : s_mi == 13 ? "/sdcard/otr/sq5" : s_mi == 12 ? "/sdcard/otr/sq4" : s_mi == 11 ? "/sdcard/otr/sq1vga" : s_mi == 10 ? "/sdcard/otr/sq3" : s_mi == 9 ? "/sdcard/otr/pq2" : s_mi == 8 ? "/sdcard/otr/pq1" : s_mi == 7 ? "/sdcard/otr/sq2" : s_mi == 6 ? "/sdcard/otr/sq1" : s_mi == 5 ? "/sdcard/otr/zak/enhanced" : s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
@@ -1248,6 +1248,7 @@ bool showLibrary(const char *game, const char *dir, const char *bootId)
     };
     for (const Entry &e : kTable) {
         if (strcmp(e.name, game)) continue;
+        if (strlen(dir) >= sizeof(s_libDir)) return false;
         snprintf(s_libDir, sizeof(s_libDir), "%s", dir);
         snprintf(s_libSave, sizeof(s_libSave), "%s/saves", dir);
         snprintf(s_libId, sizeof(s_libId), "%s", bootId);
