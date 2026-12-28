@@ -1,6 +1,8 @@
 #include "game_ini.h"
 
 #include <ctype.h>
+#include <memory>
+#include <new>
 #include <string.h>
 #include <strings.h>
 
@@ -332,9 +334,9 @@ bool resolveKeys(const char *spec, KeySpec &out)
     out = KeySpec();
     if (!spec || !*spec) return false;
     if (*spec == '>') {
-        Macro m;
+        std::unique_ptr<Macro> m(new (std::nothrow) Macro);   // keep ~400 bytes off the stack
         out.kind = KeySpec::Sequence;
-        return compileMacro(spec, m);
+        return m && compileMacro(spec, *m);
     }
     if (!strcasecmp(spec, "@back")) { out.kind = KeySpec::Back; return true; }
     if (!strcasecmp(spec, "@rightclick")) { out.kind = KeySpec::RightClick; return true; }
@@ -480,12 +482,13 @@ void parseGame(const char *text, const char *folder, Game &out)
             }
         } else if (!strcmp(ln.key, "button")) {
             // label|keys|x|y|w|h[|color]
-            char f[7][80];
+            char f[7][28], keysField[80];
             int n = 0;
             for (const char *s = ln.val; n < 7;) {
                 const char *bar = strchr(s, '|');
-                copy(f[n], sizeof(f[n]), s, bar ? size_t(bar - s) : strlen(s));
-                for (char *q = f[n]; *q; ++q) if (*q == ' ') memmove(q, q + 1, strlen(q));
+                char *dst = n == 1 ? keysField : f[n];
+                copy(dst, n == 1 ? sizeof(keysField) : sizeof(f[n]), s, bar ? size_t(bar - s) : strlen(s));
+                for (char *q = dst; *q; ++q) if (*q == ' ') memmove(q, q + 1, strlen(q));
                 ++n;
                 if (!bar) break;
                 s = bar + 1;
@@ -493,11 +496,11 @@ void parseGame(const char *text, const char *folder, Game &out)
             ButtonDef b;
             KeySpec ks;
             int v[4] = {0, 0, 0, 0};
-            bool ok = (n == 6 || n == 7) && resolveKeys(f[1], ks);
+            bool ok = (n == 6 || n == 7) && resolveKeys(keysField, ks);
             for (int i = 0; ok && i < 4; ++i) ok = parsePercent(f[2 + i], v[i]);
             if (ok && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1000 && v[1] + v[3] <= 1000 && out.layout.nButtons < kMaxButtons) {
                 copy(b.label, sizeof(b.label), f[0], strlen(f[0]));
-                copy(b.keys, sizeof(b.keys), f[1], strlen(f[1]));
+                copy(b.keys, sizeof(b.keys), keysField, strlen(keysField));
                 if (n == 7) copy(b.color, sizeof(b.color), f[6], strlen(f[6]));
                 b.x = int16_t(v[0]); b.y = int16_t(v[1]); b.w = int16_t(v[2]); b.h = int16_t(v[3]);
                 out.layout.buttons[out.layout.nButtons++] = b;

@@ -7,6 +7,8 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <memory>
+#include <new>
 
 #include "esp_log.h"
 #include "fs_path.h"
@@ -193,14 +195,18 @@ bool run(const char *id)
 {
     char cat[48], folder[48];
     if (!parseBootId(id, cat, sizeof(cat), folder, sizeof(folder))) return false;
-    Game g;
+    // Game and Options hold a whole Layout each (several KB): keep them off the small boot stack.
+    std::unique_ptr<Game> gp(new (std::nothrow) Game);
+    std::unique_ptr<UiTim::Options> op(new (std::nothrow) UiTim::Options);
+    if (!gp || !op) return false;
+    Game &g = *gp;
     if (!load(cat, folder, g) || !supported(g)) {
         ESP_LOGW(TAG, "cannot start %s", id);
         return false;
     }
     char dir[300];
     gameDir(g, dir, sizeof(dir));
-    UiTim::Options opt;
+    UiTim::Options &opt = *op;
     opt.clockIps = g.ini.clockIps;
     opt.buttons = !strcmp(g.ini.controls, "buttons");
     opt.layout = g.ini.layout;
