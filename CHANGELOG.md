@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.31.15
 
-- Fix: starting a library game crashed (stack protection fault) in 0.31.14. The longer button key field made GameIni::Layout about 1.2 KB larger and GameLibrary::run held two copies on the boot stack; they now live on the heap, and the key-spec check no longer uses a stack buffer. Not yet verified on hardware.
+- Fix: starting a library game crashed (stack protection fault) in 0.31.14. The longer button key field made GameIni::Layout about 1.2 KB larger and GameLibrary::run held two copies on the boot stack; they now live on the heap, and the key-spec check no longer uses a stack buffer. Owner-reported on hardware: Jill starts again and the `>x{*3}` macro works.
 
 ## 0.31.14
 
