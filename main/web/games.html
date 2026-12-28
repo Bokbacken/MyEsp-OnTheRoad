@@ -13,6 +13,8 @@
 .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree li { padding: .25rem .4rem; border-radius: .4rem; cursor: pointer; }
 .tree li.cat { font-weight: 700; margin-top: .5rem; }
+.tree li.cat .arr { display: inline-block; width: 1.2em; cursor: pointer; user-select: none; }
+.tree li.hid { display: none; }
 .tree li.game { margin-left: 1rem; }
 .tree li.sel { background: rgba(255, 156, 61, .18); color: var(--otr-orange); }
 .tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
@@ -340,6 +342,14 @@ function applyTemplate(model, text) {
 }
 function templateLabel(name, text) { const d = parseIni(text).vals.description; return d ? name + ' – ' + d : name; }
 /* ---------- tree ---------- */
+const openCats = new Set(JSON.parse(sessionStorage.getItem('openCats') || '[]'));
+function saveOpenCats() { sessionStorage.setItem('openCats', JSON.stringify([...openCats])); }
+function setCatOpen(name, open) {
+  if (open) openCats.add(name); else openCats.delete(name);
+  saveOpenCats();
+  document.querySelectorAll('#tree li.cat').forEach(li => { if (li.dataset.cat === name) li.querySelector('.arr').textContent = open ? '\u25BE' : '\u25B8'; });
+  document.querySelectorAll('#tree li.game').forEach(li => { if (li.dataset.cat === name) li.classList.toggle('hid', !open); });
+}
 async function loadTree() {
   const ul = $('tree');
   ul.innerHTML = '';
@@ -349,13 +359,20 @@ async function loadTree() {
   for (const c of cats.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
     const li = document.createElement('li');
     li.className = 'cat';
-    li.textContent = c.name;
+    li.dataset.cat = c.name;
+    const arr = document.createElement('span');
+    arr.className = 'arr';
+    arr.textContent = openCats.has(c.name) ? '\u25BE' : '\u25B8';
+    arr.onclick = ev => { ev.stopPropagation(); setCatOpen(c.name, !openCats.has(c.name)); };
+    li.appendChild(arr);
+    li.appendChild(document.createTextNode(c.name));
     li.onclick = () => openItem('category', join(BASE, c.name), li);
     ul.appendChild(li);
     const games = (await list(join(BASE, c.name))) || [];
     for (const g of games.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
       const gi = document.createElement('li');
-      gi.className = 'game';
+      gi.className = 'game' + (openCats.has(c.name) ? '' : ' hid');
+      gi.dataset.cat = c.name;
       gi.textContent = g.name;
       gi.onclick = () => openItem('game', join(join(BASE, c.name), g.name), gi);
       ul.appendChild(gi);
@@ -365,7 +382,7 @@ async function loadTree() {
 async function openItem(kind, dir, li) {
   if (dirty && !confirm('Du har osparade ändringar. Fortsätta ändå?')) return;
   document.querySelectorAll('#tree li').forEach(x => x.classList.remove('sel'));
-  if (li) li.classList.add('sel');
+  if (li) { li.classList.add('sel'); if (li.dataset.cat && !openCats.has(li.dataset.cat)) setCatOpen(li.dataset.cat, true); }
   say('');
   const file = join(dir, kind === 'game' ? 'game.ini' : 'category.ini');
   let text;
