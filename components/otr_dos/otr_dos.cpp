@@ -1190,6 +1190,23 @@ void Dos::int10() {
         case 0x0E:
             conOut(al);
             break;
+        case 0x0C: case 0x0D:
+            // Write/read graphics pixel, CGA modes 4/5/6 (AL bit 7 = XOR on write).
+            if (videoMode == 4 || videoMode == 5 || videoMode == 6) {
+                const int bpp = videoMode == 6 ? 1 : 2;
+                const uint32_t x = cpu.r[CX], y = cpu.r[DX];
+                if (x < (uint32_t)(bpp == 1 ? 640 : 320) && y < 200) {
+                    uint8_t* b = cpu.mem + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80 + (x * bpp >> 3);
+                    const int sh = 8 - bpp - (int)((x * bpp) & 7);
+                    const uint8_t mask = (uint8_t)(((1 << bpp) - 1) << sh);
+                    if (ah == 0x0D) cpu.r8(0) = (uint8_t)((*b & mask) >> sh);
+                    else {
+                        const uint8_t c = (uint8_t)((al << sh) & mask);
+                        *b = (al & 0x80) ? (uint8_t)(*b ^ c) : (uint8_t)((*b & ~mask) | c);
+                    }
+                }
+            } else if (warned_[0x10][0]++ < 5) log("INT 10h AH=%02X pixel in mode %02X unhandled", ah, videoMode);
+            break;
         case 0x13:
             if (textMode()) {
                 int col = cpu.r8(2), row = cpu.r8(6);
