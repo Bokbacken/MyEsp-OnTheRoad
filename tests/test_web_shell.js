@@ -111,7 +111,7 @@ async function check(path, existingHeader, {cachedName = '', fetchFails = false,
   assert.equal(document.title, 'kitchen-console – Inställningar');
   assert.equal(footer.textContent, 'kitchen-console');
   const nav = document.querySelector('nav.otr-nav');
-  assert.equal(nav.children.length, 12;
+  assert.equal(nav.children.length, 12);
   assert.equal(document.querySelectorAll('.otr-chrome').length, 1);
   assert.equal(nav.children.filter(c => c.attributes['aria-current'] === 'page').length, 1);
   wifi = {...wifi, hostname: 'road-unit'};
