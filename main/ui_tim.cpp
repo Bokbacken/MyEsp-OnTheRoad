@@ -70,7 +70,21 @@ uint8_t s_cheatKeys[3] = {0, 0, 0};
 // ASCII of an unshifted US key. Games that read the BIOS keyboard (INT 16h, e.g. menus) need it besides the scancode.
 uint8_t scToAscii(uint8_t sc)
 {
-    static const char kRow1[] = \
+    static const char kRow1[] = "qwertyuiop", kRow2[] = "asdfghjkl", kRow3[] = "zxcvbnm", kDig[] = "1234567890";
+    if (sc >= 0x02 && sc <= 0x0B) return uint8_t(kDig[sc - 0x02]);
+    if (sc >= 0x10 && sc <= 0x19) return uint8_t(kRow1[sc - 0x10]);
+    if (sc >= 0x1E && sc <= 0x26) return uint8_t(kRow2[sc - 0x1E]);
+    if (sc >= 0x2C && sc <= 0x32) return uint8_t(kRow3[sc - 0x2C]);
+    switch (sc) {
+    case 0x01: return 27;
+    case 0x0E: return 8;
+    case 0x0F: return 9;
+    case 0x1C: return 13;
+    case 0x39: return 32;
+    default: return 0;
+    }
+}
+
 void freeBuffers()
 {
     heap_caps_free(s_pix);
