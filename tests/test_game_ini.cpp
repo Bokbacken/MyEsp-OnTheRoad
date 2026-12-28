@@ -8,6 +8,9 @@ int main()
 {
     uint32_t ips = 0;
     CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
+    { int bad = 0; CHECK(GameIni::parseFixes("EGA64, nopageselect", bad) == 3 && bad == 0);
+      CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1); }
+    { GameIni::Game g; GameIni::parseGame("fix=ega64\n", "x", g); CHECK(g.fixes == GameIni::FixEga64 && g.unknownKeys == 0); }
     CHECK(GameIni::parseMips("2,7", ips) && ips == 2700000);
     CHECK(GameIni::parseMips("0.5", ips) && ips == 500000);
     CHECK(GameIni::parseMips("8", ips) && ips == 8000000);
@@ -95,5 +98,25 @@ int main()
     CHECK(!GameIni::compileMacro(">{&}a", m) && !GameIni::compileMacro(">a{+", m) && !GameIni::compileMacro(">[shift]{+}{*2}", m));
     CHECK(!GameIni::compileMacro(">x{*0}", m) && !GameIni::compileMacro(">x{*99}", m) && !GameIni::compileMacro(">a]", m));
     CHECK(!GameIni::compileMacro(">{d5}", m) && GameIni::compileMacro(">a{*2}{d50}b", m) && m.n == 6);
+    {
+        GameIni::Game g;
+        GameIni::parseGame("type=dos\nexecute=A.EXE\njoystick=5|50|20|40\njoy.up=w\njoy.left=a\njoy.right = d+shift\njoy.downright=>[down]{&}[right]\njoy.deadzone=30\njoy.bogus=x\njoy.down=a+b+c\n", "f", g);
+        const GameIni::JoyDef &j = g.layout.joy;
+        uint8_t sc[4];
+        int n;
+        const char *mac;
+        CHECK(j.present && j.x == 50 && j.y == 500 && j.w == 200 && j.h == 400 && j.deadzone == 30 && j.diagonals);
+        CHECK(g.layout.badLines == 2);   // unknown direction and three keys
+        CHECK(GameIni::joyBinding(j, GameIni::JoyUp, sc, n, mac) && n == 1 && sc[0] == 0x11 && !mac);
+        CHECK(GameIni::joyBinding(j, GameIni::JoyDown, sc, n, mac) && n == 1 && sc[0] == 0x50);   // default arrow
+        CHECK(GameIni::joyBinding(j, GameIni::JoyRight, sc, n, mac) && n == 2 && sc[0] == 0x20 && sc[1] == 0x2A);
+        CHECK(GameIni::joyBinding(j, GameIni::JoyUpLeft, sc, n, mac) && n == 2 && sc[0] == 0x11 && sc[1] == 0x1E);
+        CHECK(GameIni::joyBinding(j, GameIni::JoyDownRight, sc, n, mac) && mac && mac[0] == '>' && n == 0);
+        CHECK(GameIni::joyBinding(j, GameIni::JoyUpRight, sc, n, mac) && n == 3 && sc[0] == 0x11);
+        GameIni::parseGame("joystick=5|50|20\njoy.diag=off\njoy.diag=maybe\n", "f", g);
+        CHECK(!g.layout.joy.present && !g.layout.joy.diagonals && g.layout.badLines == 2);
+        GameIni::parseGame("type=dos\nexecute=A.EXE\njoystick=5|50|20|40\n", "f", g);
+        CHECK(GameIni::joyBinding(g.layout.joy, GameIni::JoyDownLeft, sc, n, mac) && n == 2 && sc[0] == 0x50 && sc[1] == 0x4B);
+    }
     CHECK_DONE();
 }

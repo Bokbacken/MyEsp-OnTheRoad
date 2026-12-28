@@ -8,6 +8,7 @@
 #include "app_config.h"
 #include "app_web.h"
 #include "ble_hid_map.h"
+#include "otr_joystick.h"
 #include "ble_scan.h"
 #include "board_audio.h"
 #include "board_display.h"
@@ -60,6 +61,19 @@ struct Btn {
     lv_obj_t *obj;
     bool down;
 };
+// Touch joystick from the game.ini (`joystick=`): a contact inside the square steers; the direction holds its keys.
+struct JoyUi {
+    bool on = false;
+    int cx = 0, cy = 0, r = 0, x = 0, y = 0, size = 0;
+    int deadzone = 25;
+    bool diagonals = true;
+    int dir = -1;                 // JoyDir currently held (-1 = none)
+    uint8_t held[4] = {0, 0, 0, 0};
+    int nHeld = 0;
+    lv_obj_t *knob = nullptr;
+    GameIni::JoyDef def;
+} s_joy;
+bool s_multi = false;           // Touch controller reports two contacts (buttons mode or a joystick)
 constexpr int MAX_BTNS = GameIni::kMaxButtons;
 Btn s_btns[MAX_BTNS];   // buttons that hold a key while touched (buttons mode)
 int s_nBtns = 0;
@@ -111,7 +125,7 @@ void stopTim()
 
 void leave()
 {
-    if (s_cosmo) Touch::setMultiTouch(false);
+    if (s_multi) Touch::setMultiTouch(false);
     stopTim();
     Display::setLandscape(false);
     UiYatzy::showMenu();
@@ -376,11 +390,71 @@ void padEvent(lv_event_code_t code)
     }
 }
 
+void runMacro(const char *spec);
+
+void joyRelease()
+{
+    for (int i = 0; i < s_joy.nHeld; ++i) OtrTim::key(s_joy.held[i], scToAscii(s_joy.held[i]), false);
+    s_joy.nHeld = 0;
+    s_joy.dir = -1;
+}
+
+// Steers with the contact inside the joystick square; the 8 directions come from the sector logic of the Chips pad.
+void pollJoystick(const Touch::Contacts &c, bool fresh)
+{
+    int dir = -1, kx = 0, ky = 0;
+    for (int p = 0; fresh && p < c.count && p < 2; ++p) {
+        lv_point_t pt = {c.points[p].x, c.points[p].y};
+        lv_display_rotate_point(lv_display_get_default(), &pt);
+        if (pt.x < s_joy.x || pt.x >= s_joy.x + s_joy.size || pt.y < s_joy.y || pt.y >= s_joy.y + s_joy.size) continue;
+        const int dx = pt.x - s_joy.cx, dy = pt.y - s_joy.cy;
+        const int lim = s_joy.r * 2 / 3;
+        kx = LV_CLAMP(-lim, dx, lim);
+        ky = LV_CLAMP(-lim, dy, lim);
+        Otr::JoyConfig cfg;
+        cfg.zones = 1;
+        const Otr::JoySample s = Otr::joySample(dx, dy, s_joy.r, s_joy.r * s_joy.deadzone / 100, cfg);
+        if (!s.moving) break;
+        auto straight = [](Otr::Dir d) {
+            return d == Otr::Dir::UP ? int(GameIni::JoyUp) : d == Otr::Dir::DOWN ? int(GameIni::JoyDown)
+                 : d == Otr::Dir::LEFT ? int(GameIni::JoyLeft) : int(GameIni::JoyRight);
+        };
+        dir = straight(s.dir);
+        if (s_joy.diagonals && s.alt != s.dir) {
+            const bool up = s.dir == Otr::Dir::UP || s.alt == Otr::Dir::UP;
+            const bool left = s.dir == Otr::Dir::LEFT || s.alt == Otr::Dir::LEFT;
+            dir = up ? (left ? int(GameIni::JoyUpLeft) : int(GameIni::JoyUpRight))
+                     : (left ? int(GameIni::JoyDownLeft) : int(GameIni::JoyDownRight));
+        }
+        const Otr::Dir dominant = s.dir;
+        uint8_t sc[4];
+        int n;
+        const char *macro;
+        if (dir >= GameIni::JoyUpLeft && !GameIni::joyBinding(s_joy.def, dir, sc, n, macro)) dir = straight(dominant);
+        break;
+    }
+    if (s_joy.knob) lv_obj_set_pos(s_joy.knob, s_joy.cx + kx - lv_obj_get_width(s_joy.knob) / 2, s_joy.cy + ky - lv_obj_get_height(s_joy.knob) / 2);
+    if (dir == s_joy.dir) return;
+    joyRelease();
+    s_joy.dir = dir;
+    if (dir < 0) return;
+    uint8_t sc[4];
+    int n;
+    const char *macro = nullptr;
+    if (!GameIni::joyBinding(s_joy.def, dir, sc, n, macro)) return;
+    if (macro) { runMacro(macro); return; }
+    for (int i = 0; i < n; ++i) {
+        s_joy.held[s_joy.nHeld++] = sc[i];
+        OtrTim::key(sc[i], scToAscii(sc[i]), true);
+    }
+}
+
 // Maps the controller contacts (panel coordinates) to held keys.
 void pollButtons()
 {
     const Touch::Contacts c = Touch::contacts();
     const bool fresh = c.count > 0 && uint32_t(esp_timer_get_time() / 1000) - c.sampledAt < 250;
+    if (s_joy.on) pollJoystick(c, fresh);
     for (int i = 0; i < s_nBtns; ++i) {
         Btn &b = s_btns[i];
         bool hit = false;
@@ -441,6 +515,45 @@ void runMacro(const char *spec)
             lv_timer_set_period(tm, st.delayMs ? st.delayMs : 1);
         }
     }, 1, nullptr);
+}
+
+// Joystick graphics: a ring and a knob that follows the finger (square s_joy.size centred in the configured rectangle).
+void buildJoystick(lv_obj_t *screen, const GameIni::JoyDef &j, int sw, int sh)
+{
+    s_joy = JoyUi();
+    if (!j.present) return;
+    const int x = j.x * sw / 1000, y = j.y * sh / 1000, w = j.w * sw / 1000, h = j.h * sh / 1000;
+    const int size = LV_MIN(w, h);
+    if (size < 40) return;
+    s_joy.def = j;
+    s_joy.on = true;
+    s_joy.size = size;
+    s_joy.x = x + (w - size) / 2;
+    s_joy.y = y + (h - size) / 2;
+    s_joy.r = size / 2;
+    s_joy.cx = s_joy.x + s_joy.r;
+    s_joy.cy = s_joy.y + s_joy.r;
+    s_joy.deadzone = j.deadzone;
+    s_joy.diagonals = j.diagonals;
+    auto *ring = lv_obj_create(screen);
+    lv_obj_remove_style_all(ring);
+    lv_obj_set_size(ring, size, size);
+    lv_obj_set_pos(ring, s_joy.x, s_joy.y);
+    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ring, lv_color_hex(Theme::MUTED), 0);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_30, 0);
+    lv_obj_set_style_border_color(ring, lv_color_hex(Theme::MUTED), 0);
+    lv_obj_set_style_border_width(ring, 2, 0);
+    lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+    const int k = size / 3;
+    s_joy.knob = lv_obj_create(screen);
+    lv_obj_remove_style_all(s_joy.knob);
+    lv_obj_set_size(s_joy.knob, k, k);
+    lv_obj_set_pos(s_joy.knob, s_joy.cx - k / 2, s_joy.cy - k / 2);
+    lv_obj_set_style_radius(s_joy.knob, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(s_joy.knob, lv_color_hex(Theme::BLUE), 0);
+    lv_obj_set_style_bg_opa(s_joy.knob, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(s_joy.knob, LV_OBJ_FLAG_CLICKABLE);
 }
 
 uint32_t colorOf(const char *name)
@@ -523,7 +636,7 @@ void buildButtons(lv_obj_t *screen, const GameIni::Layout &lay, int sw, int sh)
 }
 void tick(lv_timer_t *)
 {
-    if (s_cosmo) pollButtons();
+    if (s_multi) pollButtons();
     if (s_clickEnd && int32_t(lv_tick_get() - s_clickEnd) >= 0) {
         s_clickEnd = 0;
         pushMouse();
@@ -576,7 +689,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe, opt.clockIps)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -647,7 +760,9 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
     buildButtons(screen, s_layout, sw, sh);
-    if (s_cosmo) Touch::setMultiTouch(true);
+    buildJoystick(screen, s_layout.joy, sw, sh);
+    s_multi = s_cosmo || s_joy.on;
+    if (s_multi) Touch::setMultiTouch(true);
     // Invisible touch surface: the picture itself is blitted past LVGL, which must not draw here.
     s_pad = lv_obj_create(screen);
     lv_obj_remove_style_all(s_pad);
@@ -672,7 +787,8 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
         s_cursorTimer = nullptr;
         BleHid::stop();
         BleHid::stop(BleHid::Kind::Mouse);
-        if (s_cosmo) Touch::setMultiTouch(false);
+        if (s_multi) Touch::setMultiTouch(false);
+        s_joy = JoyUi();
         if (s_pulse) { lv_timer_delete(s_pulse); s_pulse = nullptr; }
         if (s_macroTimer) { lv_timer_delete(s_macroTimer); s_macroTimer = nullptr; }
         stopTim();

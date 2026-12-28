@@ -13,6 +13,7 @@
 #include "esp_log.h"
 #include "fs_path.h"
 #include "game_mode.h"
+#include "ui_chips.h"
 #include "ui_keen.h"
 #include "ui_tim.h"
 
@@ -92,6 +93,7 @@ bool load(const char *category, const char *folder, Game &out)
     GameIni::Game &g = out.ini;
     if (g.unknownKeys) ESP_LOGW(TAG, "%s/%s: unknown key '%s' (+%d)", category, folder, g.firstUnknown, g.unknownKeys - 1);
     if (g.clockRejected) ESP_LOGW(TAG, "%s/%s: clock outside 0.5-8.0 MIPS; using the default", category, folder);
+    if (g.badFixes) ESP_LOGW(TAG, "%s/%s: unknown fix= name (%d)", category, folder, g.badFixes);
     if (g.pathRejected) ESP_LOGW(TAG, "%s/%s: execute/optimize path rejected", category, folder);
 
     if (!g.execute[0]) soleProgram(dir, g.execute, sizeof(g.execute));
@@ -101,6 +103,7 @@ bool load(const char *category, const char *folder, Game &out)
 
 bool supported(const Game &g)
 {
+    if (!strcmp(g.ini.type, "chips")) return true;
     if (!strcmp(g.ini.type, "keen")) return g.ini.version >= 1 && g.ini.version <= 3;
     return !strcmp(g.ini.type, "dos") && g.ini.execute[0];
 }
@@ -212,8 +215,13 @@ bool run(const char *id)
         UiKeen::show(g.ini.version, dir, id);
         return true;
     }
+    if (!strcmp(g.ini.type, "chips")) {
+        UiChips::show(dir, id);
+        return true;
+    }
     UiTim::Options &opt = *op;
     opt.clockIps = g.ini.clockIps;
+    opt.fixes = g.ini.fixes;
     opt.buttons = !strcmp(g.ini.controls, "buttons");
     opt.layout = g.ini.layout;
     UiTim::showGame(id, dir, g.ini.execute, opt);

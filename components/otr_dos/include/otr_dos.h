@@ -48,6 +48,7 @@ public:
     bool paletteDirty = false;
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
+    bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)
     bool honorPageSelect = true;  // INT 10h AH=05 moves the display start; off = ignored (the hidden page is then sometimes shown)
     uint32_t startWrites = 0;   // CRTC start-address register writes (page flips), diagnostics only
     uint32_t vrPolls = 0;   // reads of port 3DA (retrace polling), diagnostics

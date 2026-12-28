@@ -25,6 +25,7 @@ namespace {
 const char *TAG = "tim";
 
 char s_dir[200];
+uint32_t s_fixes = 0;
 uint32_t s_clockIps = 0;   // from game.ini; 0 = default
 char s_exe[64];
 char s_msg[300];
@@ -547,6 +548,8 @@ void taskMain(void *)
     dos->speakerCb = speaker;
     dos->oplCb = oplWrite;
     dos->pcmCb = pcmPush;
+    dos->egaFull64 = (s_fixes & 1) != 0;
+    dos->honorPageSelect = (s_fixes & 2) == 0;
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = (s_clockIps >= 500000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
@@ -669,7 +672,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe, uint32_t clockIps)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -709,6 +712,7 @@ bool start(const char *dataDir, const char *exe, uint32_t clockIps)
     }
     strlcpy(s_dir, dataDir, sizeof(s_dir));
     s_clockIps = clockIps;
+    s_fixes = fixes;
     strlcpy(s_exe, exe, sizeof(s_exe));
     s_state = State::Running;
     static StaticTask_t tcb;

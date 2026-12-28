@@ -222,7 +222,7 @@ kontrolleras per set. Egna sprites, inget GPL-kopierat (clean-room från publice
 
 - [x] Etapp 1a: DAT-läsare `main/cc_dat.*` (lager med RLE, titel, hint, lösenord, fällor, kloner, monsterlista) + värdtest `tests/test_cc_dat.cpp`.
 - [x] Etapp 1b: spelkärna `main/cc_game.*` (Chip, väggar, tunna väggar, dörrar/nycklar, stövlar, chips, uttag, block, vatten/eld/bomb, dolda väggar, hint, exit) + värdtest. Block i vatten/eld är overifierat mot originalet.
-- [x] Etapp 1c: LVGL-vy (`main/ui_chips.*`) med 9x9-vy, tryckstyrning, egna enkla ritade rutor (inga sprites än), nivåfil `/sdcard/otr/games/chips/level.dat`, post i tidsfördriv-menyn (v0.26.92). Ej enhetsprovad.
+- [x] Etapp 1c: LVGL-vy (`main/ui_chips.*`) med 9x9-vy, tryckstyrning, egna enkla ritade rutor (inga sprites än), nivåfil `/sdcard/otr/games/chips/level.dat` (flyttad till spelbiblioteket i 0.32.2: `/games/<kategori>/chips/`), post i tidsfördriv-menyn (v0.26.92). Ej enhetsprovad.
 - [x] Etapp 1d: joystick som i äventyret + tryck-för-att-gå med kortaste säkra väg (`Cc::Game::nextStep`, värdtestad) (v0.26.94). Ej enhetsprovad.
 - [x] Etapp 2: tickloop (20 ticks/s), tidsgräns och nedräkning på banan (v0.26.95). Ej enhetsprovad.
 - [x] Etapp 2b: egna detaljerade sprites (`main/ui_chips_art.*`, 32-rutnät; Chip i fyra riktningar, monster, nycklar, stövlar, is, kraftfält m.m.) som kan ersättas med PNG-filer, och flera nivåset (`main/cc_sets.*`, värdtestad): mapp per set med valfri `pack.txt`, lösa `.dat` listas också (v0.26.96). Ej enhetsprovad.
@@ -284,6 +284,11 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [x] Keen 1-3 via CloneKeen 8.4 (0.30.1, ej verifierat pa hardvara): data i /otr/keen1..3/, se docs/KEEN.md.
 - [ ] Verifiera pa enheten: bild, tangent- och multitouch-knappar, ljudhastighet, bildfrekvens, spara/ladda, avslut.
 - [x] Keen 1-3 verifierade av agaren (0.30.1x): start, grafik, ljud, OTA till ota0/ota1, Spara/Ladda-menyn nas (0.30.12). Textinmatning av sparnamn fungerar inte annu; OTA via PSRAM-ring (0.30.9) ar jamnare utan timeouts, samma totaltid.
+- [x] Chip's Challenge flyttat till spelbiblioteket och joystick for DOS-spel (`joystick=`, `joy.*`) i 0.32.2, ej enhetsprovat. Flytta `/otr/games/chips` till `/games/<kat>/chips/` med `game.ini`.
+- [x] Agarbekraftat (0.32.2): Chips fran `/games/puzzle/chips/` fungerar (inga knappandringar); `fix=ega64` loste saknade/svarta farger i Keen 4, 5, 6 och Keen Dreams. Joysticken ar annu inte rapporterad som provad.
+- [x] Keen 6: frageskydd ("creature question") borttaget med uppackad, patchad EXE (se docs/KEEN.md); fungerar enligt agaren.
+- [ ] Portrattlage (stalldt skarm) for DOS-spel, som Chips har; Chips ar det enda spelet som spelas stående idag.
+- [ ] Joystick: grafisk placering i webbeditorn; analog spelport (201h, `joy.mode=gameport`).
 - [ ] Keen: Space/Ctrl-val i menyn och sparnamn (textinmatning).
 - [ ] Keen Dreams (separat motor) och Keen 4-6 (CloneKeen stodjer dem inte).
 - [ ] The Incredible Machine via DOS-emulator (0.30.13, docs/DOS_EMULATOR.md): host-test OK (titel och Puzzle 1), ej testat pa P4. Verifiera: start, MIPS/hastighet, touch som mus, hogerklick (R), ljud, Esc/avslut. Senare: optimera planar-skrivningar, bottenremsan, BLE-tangentbord (MX Keys Mini, bara i spelläge).

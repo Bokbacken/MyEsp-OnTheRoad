@@ -20,7 +20,7 @@ home_menu = source[source.index("void showMenu()"):source.index("void showPlayer
 assert home_menu.count("Theme::menuCard") == 8 and "menuListCard(" in home_menu
 assert "Arcade" not in home_menu and "UiArcade" not in source and "UiZcode" not in source
 adventures = source[source.index("static void showAdventures()\n{"):source.index("void showMenu()")]
-assert "UiChips::show()" in adventures and "UiSky::show()" in adventures and "UiLoom::show()" in adventures
+assert "UiSky::show()" in adventures and "UiLoom::show()" in adventures
 assert "showAdventures()" in home_menu and "Audio::music(Sound::Music::DICE)" not in source
 assert "tr(Str::MENU_SUPERNOVA)" in home_menu and "UiSupernova::show()" in home_menu
 assert "lv_obj_set_scroll_dir(list, LV_DIR_VER)" in home_menu

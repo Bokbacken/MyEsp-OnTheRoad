@@ -260,7 +260,7 @@ extern const Entry LANG_SV[] = {
     {Str::KEEN_ENDED, "Spelet är slut."},
     {Str::CHIPS_TITLE, "Chips äventyr"},
     {Str::CHIPS_SUBTITLE, "Samla chips och nå utgången"},
-    {Str::CHIPS_NO_FILE, "Lägg en nivåfil (.dat) på SD-kortet i /otr/games/chips/ (en .dat-fil eller en mapp per nivåset)."},
+    {Str::CHIPS_NO_FILE, "Lägg en nivåfil (.dat) på SD-kortet i spelmappen (t.ex. /games/arkad/chips/) (en .dat-fil eller en mapp per nivåset)."},
     {Str::CHIPS_PICK, "Välj nivåset:"},
     {Str::CHIPS_RESUME, "Fortsätt"},
     {Str::CHIPS_STATUS, "Nivå %u  Chips %u  Nycklar %u/%u/%u/%u"},

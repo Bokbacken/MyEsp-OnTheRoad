@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.2
+
+- Chip's Challenge flyttat till spelbiblioteket: `/games/<kategori>/chips/game.ini` med `type=chips`; nivåseten och `tiles/` ligger i den mappen. Posten i Äventyr-menyn och `/otr/games/chips/` används inte längre (flytta mappen).
+- `fix=ega64,nopageselect` i `game.ini` (DOS): valbara kompatibilitetsfixar. `ega64` fyller hela EGA-paletten (64 färger) för spel där färger saknas/är svarta (Keen 4-grafikfel); ej provat på enhet.
+- Joystick för DOS-spel: `joystick=x|y|b|h` i `game.ini` ger en rund touchstyrspak (flerfingerstöd) vars riktningar håller sina tangenter (`joy.up=w`, `joy.upright=>[up]{&}[right]`, `joy.deadzone`, `joy.diag`); standard är piltangenter. Webbeditorn bevarar raderna men har ännu ingen grafisk joystick. Endast värdtestat (parser), ej provat på enhet.
+
 ## 0.32.1
 
 - Commander Keen 1-3 moved to the game library: `/games/<category>/keenN/game.ini` with `type=keen` and `version=1..3`. The Keen entries in the Adventure list and the old `/otr/keen1..3` folders are gone; move the folders. Owner-confirmed on hardware: Keen 1-3 start from the library and the cheats work (the older `a+b+c` macros still work).

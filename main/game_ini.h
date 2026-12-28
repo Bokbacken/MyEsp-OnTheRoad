@@ -30,6 +30,17 @@ struct ButtonDef {
     int16_t x = 0, y = 0, w = 0, h = 0;
 };
 
+// Round touch joystick: a direction holds the keys bound to it (any spec the buttons accept, but at most two keys joined
+// by "+" are held together; a ">" macro runs once when the direction is entered). Position and size as for a button.
+enum JoyDir { JoyUp, JoyDown, JoyLeft, JoyRight, JoyUpLeft, JoyUpRight, JoyDownLeft, JoyDownRight, JoyDirs };
+struct JoyDef {
+    bool present = false;
+    bool diagonals = true;             // false = four directions only
+    int16_t x = 0, y = 0, w = 0, h = 0;
+    int deadzone = 25;                 // percent of the radius where nothing is held
+    char keys[JoyDirs][40] = {};       // empty = default (arrows; a diagonal holds its two straight directions)
+};
+
 // Screen use of a DOS game: the picture is the largest `aspect` rectangle that fits inside the screen minus the
 // margins, centred there; buttons are placed freely.
 struct Layout {
@@ -39,7 +50,8 @@ struct Layout {
     char preset[12] = "";              // "platformer", "mouse" or "none"; used when no button= line is given
     int nButtons = 0;
     ButtonDef buttons[kMaxButtons];
-    int badLines = 0;                  // margin/aspect/button lines that could not be used
+    JoyDef joy;
+    int badLines = 0;                  // margin/aspect/button/joystick lines that could not be used
 };
 
 // Decoded keys of a ButtonDef.
@@ -48,6 +60,10 @@ struct KeySpec {
     uint8_t sc[3] = {0, 0, 0};         // PC/XT set 1 scan codes
     int n = 0;
 };
+
+enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2 };
+// "ega64,nopageselect" -> DosFix bits; unknown names are counted in `bad`.
+uint32_t parseFixes(const char *text, int &bad);
 
 struct Game : Entry {
     char type[8] = "";         // "dos", "scumm" or "esp"; empty = not given
@@ -58,6 +74,8 @@ struct Game : Entry {
     int version = 0;
     uint32_t clockIps = 0;     // emulated clock in instructions per second; 0 = engine default
     bool clockRejected = false;   // clock was given but is outside 0.5-8.0 MIPS or not a number
+    uint32_t fixes = 0;        // DosFix bits from fix=a,b (dos)
+    int badFixes = 0;          // unknown names in fix=
     bool pathRejected = false;    // execute/optimize contained ".." or an absolute path
     Layout layout;
 };
@@ -85,6 +103,10 @@ struct Macro {
 bool compileMacro(const char *spec, Macro &out);
 // Decodes a key spec ("ctrl", "c+0+f10", "@back"). False for unknown names or more than three keys.
 bool resolveKeys(const char *spec, KeySpec &out);
+
+// Keys of one joystick direction: up to four scan codes to hold (`n`), or `macro` set to a ">" spec to run once.
+// False when nothing is bound (a diagonal with a macro in one of its straight directions).
+bool joyBinding(const JoyDef &j, int dir, uint8_t sc[4], int &n, const char *&macro);
 
 // Fills in the preset's picture area and buttons where the game.ini gave none. `buttonsControls` selects the
 // default preset (platformer for touch buttons, mouse otherwise).

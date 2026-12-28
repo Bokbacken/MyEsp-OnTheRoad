@@ -260,7 +260,7 @@ extern const Entry LANG_EN[] = {
     {Str::KEEN_ENDED, "The game has ended."},
     {Str::CHIPS_TITLE, "Chip's quest"},
     {Str::CHIPS_SUBTITLE, "Collect chips and reach the exit"},
-    {Str::CHIPS_NO_FILE, "Put a level file (.dat) on the SD card in /otr/games/chips/ (a .dat file or one folder per level set)."},
+    {Str::CHIPS_NO_FILE, "Put a level file (.dat) on the SD card in the game folder (e.g. /games/arcade/chips/) (a .dat file or one folder per level set)."},
     {Str::CHIPS_PICK, "Choose a level set:"},
     {Str::CHIPS_RESUME, "Resume"},
     {Str::CHIPS_STATUS, "Level %u  Chips %u  Keys %u/%u/%u/%u"},
