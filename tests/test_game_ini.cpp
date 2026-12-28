@@ -9,6 +9,7 @@ int main()
     uint32_t ips = 0;
     CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
     { int bad = 0; CHECK(GameIni::parseFixes("EGA64, nopageselect", bad) == 3 && bad == 0);
+      CHECK(GameIni::parseFixes("cgaports", bad) == 4 && bad == 0);
       CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1); }
     { GameIni::Game g; GameIni::parseGame("Group=Keen\nGroupDescription=Keen 1-6 and Dreams\n", "x", g);
       CHECK(!strcmp(g.group, "Keen") && !strcmp(g.groupDescription, "Keen 1-6 and Dreams") && g.unknownKeys == 0); }

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.6
+
+- DOS: ny fix `fix=cgaports` i `game.ini`: CGA-portarna 3D8/3D9 styr palett och bakgrund (som riktigt CGA). Defender och Pac-Man (CGA-läge 4) väljer troligen palett via port 3D9, som annars ignoreras; ger svarta/fel färger. Ej verifierat på hårdvara.
+
 ## 0.32.5
 
 - Webbsidan för spelhantering: kategorierna i trädet kan fällas ihop/ut med en pil (ihopfällda som start; grupper (`group=`) fälls ut/ihop på samma sätt; valt spel öppnar sin kategori/grupp (fix: ogrupperade spel och andra grupper försvann när en grupp fälldes ut)). Ej verifierat på hårdvara.

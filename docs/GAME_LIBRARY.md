@@ -90,7 +90,7 @@ Samma syntax som `category.ini`.
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |
-| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05) | inga |
+| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05); `cgaports` = följ CGA-portarna 3D8/3D9 för palett/bakgrund (CGA-spel som Defender/Pac-Man med fel färger; ej enhetsprovat) | inga |
 | `margin` | Skärmyta som lämnas fri: `vänster\|topp\|höger\|botten` i procent (`dos`) | efter förinställningen |
 | `button` | En touchknapp, kan upprepas, se nedan (`dos`) | efter förinställningen |
 

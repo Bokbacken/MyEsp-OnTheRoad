@@ -910,6 +910,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
             break;
         // CGA mode/colour-select ports do nothing on an EGA/VGA (and in DOSBox with machine=vgaonly): only INT 10h AH=0B sets the CGA palette.
         case 0x3D8: case 0x3D9:
+            if (honorCgaPorts) { if (port == 0x3D9) cgaColor_ = v; else cgaCtl_ = v; break; }   // fix=cgaports: real-CGA programs that select the palette here
             if (warned_[0x10][3]++ < 4) log("CGA port %03X=%02X ignored (VGA)", port, v);
             break;
         case 0x3CE: gcIndex_ = v & 31; break;

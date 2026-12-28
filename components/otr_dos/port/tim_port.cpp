@@ -550,6 +550,7 @@ void taskMain(void *)
     dos->pcmCb = pcmPush;
     dos->egaFull64 = (s_fixes & 1) != 0;
     dos->honorPageSelect = (s_fixes & 2) == 0;
+    dos->honorCgaPorts = (s_fixes & 4) != 0;
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = (s_clockIps >= 500000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
