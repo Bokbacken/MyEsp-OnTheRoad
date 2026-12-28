@@ -423,19 +423,19 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
 }
 
 // Runs a compiled '>' macro: one key event per timer tick, each followed by its own delay.
-lv_timer_t *s_seq = nullptr;
+lv_timer_t *s_macroTimer = nullptr;
 GameIni::Macro s_macro;
 int s_macroStep = 0;
 
 void runMacro(const char *spec)
 {
-    if (s_seq || !GameIni::compileMacro(spec, s_macro)) return;
+    if (s_macroTimer || !GameIni::compileMacro(spec, s_macro)) return;
     s_macroStep = 0;
-    s_seq = lv_timer_create([](lv_timer_t *tm) {
+    s_macroTimer = lv_timer_create([](lv_timer_t *tm) {
         const GameIni::MacroStep &st = s_macro.steps[s_macroStep++];
         OtrTim::key(st.sc, st.ascii, st.down);
         if (s_macroStep >= s_macro.n) {
-            s_seq = nullptr;
+            s_macroTimer = nullptr;
             lv_timer_delete(tm);
         } else {
             lv_timer_set_period(tm, st.delayMs ? st.delayMs : 1);
@@ -674,7 +674,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
         BleHid::stop(BleHid::Kind::Mouse);
         if (s_cosmo) Touch::setMultiTouch(false);
         if (s_pulse) { lv_timer_delete(s_pulse); s_pulse = nullptr; }
-        if (s_seq) { lv_timer_delete(s_seq); s_seq = nullptr; }
+        if (s_macroTimer) { lv_timer_delete(s_macroTimer); s_macroTimer = nullptr; }
         stopTim();
         Display::setLandscape(false);
         freeBuffers();
