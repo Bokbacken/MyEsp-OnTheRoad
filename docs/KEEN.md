@@ -60,3 +60,8 @@ Each game start reboots into the lean game mode (no network); leaving reboots ba
 - Sound is the original PC-speaker output (owner confirmed it works).
 - Saved games use CloneKeen's own save files in the episode folder.
 - Licensing: CloneKeen is GPL-3 (`components/otr_keen/LICENSE.GPL3`).
+
+## Keen 6: ta bort frågan om varelsen
+
+KEEN6.EXE är LZEXE-packad. Packa upp den med unlzexe, skriv sedan i den uppackade filen: vid 0x1E3CA bytena B8 01 00 CB (mov ax,1; retf) och vid 0x1E3D7 90 90 (nop på hoppet). Adresserna gäller den testade filen (wikins Patch:Creature_Question är förskjutet 0x174F); sök annars efter frågetexten. Spara som t.ex. KEEN6P.EXE och sätt execute=KEEN6P.EXE. Agarbekraftad: fungerar.
+

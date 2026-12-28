@@ -285,6 +285,9 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [ ] Verifiera pa enheten: bild, tangent- och multitouch-knappar, ljudhastighet, bildfrekvens, spara/ladda, avslut.
 - [x] Keen 1-3 verifierade av agaren (0.30.1x): start, grafik, ljud, OTA till ota0/ota1, Spara/Ladda-menyn nas (0.30.12). Textinmatning av sparnamn fungerar inte annu; OTA via PSRAM-ring (0.30.9) ar jamnare utan timeouts, samma totaltid.
 - [x] Chip's Challenge flyttat till spelbiblioteket och joystick for DOS-spel (`joystick=`, `joy.*`) i 0.32.2, ej enhetsprovat. Flytta `/otr/games/chips` till `/games/<kat>/chips/` med `game.ini`.
+- [x] Agarbekraftat (0.32.2): Chips fran `/games/puzzle/chips/` fungerar (inga knappandringar); `fix=ega64` loste saknade/svarta farger i Keen 4, 5, 6 och Keen Dreams. Joysticken ar annu inte rapporterad som provad.
+- [x] Keen 6: frageskydd ("creature question") borttaget med uppackad, patchad EXE (se docs/KEEN.md); fungerar enligt agaren.
+- [ ] Portrattlage (stalldt skarm) for DOS-spel, som Chips har; Chips ar det enda spelet som spelas stående idag.
 - [ ] Joystick: grafisk placering i webbeditorn; analog spelport (201h, `joy.mode=gameport`).
 - [ ] Keen: Space/Ctrl-val i menyn och sparnamn (textinmatning).
 - [ ] Keen Dreams (separat motor) och Keen 4-6 (CloneKeen stodjer dem inte).
