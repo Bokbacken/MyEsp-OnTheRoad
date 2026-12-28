@@ -8,6 +8,19 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.11
+
+- Web Spelhanterare: **Startfil** väljs i en lista över körbara filer i spelmappen. **Bilddefinition** (Bildförhållande, x, y, b, h) flyttad till Knappar-fliken under ytan; bildförhållande tas som 4:3/16:9 eller upplösning (640x480, 320x200), x/y/b/h i procent som knapparna. **Mallar:** inbyggda platformer/mouse (nu med fuskknapparna) och egna *.ini i /games/.template/ (spara som mall, använd mall, välj mall för nytt spel). Tomma bildfält visar firmwarens förinställning. Endast logiktestat (	ests/test_games_web.js), inte provat i webbläsare eller på enheten. Ingen firmware-logik ändrad.
+
+## 0.31.10
+
+- Web: new **Spelhanterare** page (/games) for editing category.ini, game.ini and .opt under /games on the SD card.
+  Form with help texts, a visual touch-button editor (drag/resize on an 800x480 surface with the game picture computed
+  from spect and margin, key picker, colours, grid snap, platformer template), .opt pattern editor, cover upload
+  (cover.png, scaled to at most 160x160 in the browser), raw text view. Unknown ini lines and comments are preserved.
+  Host-tested (logic only); not yet verified on the device.
+- Crystal Caves 1-3 confirmed working on hardware (0.31.8+); Jill CGA palette matches DOSBox (0.31.9).
+
 ## 0.31.9
 
 - DOS emulator: CGA ports 3D8/3D9 are ignored (as on VGA and in DOSBox); only INT 10h AH=0B changes the CGA palette. Jill writes 3D9 directly

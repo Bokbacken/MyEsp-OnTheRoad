@@ -184,13 +184,29 @@ Principer:
 - `type=scumm`: en enda dispatch `start(engine, version, dir)` ersätter dagens `showXxx`/`dataDir()`/`saveRoot()`
   per spel i `ui_loom.cpp`. Statistikfiler (`/<spel>_stats.bin`) flyttas in i spelmappen.
 
-## Webbeditor
+## Webbeditor (Spelhanterare, /games)
 
-Under Files i webbläsaren: en textredigerare för `.ini`, `.opt` (JSON) och rena textfiler. Hjälp i sidopanelen
-för `game.ini` och `category.ini` kommer från ett schema i firmware (nyckel, typ, standard, förklaring). Samma
-schema kan validera värden. Sparning sker atomiskt (tempfil, sedan namnbyte). En liten editor på enheten kommer
-senare om den behövs.
+Implementerad i 0.31.10, utökad i 0.31.11 (main/web/games.html, logiktest tests/test_games_web.js; ej provad på
+enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnbyte).
 
+- **Spellista:** kategorier och spel under /games; skapa kategori eller spel (mapp + game.ini, valfri mall). Mappar som
+  börjar med punkt (t.ex. `.template`) visas inte.
+- **Inställningar:** formulär med hjälptext per nyckel (schemat finns i sidans JS och måste hållas lika med game_ini.cpp).
+  **Startfil** är en lista över `.exe`/`.com`/`.bat` i spelmappen (och en nivå ned), med "(automatiskt)" och "Annan…".
+- **Knappar:** 800x480-yta med spelbilden; dra och ändra storlek på knappar, tangentväljare, färg, rutnät.
+  Varnar för okänd tangent eller knapp utanför skärmen.
+  - **Bilddefinition** direkt under ytan: *Bildförhållande*, *x*, *y*, *b*, *h* (procent av skärmen, samma enhet som
+    knapparna). Bildförhållandet kan skrivas `4:3`, `16:9` eller som upplösning (`640x480`, `800x600`, `320x200`) och
+    sparas normaliserat som `B:H` (320x200 blir 8:5). Ytan x, y, b, h sparas som `margin=l|t|r|b`
+    (l=x, t=y, r=100-x-b, b=100-y-h). Tomma fält = firmwarens förinställning (visas som platshållare).
+  - **Mallar:** inbyggda `platformer` och `mouse` samt alla `*.ini` i `/games/.template/`. "Använd mall" kopierar
+    `controls`, `layout`, `aspect`, `margin` och knappar (inte titel eller startfil). "Spara som mall" skriver
+    nuvarande layout till `/games/.template/<namn>.ini`; en rad `description=` används som text i listan. "Nytt spel"
+    kan skapas direkt från en mall.
+- **Optimering:** redigerar .opt (wait-counter, nibble-unpack) med hexkontroll; okända typer och fält behålls.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 160x160 i webbläsaren). Menyn visar ännu inte omslag från den filen.
+- **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
+- Start av spelet från editorn finns inte (beslut: inte i första versionen).
 ## Leveransordning
 
 1. **Dokumentet** (detta) och tolkare för `category.ini`/`game.ini` med värdtester (decimalkomma, gränser,

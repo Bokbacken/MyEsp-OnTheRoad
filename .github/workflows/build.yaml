@@ -145,6 +145,7 @@ jobs:
           python3 tests/test_flash_repair.py
           python3 tests/test_nvs_backup.py
           node tests/test_nvs_web.js
+          node tests/test_games_web.js
           node tests/test_karaoke_web.js
           node tests/test_karaoke_picker.js
           node tests/test_karaoke_playlists_page.js
