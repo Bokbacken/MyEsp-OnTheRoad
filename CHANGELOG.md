@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.32.1
 
-- Commander Keen 1-3 moved to the game library: `/games/<category>/keenN/game.ini` with `type=keen` and `version=1..3`. The Keen entries in the Adventure list and the old `/otr/keen1..3` folders are gone; move the folders. Not yet verified on hardware.
+- Commander Keen 1-3 moved to the game library: `/games/<category>/keenN/game.ini` with `type=keen` and `version=1..3`. The Keen entries in the Adventure list and the old `/otr/keen1..3` folders are gone; move the folders. Owner-confirmed on hardware: Keen 1-3 start from the library and the cheats work (the older `a+b+c` macros still work).
 
 ## 0.31.15
 

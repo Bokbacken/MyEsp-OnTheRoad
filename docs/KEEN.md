@@ -3,7 +3,7 @@
 Commander Keen 1-3 run on the device through [CloneKeen](https://github.com/jkirsons/CloneKeen) 8.4 (GPL-3), vendored in
 `components/otr_keen` on a small SDL 1.2 shim. No game data is included: you need your own copy of the games.
 
-Status: built from 0.30.1, **not yet verified on hardware**.
+Status: built from 0.30.1. Owner-confirmed on hardware (0.32.1): episodes 1-3 start from the game library and the cheat macros work.
 
 ## SD card layout
 
