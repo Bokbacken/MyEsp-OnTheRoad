@@ -69,6 +69,8 @@ int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
+bool s_specOn = false;     // data-driven game from game.ini (OtrScumm::Spec), see showSpec
+OtrScumm::Spec s_spec;
 int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak, 6 = Space Quest I (AGI) (with s_tentacle set)
 char s_typed[40] = {0};    // AGI parser line waiting to be fed to the engine, key by key
 int s_typedPos = 0;
@@ -1035,7 +1037,7 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!(s_mi == 15 ? OtrScumm::startAgi(4, dataDir()) : s_mi >= 19 ? OtrScumm::startAgi(s_mi - 14, dataDir()) : s_mi >= 9 ? OtrScumm::startSci(s_mi - 8, dataDir()) : s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
+    if (!(s_specOn ? OtrScumm::startSpec(s_spec, dataDir()) : s_mi == 15 ? OtrScumm::startAgi(4, dataDir()) : s_mi >= 19 ? OtrScumm::startAgi(s_mi - 14, dataDir()) : s_mi >= 9 ? OtrScumm::startSci(s_mi - 8, dataDir()) : s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -1043,7 +1045,7 @@ void launch()
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
-    if (s_tentacle && s_mi != 1 && s_mi != 3 && s_mi != 5 && s_mi < 6) startSynth();
+    if (s_specOn ? !strcmp(s_spec.music, "soundfont") : (s_tentacle && s_mi != 1 && s_mi != 3 && s_mi != 5 && s_mi < 6)) startSynth();
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopGame();
@@ -1256,6 +1258,44 @@ bool showLibrary(const char *game, const char *dir, const char *bootId)
         return true;
     }
     return false;
+}
+
+static void fillSpec(const GameIni::Game &g, OtrScumm::Spec &s)
+{
+    snprintf(s.gameId, sizeof(s.gameId), "%s", g.gameId);
+    s.version = g.version;
+    snprintf(s.pattern, sizeof(s.pattern), "%s", g.pattern);
+    snprintf(s.index, sizeof(s.index), "%s", g.index);
+    snprintf(s.features, sizeof(s.features), "%s", g.features);
+    snprintf(s.platform, sizeof(s.platform), "%s", g.platform);
+    snprintf(s.music, sizeof(s.music), "%s", g.music);
+    snprintf(s.files, sizeof(s.files), "%s", g.files);
+    snprintf(s.variant, sizeof(s.variant), "%s", g.variant);
+}
+
+bool specGame(const GameIni::Game &g)
+{
+    OtrScumm::Spec s;
+    fillSpec(g, s);
+    return OtrScumm::specValid(s);
+}
+
+bool showSpec(const GameIni::Game &g, const char *dir, const char *bootId)
+{
+    if (strlen(dir) >= sizeof(s_libDir)) return false;
+    fillSpec(g, s_spec);
+    s_specOn = true;
+    snprintf(s_libDir, sizeof(s_libDir), "%s", dir);
+    snprintf(s_libSave, sizeof(s_libSave), "%s/saves", dir);
+    snprintf(s_libId, sizeof(s_libId), "%s", bootId);
+    s_tentacle = true;
+    s_mi = 0;
+    s_session.file = "/spec_stats.bin";
+    s_session.tag = "spec";
+    if (GameMode::enterFor(bootTag("spec"))) return true;
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+    return true;
 }
 
 bool libraryGame(const char *game)

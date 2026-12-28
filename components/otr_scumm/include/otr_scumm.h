@@ -18,6 +18,22 @@ bool startSci(int game, const char *dataDir);                  // SCI0/SCI1 game
 bool startZak(const char *dataDir);                  // Zak McKracken, FM Towns data (experimental)
 bool startIndy(int episode, const char *dataDir);   // 3 = Last Crusade (VGA), 4 = Fate of Atlantis
 
+// Data-driven SCUMM game (v3-v6) described by game.ini instead of compiled-in code; see docs/GAME_LIBRARY.md.
+struct Spec {
+    char gameId[24] = "";     // loom zak indy3 indy4 maniac monkey monkey2 monkey_ega monkey_vga tentacle (selects the ScummVM game id)
+    int version = 0;          // SCUMM engine 3, 4, 5 or 6
+    char pattern[32] = "";    // data file name pattern, e.g. "%02d.LFL" or "monkey.%03d"
+    char index[16] = "";      // disknum | roomnum | roomnumsteam | disknumsteam
+    char features[96] = "";   // comma list: old256 few_locals use_key audiotracks small_header old_bundle 16color
+    char platform[12] = "";   // dos (default) | windows
+    char music[12] = "";      // none (default) | soundfont (MIDI through the SoundFont synth)
+    char files[160] = "";     // comma list of files that must exist before the engine starts
+    char variant[16] = "";    // ScummVM variant string, e.g. "Steam"
+};
+// False if the spec is not usable (unknown game id/index/feature, bad version) or the files are missing.
+bool startSpec(const Spec &spec, const char *dataDir);
+bool specValid(const Spec &spec);
+
 int currentRoom();   // Room number of the running game, -1 when none
 
 }  // namespace OtrScumm

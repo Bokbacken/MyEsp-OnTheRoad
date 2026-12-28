@@ -10,6 +10,7 @@ a published GitHub Release.
 
 ## 0.32.4
 
+- SCUMM-spel kan beskrivas helt i `game.ini` (`gameid`, `version`, `pattern`, `index`, `features`, `platform`, `music`, `files`, `variant`) utan ny firmware; gäller SCUMM v3-v6 (inte AGI/SCI). Ej verifierat på hårdvara.
 - Game library: games can be grouped. group=<name> (and groupdescription=<text> in one of the group's games) in game.ini makes the games of a category with the same group appear as one row that expands and collapses in place, e.g. `group=Keen` for Keen 1-6 and Dreams. A group of one game is shown as a normal game. Fields added to the web editor. Not yet verified on hardware; built by CI only.
 
 ## 0.32.3

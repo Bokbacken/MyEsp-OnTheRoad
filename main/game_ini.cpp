@@ -505,6 +505,27 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "controls")) {
             copy(out.controls, sizeof(out.controls), ln.val, strlen(ln.val));
             for (char *c = out.controls; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "gameid")) {
+            copy(out.gameId, sizeof(out.gameId), ln.val, strlen(ln.val));
+            for (char *c = out.gameId; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "pattern")) {
+            copy(out.pattern, sizeof(out.pattern), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "index")) {
+            copy(out.index, sizeof(out.index), ln.val, strlen(ln.val));
+            for (char *c = out.index; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "features")) {
+            copy(out.features, sizeof(out.features), ln.val, strlen(ln.val));
+            for (char *c = out.features; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "platform")) {
+            copy(out.platform, sizeof(out.platform), ln.val, strlen(ln.val));
+            for (char *c = out.platform; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "music")) {
+            copy(out.music, sizeof(out.music), ln.val, strlen(ln.val));
+            for (char *c = out.music; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "files")) {
+            copy(out.files, sizeof(out.files), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "variant")) {
+            copy(out.variant, sizeof(out.variant), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "group")) {
             copy(out.group, sizeof(out.group), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "groupdescription")) {

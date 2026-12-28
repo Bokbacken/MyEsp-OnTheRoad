@@ -106,7 +106,7 @@ bool supported(const Game &g)
 {
     if (!strcmp(g.ini.type, "chips")) return true;
     if (!strcmp(g.ini.type, "keen")) return g.ini.version >= 1 && g.ini.version <= 3;
-    if (!strcmp(g.ini.type, "scumm")) return UiLoom::libraryGame(g.ini.engine);
+    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::specGame(g.ini) : UiLoom::libraryGame(g.ini.engine);
     return !strcmp(g.ini.type, "dos") && g.ini.execute[0];
 }
 
@@ -217,7 +217,7 @@ bool run(const char *id)
         UiKeen::show(g.ini.version, dir, id);
         return true;
     }
-    if (!strcmp(g.ini.type, "scumm")) return UiLoom::showLibrary(g.ini.engine, dir, id);
+    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::showSpec(g.ini, dir, id) : UiLoom::showLibrary(g.ini.engine, dir, id);
     if (!strcmp(g.ini.type, "chips")) {
         UiChips::show(dir, id);
         return true;

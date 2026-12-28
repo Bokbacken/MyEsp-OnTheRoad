@@ -73,6 +73,12 @@ Samma syntax som `category.ini`.
 | `sortorder` | Som ovan | 1000 |
 | `hidden` | `1` döljer spelet | 0 |
 | `group` | Gruppnamn. Spel i samma kategori med samma `group` visas som en enda rad som fälls ut/in vid tryck (ett i taget); gruppnamnet är radens titel. En grupp med bara ett spel visas som ett vanligt spel | inget |
+| `gameid` | SCUMM utan kompilerad post: ScummVM-id (`loom zak indy3 indy4 maniac monkey monkey2 monkey_ega monkey_vga tentacle`). Kräver `type=scumm`, `version` (3-6), `pattern`, `index` | tom |
+| `pattern` | SCUMM-datafilernas namnmönster, t.ex. `%02d.LFL` eller `monkey2.%03d` | tom |
+| `index` | `disknum`, `disknumsteam`, `roomnum` eller `roomnumsteam` | tom |
+| `features` | Kommalista: `old256 few_locals use_key audiotracks small_header old_bundle 16color new_costumes` | tom |
+| `platform` / `music` / `variant` | `dos`/`windows`; `none`/`soundfont`; ScummVM-variant (t.ex. `Steam`) | dos / none / tom |
+| `files` | Kommalista med filer som måste finnas innan motorn startar | tom |
 | `groupdescription` | Undertext för gruppraden; räcker i ett av gruppens spel (första som har den används) | tom |
 | `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |

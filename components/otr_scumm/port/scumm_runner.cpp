@@ -44,10 +44,46 @@ namespace {
 Scumm::ScummEngine *s_eng = nullptr;
 Agi::AgiEngine *s_agi = nullptr;
 Sci::SciEngine *s_sci = nullptr;
-enum class Game { Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3, Sq1Vga, Sq4, Sq5, Pq3, Gr, Lb1, Lb2, Drb, Mh1, Mh2 };
+enum class Game { Custom, Loom, Tentacle, Monkey1, Monkey2, Indy3, Indy4, Zak, Sq1, Sq2, Pq1, Pq2, Sq3, Sq1Vga, Sq4, Sq5, Pq3, Gr, Lb1, Lb2, Drb, Mh1, Mh2 };
 Game s_game = Game::Loom;
+OtrScumm::Spec s_spec;   // used when s_game == Game::Custom
 
 void pollTimers();
+
+const struct { const char *name; int id; } kScummIds[] = {
+	{"loom", Scumm::GID_LOOM}, {"zak", Scumm::GID_ZAK}, {"indy3", Scumm::GID_INDY3}, {"indy4", Scumm::GID_INDY4},
+	{"maniac", Scumm::GID_MANIAC}, {"monkey", Scumm::GID_MONKEY}, {"monkey2", Scumm::GID_MONKEY2},
+	{"monkey_ega", Scumm::GID_MONKEY_EGA}, {"monkey_vga", Scumm::GID_MONKEY_VGA}, {"tentacle", Scumm::GID_TENTACLE}};
+const struct { const char *name; int method; } kIndexes[] = {
+	{"disknum", Scumm::kGenDiskNum}, {"disknumsteam", Scumm::kGenDiskNumSteam},
+	{"roomnum", Scumm::kGenRoomNum}, {"roomnumsteam", Scumm::kGenRoomNumSteam}};
+const struct { const char *name; uint32 flag; } kFeatures[] = {
+	{"old256", Scumm::GF_OLD256}, {"few_locals", Scumm::GF_FEW_LOCALS}, {"use_key", Scumm::GF_USE_KEY},
+	{"audiotracks", Scumm::GF_AUDIOTRACKS}, {"small_header", Scumm::GF_SMALL_HEADER},
+	{"old_bundle", Scumm::GF_OLD_BUNDLE}, {"16color", Scumm::GF_16COLOR}, {"new_costumes", Scumm::GF_NEW_COSTUMES}};
+
+int specIndex(const char *name)
+{
+	for (const auto &i : kIndexes) if (!strcmp(i.name, name)) return i.method;
+	return -1;
+}
+
+// Comma list -> feature bits; 0xFFFFFFFF when a name is unknown.
+uint32 specFeatures(const char *list)
+{
+	uint32 bits = 0;
+	for (const char *s = list; *s;) {
+		const char *comma = strchr(s, ',');
+		const size_t n = comma ? size_t(comma - s) : strlen(s);
+		bool found = false;
+		for (const auto &f : kFeatures)
+			if (strlen(f.name) == n && !strncmp(f.name, s, n)) { bits |= f.flag; found = true; }
+		if (!found && n) return 0xFFFFFFFFu;
+		if (!comma) break;
+		s = comma + 1;
+	}
+	return bits;
+}
 
 class ScummEvents : public Common::EventManager {
 	Common::Queue<Common::Event> _q;
@@ -333,7 +369,7 @@ void runGame() {
 	g_system->initBackend();
 	SearchMan.add("otr", new DirArchive);
 
-	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : s_game == Game::Sq1Vga ? "sq1vga" : s_game == Game::Sq4 ? "sq4" : s_game == Game::Sq5 ? "sq5" : s_game == Game::Pq3 ? "pq3" : s_game == Game::Gr ? "gr" : s_game == Game::Lb1 ? "lb1" : s_game == Game::Lb2 ? "lb2" : s_game == Game::Drb ? "drbrain" : s_game == Game::Mh1 ? "mh1" : s_game == Game::Mh2 ? "mh2" : "loom";
+	const char *target = s_game == Game::Tentacle ? "tentacle" : s_game == Game::Monkey1 ? "monkey" : s_game == Game::Monkey2 ? "monkey2" : s_game == Game::Indy3 ? "indy3" : s_game == Game::Indy4 ? "atlantis" : s_game == Game::Zak ? "zak" : s_game == Game::Sq1 ? "sq1" : s_game == Game::Sq2 ? "sq2" : s_game == Game::Pq1 ? "pq1" : s_game == Game::Pq2 ? "pq2" : s_game == Game::Sq3 ? "sq3" : s_game == Game::Sq1Vga ? "sq1vga" : s_game == Game::Sq4 ? "sq4" : s_game == Game::Sq5 ? "sq5" : s_game == Game::Pq3 ? "pq3" : s_game == Game::Gr ? "gr" : s_game == Game::Lb1 ? "lb1" : s_game == Game::Lb2 ? "lb2" : s_game == Game::Drb ? "drbrain" : s_game == Game::Mh1 ? "mh1" : s_game == Game::Mh2 ? "mh2" : s_game == Game::Custom ? s_spec.gameId : "loom";
 	g_otrTargetName = target;
 	ConfMan.addGameDomain(target);
 	ConfMan.setActiveDomain(target);
@@ -481,6 +517,22 @@ void runGame() {
 		dr.game.features = Scumm::GF_USE_KEY;
 		dr.game.platform = Common::kPlatformDOS;
 		e = new Scumm::ScummEngine_v5(g_system, dr);
+	} else if (s_game == Game::Custom) {
+		// Described by game.ini (OtrScumm::Spec) instead of a compiled-in entry.
+		for (const auto &i : kScummIds) if (!strcmp(i.name, s_spec.gameId)) dr.game.id = (decltype(dr.game.id))i.id;
+		dr.fp.pattern = s_spec.pattern;
+		dr.fp.genMethod = (decltype(dr.fp.genMethod))specIndex(s_spec.index);
+		dr.game.gameid = s_spec.gameId;
+		dr.game.variant = s_spec.variant;
+		if (!strcmp(s_spec.variant, "Steam")) dr.game.preferredTag = "steam";
+		dr.game.version = s_spec.version;
+		dr.game.midi = 0;
+		dr.game.features = (decltype(dr.game.features))specFeatures(s_spec.features);
+		dr.game.platform = !strcmp(s_spec.platform, "windows") ? Common::kPlatformWindows : Common::kPlatformDOS;
+		e = s_spec.version == 3 ? static_cast<Scumm::ScummEngine *>(new Scumm::ScummEngine_v3(g_system, dr))
+		  : s_spec.version == 4 ? static_cast<Scumm::ScummEngine *>(new Scumm::ScummEngine_v4(g_system, dr))
+		  : s_spec.version == 6 ? static_cast<Scumm::ScummEngine *>(new Scumm::ScummEngine_v6(g_system, dr))
+		  : static_cast<Scumm::ScummEngine *>(new Scumm::ScummEngine_v5(g_system, dr));
 	} else if (s_game == Game::Tentacle) {
 		// Floppy-style entry: no speech file is read and the music engine is only enabled for Day of the Tentacle (setupMusic).
 		dr.fp.pattern = "tentacle.%03d";
@@ -520,7 +572,7 @@ void runGame() {
 
 }  // namespace
 
-MidiDriver *otrCreateMidiDriver() { return s_game == Game::Tentacle || s_game == Game::Monkey2 || s_game == Game::Indy4 ? new OtrMidiDriver : nullptr; }
+MidiDriver *otrCreateMidiDriver() { return (s_game == Game::Custom && !strcmp(s_spec.music, "soundfont")) || s_game == Game::Tentacle || s_game == Game::Monkey2 || s_game == Game::Indy4 ? new OtrMidiDriver : nullptr; }
 
 namespace OtrScumm {
 
@@ -571,6 +623,31 @@ bool startSci(int game, const char *dataDir)
 	static const char *const files[] = {"RESOURCE.MAP", game == 3 || game == 4 || game == 5 || game == 9 || game == 10 ? "RESOURCE.000" : "RESOURCE.001", nullptr};
 	s_game = game == 10 ? Game::Drb : game == 9 ? Game::Lb2 : game == 8 ? Game::Lb1 : game == 6 ? Game::Pq3 : game == 5 ? Game::Sq5 : game == 4 ? Game::Sq4 : game == 3 ? Game::Sq1Vga : game == 2 ? Game::Sq3 : Game::Pq2;
 	return OtrSky::startEngine(dataDir, runGame, files);
+}
+
+bool specValid(const Spec &s)
+{
+	bool idOk = false;
+	for (const auto &i : kScummIds) if (!strcmp(i.name, s.gameId)) idOk = true;
+	return idOk && s.version >= 3 && s.version <= 6 && s.pattern[0] && strstr(s.pattern, "%") && specIndex(s.index) >= 0 &&
+	       specFeatures(s.features) != 0xFFFFFFFFu && (!s.music[0] || !strcmp(s.music, "none") || !strcmp(s.music, "soundfont")) &&
+	       (!s.platform[0] || !strcmp(s.platform, "dos") || !strcmp(s.platform, "windows"));
+}
+
+bool startSpec(const Spec &spec, const char *dataDir)
+{
+	if (!specValid(spec)) return false;
+	static Spec keep;
+	static char files[160];
+	static const char *list[12];
+	keep = spec;
+	s_spec = keep;
+	s_game = Game::Custom;
+	strlcpy(files, spec.files, sizeof(files));
+	int n = 0;
+	for (char *tok = strtok(files, ","); tok && n < 11; tok = strtok(nullptr, ",")) list[n++] = tok;
+	list[n] = nullptr;
+	return OtrSky::startEngine(dataDir, runGame, list);
 }
 
 bool startZak(const char *dataDir)

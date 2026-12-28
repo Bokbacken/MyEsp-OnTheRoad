@@ -71,6 +71,15 @@ struct Game : Entry {
     char optimize[64] = "";    // .opt file, relative to the game folder
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine
+    // Data-driven SCUMM game (type=scumm with gameid=): replaces the compiled-in entry of engine=<game>. See GAME_LIBRARY.md.
+    char gameId[24] = "";
+    char pattern[32] = "";
+    char index[16] = "";
+    char features[96] = "";
+    char platform[12] = "";
+    char music[12] = "";
+    char files[160] = "";
+    char variant[16] = "";
     char group[32] = "";       // games with the same group are shown as one expandable entry; empty = ungrouped
     char groupDescription[96] = "";   // text of that entry; one game of the group is enough
     int version = 0;
