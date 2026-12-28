@@ -66,7 +66,7 @@ int s_ptrX = OtrSky::WIDTH / 2, s_ptrY = OtrSky::HEIGHT / 2;
 bool s_ptrDirty = false;
 bool s_pausedOn = false;
 int s_padAccX = 0, s_padAccY = 0;
-char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
+char s_saveDir[224] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
 int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak, 6 = Space Quest I (AGI) (with s_tentacle set)
