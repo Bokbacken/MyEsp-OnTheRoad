@@ -55,7 +55,6 @@
 #include "ui_yatzy.h"
 #include "ui_chips.h"
 #include "ui_loom.h"
-#include "ui_keen.h"
 #include "game_library.h"
 #include "ui_update.h"
 #include "ui_sky.h"
@@ -486,9 +485,6 @@ extern "C" void app_main(void)
             }
             else if (!strcmp(gameId, "sky")) UiSky::show();
             else if (!strncmp(gameId, "lib:", 4)) { if (!GameLibrary::run(gameId)) UiYatzy::showMenu(); }
-            else if (!strcmp(gameId, "keen1")) UiKeen::show(1);
-            else if (!strcmp(gameId, "keen2")) UiKeen::show(2);
-            else if (!strcmp(gameId, "keen3")) UiKeen::show(3);
             else if (!strcmp(gameId, "loom")) UiLoom::show();
             else if (!strcmp(gameId, "tentacle")) UiLoom::showTentacle();
             else if (!strcmp(gameId, "monkey")) UiLoom::showMonkey(1);

@@ -7,11 +7,16 @@ Status: built from 0.30.1, **not yet verified on hardware**.
 
 ## SD card layout
 
-One folder per episode under `/otr/`:
+One game folder per episode in the [game library](GAME_LIBRARY.md), for example `/games/arkad/keen1/` (the category folder
+is your choice). Each folder has a `game.ini`:
 
 ```
-/otr/keen1/   /otr/keen2/   /otr/keen3/
+type=keen
+name=Commander Keen 1
+version=1        ; episode 1..3
 ```
+
+Folders `/otr/keen1..3` are no longer used (move them).
 
 Each folder must contain
 
@@ -24,7 +29,7 @@ Each folder must contain
    `strings.dat`, `palette.ini`, `flags.ini`, `keen.conf` and the `gfx/` folder). Copy the whole folder content into each
    episode folder.
 
-An episode appears in the Adventure list only when its folder exists. Missing files are reported on screen.
+An episode appears in the Games menu when its `game.ini` exists. Missing files are reported on screen.
 
 ## Controls
 
