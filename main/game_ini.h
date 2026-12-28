@@ -25,7 +25,7 @@ constexpr int kMaxButtons = 24;
 // depend on the panel resolution.
 struct ButtonDef {
     char label[12] = "";
-    char keys[28] = "";    // key name (held / tapped), "a+b+c" (pulsed in order), "@back" or "@rightclick"
+    char keys[80] = "";    // key name (held / tapped), "a+b+c" (pulsed in order), ">macro" (see compileMacro), "@back" or "@rightclick"
     char color[8] = "";    // blue red green gold teal accent muted (default muted)
     int16_t x = 0, y = 0, w = 0, h = 0;
 };
@@ -44,7 +44,7 @@ struct Layout {
 
 // Decoded keys of a ButtonDef.
 struct KeySpec {
-    enum Kind { Key, Macro, Back, RightClick } kind = Key;
+    enum Kind { Key, Macro, Sequence, Back, RightClick } kind = Key;
     uint8_t sc[3] = {0, 0, 0};         // PC/XT set 1 scan codes
     int n = 0;
 };
@@ -71,6 +71,18 @@ bool safeRelPath(const char *rel);
 // "12.5" or "12,5" (percent of the screen, 0-100) -> tenths of a percent.
 bool parsePercent(const char *text, int &tenths);
 
+// Key sequence macro (spec starts with '>'): see docs/GAME_LIBRARY.md. Compiled to timed key events.
+constexpr int kMaxMacroSteps = 64;
+struct MacroStep {
+    uint8_t sc, ascii;
+    bool down;
+    uint16_t delayMs;      // wait after this event
+};
+struct Macro {
+    int n = 0;
+    MacroStep steps[kMaxMacroSteps];
+};
+bool compileMacro(const char *spec, Macro &out);
 // Decodes a key spec ("ctrl", "c+0+f10", "@back"). False for unknown names or more than three keys.
 bool resolveKeys(const char *spec, KeySpec &out);
 

@@ -156,10 +156,186 @@ bool keyCode(const char *s, size_t n, uint8_t &sc)
 }
 }  // namespace
 
+namespace {
+struct MKey { uint8_t sc, ascii; bool shift; };
+
+struct Row { uint8_t first; const char *plain, *shifted; };
+const Row kRows[] = {
+    {0x02, "1234567890-=", "!@#$%^&*()_+"},
+    {0x10, "qwertyuiop[]", "QWERTYUIOP{}"},
+    {0x1E, "asdfghjkl;'`", "ASDFGHJKL:\"~"},
+    {0x2B, "\\zxcvbnm,./", "|ZXCVBNM<>?"},
+};
+
+bool charKey(char c, MKey &k)
+{
+    for (const Row &r : kRows) {
+        for (int i = 0; r.plain[i]; ++i) {
+            if (r.plain[i] == c) { k = {uint8_t(r.first + i), uint8_t(c), false}; return true; }
+            if (r.shifted[i] == c) { k = {uint8_t(r.first + i), uint8_t(c), true}; return true; }
+        }
+    }
+    return false;
+}
+
+uint8_t asciiOfSc(uint8_t sc)
+{
+    for (const Row &r : kRows)
+        if (sc >= r.first && sc < r.first + strlen(r.plain)) return uint8_t(r.plain[sc - r.first]);
+    switch (sc) {
+    case 0x01: return 27;
+    case 0x0E: return 8;
+    case 0x0F: return 9;
+    case 0x1C: return 13;
+    case 0x39: return 32;
+    default: return 0;
+    }
+}
+
+struct MacroBuilder {
+    Macro &m;
+    int h = 60, g = 60;                 // wait after a key down / after a key up (ms)
+    MKey grp[6]; int nGrp = 0;          // keys of the unit being built
+    bool join = false;                  // '{&}' seen: the next key joins the unit
+    MKey held[4]; int nHeld = 0;        // '{+}' keys, released at the end
+    int unitStart = 0, unitEnd = 0;     // steps of the last plain unit (for '{*N}')
+    bool repeatable = false;
+
+    explicit MacroBuilder(Macro &out) : m(out) { m.n = 0; }
+
+    bool emit(const MKey &k, bool down, int delay)
+    {
+        if (m.n >= kMaxMacroSteps) return false;
+        m.steps[m.n++] = {k.sc, down ? k.ascii : uint8_t(0), down, uint16_t(delay)};
+        return true;
+    }
+    bool shiftActive() const
+    {
+        for (int i = 0; i < nGrp; ++i) if (grp[i].sc == 0x2A) return true;
+        for (int i = 0; i < nHeld; ++i) if (held[i].sc == 0x2A) return true;
+        return false;
+    }
+    bool addKey(MKey k)
+    {
+        if (nGrp + 2 > 6) return false;
+        if (k.shift && !shiftActive()) grp[nGrp++] = {0x2A, 0, false};
+        grp[nGrp++] = k;
+        return true;
+    }
+    bool flush(bool hold)
+    {
+        if (!nGrp) return true;
+        if (join) return false;
+        const int start = m.n;
+        for (int i = 0; i < nGrp; ++i) {
+            if (!emit(grp[i], true, h)) return false;
+            if (hold) {
+                if (nHeld >= 4) return false;
+                held[nHeld++] = grp[i];
+            }
+        }
+        if (!hold)
+            for (int i = nGrp - 1; i >= 0; --i) if (!emit(grp[i], false, g)) return false;
+        unitStart = start; unitEnd = m.n; repeatable = !hold;
+        nGrp = 0;
+        return true;
+    }
+    bool finish()
+    {
+        if (!flush(false)) return false;
+        for (int i = nHeld - 1; i >= 0; --i) if (!emit(held[i], false, g)) return false;
+        return m.n > 0;
+    }
+};
+
+bool number(const char *s, int &v)
+{
+    if (!*s || strlen(s) > 5) return false;
+    v = 0;
+    for (; *s; ++s) { if (*s < '0' || *s > '9') return false; v = v * 10 + (*s - '0'); }
+    return true;
+}
+}  // namespace
+
+bool compileMacro(const char *spec, Macro &out)
+{
+    out.n = 0;
+    if (!spec || *spec != '>') return false;
+    MacroBuilder b(out);
+    for (const char *s = spec + 1; *s;) {
+        MKey k;
+        if (*s == '{') {
+            const char *e = strchr(s, '}');
+            if (!e || e == s + 1 || e - s > 8) return false;
+            char body[8];
+            copy(body, sizeof(body), s + 1, size_t(e - s - 1));
+            s = e + 1;
+            int v = 0;
+            switch (body[0]) {
+            case '&':
+                if (body[1] || !b.nGrp || b.join) return false;
+                b.join = true;
+                break;
+            case '+':
+                if (body[1] || !b.nGrp || b.join || !b.flush(true)) return false;
+                break;
+            case 'd':
+                if (!number(body + 1, v) || v > 10000 || !b.flush(false) || !out.n) return false;
+                if (out.steps[out.n - 1].delayMs + v > 65535) return false;
+                out.steps[out.n - 1].delayMs = uint16_t(out.steps[out.n - 1].delayMs + v);
+                break;
+            case 'g':
+            case 'h':
+                if (!number(body + 1, v) || v > 5000 || !b.flush(false)) return false;
+                (body[0] == 'g' ? b.g : b.h) = v;
+                break;
+            case '*': {
+                if (!number(body + 1, v) || v < 1 || v > 99 || !b.flush(false) || !b.repeatable) return false;
+                const int len = b.unitEnd - b.unitStart;
+                for (int r = 1; r < v; ++r) {
+                    if (out.n + len > kMaxMacroSteps) return false;
+                    memcpy(&out.steps[out.n], &out.steps[b.unitStart], size_t(len) * sizeof(MacroStep));
+                    out.n += len;
+                }
+                break;
+            }
+            default:
+                return false;
+            }
+            continue;
+        }
+        if (*s == '[') {
+            const char *e = strchr(s, ']');
+            if (!e || e == s + 1 || e - s > 8 || !keyCode(s + 1, size_t(e - s - 1), k.sc)) return false;
+            k.ascii = asciiOfSc(k.sc);
+            k.shift = false;
+            s = e + 1;
+        } else {
+            char c = *s++;
+            if (c == '\\') {
+                c = *s++;
+                if (!c) return false;
+            } else if (c == ']' || c == '}') {
+                return false;
+            }
+            if (!charKey(c, k)) return false;
+        }
+        if (b.nGrp && !b.join && !b.flush(false)) return false;
+        b.join = false;
+        if (!b.addKey(k)) return false;
+    }
+    return !b.join && b.finish();
+}
+
 bool resolveKeys(const char *spec, KeySpec &out)
 {
     out = KeySpec();
     if (!spec || !*spec) return false;
+    if (*spec == '>') {
+        Macro m;
+        out.kind = KeySpec::Sequence;
+        return compileMacro(spec, m);
+    }
     if (!strcasecmp(spec, "@back")) { out.kind = KeySpec::Back; return true; }
     if (!strcasecmp(spec, "@rightclick")) { out.kind = KeySpec::RightClick; return true; }
     for (const char *s = spec;;) {
@@ -304,7 +480,7 @@ void parseGame(const char *text, const char *folder, Game &out)
             }
         } else if (!strcmp(ln.key, "button")) {
             // label|keys|x|y|w|h[|color]
-            char f[7][28];
+            char f[7][80];
             int n = 0;
             for (const char *s = ln.val; n < 7;) {
                 const char *bar = strchr(s, '|');

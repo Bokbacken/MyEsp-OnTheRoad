@@ -127,6 +127,9 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
       <table class="blist" id="blist"><thead><tr><th>Text</th><th>Tangent(er)</th><th>Färg</th><th>x</th><th>y</th><th>b</th><th>h</th></tr></thead><tbody></tbody></table>
       </div>
       <p id="b-warn" class="warn"></p>
+      <details><summary>Makron (tangentsekvenser)</summary>
+        <p class="hint">Börja tangentfältet med <code>&gt;</code>. Tecken trycks ett i taget (stora bokstäver och symboler får skift automatiskt), <code>[f10]</code> <code>[shift]</code> <code>[enter]</code> = namngivna tangenter, <code>{d100}</code> = extra väntan i ms, <code>{&amp;}</code> = tangenterna runt trycks samtidigt, <code>{+}</code> = håll föregående tills makrot är slut, <code>{*3}</code> = upprepa föregående, <code>{g50}</code>/<code>{h50}</code> = paus efter släpp/tryck (standard 60 ms), <code>\[</code> <code>\{</code> <code>\\</code> = bokstavliga tecken. Exempel: <code>&gt;x{*3}</code>, <code>&gt;[shift]{+}1</code>, <code>&gt;[tab]{&amp;}[f12]{&amp;}[del]</code>. Högst 64 tangenthändelser.</p>
+      </details>
     </div>
 
     <div class="pane" id="p-opt" hidden>
@@ -525,7 +528,64 @@ function drawList() {
   check();
 }
 function touch(redrawOnly) { dirty = true; drawStage(); check(); }
-function validKeys(s) {
+const MACRO_ROWS = [['1234567890-=', '!@#$%^&*()_+'], ['qwertyuiop[]', 'QWERTYUIOP{}'], ["asdfghjkl;'`", 'ASDFGHJKL:"~'], ['\\zxcvbnm,./', '|ZXCVBNM<>?']];
+// Mirrors compileMacro() in main/game_ini.cpp: true if the '>' macro is accepted (at most 64 key events).
+function validMacro(s) {
+  if (s[0] !== '>') return false;
+  const charKey = c => {
+    for (const [p, sh] of MACRO_ROWS) { if (p.includes(c)) return { shift: false, sc: c }; if (sh.includes(c)) return { shift: true, sc: p[sh.indexOf(c)] }; }
+    return null;
+  };
+  let n = 0, grp = [], join = false, held = [], ustart = 0, uend = 0, rep = false;
+  const flush = hold => {
+    if (!grp.length) return true;
+    if (join) return false;
+    const start = n;
+    n += hold ? grp.length : 2 * grp.length;
+    if (hold) { if (held.length + grp.length > 4) return false; held = held.concat(grp); }
+    ustart = start; uend = n; rep = !hold; grp = [];
+    return n <= 64;
+  };
+  for (let i = 1; i < s.length;) {
+    const c = s[i];
+    if (c === '{') {
+      const e = s.indexOf('}', i);
+      if (e < 0 || e === i + 1 || e - i > 8) return false;
+      const b = s.slice(i + 1, e); i = e + 1;
+      const num = /^\d{1,5}$/.test(b.slice(1)) ? +b.slice(1) : -1;
+      if (b === '&') { if (!grp.length || join) return false; join = true; }
+      else if (b === '+') { if (!grp.length || join || !flush(true)) return false; }
+      else if (b[0] === 'd') { if (num < 0 || num > 10000 || !flush(false) || !n) return false; }
+      else if (b[0] === 'g' || b[0] === 'h') { if (num < 0 || num > 5000 || !flush(false)) return false; }
+      else if (b[0] === '*') {
+        if (num < 1 || num > 99 || !flush(false) || !rep) return false;
+        n += (num - 1) * (uend - ustart);
+        if (n > 64) return false;
+      } else return false;
+      continue;
+    }
+    let k;
+    if (c === '[') {
+      const e = s.indexOf(']', i);
+      const name = e < 0 ? '' : s.slice(i + 1, e).toLowerCase();
+      if (e < 0 || e === i + 1 || e - i > 8 || !KEYS.includes(name)) return false;
+      k = { shift: false, sc: name }; i = e + 1;
+    } else {
+      let ch = s[i++];
+      if (ch === '\\') { ch = s[i++]; if (ch === undefined) return false; }
+      else if (ch === ']' || ch === '}') return false;
+      k = /^[a-z0-9]$/.test(ch) ? { shift: false, sc: ch } : /^[A-Z]$/.test(ch) ? { shift: true, sc: ch.toLowerCase() } : charKey(ch);
+      if (!k) return false;
+    }
+    if (grp.length && !join && !flush(false)) return false;
+    join = false;
+    if (grp.length + 2 > 6) return false;
+    if (k.shift && !grp.concat(held).some(x => x.sc === 'shift')) grp.push({ sc: 'shift' });
+    grp.push(k);
+  }
+  return !join && flush(false) && n > 0;
+}function validKeys(s) {
+  if (s[0] === '>') return validMacro(s);
   if (s === '@back' || s === '@rightclick') return true;
   const p = s.toLowerCase().split('+');
   return p.length >= 1 && p.length <= 3 && p.every(k => KEYS.includes(k));
