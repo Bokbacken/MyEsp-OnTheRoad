@@ -11,6 +11,7 @@ a published GitHub Release.
 ## 0.31.12
 
 - DOS: touch buttons (hold and tap) now send the key's ASCII code as well as its scancode (letters, digits, Enter, Esc, Space, Tab, Backspace). Games that read the BIOS keyboard (INT 16h), such as Jill's configuration menu, ignored letter buttons before; a BLE keyboard worked because it already sent ASCII. Not yet verified on hardware.
+- Web: the **Spel** menu link now sits between Diagnostik and Filer on all pages.
 
 ## 0.31.11
 
