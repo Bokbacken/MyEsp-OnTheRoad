@@ -82,6 +82,7 @@ Samma syntax som `category.ini`.
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |
+| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05) | inga |
 | `margin` | Skärmyta som lämnas fri: `vänster\|topp\|höger\|botten` i procent (`dos`) | efter förinställningen |
 | `button` | En touchknapp, kan upprepas, se nedan (`dos`) | efter förinställningen |
 
@@ -124,7 +125,25 @@ button=<|@back|0,5|1,7|17,4|10
 - `a+b+c` (högst tre) är det äldre makrot som trycks i tur och ordning (Cosmo-fusk, tangenterna hålls), `@back` lämnar spelet och
   `@rightclick` växlar högerklick (`mouse`).
 - Färg: `blue`, `red`, `green`, `gold`, `teal`, `accent`, `muted` (standard).
-- Ogiltiga `aspect`/`margin`/`button`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
+- **Joystick** (`dos`): en rund touchstyrspak, placerad som en knapp (`x|y|b|h` i procent, den kvadrat som ryms
+  i rektangeln används). Flera fingrar samtidigt fungerar, så joysticken kan kombineras med knappar. Riktningen väljs
+  som i Chips (dominant axel, diagonal när fingret ligger minst 30° från axeln) och håller sina tangenter medan
+  fingret ligger utanför dödzonen:
+
+  ```
+  joystick=3|45|22|40
+  joy.up=w                    ; standard: up, down, left, right (piltangenter)
+  joy.right=d+shift           ; högst två tangenter hålls samtidigt
+  joy.upright=>[up]{&}[right] ; ett >-makro körs en gång när riktningen intas
+  joy.deadzone=25             ; procent av radien, 0-80 (standard 25)
+  joy.diag=off                ; bara fyra riktningar (standard on)
+  ```
+
+  Nycklarna är `joy.up`, `joy.down`, `joy.left`, `joy.right`, `joy.upleft`, `joy.upright`, `joy.downleft`,
+  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn bevarar
+  raderna men har ännu ingen grafisk joystick (redigera i fliken Text). Tolkas av `GameIni::joyBinding`.
+  Den analoga spelporten (201h) emuleras inte.
+- Ogiltiga `aspect`/`margin`/`button`/`joystick`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
 - `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`
   (640x448-bild med knappkolumn till vänster) fyller i det du inte själv anger. Anger du några `button`-rader
   ersätter de förinställningens knappar. `layout=none` ger bara det som står i filen.
@@ -139,13 +158,21 @@ Regler:
 - **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
   `game.ini`.
 
+### Chip's Challenge i biblioteket
+
+Lägg spelet i t.ex. `/games/arkad/chips/` med `game.ini` (`type=chips`, `name=Chip's Challenge`). Nivåseten ligger
+direkt i den mappen (en undermapp per set med valfri `pack.txt` och `level.dat`, eller lösa `.dat`-filer), och
+`tiles/XX.png` i samma mapp är det valfria tilesetet. Den gamla platsen `/otr/games/chips/` används inte längre.
+
 ### Spelmotorer (`type`)
 
 | `type` | Motor | Anmärkning |
 |---|---|---|
 | `dos` | `otr_dos` (real-mode x86, EGA/VGA, AdLib/SB) | Tim, Cosmo och nya DOS-spel |
 | `scumm` | `otr_scumm`: AGI, SCI, SCUMM, Sky m.fl. | Välj motor med `engine`/`version`; endast motorer som finns i firmware |
-| `esp` | Inbyggda spel (t.ex. Chip's Challenge) | `game.ini` ger bara namn och bild; startfunktionen ligger i firmware |
+| `keen` | CloneKeen (Commander Keen 1-3), `version`=avsnitt | se [KEEN.md](KEEN.md) |
+| `chips` | Chip's Challenge (inbyggd) | Spelmappen innehåller nivåseten (en undermapp per set eller lösa `.dat`); se nedan |
+| `esp` | Övriga inbyggda spel | `game.ini` ger bara namn och bild; startfunktionen ligger i firmware |
 
 Ett spel på en motor som saknas i firmware kräver ny firmware.
 

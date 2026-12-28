@@ -41,8 +41,7 @@ written to `saves/` inside each game folder and are not part of the game data.
   do not need it (Indy 3 plays AdLib music through the built-in OPL emulator).
 - MT-32 ROMs (`MT32_*.ROM`) and unused `Track*` files can stay on the card;
   they are ignored.
-- Chips Challenge is always listed (it ships its own levels under
-  `/sdcard/otr/games/chips`).
+- Chips Challenge lives in the game library (`/sdcard/games/<category>/chips/` with `game.ini` `type=chips`).
 
 ## Notes
 

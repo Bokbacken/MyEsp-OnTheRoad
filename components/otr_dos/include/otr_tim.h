@@ -11,7 +11,7 @@ enum class State { Idle, Running, Ended, Failed };
 
 // dataDir holds the game files; exe is the program to run (e.g. "TIM.EXE").
 // clockIps: emulated clock in instructions per second (0 = default 4 M); an NNN.ips file in the folder still overrides it.
-bool start(const char *dataDir, const char *exe, uint32_t clockIps = 0);
+bool start(const char *dataDir, const char *exe, uint32_t clockIps = 0, uint32_t fixes = 0);   // fixes: GameIni::DosFix bits (1 = full 64-colour EGA DAC, 2 = ignore page select)
 void stop();
 State state();
 const char *message();

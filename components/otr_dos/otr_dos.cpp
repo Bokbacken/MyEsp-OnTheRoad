@@ -59,7 +59,13 @@ void Dos::setPlanarMode() {
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
     // EGA games (Cosmo) map the bright colours 8-15 to palette registers 0x10-0x17 and rely on the DAC defaults.
-    if (videoMode == 0x0D)
+    if (egaFull64) {
+        for (int i = 0; i < 64; i++) {
+            pal[i][0] = (uint8_t)((((i >> 2) & 1) * 2 + ((i >> 5) & 1)) * 21);
+            pal[i][1] = (uint8_t)((((i >> 1) & 1) * 2 + ((i >> 4) & 1)) * 21);
+            pal[i][2] = (uint8_t)(((i & 1) * 2 + ((i >> 3) & 1)) * 21);
+        }
+    } else if (videoMode == 0x0D)
         for (int i = 0; i < 8; i++) memcpy(pal[0x10 + i], pal[8 + i], 3);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
     vgaRegs_[2][0x18] = 0xFF;

@@ -118,6 +118,24 @@ static bool parseFixed(const char *text, uint32_t maxWhole, uint32_t unit, uint3
     return true;
 }
 
+uint32_t parseFixes(const char *text, int &bad)
+{
+    uint32_t bits = 0;
+    const char *p = text ? text : "";
+    while (*p) {
+        while (*p == ' ' || *p == ',' || *p == '+') ++p;
+        char w[20];
+        size_t n = 0;
+        while (*p && *p != ',' && *p != ' ' && *p != '+') { if (n < sizeof(w) - 1) w[n++] = char(tolower((unsigned char)*p)); ++p; }
+        w[n] = 0;
+        if (!n) continue;
+        if (!strcmp(w, "ega64")) bits |= FixEga64;
+        else if (!strcmp(w, "nopageselect")) bits |= FixNoPageSelect;
+        else ++bad;
+    }
+    return bits;
+}
+
 bool parseMips(const char *text, uint32_t &ips)
 {
     uint32_t v = 0;
@@ -353,6 +371,42 @@ bool resolveKeys(const char *spec, KeySpec &out)
 }
 
 namespace {
+const char *const kJoyNames[JoyDirs] = {"up", "down", "left", "right", "upleft", "upright", "downleft", "downright"};
+const char *const kJoyDefault[4] = {"up", "down", "left", "right"};
+
+bool joyKeySpecOk(const char *spec)
+{
+    KeySpec k;
+    if (!resolveKeys(spec, k)) return false;
+    return k.kind == KeySpec::Sequence || ((k.kind == KeySpec::Key || k.kind == KeySpec::Macro) && k.n <= 2);
+}
+}  // namespace
+
+bool joyBinding(const JoyDef &j, int dir, uint8_t sc[4], int &n, const char *&macro)
+{
+    n = 0;
+    macro = nullptr;
+    if (dir < 0 || dir >= JoyDirs) return false;
+    const char *spec = j.keys[dir][0] ? j.keys[dir] : (dir < 4 ? kJoyDefault[dir] : nullptr);
+    if (spec) {
+        KeySpec k;
+        if (!resolveKeys(spec, k)) return false;
+        if (k.kind == KeySpec::Sequence) { macro = spec; return true; }
+        for (int i = 0; i < k.n; ++i) sc[n++] = k.sc[i];
+        return n > 0;
+    }
+    const int vert = dir == JoyUpLeft || dir == JoyUpRight ? JoyUp : JoyDown;
+    const int horz = dir == JoyUpLeft || dir == JoyDownLeft ? JoyLeft : JoyRight;
+    uint8_t a[4], b[4];
+    int na = 0, nb = 0;
+    const char *ma = nullptr, *mb = nullptr;
+    if (!joyBinding(j, vert, a, na, ma) || !joyBinding(j, horz, b, nb, mb) || ma || mb) return false;
+    for (int i = 0; i < na && n < 4; ++i) sc[n++] = a[i];
+    for (int i = 0; i < nb && n < 4; ++i) sc[n++] = b[i];
+    return n > 0;
+}
+
+namespace {
 struct Preset { const char *label, *keys, *color; int16_t x, y, w, h; };
 
 // Reference panel 800x480. Touch buttons (platformer): picture 4:3 between two button columns, cheat strip below.
@@ -444,6 +498,8 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "optimize")) {
             if (safeRelPath(ln.val)) copy(out.optimize, sizeof(out.optimize), ln.val, strlen(ln.val));
             else out.pathRejected = true;
+        } else if (!strcmp(ln.key, "fix")) {
+            out.fixes |= parseFixes(ln.val, out.badFixes);
         } else if (!strcmp(ln.key, "clock")) {
             if (!parseMips(ln.val, out.clockIps)) out.clockRejected = true;
         } else if (!strcmp(ln.key, "controls")) {
@@ -507,6 +563,39 @@ void parseGame(const char *text, const char *folder, Game &out)
             } else {
                 ++out.layout.badLines;
             }
+        } else if (!strcmp(ln.key, "joystick")) {
+            // x|y|w|h
+            char f[4][12];
+            int n = 0, v[4] = {0, 0, 0, 0};
+            for (const char *s = ln.val; n < 4;) {
+                const char *bar = strchr(s, '|');
+                copy(f[n], sizeof(f[n]), s, bar ? size_t(bar - s) : strlen(s));
+                ++n;
+                if (!bar) break;
+                s = bar + 1;
+            }
+            bool ok = n == 4;
+            for (int i = 0; ok && i < 4; ++i) ok = parsePercent(f[i], v[i]);
+            if (ok && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1000 && v[1] + v[3] <= 1000) {
+                JoyDef &j = out.layout.joy;
+                j.present = true;
+                j.x = int16_t(v[0]); j.y = int16_t(v[1]); j.w = int16_t(v[2]); j.h = int16_t(v[3]);
+            } else {
+                ++out.layout.badLines;
+            }
+        } else if (!strncmp(ln.key, "joy.", 4)) {
+            JoyDef &j = out.layout.joy;
+            const char *name = ln.key + 4;
+            int dir = -1;
+            for (int i = 0; i < JoyDirs; ++i) if (!strcmp(name, kJoyNames[i])) dir = i;
+            char spec[40];
+            copy(spec, sizeof(spec), ln.val, strlen(ln.val));
+            for (char *q = spec; *q; ++q) if (*q == ' ') memmove(q, q + 1, strlen(q));
+            int v = 0;
+            if (dir >= 0 && strlen(ln.val) < sizeof(spec) && joyKeySpecOk(spec)) memcpy(j.keys[dir], spec, strlen(spec) + 1);
+            else if (!strcmp(name, "deadzone") && parseInt(ln.val, v) && v >= 0 && v <= 80) j.deadzone = v;
+            else if (!strcmp(name, "diag") && (!strcasecmp(ln.val, "on") || !strcasecmp(ln.val, "off"))) j.diagonals = !strcasecmp(ln.val, "on");
+            else ++out.layout.badLines;
         } else if (!strcmp(ln.key, "version")) {
             int v; if (parseInt(ln.val, v)) out.version = v;
         } else {

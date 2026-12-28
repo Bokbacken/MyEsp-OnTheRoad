@@ -30,7 +30,7 @@
 namespace UiChips {
 namespace {
 
-constexpr const char *ROOT = "/sdcard/otr/games/chips";
+char s_root[170] = "";                   // Game folder from the game library (level sets are subfolders)
 constexpr int VIEW = 9;                  // Tiles visible in each direction
 constexpr size_t MAX_FILE = 1024 * 1024;
 
@@ -613,7 +613,7 @@ void play()
     lv_obj_add_event_cb(back, [](lv_event_t *) {
         // In game mode the level list froze the display (watchdog in label drawing); leaving the game reboots instead
         if (GameMode::active()) UiYatzy::showMenu();
-        else show();
+        else show(nullptr, nullptr);
     }, LV_EVENT_CLICKED, nullptr);
     auto *levels = Theme::button(header, LV_SYMBOL_LIST, Theme::backSize(), Theme::backSize(), Theme::MUTED);
     lv_obj_set_pos(levels, Theme::backContentX(), (Theme::headerHeight() - Theme::backSize()) / 2);
@@ -663,9 +663,10 @@ void play()
 
 }  // namespace
 
-void show()
+void show(const char *dir, const char *bootId)
 {
-    if (GameMode::enterFor("chips")) return;   // Reboots into the lean game mode first
+    if (dir && strlen(dir) < sizeof(s_root)) strlcpy(s_root, dir, sizeof(s_root));
+    if (bootId && GameMode::enterFor(bootId)) return;   // Reboots into the lean game mode first
     Theme::setStatusShareAvailable(false);
     s_board = nullptr;
     {
@@ -682,7 +683,7 @@ void show()
     lv_obj_set_style_pad_row(list, UiMetrics::cardSpacing(), 0);
     {
         BoardSd::Guard guard;
-        s_setCount = Cc::scanSets(ROOT, s_sets, Cc::MAX_SETS);
+        s_setCount = Cc::scanSets(s_root, s_sets, Cc::MAX_SETS);
     }
     if (s_activeSet >= int(s_setCount)) s_activeSet = -1;
     if (!s_setCount) {
@@ -702,11 +703,11 @@ void show()
             s_musicOn = !s_musicOn;
             MyNvs::Handle h("chips", false);
             if (!h || !h.setBool("music", s_musicOn) || !h.commit()) ESP_LOGE("chips", "cannot save music setting");
-            show();
+            show(nullptr, nullptr);
         }, LV_EVENT_CLICKED, nullptr);
         auto *cheat = Theme::button(list, tr(s_cheat ? Str::CHIPS_CHEAT_ON : Str::CHIPS_CHEAT_OFF), LV_PCT(100),
                                     UiMetrics::buttonH(), Theme::MUTED);
-        lv_obj_add_event_cb(cheat, [](lv_event_t *) { s_cheat = !s_cheat; s_game.setGod(s_cheat); show(); }, LV_EVENT_CLICKED, nullptr);
+        lv_obj_add_event_cb(cheat, [](lv_event_t *) { s_cheat = !s_cheat; s_game.setGod(s_cheat); show(nullptr, nullptr); }, LV_EVENT_CLICKED, nullptr);
         auto *pick = Theme::label(list, tr(Str::CHIPS_PICK), &my_font_14, Theme::MUTED);
         lv_obj_set_width(pick, LV_PCT(100));
         for (unsigned i = 0; i < s_setCount; ++i) {
@@ -714,7 +715,7 @@ void show()
             lv_obj_add_event_cb(b, [](lv_event_t *e) {
                 const unsigned index = unsigned(uintptr_t(lv_event_get_user_data(e)));
                 if (loadSet(index) && loadLevel(s_progress.reached < s_dat.count() ? s_progress.reached : 0)) play();
-                else show();
+                else show(nullptr, nullptr);
             }, LV_EVENT_CLICKED, reinterpret_cast<void *>(uintptr_t(i)));
         }
     }

@@ -31,7 +31,6 @@
 #include "ui_supernova.h"
 #include "ui_hitori.h"
 #include "ui_colorsort.h"
-#include "ui_chips.h"
 #include "ui_library.h"
 #include "ui_sky.h"
 #include "ui_loom.h"
@@ -179,10 +178,6 @@ static void showAdventures()
     Theme::header(page, tr(Str::MENU_ADVENTURES));
     lv_obj_add_event_cb(Theme::screenBack(page), [](lv_event_t *) { showMenu(); }, LV_EVENT_CLICKED, nullptr);
     // Each game reboots into the lean game mode (no network) before it starts.
-    auto *chips = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(Str::CHIPS_TITLE),
-                                  tr(Str::CHIPS_SUBTITLE), nullptr, LV_SYMBOL_LIST, Theme::TEAL);
-    lv_obj_set_pos(chips, 10, UiMetrics::headerH());
-    lv_obj_add_event_cb(chips, [](lv_event_t *) { UiChips::show(); }, LV_EVENT_CLICKED, nullptr);
     // Only games whose data folder exists on the SD card are listed.
     struct Entry { const char *dir; Str title; Str sub; void (*open)(); };
     static const Entry entries[] = {
@@ -210,14 +205,18 @@ static void showAdventures()
         {"/sdcard/otr/sq3", Str::SQ3_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq3(); }},
         {"/sdcard/otr/sq1vga", Str::SQ1VGA_TITLE, Str::SQ1_SUBTITLE, [] { UiLoom::showSq1Vga(); }},
     };
-    lv_obj_t *in4 = chips;
+    lv_obj_t *in4 = nullptr;
     for (const Entry &e : entries) {
         struct stat st;
         if (stat(e.dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
         lv_obj_t *card = Theme::menuCard(page, UiMetrics::screenW() - 20, tr(e.title), tr(e.sub),
                                          nullptr, LV_SYMBOL_PLAY, Theme::GOLD);
-        lv_obj_update_layout(in4);
-        lv_obj_set_pos(card, 10, lv_obj_get_y(in4) + lv_obj_get_height(in4) + 8);
+        if (in4) {
+            lv_obj_update_layout(in4);
+            lv_obj_set_pos(card, 10, lv_obj_get_y(in4) + lv_obj_get_height(in4) + 8);
+        } else {
+            lv_obj_set_pos(card, 10, UiMetrics::headerH());
+        }
         lv_obj_add_event_cb(card, [](lv_event_t *ev) {
             reinterpret_cast<void (*)()>(lv_event_get_user_data(ev))();
         }, LV_EVENT_CLICKED, reinterpret_cast<void *>(e.open));
