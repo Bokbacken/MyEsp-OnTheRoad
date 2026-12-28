@@ -67,6 +67,10 @@ int s_viewTop = 0;
 int s_aspW = 4, s_aspH = 3;   // shape of the picture on screen
 uint8_t s_cheatKeys[3] = {0, 0, 0};
 
+// ASCII of an unshifted US key. Games that read the BIOS keyboard (INT 16h, e.g. menus) need it besides the scancode.
+uint8_t scToAscii(uint8_t sc)
+{
+    static const char kRow1[] = \
 void freeBuffers()
 {
     heap_caps_free(s_pix);
@@ -373,7 +377,7 @@ void pollButtons()
         }
         if (hit == b.down) continue;
         b.down = hit;
-        OtrTim::key(b.sc, 0, hit);
+        OtrTim::key(b.sc, scToAscii(b.sc), hit);
         lv_obj_set_style_bg_opa(b.obj, hit ? LV_OPA_50 : LV_OPA_COVER, 0);
     }
 }
@@ -465,7 +469,7 @@ void buildButtons(lv_obj_t *screen, const GameIni::Layout &lay, int sw, int sh)
             s_taps[i] = ks.sc[0];
             lv_obj_add_event_cb(o, [](lv_event_t *e) {
                 const uint8_t sc = *static_cast<const uint8_t *>(lv_event_get_user_data(e));
-                const uint8_t ascii = sc == 0x01 ? 27 : 0;
+                const uint8_t ascii = scToAscii(sc);
                 OtrTim::key(sc, ascii, true);
                 OtrTim::key(sc, ascii, false);
             }, LV_EVENT_CLICKED, &s_taps[i]);
