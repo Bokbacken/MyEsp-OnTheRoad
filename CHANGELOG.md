@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.4
+
+- Game library: games can be grouped. group=<name> (and groupdescription=<text> in one of the group's games) in game.ini makes the games of a category with the same group appear as one row that expands and collapses in place, e.g. `group=Keen` for Keen 1-6 and Dreams. A group of one game is shown as a normal game. Fields added to the web editor. Not yet verified on hardware; built by CI only.
+
 ## 0.32.3
 
 - Indiana Jones 3 and 4 move to the game library. A game folder with `type=scumm` and `engine=<game>` (`indy3`, `indy4`; the table in `UiLoom::showLibrary` also accepts `loom`, `tentacle`, `monkey`, `monkey2`, `zak`, `sq1`-`sq5`, `sq1vga`, `pq1`-`pq3`, `lb1`, `lb2`, `drbrain`, `mh1`, `mh2`, `goldrush`) starts the SCUMM/AGI/SCI front end with data and saves (`<folder>/saves`) in that folder instead of `/sdcard/otr/<game>`. The Indy cards are removed from the fixed Adventure menu, so move `/otr/indy3` and `/otr/indy4` to e.g. `/games/aventyr/indy3/` and add a `game.ini` (see `docs/GAME_LIBRARY.md`). Saves in the old folder must be moved along with it. Not yet verified on hardware; built by CI only.

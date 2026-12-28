@@ -10,6 +10,8 @@ int main()
     CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
     { int bad = 0; CHECK(GameIni::parseFixes("EGA64, nopageselect", bad) == 3 && bad == 0);
       CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1); }
+    { GameIni::Game g; GameIni::parseGame("Group=Keen\nGroupDescription=Keen 1-6 and Dreams\n", "x", g);
+      CHECK(!strcmp(g.group, "Keen") && !strcmp(g.groupDescription, "Keen 1-6 and Dreams") && g.unknownKeys == 0); }
     { GameIni::Game g; GameIni::parseGame("fix=ega64\n", "x", g); CHECK(g.fixes == GameIni::FixEga64 && g.unknownKeys == 0); }
     CHECK(GameIni::parseMips("2,7", ips) && ips == 2700000);
     CHECK(GameIni::parseMips("0.5", ips) && ips == 500000);

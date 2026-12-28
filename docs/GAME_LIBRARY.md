@@ -72,6 +72,8 @@ Samma syntax som `category.ini`.
 | `description` | Undertext | tom |
 | `sortorder` | Som ovan | 1000 |
 | `hidden` | `1` döljer spelet | 0 |
+| `group` | Gruppnamn. Spel i samma kategori med samma `group` visas som en enda rad som fälls ut/in vid tryck (ett i taget); gruppnamnet är radens titel. En grupp med bara ett spel visas som ett vanligt spel | inget |
+| `groupdescription` | Undertext för gruppraden; räcker i ett av gruppens spel (första som har den används) | tom |
 | `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
 | `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |

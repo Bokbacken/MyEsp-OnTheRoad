@@ -505,6 +505,10 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "controls")) {
             copy(out.controls, sizeof(out.controls), ln.val, strlen(ln.val));
             for (char *c = out.controls; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "group")) {
+            copy(out.group, sizeof(out.group), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "groupdescription")) {
+            copy(out.groupDescription, sizeof(out.groupDescription), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "engine")) {
             copy(out.engine, sizeof(out.engine), ln.val, strlen(ln.val));
             for (char *c = out.engine; *c; ++c) *c = char(tolower((unsigned char)*c));

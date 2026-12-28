@@ -71,6 +71,8 @@ struct Game : Entry {
     char optimize[64] = "";    // .opt file, relative to the game folder
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine
+    char group[32] = "";       // games with the same group are shown as one expandable entry; empty = ungrouped
+    char groupDescription[96] = "";   // text of that entry; one game of the group is enough
     int version = 0;
     uint32_t clockIps = 0;     // emulated clock in instructions per second; 0 = engine default
     bool clockRejected = false;   // clock was given but is outside 0.5-8.0 MIPS or not a number
