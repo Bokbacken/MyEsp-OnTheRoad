@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.5
+
+- Fix: spellistan kraschade (stack protection fault i lvgl-tasken) när en kategori innehöll flera spel; `Game` (~4 KB) låg på stacken vid inläsning och sortering och ligger nu på heapen.
+
 ## 0.32.4
 
 - SCUMM-spel kan beskrivas helt i `game.ini` (`gameid`, `version`, `pattern`, `index`, `features`, `platform`, `music`, `files`, `variant`) utan ny firmware; gäller SCUMM v3-v6 (inte AGI/SCI). Ej verifierat på hårdvara.

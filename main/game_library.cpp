@@ -155,16 +155,23 @@ std::vector<Game> games(const char *category)
     if (!d) return out;
     while (const dirent *e = readdir(d)) {
         if (!folderOk(e->d_name)) continue;
-        Game g;
-        if (!load(category, e->d_name, g) || g.ini.hidden) continue;
-        out.push_back(g);
+        // Game is ~4 KB and the LVGL task stack is small: keep it off the stack.
+        std::unique_ptr<Game> g(new Game);
+        if (!load(category, e->d_name, *g) || g->ini.hidden) continue;
+        out.push_back(*g);
     }
     closedir(d);
-    std::sort(out.begin(), out.end(), [](const Game &a, const Game &b) {
+    std::vector<size_t> order(out.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&out](size_t x, size_t y) {
+        const Game &a = out[x], &b = out[y];
         if (a.ini.sortOrder != b.ini.sortOrder) return a.ini.sortOrder < b.ini.sortOrder;
         return strcasecmp(a.ini.title, b.ini.title) < 0;
     });
-    return out;
+    std::vector<Game> sorted;
+    sorted.reserve(out.size());
+    for (size_t i : order) sorted.push_back(out[i]);
+    return sorted;
 }
 
 void gameDir(const Game &g, char *out, size_t cap)
