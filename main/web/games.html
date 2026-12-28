@@ -13,7 +13,8 @@
 .tree ul { list-style: none; margin: 0; padding: 0; }
 .tree li { padding: .25rem .4rem; border-radius: .4rem; cursor: pointer; }
 .tree li.cat { font-weight: 700; margin-top: .5rem; }
-.tree li.cat .arr { display: inline-block; width: 1.2em; cursor: pointer; user-select: none; }
+.tree li.grp, .tree li.cat { cursor: pointer; }
+.tree li.grp .arr, .tree li.cat .arr { display: inline-block; width: 1.2em; cursor: pointer; user-select: none; }
 .tree li.hid { display: none; }
 .tree li.game { margin-left: 1rem; }
 .tree li.sel { background: rgba(255, 156, 61, .18); color: var(--otr-orange); }
@@ -342,13 +343,29 @@ function applyTemplate(model, text) {
 }
 function templateLabel(name, text) { const d = parseIni(text).vals.description; return d ? name + ' – ' + d : name; }
 /* ---------- tree ---------- */
-const openCats = new Set(JSON.parse(sessionStorage.getItem('openCats') || '[]'));
-function saveOpenCats() { sessionStorage.setItem('openCats', JSON.stringify([...openCats])); }
-function setCatOpen(name, open) {
-  if (open) openCats.add(name); else openCats.delete(name);
-  saveOpenCats();
-  document.querySelectorAll('#tree li.cat').forEach(li => { if (li.dataset.cat === name) li.querySelector('.arr').textContent = open ? '\u25BE' : '\u25B8'; });
-  document.querySelectorAll('#tree li.game').forEach(li => { if (li.dataset.cat === name) li.classList.toggle('hid', !open); });
+const openCats = new Set(JSON.parse(sessionStorage.getItem('openCats') || '[]'));   // "cat" and "cat/group" keys
+function toggleKey(key) { if (openCats.has(key)) openCats.delete(key); else openCats.add(key); applyOpen(); }
+function setOpenKey(key) { if (!openCats.has(key)) { openCats.add(key); applyOpen(); } }
+function applyOpen() {
+  sessionStorage.setItem('openCats', JSON.stringify([...openCats]));
+  document.querySelectorAll('#tree li').forEach(li => {
+    const d = li.dataset;
+    if (li.classList.contains('cat') || li.classList.contains('grp')) li.querySelector('.arr').textContent = openCats.has(d.key) ? '\u25BE' : '\u25B8';
+    if (!li.classList.contains('cat')) li.classList.toggle('hid', !openCats.has(d.cat) || (d.group && !openCats.has(d.cat + '/' + d.group)));
+  });
+}
+function treeRow(cls, text, key, onclick) {
+  const li = document.createElement('li');
+  li.className = cls;
+  if (key) {
+    const arr = document.createElement('span');
+    arr.className = 'arr';
+    arr.onclick = ev => { ev.stopPropagation(); toggleKey(key); };
+    li.appendChild(arr);
+  }
+  li.appendChild(document.createTextNode(text));
+  li.onclick = onclick;
+  return li;
 }
 async function loadTree() {
   const ul = $('tree');
@@ -357,32 +374,44 @@ async function loadTree() {
   try { cats = await list(BASE); } catch (e) { ul.innerHTML = '<li class="err">' + esc(e.message) + '</li>'; return; }
   if (!cats) { ul.innerHTML = '<li class="muted">Ingen /games-mapp. Skapa en kategori.</li>'; return; }
   for (const c of cats.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
-    const li = document.createElement('li');
-    li.className = 'cat';
-    li.dataset.cat = c.name;
-    const arr = document.createElement('span');
-    arr.className = 'arr';
-    arr.textContent = openCats.has(c.name) ? '\u25BE' : '\u25B8';
-    arr.onclick = ev => { ev.stopPropagation(); setCatOpen(c.name, !openCats.has(c.name)); };
-    li.appendChild(arr);
-    li.appendChild(document.createTextNode(c.name));
-    li.onclick = () => openItem('category', join(BASE, c.name), li);
-    ul.appendChild(li);
-    const games = (await list(join(BASE, c.name))) || [];
-    for (const g of games.filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name))) {
-      const gi = document.createElement('li');
-      gi.className = 'game' + (openCats.has(c.name) ? '' : ' hid');
+    const cat = treeRow('cat', c.name, c.name, () => openItem('category', join(BASE, c.name), cat));
+    cat.dataset.key = cat.dataset.cat = c.name;
+    ul.appendChild(cat);
+    const games = ((await list(join(BASE, c.name))) || []).filter(e => e.dir && e.name[0] !== '.').sort((a, b) => a.name.localeCompare(b.name));
+    const infos = await Promise.all(games.map(async g => {
+      const t = await readText(join(join(BASE, c.name), g.name) + '/game.ini').catch(() => null);
+      const v = parseIni(t).vals;
+      return {name: g.name, group: v.group || '', desc: v.groupdescription || ''};
+    }));
+    const count = {};
+    infos.forEach(i => { if (i.group) count[i.group] = (count[i.group] || 0) + 1; });
+    const done = new Set();
+    const addGame = (i, group) => {
+      const gi = treeRow('game', i.name, null, () => openItem('game', join(join(BASE, c.name), i.name), gi));
       gi.dataset.cat = c.name;
-      gi.textContent = g.name;
-      gi.onclick = () => openItem('game', join(join(BASE, c.name), g.name), gi);
+      if (group) { gi.dataset.group = group; gi.style.marginLeft = '2rem'; }
       ul.appendChild(gi);
+    };
+    for (const i of infos) {
+      if (!i.group || count[i.group] < 2) { addGame(i, ''); continue; }
+      if (done.has(i.group)) continue;
+      done.add(i.group);
+      const desc = (infos.find(x => x.group === i.group && x.desc) || {}).desc;
+      const gr = treeRow('grp', i.group + (desc ? ' – ' + desc : ''), c.name + '/' + i.group, () => toggleKey(c.name + '/' + i.group));
+      gr.dataset.cat = c.name;
+      gr.dataset.key = c.name + '/' + i.group;
+      gr.style.marginLeft = '1rem';
+      gr.style.fontWeight = '600';
+      ul.appendChild(gr);
+      infos.filter(x => x.group === i.group).forEach(x => addGame(x, i.group));
     }
   }
+  applyOpen();
 }
 async function openItem(kind, dir, li) {
   if (dirty && !confirm('Du har osparade ändringar. Fortsätta ändå?')) return;
   document.querySelectorAll('#tree li').forEach(x => x.classList.remove('sel'));
-  if (li) { li.classList.add('sel'); if (li.dataset.cat && !openCats.has(li.dataset.cat)) setCatOpen(li.dataset.cat, true); }
+  if (li) { li.classList.add('sel'); if (li.dataset.cat) { setOpenKey(li.dataset.cat); if (li.dataset.group) setOpenKey(li.dataset.cat + '/' + li.dataset.group); } }
   say('');
   const file = join(dir, kind === 'game' ? 'game.ini' : 'category.ini');
   let text;
