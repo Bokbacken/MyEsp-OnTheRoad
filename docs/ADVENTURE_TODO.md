@@ -258,6 +258,11 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [x] Ljud: effekter, tal, inställningar och GM-musik via SoundFont-synten (v0.26.134, ej enhetsprovad).
 - [ ] Intro, kontrollpanel/spara-ladda, språkval.
 
+## Spelbiblioteket: SCUMM-flytt
+
+- [x] Indy 3/4 flyttade till biblioteket (0.32.3): `type=scumm`, `engine=indy3|indy4`, data och `saves/` i spelmappen. Ej hårdvaruverifierat.
+- [ ] Övriga SCUMM/AGI/SCI-spel (Loom, Monkey 1/2, Tentacle, Zak, SQ, PQ, LB, MH, Gold Rush, Dr Brain, Sky) flyttas; motorerna finns redan i `UiLoom::showLibrary`, Sky saknas.
+
 ## Y. Loom och Day of the Tentacle (SCUMM, förstudie)
 
 - [ ] Förstudie klar (skrivbordsstudie, ingen kod): se `docs/SCUMM_FEASIBILITY.md`. Nästa steg: värdprototyp av beskuren `engines/scumm` (Loom CD först), mät kod, heap och rumsladdning.

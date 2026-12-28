@@ -261,7 +261,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
 4. **Nya DOS-spel** i samma kategori (först små real-mode-spel, t.ex. Crystal Caves och Captain Comic), för att
    visa att ett nytt spel fungerar utan ny firmware.
 5. **Webbeditor** med hjälpschema.
-6. **SCUMM-spelen** flyttas över ett i taget; tills dess ligger de kvar i den fasta Äventyr-menyn.
+6. **SCUMM-spelen** flyttas över ett i taget (Indy 3/4 klara i 0.32.3, övriga väntar; `engine=indy3|indy4` osv. i `game.ini`, spardata i `<mapp>/saves`); tills dess ligger de kvar i den fasta Äventyr-menyn.
 7. **Chip's Challenge** och övriga inbyggda spel som `type=esp`.
 
 ## Öppna frågor och risker
