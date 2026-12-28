@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.32.5
 
-- Webbsidan för spelhantering: kategorierna i trädet kan fällas ihop/ut med en pil (ihopfällda som start; grupper (`group=`) fälls ut/ihop på samma sätt; valt spel öppnar sin kategori/grupp). Ej verifierat på hårdvara.
+- Webbsidan för spelhantering: kategorierna i trädet kan fällas ihop/ut med en pil (ihopfällda som start; grupper (`group=`) fälls ut/ihop på samma sätt; valt spel öppnar sin kategori/grupp (fix: ogrupperade spel och andra grupper försvann när en grupp fälldes ut)). Ej verifierat på hårdvara.
 - Fix: spellistan kraschade (stack protection fault i lvgl-tasken) när en kategori innehöll flera spel; `Game` (~4 KB) låg på stacken vid inläsning och sortering och ligger nu på heapen.
 
 ## 0.32.4

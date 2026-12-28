@@ -351,7 +351,7 @@ function applyOpen() {
   document.querySelectorAll('#tree li').forEach(li => {
     const d = li.dataset;
     if (li.classList.contains('cat') || li.classList.contains('grp')) li.querySelector('.arr').textContent = openCats.has(d.key) ? '\u25BE' : '\u25B8';
-    if (!li.classList.contains('cat')) li.classList.toggle('hid', !openCats.has(d.cat) || (d.group && !openCats.has(d.cat + '/' + d.group)));
+    if (!li.classList.contains('cat')) li.classList.toggle('hid', !openCats.has(d.cat) || (!!d.group && !openCats.has(d.cat + '/' + d.group)));
   });
 }
 function treeRow(cls, text, key, onclick) {
