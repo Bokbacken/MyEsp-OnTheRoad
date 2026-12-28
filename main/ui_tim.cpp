@@ -422,6 +422,27 @@ void pulseKeys(uint8_t a, uint8_t b, uint8_t c)
     }, 80, nullptr);
 }
 
+// Runs a compiled '>' macro: one key event per timer tick, each followed by its own delay.
+lv_timer_t *s_macroTimer = nullptr;
+GameIni::Macro s_macro;
+int s_macroStep = 0;
+
+void runMacro(const char *spec)
+{
+    if (s_macroTimer || !GameIni::compileMacro(spec, s_macro)) return;
+    s_macroStep = 0;
+    s_macroTimer = lv_timer_create([](lv_timer_t *tm) {
+        const GameIni::MacroStep &st = s_macro.steps[s_macroStep++];
+        OtrTim::key(st.sc, st.ascii, st.down);
+        if (s_macroStep >= s_macro.n) {
+            s_macroTimer = nullptr;
+            lv_timer_delete(tm);
+        } else {
+            lv_timer_set_period(tm, st.delayMs ? st.delayMs : 1);
+        }
+    }, 1, nullptr);
+}
+
 uint32_t colorOf(const char *name)
 {
     if (!strcasecmp(name, "blue")) return Theme::BLUE;
@@ -468,13 +489,21 @@ void buildButtons(lv_obj_t *screen, const GameIni::Layout &lay, int sw, int sh)
             break;
         case GameIni::KeySpec::Macro: {
             // Held-key combinations (Cosmo cheats) are pulsed; the spec is decoded again at click time.
-            static char s_specs[MAX_BTNS][28];
+            static char s_specs[MAX_BTNS][80];
             strlcpy(s_specs[i], d.keys, sizeof(s_specs[i]));
             lv_obj_add_event_cb(o, [](lv_event_t *e) {
                 GameIni::KeySpec k;
                 if (GameIni::resolveKeys(static_cast<const char *>(lv_event_get_user_data(e)), k))
                     pulseKeys(k.sc[0], k.n > 1 ? k.sc[1] : 0, k.n > 2 ? k.sc[2] : 0);
             }, LV_EVENT_CLICKED, s_specs[i]);
+            break;
+        }
+        case GameIni::KeySpec::Sequence: {
+            static char s_seqSpecs[MAX_BTNS][80];
+            strlcpy(s_seqSpecs[i], d.keys, sizeof(s_seqSpecs[i]));
+            lv_obj_add_event_cb(o, [](lv_event_t *e) {
+                runMacro(static_cast<const char *>(lv_event_get_user_data(e)));
+            }, LV_EVENT_CLICKED, s_seqSpecs[i]);
             break;
         }
         case GameIni::KeySpec::Key: {
@@ -645,6 +674,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
         BleHid::stop(BleHid::Kind::Mouse);
         if (s_cosmo) Touch::setMultiTouch(false);
         if (s_pulse) { lv_timer_delete(s_pulse); s_pulse = nullptr; }
+        if (s_macroTimer) { lv_timer_delete(s_macroTimer); s_macroTimer = nullptr; }
         stopTim();
         Display::setLandscape(false);
         freeBuffers();

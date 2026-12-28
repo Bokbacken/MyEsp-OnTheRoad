@@ -104,7 +104,24 @@ button=<|@back|0,5|1,7|17,4|10
 - Tangent: ett namn (`ctrl`, `alt`, `shift`, `enter`, `esc`, `tab`, `space`, `up`, `down`, `left`, `right`,
   `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`). Med `controls=buttons`
   hålls tangenten så länge knappen berörs (flera knappar samtidigt). Med `controls=mouse` trycks den en gång.
-- `a+b+c` (högst tre) är ett makro som trycks i tur och ordning (t.ex. fuskkoder), `@back` lämnar spelet och
+- `>`-makro: fältet börjar med `>` och är en sekvens som körs när knappen trycks. Varje tangent får eget tryck och
+  eget släpp, så spel som kräver separata tryck fungerar (Jills fusk: `>x{*3}`):
+
+  | Skrivsätt | Betydelse |
+  |---|---|
+  | `a` `Y` `!` | tecken, ett tryck var; versaler och symboler får skift automatiskt (US-layout) |
+  | `[enter]` `[f10]` `[shift]` | namngiven tangent (samma namn som ovan) |
+  | `{d100}` | väntar 100 ms extra efter föregående tryck/släpp |
+  | `{&}` | tangenten före och efter trycks samtidigt: `[tab]{&}[f12]{&}[del]` |
+  | `{+}` | håller föregående tangent tills makrot är slut: `[shift]{+}1` (skift ned, 1 trycks, skift upp); `[shift]1` släpper skift före 1 |
+  | `{*3}` | upprepar föregående tryck 3 gånger |
+  | `{g50}` `{h50}` | paus efter släpp / efter tryck (standard 60 ms), gäller resten av makrot |
+  | `\[` `\{` `\]` `\}` `\\` | bokstavligt tecken |
+
+  Blanksteg ignoreras (skriv `[space]` för mellanslag). Högst 64 tangenthändelser (ned och upp räknas var för sig),
+  högst 4 hållna tangenter. Fältet får inte innehålla `|`. Tolkas av `GameIni::compileMacro` och körs av en timer
+  i `ui_tim.cpp`; webbeditorn speglar reglerna i `validMacro`.
+- `a+b+c` (högst tre) är det äldre makrot som trycks i tur och ordning (Cosmo-fusk, tangenterna hålls), `@back` lämnar spelet och
   `@rightclick` växlar högerklick (`mouse`).
 - Färg: `blue`, `red`, `green`, `gold`, `teal`, `accent`, `muted` (standard).
 - Ogiltiga `aspect`/`margin`/`button`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.

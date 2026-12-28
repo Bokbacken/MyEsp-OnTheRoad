@@ -8,6 +8,14 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.31.15
+
+- Fix: starting a library game crashed (stack protection fault) in 0.31.14. The longer button key field made GameIni::Layout about 1.2 KB larger and GameLibrary::run held two copies on the boot stack; they now live on the heap, and the key-spec check no longer uses a stack buffer. Owner-reported on hardware: Jill starts again and the `>x{*3}` macro works.
+
+## 0.31.14
+
+- Games: new key sequence macros for touch buttons in `game.ini`. A `keys` field starting with `>` is a sequence: plain characters, `[name]` for control keys, `{d100}` extra delay, `{&}` simultaneous keys, `{+}` hold until the end, `{*3}` repeat, `{g50}`/`{h50}` pause after release/press, `\[` `\{` `\\` escapes (at most 64 key events). Every key gets its own press and release, so games that need separate presses (Jill's `X` three times: `>x{*3}`) work, unlike the old `x+x+x`. `a+b+c` is unchanged. The web editor validates the syntax. Automated host tests only; not yet verified on hardware.
+
 ## 0.31.13
 
 - Web: the **Spel** link was missing in 0.31.12 because the menu is built by device-name.js, which overrides the links in the HTML; it is now in that list (between Diagnostik and Filer). Owner-reported: the touch buttons in Jill work as of 0.31.12.

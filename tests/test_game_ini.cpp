@@ -76,5 +76,24 @@ int main()
     CHECK(GameIni::resolveKeys("f10+shift+g", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 3 && ks.sc[2] == 0x22);
     CHECK(GameIni::resolveKeys("@back", ks) && ks.kind == GameIni::KeySpec::Back);
     CHECK(!GameIni::resolveKeys("", ks) && !GameIni::resolveKeys("a+", ks));
+    // '>' macros.
+    GameIni::Macro m;
+    CHECK(GameIni::resolveKeys(">x{*3}", ks) && ks.kind == GameIni::KeySpec::Sequence);
+    CHECK(GameIni::compileMacro(">x{*3}", m) && m.n == 6 && m.steps[0].down && m.steps[0].sc == 0x2D && m.steps[0].ascii == 'x'
+          && !m.steps[1].down && m.steps[2].down && m.steps[4].down && !m.steps[5].down);
+    CHECK(GameIni::compileMacro(">x{d200}x", m) && m.n == 4 && m.steps[1].delayMs == 260 && m.steps[3].delayMs == 60);
+    CHECK(GameIni::compileMacro(">!", m) && m.n == 4 && m.steps[0].sc == 0x2A && m.steps[1].sc == 0x02 && m.steps[1].ascii == '!'
+          && !m.steps[2].down && m.steps[2].sc == 0x02 && m.steps[3].sc == 0x2A);
+    // [shift]{+}1 holds shift across the key: down shift, down 1, up 1, up shift; [shift]1 releases shift first.
+    CHECK(GameIni::compileMacro(">[shift]{+}1", m) && m.n == 4 && m.steps[0].down && m.steps[0].sc == 0x2A && m.steps[1].sc == 0x02
+          && !m.steps[2].down && m.steps[2].sc == 0x02 && !m.steps[3].down && m.steps[3].sc == 0x2A);
+    CHECK(GameIni::compileMacro(">[shift]1", m) && m.n == 4 && !m.steps[1].down && m.steps[1].sc == 0x2A && m.steps[2].sc == 0x02);
+    CHECK(GameIni::compileMacro(">[tab]{&}[f12]{&}[del]", m) && m.n == 6 && m.steps[2].sc == 0x53 && m.steps[3].sc == 0x53 && !m.steps[3].down);
+    CHECK(GameIni::compileMacro(">{h20}{g10}a", m) && m.steps[0].delayMs == 20 && m.steps[1].delayMs == 10);
+    CHECK(GameIni::compileMacro(">\\{", m) && m.steps[1].ascii == '{' && m.steps[0].sc == 0x2A);
+    CHECK(!GameIni::compileMacro(">", m) && !GameIni::compileMacro(">[nokey]", m) && !GameIni::compileMacro(">a{&}", m));
+    CHECK(!GameIni::compileMacro(">{&}a", m) && !GameIni::compileMacro(">a{+", m) && !GameIni::compileMacro(">[shift]{+}{*2}", m));
+    CHECK(!GameIni::compileMacro(">x{*0}", m) && !GameIni::compileMacro(">x{*99}", m) && !GameIni::compileMacro(">a]", m));
+    CHECK(!GameIni::compileMacro(">{d5}", m) && GameIni::compileMacro(">a{*2}{d50}b", m) && m.n == 6);
     CHECK_DONE();
 }
