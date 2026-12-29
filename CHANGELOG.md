@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.19
+
+- Omslag är ikoner: webbeditorn skalar `cover.png` till högst 64×64, och firmware accepterar högst 128×128 och 64 KB (större bilder avvisas med logg). Ej verifierat på hårdvara.
+
 ## 0.32.18
 
 - Omslag: gränserna höjda till 512×512 och 256 KB (större bilder skalas ned), och en omslagsfil som finns men inte kan användas loggas nu med orsak (`cover <fil>: <orsak>`). Ej verifierat på hårdvara.

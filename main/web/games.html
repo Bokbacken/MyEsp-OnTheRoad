@@ -158,7 +158,7 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
 
     <div class="pane" id="p-cover" hidden>
       <div class="cover" id="cover-view"><span class="muted">Inget omslag</span></div>
-      <p class="muted">PNG, helst kvadratiskt. Bilden skalas ned till högst 160×160 i webbläsaren och sparas som <code>cover.png</code>.</p>
+      <p class="muted">PNG, helst kvadratiskt. Bilden skalas ned till högst 64×64 (ikonstorlek, kortets ikonruta är ca 40–60 px) i webbläsaren och sparas som <code>cover.png</code>.</p>
       <input type="file" id="cover-file" accept="image/*">
     </div>
 
@@ -879,7 +879,7 @@ $('cover-file').onchange = async e => {
   if (!f || !cur) return;
   try {
     const img = await createImageBitmap(f);
-    const s = Math.min(1, 160 / Math.max(img.width, img.height));
+    const s = Math.min(1, 64 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);

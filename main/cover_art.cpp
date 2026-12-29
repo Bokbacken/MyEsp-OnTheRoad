@@ -19,8 +19,8 @@ static const char *TAG = "cover";
 namespace CoverArt {
 namespace {
 
-constexpr size_t kMaxFile = 256 * 1024;
-constexpr int kMaxSide = 512;
+constexpr size_t kMaxFile = 64 * 1024;
+constexpr int kMaxSide = 128;
 
 struct Anim {
     uint8_t *px[kMaxFrames] = {};
