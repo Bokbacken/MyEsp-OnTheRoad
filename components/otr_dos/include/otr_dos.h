@@ -204,6 +204,8 @@ private:
     void textScroll(bool up, int lines, int attr, int top, int left, int bottom, int right);   // lines 0 = clear the window
     void textPut(int col, int row, uint8_t ch, int attr);   // attr < 0 keeps the cell's attribute
     void teletype(uint8_t ch);
+    bool cgaGfx() const { return videoMode == 4 || videoMode == 5 || videoMode == 6; }
+    void gfxPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h character output in CGA graphics modes (8x8 cell, 8x16 font rows halved)
     void conOut(uint8_t ch);   // DOS console output: log line and, in text mode, the screen
     void int16();
     void int1a();

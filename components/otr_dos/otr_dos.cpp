@@ -1079,6 +1079,25 @@ void Dos::teletype(uint8_t ch) {
     cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
 }
 
+void Dos::gfxPut(int col, int row, uint8_t ch, uint8_t color) {
+    const int bpp = videoMode == 6 ? 1 : 2;
+    if (col < 0 || row < 0 || col >= 320 * bpp / 8 || row >= 25) return;
+    const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+    for (int r = 0; r < 8; r++) {
+        const uint8_t bits = g[2 * r + 1];
+        const int y = row * 8 + r;
+        for (int i = 0; i < 8; i++) {
+            const int x = col * 8 + i;
+            uint8_t* b = cpu.mem + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80 + (x * bpp >> 3);
+            const int sh = 8 - bpp - (int)((x * bpp) & 7);
+            const uint8_t mask = (uint8_t)(((1 << bpp) - 1) << sh);
+            const uint8_t c = (uint8_t)(((color & ((1 << bpp) - 1)) << sh) & mask);
+            if ((bits >> (7 - i)) & 1) *b = (color & 0x80) ? (uint8_t)(*b ^ c) : (uint8_t)((*b & ~mask) | c);
+            else if (!(color & 0x80)) *b &= (uint8_t)~mask;
+        }
+    }
+}
+
 void Dos::conOut(uint8_t ch) {
     if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
     if (textMode()) teletype(ch);
@@ -1158,7 +1177,7 @@ void Dos::int10() {
             break;
         }
         case 0x02:
-            if (textMode() && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
+            if ((textMode() || cgaGfx()) && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
             break;
         case 0x06: case 0x07:
             if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
@@ -1183,11 +1202,25 @@ void Dos::int10() {
                 const int n = cpu.r[CX];
                 for (int i = 0; i < n; i++) textPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, ah == 0x09 ? cpu.r8(3) : -1);
             }
+            else if (cgaGfx()) {
+                for (int i = 0; i < (int)cpu.r[CX]; i++) gfxPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3));
+            }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
             break;
         }
         case 0x0E:
+            if (cgaGfx()) {
+                const int cols = videoMode == 6 ? 80 : 40;
+                int cx = cpu.mem[0x450], cy = cpu.mem[0x451];
+                if (al == 13) cx = 0;
+                else if (al == 10) cy++;
+                else if (al == 8) { if (cx > 0) cx--; }
+                else if (al != 7) { gfxPut(cx, cy, al, cpu.r8(3) ? cpu.r8(3) : 3); cx++; }
+                if (cx >= cols) { cx = 0; cy++; }
+                if (cy > 24) cy = 24;
+                cpu.mem[0x450] = (uint8_t)cx; cpu.mem[0x451] = (uint8_t)cy;
+            }
             conOut(al);
             break;
         case 0x0C: case 0x0D:

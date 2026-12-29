@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.8
+
+- DOS: INT 10h AH=09/0A/0E skriver tecken även i CGA-grafiklägena 4/5/6 (8x8-cell, 8x16-fonten med varannan rad) och AH=02 flyttar markören där. Pac-Mans startmeny visade ingen vanlig text. Ej verifierat på hårdvara.
+
 ## 0.32.7
 
 - DOS: INT 10h AH=0C/0D (skriv/läs pixel) i CGA-lägena 4/5/6. Pac-Man och Defender anropade dem utan svar, vilket kan förklara saknade banlinjer och färger. `cgaports` hjälpte inte (loggarna visar inga 3D8/3D9-skrivningar). Ej verifierat på hårdvara.
