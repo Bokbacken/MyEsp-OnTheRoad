@@ -32,6 +32,10 @@
 .stage .free { position: absolute; border: 1px dotted #555; pointer-events: none; }
 .btn { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 6px;
   border: 2px solid rgba(255, 255, 255, .35); font-size: 12px; overflow: hidden; cursor: move; color: #000; box-sizing: border-box; }
+.btn.joy { background: transparent; border: 2px dashed rgba(255, 255, 255, .45); border-radius: 12px; }
+.btn.joy .ring { height: 92%; aspect-ratio: 1; max-width: 92%; border-radius: 50%; border: 3px solid #4f8fe0; background: rgba(79, 143, 224, .18);
+  display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.btn.joy .knob { width: 38%; height: 38%; border-radius: 50%; background: #ff9c3d; }
 .btn.sel { outline: 3px solid var(--otr-orange); z-index: 3; }
 .btn .h { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: rgba(0, 0, 0, .55); cursor: nwse-resize; }
 .c-blue { background: #4f8fe0; } .c-red { background: #e05f5f; } .c-green { background: #4fc27a; } .c-gold { background: #e0b84f; }
@@ -100,6 +104,7 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
         <button type="button" class="secondary" id="b-add">Ny knapp</button>
         <button type="button" class="secondary" id="b-del">Ta bort vald</button>
         <button type="button" class="secondary" id="b-clear">Rensa alla</button>
+        <button type="button" class="secondary" id="b-joy">Joystick på/av</button>
         <select id="tpl" style="width:auto;margin:0" title="Mall"></select>
         <button type="button" class="secondary" id="tpl-use">Använd mall</button>
         <button type="button" class="secondary" id="tpl-save">Spara som mall</button>
@@ -249,7 +254,7 @@ async function mkdir(path) {
 function parseIni(text) {
   const lines = (text || '').replace(/\r\n?/g, '\n').split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
-  const m = {lines, vals: {}, buttons: [], unknown: []};
+  const m = {lines, vals: {}, buttons: [], joy: null, unknown: []};
   lines.forEach(l => {
     const t = l.trim();
     if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') return;
@@ -259,6 +264,9 @@ function parseIni(text) {
     if (k === 'button') {
       const f = v.split('|').map(s => s.trim());
       if (f.length >= 6) m.buttons.push({label: f[0], keys: f[1], x: pc(f[2]), y: pc(f[3]), w: pc(f[4]), h: pc(f[5]), color: f[6] || ''});
+    } else if (k === 'joystick') {
+      const f = v.split('|').map(pc);
+      if (f.length === 4 && f[2] > 0 && f[3] > 0 && !m.joy) m.joy = {x: f[0], y: f[1], w: f[2], h: f[3]};
     } else if (SINGLE.has(k)) { if (!(k in m.vals)) m.vals[k] = v; }
     else m.unknown.push(k);
   });
@@ -268,11 +276,13 @@ function pc(s) { const v = parseFloat(String(s).replace(',', '.')); return isNaN
 function serializeIni(m, kind) {
   const known = new Set((kind === 'game' ? FIELDS.game : FIELDS.category).map(f => f[0]));
   const out = [], done = new Set();
-  let placed = false;
+  let placed = false, jplaced = false;
+  const joyLine = () => 'joystick=' + [m.joy.x, m.joy.y, m.joy.w, m.joy.h].map(fmt).join('|');
   const btn = () => m.buttons.map(b => 'button=' + [b.label, b.keys, fmt(b.x), fmt(b.y), fmt(b.w), fmt(b.h)].concat(b.color ? [b.color] : []).join('|'));
   for (const l of m.lines) {
     const t = l.trim(), i = t.indexOf('=');
     const k = (t && t[0] !== ';' && t[0] !== '#' && t[0] !== '[' && i > 0) ? t.slice(0, i).trim().toLowerCase() : '';
+    if (k === 'joystick' && kind === 'game') { if (m.joy && !jplaced) { out.push(joyLine()); jplaced = true; } continue; }
     if (k === 'button' && kind === 'game') { if (!placed) { out.push(...btn()); placed = true; } continue; }
     if (k && known.has(k)) {
       if (done.has(k)) continue;
@@ -284,6 +294,7 @@ function serializeIni(m, kind) {
   }
   for (const k of known) if (!done.has(k) && m.vals[k] !== undefined && m.vals[k] !== '') out.push(k + '=' + m.vals[k]);
   if (!placed && kind === 'game') out.push(...btn());
+  if (!jplaced && kind === 'game' && m.joy) out.push(joyLine());
   return out.join('\n') + '\n';
 }
 
@@ -548,6 +559,11 @@ function drawStage() {
     h += '<div class="btn c-' + (COLORS.includes(b.color) ? b.color : 'muted') + (i === selBtn ? ' sel' : '') + '" data-i="' + i +
       '" style="left:' + b.x + '%;top:' + b.y + '%;width:' + b.w + '%;height:' + b.h + '%">' + esc(b.label) + '<span class="h" data-r="1"></span></div>';
   });
+  const jy = cur.model.joy;
+  if (jy) {
+    h += '<div class="btn joy' + (selJoy ? ' sel' : '') + '" data-j="1" style="left:' + jy.x + '%;top:' + jy.y + '%;width:' + jy.w + '%;height:' + jy.h + '%">' +
+      '<div class="ring"><div class="knob"></div></div><span class="h" data-r="1"></span></div>';
+  }
   st.innerHTML = h;
 }
 function drawList() {
@@ -654,20 +670,21 @@ function clampBtn(b) {
   b.w = Math.max(1, Math.min(100, b.w)); b.h = Math.max(1, Math.min(100, b.h));
   b.x = Math.max(0, Math.min(100 - b.w, b.x)); b.y = Math.max(0, Math.min(100 - b.h, b.y));
 }
-let drag = null;
+let drag = null, selJoy = false;
 $('stage').addEventListener('pointerdown', e => {
   const el = e.target.closest('.btn');
-  if (!el) { selBtn = -1; drawStage(); drawList(); return; }
-  const i = +el.dataset.i, b = cur.model.buttons[i];
-  selBtn = i;
+  if (!el) { selBtn = -1; selJoy = false; drawStage(); drawList(); return; }
+  const isJoy = !!el.dataset.j;
+  const i = isJoy ? -1 : +el.dataset.i, b = isJoy ? cur.model.joy : cur.model.buttons[i];
+  selBtn = i; selJoy = isJoy;
   const r = $('stage').getBoundingClientRect();
-  drag = {i, resize: !!e.target.dataset.r, px: e.clientX, py: e.clientY, b0: {...b}, r};
+  drag = {i, joy: isJoy, resize: !!e.target.dataset.r, px: e.clientX, py: e.clientY, b0: {...b}, r};
   $('stage').setPointerCapture(e.pointerId);
   drawStage(); drawList();
 });
 $('stage').addEventListener('pointermove', e => {
   if (!drag) return;
-  const b = cur.model.buttons[drag.i];
+  const b = drag.joy ? cur.model.joy : cur.model.buttons[drag.i];
   const snap = parseFloat($('snap').value) || 0;
   const q = v => snap ? Math.round(v / snap) * snap : Math.round(v * 10) / 10;
   const dx = (e.clientX - drag.px) / drag.r.width * 100, dy = (e.clientY - drag.py) / drag.r.height * 100;
@@ -682,6 +699,11 @@ $('stage').addEventListener('pointercancel', endDrag);
 $('b-add').onclick = () => {
   cur.model.buttons.push({label: 'Ny', keys: 'space', x: 2, y: 2, w: 15, h: 12, color: 'blue'});
   selBtn = cur.model.buttons.length - 1; dirty = true; drawStage(); drawList();
+};
+$('b-joy').onclick = () => {
+  const m = cur.model;
+  m.joy = m.joy ? null : {x: 2, y: 55, w: 22, h: 40};
+  selJoy = !!m.joy; selBtn = -1; dirty = true; drawStage(); drawList();
 };
 $('b-del').onclick = () => { if (selBtn >= 0) { cur.model.buttons.splice(selBtn, 1); selBtn = -1; dirty = true; drawStage(); drawList(); } };
 $('b-clear').onclick = () => { if (confirm('Ta bort alla knappar?')) { cur.model.buttons = []; selBtn = -1; dirty = true; drawStage(); drawList(); } };

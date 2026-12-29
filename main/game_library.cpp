@@ -93,7 +93,7 @@ bool load(const char *category, const char *folder, Game &out)
     GameIni::parseGame(haveIni ? text : "", folder, out.ini);
     GameIni::Game &g = out.ini;
     if (g.unknownKeys) ESP_LOGW(TAG, "%s/%s: unknown key '%s' (+%d)", category, folder, g.firstUnknown, g.unknownKeys - 1);
-    if (g.clockRejected) ESP_LOGW(TAG, "%s/%s: clock outside 0.5-8.0 MIPS; using the default", category, folder);
+    if (g.clockRejected) ESP_LOGW(TAG, "%s/%s: clock outside 0.1-8.0 MIPS; using the default", category, folder);
     if (g.badFixes) ESP_LOGW(TAG, "%s/%s: unknown fix= name (%d)", category, folder, g.badFixes);
     if (g.pathRejected) ESP_LOGW(TAG, "%s/%s: execute/optimize path rejected", category, folder);
 

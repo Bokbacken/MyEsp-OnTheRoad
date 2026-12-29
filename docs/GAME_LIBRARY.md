@@ -148,8 +148,7 @@ button=<|@back|0,5|1,7|17,4|10
   ```
 
   Nycklarna är `joy.up`, `joy.down`, `joy.left`, `joy.right`, `joy.upleft`, `joy.upright`, `joy.downleft`,
-  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn bevarar
-  raderna men har ännu ingen grafisk joystick (redigera i fliken Text). Tolkas av `GameIni::joyBinding`.
+  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek); tangenterna `joy.*` redigeras i fliken Text. Tolkas av `GameIni::joyBinding`.
   Den analoga spelporten (201h) emuleras inte.
 - Ogiltiga `aspect`/`margin`/`button`/`joystick`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
 - `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`
@@ -256,7 +255,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
     nuvarande layout till `/games/.template/<namn>.ini`; en rad `description=` används som text i listan. "Nytt spel"
     kan skapas direkt från en mall.
 - **Optimering:** redigerar .opt (wait-counter, nibble-unpack) med hexkontroll; okända typer och fält behålls.
-- **Omslag:** laddar upp cover.png (skalas ned till högst 160x160 i webbläsaren). Menyn visar ännu inte omslag från den filen.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 160x160 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 256×256 och 64 KB; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); webbeditorn laddar bara upp `cover.png`, övriga kopieras till SD-kortet för hand.
 - **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
 - Start av spelet från editorn finns inte (beslut: inte i första versionen).
 ## Leveransordning

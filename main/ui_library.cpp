@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "cover_art.h"
 #include "game_library.h"
 #include "lang.h"
 #include "my_theme.h"
@@ -82,10 +83,20 @@ void buildList()
             const bool open = !strcmp(s_open, row.group);
             card = Theme::menuCard(s_page, UiMetrics::screenW() - 20, row.group, desc, nullptr,
                                    open ? LV_SYMBOL_DOWN : LV_SYMBOL_RIGHT, Theme::GREEN);
+            if (open) {
+                // an open group keeps its arrow; a closed one shows the cover of its first game
+            } else {
+                char dir[160];
+                GameLibrary::gameDir(g, dir, sizeof(dir));
+                CoverArt::apply(card, dir);
+            }
         } else {
             const bool ok = GameLibrary::supported(g);
             card = Theme::menuCard(s_page, UiMetrics::screenW() - 20 - (row.member ? indent : 0), g.ini.title, g.ini.description,
                                    nullptr, LV_SYMBOL_PLAY, ok ? Theme::GOLD : Theme::MUTED);
+            char dir[160];
+            GameLibrary::gameDir(g, dir, sizeof(dir));
+            CoverArt::apply(card, dir);
         }
         lv_obj_update_layout(prev ? prev : s_page);
         lv_obj_set_pos(card, 10 + (row.member ? indent : 0), prev ? lv_obj_get_y(prev) + lv_obj_get_height(prev) + 8 : UiMetrics::headerH());
@@ -145,6 +156,9 @@ void addCategoryCards(lv_obj_t *list, void (*back)())
     for (size_t i = 0; i < cats.size(); ++i) {
         lv_obj_t *card = Theme::menuCard(list, LV_PCT(100), cats[i].info.title, cats[i].info.description,
                                          nullptr, LV_SYMBOL_DIRECTORY, Theme::GREEN);
+        char dir[160];
+        snprintf(dir, sizeof(dir), "%s/%s", GameLibrary::kRoot, cats[i].folder);
+        CoverArt::apply(card, dir);
         lv_obj_add_event_cb(card, [](lv_event_t *ev) {
             const size_t idx = reinterpret_cast<size_t>(lv_event_get_user_data(ev));
             if (idx < cats.size()) showCategory(cats[idx].folder, cats[idx].info.title);

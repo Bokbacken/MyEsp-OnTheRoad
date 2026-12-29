@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.15
+
+- Spelmenyn visar omslag: `cover.png` i spel- och kategorimappen visas i kortets ikonruta (skalas ned, högst 256×256 och 64 KB). Extra bilder `cover2.png`…`cover6.png` växlas var 500 ms som en liten animation. Saknad/ogiltig fil ger den vanliga symbolen. Ej verifierat på hårdvara.
+- Webbeditorn: grafisk joystick i knappfliken (knappen "Joystick på/av"; dra och ändra storlek som en knapp, sparas som `joystick=`-raden). `joy.*`-rader bevaras.
+
 ## 0.32.14
 
 - DOS: `clock=` accepterar nu 0,1–8,0 MIPS (tidigare 0,5), eftersom Defender är för snabbt även vid 0,5. Defenders A/Z/mellanslag bekräftat fungerande på enheten i 0.32.13. Ej verifierat på hårdvara för de lägre hastigheterna.
