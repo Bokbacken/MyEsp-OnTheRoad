@@ -41,7 +41,9 @@ assert(!api.validKeys('nokey'));
 // '>' macros: same accept/reject cases as tests/test_game_ini.cpp.
 for (const ok of ['>x{*3}', '>x{d200}x', '>!', '>[shift]{+}1', '>[shift]1', '>[tab]{&}[f12]{&}[del]', '>{h20}{g10}a', '>\\{', '>a{*2}{d50}b'])
   assert(api.validKeys(ok), ok);
-for (const bad of ['>', '>[nokey]', '>a{&}', '>{&}a', '>a{+', '>[shift]{+}{*2}', '>x{*0}', '>x{*99}', '>a]', '>{d5}', '>x{dx}'])
+for (const ok of ['>', '<', '!', ',', '+', 'ctrl+<'])
+  assert(api.validKeys(ok), ok);
+for (const bad of ['<<', '!+!+!', '>[nokey]', '>a{&}', '>{&}a', '>a{+', '>[shift]{+}{*2}', '>x{*0}', '>x{*99}', '>a]', '>{d5}', '>x{dx}'])
   assert(!api.validKeys(bad), bad);
 
 api.setCur({model: {vals: {aspect: '4:3', margin: '18.4|0|18.4|20.8'}}});

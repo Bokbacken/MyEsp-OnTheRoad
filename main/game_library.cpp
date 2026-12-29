@@ -15,6 +15,7 @@
 #include "game_mode.h"
 #include "ui_chips.h"
 #include "ui_keen.h"
+#include "ui_loom.h"
 #include "ui_tim.h"
 
 static const char *TAG = "gamelib";
@@ -92,7 +93,7 @@ bool load(const char *category, const char *folder, Game &out)
     GameIni::parseGame(haveIni ? text : "", folder, out.ini);
     GameIni::Game &g = out.ini;
     if (g.unknownKeys) ESP_LOGW(TAG, "%s/%s: unknown key '%s' (+%d)", category, folder, g.firstUnknown, g.unknownKeys - 1);
-    if (g.clockRejected) ESP_LOGW(TAG, "%s/%s: clock outside 0.5-8.0 MIPS; using the default", category, folder);
+    if (g.clockRejected) ESP_LOGW(TAG, "%s/%s: clock outside 0.1-8.0 MIPS; using the default", category, folder);
     if (g.badFixes) ESP_LOGW(TAG, "%s/%s: unknown fix= name (%d)", category, folder, g.badFixes);
     if (g.pathRejected) ESP_LOGW(TAG, "%s/%s: execute/optimize path rejected", category, folder);
 
@@ -105,6 +106,7 @@ bool supported(const Game &g)
 {
     if (!strcmp(g.ini.type, "chips")) return true;
     if (!strcmp(g.ini.type, "keen")) return g.ini.version >= 1 && g.ini.version <= 3;
+    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::specGame(g.ini) : UiLoom::libraryGame(g.ini.engine);
     return !strcmp(g.ini.type, "dos") && g.ini.execute[0];
 }
 
@@ -153,16 +155,23 @@ std::vector<Game> games(const char *category)
     if (!d) return out;
     while (const dirent *e = readdir(d)) {
         if (!folderOk(e->d_name)) continue;
-        Game g;
-        if (!load(category, e->d_name, g) || g.ini.hidden) continue;
-        out.push_back(g);
+        // Game is ~4 KB and the LVGL task stack is small: keep it off the stack.
+        std::unique_ptr<Game> g(new Game);
+        if (!load(category, e->d_name, *g) || g->ini.hidden) continue;
+        out.push_back(*g);
     }
     closedir(d);
-    std::sort(out.begin(), out.end(), [](const Game &a, const Game &b) {
+    std::vector<size_t> order(out.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&out](size_t x, size_t y) {
+        const Game &a = out[x], &b = out[y];
         if (a.ini.sortOrder != b.ini.sortOrder) return a.ini.sortOrder < b.ini.sortOrder;
         return strcasecmp(a.ini.title, b.ini.title) < 0;
     });
-    return out;
+    std::vector<Game> sorted;
+    sorted.reserve(out.size());
+    for (size_t i : order) sorted.push_back(out[i]);
+    return sorted;
 }
 
 void gameDir(const Game &g, char *out, size_t cap)
@@ -215,6 +224,7 @@ bool run(const char *id)
         UiKeen::show(g.ini.version, dir, id);
         return true;
     }
+    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::showSpec(g.ini, dir, id) : UiLoom::showLibrary(g.ini.engine, dir, id);
     if (!strcmp(g.ini.type, "chips")) {
         UiChips::show(dir, id);
         return true;

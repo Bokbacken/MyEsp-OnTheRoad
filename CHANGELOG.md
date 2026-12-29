@@ -8,6 +8,86 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.21
+
+- Omslag: orsaken till att inga bilder syntes var att ikonrutans bredd lästes innan LVGL hade lagt ut kortet (bredd 0), så laddningen avbröts tyst. Layouten körs nu först. Ej verifierat på hårdvara.
+- Skärmdump: 0.32.20 försökte ta bilden med `lv_snapshot` (1,5 MB), men LVGL:s minnespool är 256 KB, så det misslyckades (bara mappen skapades). Bilden läses nu direkt ur panelens framebuffer och sparas som 480×800 BMP i panelens egen orientering. Ej verifierat på hårdvara.
+
+## 0.32.20
+
+- Skärmdump: dubbelklicka på BOOT-knappen (GPIO35) så sparas aktuell skärm som `/sdcard/screenshots/shot_NNNN.bmp` (24-bitars BMP, skärmen blinkar till vid sparning). Gäller i menyer och i spelläge. Kräver SD-kort. Ej verifierat på hårdvara.
+- Omslag loggar nu `cover <fil>: N frame(s)` när en bild används, så loggen visar om firmware hittar och läser den. Ej verifierat på hårdvara.
+
+## 0.32.19
+
+- Omslag är ikoner: webbeditorn skalar `cover.png` till högst 64×64, och firmware accepterar högst 128×128 och 64 KB (större bilder avvisas med logg). Ej verifierat på hårdvara.
+
+## 0.32.18
+
+- Omslag: gränserna höjda till 512×512 och 256 KB (större bilder skalas ned), och en omslagsfil som finns men inte kan användas loggas nu med orsak (`cover <fil>: <orsak>`). Ej verifierat på hårdvara.
+
+## 0.32.17
+
+- Spelmenyn: ett gruppkort animerar `cover.png` från varje medlem (upp till 6, 500 ms per bild). Medlemskorten visar sina egna omslag. Ej verifierat på hårdvara.
+
+## 0.32.16
+
+- Knappar och joystick: tangentfältet godtar nu ett enda tecken, t.ex. `<`, `>`, `!`, `,` (tidigare gav de ogiltig tangent, så knappen skapades inte). Skiftade tecken håller skift + tangenten. Ej verifierat på hårdvara.
+
+## 0.32.15
+
+- Spelmenyn visar omslag: `cover.png` i spel- och kategorimappen visas i kortets ikonruta (skalas ned, högst 256×256 och 64 KB). Extra bilder `cover2.png`…`cover6.png` växlas var 500 ms som en liten animation. Saknad/ogiltig fil ger den vanliga symbolen. Ej verifierat på hårdvara.
+- Webbeditorn: grafisk joystick i knappfliken (knappen "Joystick på/av"; dra och ändra storlek som en knapp, sparas som `joystick=`-raden). `joy.*`-rader bevaras.
+
+## 0.32.14
+
+- DOS: `clock=` accepterar nu 0,1–8,0 MIPS (tidigare 0,5), eftersom Defender är för snabbt även vid 0,5. Defenders A/Z/mellanslag bekräftat fungerande på enheten i 0.32.13. Ej verifierat på hårdvara för de lägre hastigheterna.
+
+## 0.32.13
+
+- DOS: Defenders tangenter: loggen från 0.32.12 visade `irq1=1/1 in60=0`, dvs en levererad IRQ1 som aldrig lästes, varefter kön låste sig. Nu levereras IRQ1 på nytt om scancoden inte lästs inom 6000 instruktioner. Ej verifierat på hårdvara.
+
+## 0.32.12
+
+- DOS: diagnostik för Defender-tangenterna: tillståndsraden visar `irq1=<väckta>/<levererade> in60=<läsningar av port 60h>`. Ingen beteendeändring. Ej verifierat på hårdvara.
+
+## 0.32.11
+
+- DOS: IRQ1 efterliknar PIC:ens blockering: nästa köade tangent levereras först när spelets tangentbordshanterare skickat EOI (OUT 20h) eller efter 4000 instruktioner. Defenders INT 9-hanterare är inte återinträdesskyddad; tidigare avbröts den mitt i av nästa tangent (orsak ej bekräftad). Ej verifierat på hårdvara.
+
+## 0.32.10
+
+- DOS: BIOS-INT 9 läser nu tangentkoden från port 60h om spelet själv inte gjorde det. Spel som hakar INT 9 och kedjar till BIOS (Defender: tangenterna reagerade inte efter start) lät kön stanna. Diagnostiken visade kbdPend=1, kbdQ=32. Ej verifierat på hårdvara.
+
+## 0.32.9
+
+- DOS diagnostik (Defender reagerar inte på tangenter i spelet): state-raden i perf-loggen visar nu tangentkö (kbdPend/kbdQ) och CS:IP, och första ohanterade INT loggar anroparens adress och bytes. Ingen funktionsändring.
+
+## 0.32.8
+
+- DOS: INT 10h AH=09/0A/0E skriver tecken även i CGA-grafiklägena 4/5/6 (8x8-cell, 8x16-fonten med varannan rad) och AH=02 flyttar markören där. Pac-Mans startmeny visade ingen vanlig text. Ej verifierat på hårdvara.
+
+## 0.32.7
+
+- DOS: INT 10h AH=0C/0D (skriv/läs pixel) i CGA-lägena 4/5/6. Pac-Man och Defender anropade dem utan svar, vilket kan förklara saknade banlinjer och färger. `cgaports` hjälpte inte (loggarna visar inga 3D8/3D9-skrivningar). Ej verifierat på hårdvara.
+
+## 0.32.6
+
+- DOS: ny fix `fix=cgaports` i `game.ini`: CGA-portarna 3D8/3D9 styr palett och bakgrund (som riktigt CGA). Defender och Pac-Man (CGA-läge 4) väljer troligen palett via port 3D9, som annars ignoreras; ger svarta/fel färger. Ej verifierat på hårdvara.
+
+## 0.32.5
+
+- Webbsidan för spelhantering: kategorierna i trädet kan fällas ihop/ut med en pil (ihopfällda som start; grupper (`group=`) fälls ut/ihop på samma sätt; valt spel öppnar sin kategori/grupp (fix: ogrupperade spel och andra grupper försvann när en grupp fälldes ut)). Ej verifierat på hårdvara.
+- Fix: spellistan kraschade (stack protection fault i lvgl-tasken) när en kategori innehöll flera spel; `Game` (~4 KB) låg på stacken vid inläsning och sortering och ligger nu på heapen.
+
+## 0.32.4
+
+- SCUMM-spel kan beskrivas helt i `game.ini` (`gameid`, `version`, `pattern`, `index`, `features`, `platform`, `music`, `files`, `variant`) utan ny firmware; gäller SCUMM v3-v6 (inte AGI/SCI). Ej verifierat på hårdvara.
+- Game library: games can be grouped. group=<name> (and groupdescription=<text> in one of the group's games) in game.ini makes the games of a category with the same group appear as one row that expands and collapses in place, e.g. `group=Keen` for Keen 1-6 and Dreams. A group of one game is shown as a normal game. Fields added to the web editor. Not yet verified on hardware; built by CI only.
+
+## 0.32.3
+
+- Indiana Jones 3 and 4 move to the game library. A game folder with `type=scumm` and `engine=<game>` (`indy3`, `indy4`; the table in `UiLoom::showLibrary` also accepts `loom`, `tentacle`, `monkey`, `monkey2`, `zak`, `sq1`-`sq5`, `sq1vga`, `pq1`-`pq3`, `lb1`, `lb2`, `drbrain`, `mh1`, `mh2`, `goldrush`) starts the SCUMM/AGI/SCI front end with data and saves (`<folder>/saves`) in that folder instead of `/sdcard/otr/<game>`. The Indy cards are removed from the fixed Adventure menu, so move `/otr/indy3` and `/otr/indy4` to e.g. `/games/aventyr/indy3/` and add a `game.ini` (see `docs/GAME_LIBRARY.md`). Saves in the old folder must be moved along with it. Not yet verified on hardware; built by CI only.
 ## 0.32.2
 
 - Chip's Challenge flyttat till spelbiblioteket: `/games/<kategori>/chips/game.ini` med `type=chips`; nivåseten och `tiles/` ligger i den mappen. Posten i Äventyr-menyn och `/otr/games/chips/` används inte längre (flytta mappen).

@@ -131,6 +131,7 @@ uint32_t parseFixes(const char *text, int &bad)
         if (!n) continue;
         if (!strcmp(w, "ega64")) bits |= FixEga64;
         else if (!strcmp(w, "nopageselect")) bits |= FixNoPageSelect;
+        else if (!strcmp(w, "cgaports")) bits |= FixCgaPorts;
         else ++bad;
     }
     return bits;
@@ -139,7 +140,7 @@ uint32_t parseFixes(const char *text, int &bad)
 bool parseMips(const char *text, uint32_t &ips)
 {
     uint32_t v = 0;
-    if (!parseFixed(text, 1000, 1000000, v) || v < 500000u || v > 8000000u) return false;
+    if (!parseFixed(text, 1000, 1000000, v) || v < 100000u || v > 8000000u) return false;
     ips = v;
     return true;
 }
@@ -351,7 +352,7 @@ bool resolveKeys(const char *spec, KeySpec &out)
 {
     out = KeySpec();
     if (!spec || !*spec) return false;
-    if (*spec == '>') {
+    if (*spec == '>' && spec[1]) {
         std::unique_ptr<Macro> m(new (std::nothrow) Macro);   // keep ~400 bytes off the stack
         out.kind = KeySpec::Sequence;
         return m && compileMacro(spec, *m);
@@ -359,9 +360,21 @@ bool resolveKeys(const char *spec, KeySpec &out)
     if (!strcasecmp(spec, "@back")) { out.kind = KeySpec::Back; return true; }
     if (!strcasecmp(spec, "@rightclick")) { out.kind = KeySpec::RightClick; return true; }
     for (const char *s = spec;;) {
-        const char *plus = strchr(s, '+');
+        // A lone "+" is the plus key itself; any other split is on "+".
+        const char *plus = (s[0] == '+' && (!s[1] || s[1] == '+')) ? s + 1 : strchr(s, '+');
+        if (plus && *plus != '+') plus = nullptr;
         const size_t n = plus ? size_t(plus - s) : strlen(s);
-        if (out.n >= 3 || !keyCode(s, n, out.sc[out.n])) return false;
+        MKey ck;
+        if (out.n < 3 && !keyCode(s, n, out.sc[out.n]) && n == 1 && charKey(s[0], ck)) {
+            // A single character such as "<", "!" or ",": shifted ones hold shift together with the key.
+            if (ck.shift) {
+                if (out.n >= 2) return false;
+                out.sc[out.n++] = 0x2A;
+            }
+            out.sc[out.n] = ck.sc;
+        } else if (out.n >= 3 || !keyCode(s, n, out.sc[out.n])) {
+            return false;
+        }
         ++out.n;
         if (!plus) break;
         s = plus + 1;
@@ -505,6 +518,31 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "controls")) {
             copy(out.controls, sizeof(out.controls), ln.val, strlen(ln.val));
             for (char *c = out.controls; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "gameid")) {
+            copy(out.gameId, sizeof(out.gameId), ln.val, strlen(ln.val));
+            for (char *c = out.gameId; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "pattern")) {
+            copy(out.pattern, sizeof(out.pattern), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "index")) {
+            copy(out.index, sizeof(out.index), ln.val, strlen(ln.val));
+            for (char *c = out.index; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "features")) {
+            copy(out.features, sizeof(out.features), ln.val, strlen(ln.val));
+            for (char *c = out.features; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "platform")) {
+            copy(out.platform, sizeof(out.platform), ln.val, strlen(ln.val));
+            for (char *c = out.platform; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "music")) {
+            copy(out.music, sizeof(out.music), ln.val, strlen(ln.val));
+            for (char *c = out.music; *c; ++c) *c = char(tolower((unsigned char)*c));
+        } else if (!strcmp(ln.key, "files")) {
+            copy(out.files, sizeof(out.files), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "variant")) {
+            copy(out.variant, sizeof(out.variant), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "group")) {
+            copy(out.group, sizeof(out.group), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "groupdescription")) {
+            copy(out.groupDescription, sizeof(out.groupDescription), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "engine")) {
             copy(out.engine, sizeof(out.engine), ln.val, strlen(ln.val));
             for (char *c = out.engine; *c; ++c) *c = char(tolower((unsigned char)*c));

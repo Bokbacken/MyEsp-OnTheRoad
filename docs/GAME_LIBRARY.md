@@ -72,6 +72,14 @@ Samma syntax som `category.ini`.
 | `description` | Undertext | tom |
 | `sortorder` | Som ovan | 1000 |
 | `hidden` | `1` döljer spelet | 0 |
+| `group` | Gruppnamn. Spel i samma kategori med samma `group` visas som en enda rad som fälls ut/in vid tryck (ett i taget); gruppnamnet är radens titel. En grupp med bara ett spel visas som ett vanligt spel | inget |
+| `gameid` | SCUMM utan kompilerad post: ScummVM-id (`loom zak indy3 indy4 maniac monkey monkey2 monkey_ega monkey_vga tentacle`). Kräver `type=scumm`, `version` (3-6), `pattern`, `index` | tom |
+| `pattern` | SCUMM-datafilernas namnmönster, t.ex. `%02d.LFL` eller `monkey2.%03d` | tom |
+| `index` | `disknum`, `disknumsteam`, `roomnum` eller `roomnumsteam` | tom |
+| `features` | Kommalista: `old256 few_locals use_key audiotracks small_header old_bundle 16color new_costumes` | tom |
+| `platform` / `music` / `variant` | `dos`/`windows`; `none`/`soundfont`; ScummVM-variant (t.ex. `Steam`) | dos / none / tom |
+| `files` | Kommalista med filer som måste finnas innan motorn startar | tom |
+| `groupdescription` | Undertext för gruppraden; räcker i ett av gruppens spel (första som har den används) | tom |
 | `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
 | `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |
@@ -82,7 +90,7 @@ Samma syntax som `category.ini`.
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |
-| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05) | inga |
+| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05); `cgaports` = följ CGA-portarna 3D8/3D9 för palett/bakgrund (CGA-spel som Defender/Pac-Man med fel färger; ej enhetsprovat) | inga |
 | `margin` | Skärmyta som lämnas fri: `vänster\|topp\|höger\|botten` i procent (`dos`) | efter förinställningen |
 | `button` | En touchknapp, kan upprepas, se nedan (`dos`) | efter förinställningen |
 
@@ -103,7 +111,7 @@ button=<|@back|0,5|1,7|17,4|10
 ```
 
 - Tangent: ett namn (`ctrl`, `alt`, `shift`, `enter`, `esc`, `tab`, `space`, `up`, `down`, `left`, `right`,
-  `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`). Med `controls=buttons`
+  `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`) eller ett enda tecken (`<`, `>`, `!`, `,`, `.`, `+` osv.; skiftade tecken som `<` och `!` håller skift + tangenten). Med `controls=buttons`
   hålls tangenten så länge knappen berörs (flera knappar samtidigt). Med `controls=mouse` trycks den en gång.
 - `>`-makro: fältet börjar med `>` och är en sekvens som körs när knappen trycks. Varje tangent får eget tryck och
   eget släpp, så spel som kräver separata tryck fungerar (Jills fusk: `>x{*3}`):
@@ -140,8 +148,7 @@ button=<|@back|0,5|1,7|17,4|10
   ```
 
   Nycklarna är `joy.up`, `joy.down`, `joy.left`, `joy.right`, `joy.upleft`, `joy.upright`, `joy.downleft`,
-  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn bevarar
-  raderna men har ännu ingen grafisk joystick (redigera i fliken Text). Tolkas av `GameIni::joyBinding`.
+  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek); tangenterna `joy.*` redigeras i fliken Text. Tolkas av `GameIni::joyBinding`.
   Den analoga spelporten (201h) emuleras inte.
 - Ogiltiga `aspect`/`margin`/`button`/`joystick`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
 - `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`
@@ -151,7 +158,7 @@ button=<|@back|0,5|1,7|17,4|10
 Regler:
 
 - **Decimaltecken:** `.` och `,` accepteras båda i alla numeriska nycklar. Internt sparas klockan som heltal
-  (instruktioner per sekund). Värden utanför 0,5-8,0 MIPS avvisas med en loggrad och standardvärdet används.
+  (instruktioner per sekund). Värden utanför 0,1-8,0 MIPS (CGA-arkadspel som Defender kräver ca 0,2-0,4, ungefär en 4,77 MHz 8086) avvisas med en loggrad och standardvärdet används.
 - **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
   slutar fungera.
 - **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.
@@ -248,7 +255,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
     nuvarande layout till `/games/.template/<namn>.ini`; en rad `description=` används som text i listan. "Nytt spel"
     kan skapas direkt från en mall.
 - **Optimering:** redigerar .opt (wait-counter, nibble-unpack) med hexkontroll; okända typer och fält behålls.
-- **Omslag:** laddar upp cover.png (skalas ned till högst 160x160 i webbläsaren). Menyn visar ännu inte omslag från den filen.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 64x64 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 128×128 och 64 KB; webbeditorn skalar till 64×64; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); ett gruppkort (`group=`) växlar mellan medlemmarnas `cover.png`; webbeditorn laddar bara upp `cover.png`, övriga kopieras till SD-kortet för hand.
 - **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
 - Start av spelet från editorn finns inte (beslut: inte i första versionen).
 ## Leveransordning
@@ -261,7 +268,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
 4. **Nya DOS-spel** i samma kategori (först små real-mode-spel, t.ex. Crystal Caves och Captain Comic), för att
    visa att ett nytt spel fungerar utan ny firmware.
 5. **Webbeditor** med hjälpschema.
-6. **SCUMM-spelen** flyttas över ett i taget; tills dess ligger de kvar i den fasta Äventyr-menyn.
+6. **SCUMM-spelen** flyttas över ett i taget (Indy 3/4 klara i 0.32.3, övriga väntar; `engine=indy3|indy4` osv. i `game.ini`, spardata i `<mapp>/saves`); tills dess ligger de kvar i den fasta Äventyr-menyn.
 7. **Chip's Challenge** och övriga inbyggda spel som `type=esp`.
 
 ## Öppna frågor och risker
@@ -272,3 +279,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
 - Fel i en `.opt` ska aldrig kunna orsaka felaktig körning: mönster matchas på bytes och faller tillbaka på
   interpretatorn.
 - Kategorin `Äventyr` i dagens meny är fast; hur den slås ihop med en `games/adventure/`-kategori avgörs i steg 6.
+
+## Skärmdump
+
+Dubbelklicka på BOOT-knappen (GPIO35, inom 0,7 s) för att spara skärmen som /sdcard/screenshots/shot_NNNN.bmp. Skärmen blinkar till när filen är sparad. Bilden hämtas ur panelens framebuffer och har panelens egen storlek (480×800), så en liggande vy visas roterad i filen. Filen hämtas via webbens filhanterare. Fungerar i menyer och i spelläge; kräver SD-kort. Ej verifierat på hårdvara.

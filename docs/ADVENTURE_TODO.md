@@ -258,6 +258,11 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 - [x] Ljud: effekter, tal, inställningar och GM-musik via SoundFont-synten (v0.26.134, ej enhetsprovad).
 - [ ] Intro, kontrollpanel/spara-ladda, språkval.
 
+## Spelbiblioteket: SCUMM-flytt
+
+- [x] Indy 3/4 flyttade till biblioteket (0.32.3): `type=scumm`, `engine=indy3|indy4`, data och `saves/` i spelmappen. Ej hårdvaruverifierat.
+- [ ] Övriga SCUMM/AGI/SCI-spel (Loom, Monkey 1/2, Tentacle, Zak, SQ, PQ, LB, MH, Gold Rush, Dr Brain, Sky) flyttas; motorerna finns redan i `UiLoom::showLibrary`, Sky saknas.
+
 ## Y. Loom och Day of the Tentacle (SCUMM, förstudie)
 
 - [ ] Förstudie klar (skrivbordsstudie, ingen kod): se `docs/SCUMM_FEASIBILITY.md`. Nästa steg: värdprototyp av beskuren `engines/scumm` (Loom CD först), mät kod, heap och rumsladdning.
@@ -305,7 +310,7 @@ Se `docs/SKY_FEASIBILITY.md`. Speldata (`sky.dsk`, `sky.dnr`, `sky.cpt`) ligger 
 Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanning, meny och start samt layout i `game.ini`. Owner-rapporterat: CC1 och Tim fungerar som före, menyn fungerar; CC2/CC3 och egna `button=`-layouter ej provade. Loggar i `docs/perf-logs/` (CC1 2.8 MIPS, Tim 1.4 MIPS median). Nästa bygge blir 0.31.1.
 
 - [x] Tolkare för `category.ini`/`game.ini` med värdtester (inkl. `aspect`, `margin`, `button`, `layout`).
-- [x] `GameLibrary`-skanning, kategorimeny, spellista, ny startväg (sökväg i bootflaggan). Omslag (`cover.png`) visas inte ännu.
+- [x] `GameLibrary`-skanning, kategorimeny, spellista, ny startväg (sökväg i bootflaggan). Omslag (`cover.png`, valfria `cover2..6.png` som animation) visas i menyn (0.32.15, ej hårdvaruverifierat).
 - [ ] Hårdvarutest av biblioteksmenyn och layouten (Tim: mus, Cosmo: knappar) på 0.30.138.
 - [ ] Tim och Cosmo flyttas till `/sdcard/games/dos/<spel>/`; hårdkodade optimeringar till `.opt` (JSON).
 - [ ] Nya DOS-spel i samma kategori (Crystal Caves, Captain Comic m.fl.); CC2/CC3 spinn-hopp (0.30.137) väntar på hårdvarutest.

@@ -69,12 +69,19 @@ int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
+bool s_specOn = false;     // data-driven game from game.ini (OtrScumm::Spec), see showSpec
+OtrScumm::Spec s_spec;
 int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak, 6 = Space Quest I (AGI) (with s_tentacle set)
 char s_typed[40] = {0};    // AGI parser line waiting to be fed to the engine, key by key
 int s_typedPos = 0;
 uint32_t s_typedNext = 0;
-const char *dataDir() { return s_mi == 16 ? "/sdcard/otr/lb1" : s_mi == 17 ? "/sdcard/otr/lb2" : s_mi == 18 ? "/sdcard/otr/drbrain" : s_mi == 19 ? "/sdcard/otr/mh1" : s_mi == 20 ? "/sdcard/otr/mh2" : s_mi == 15 ? "/sdcard/otr/goldrush" : s_mi == 14 ? "/sdcard/otr/pq3" : s_mi == 13 ? "/sdcard/otr/sq5" : s_mi == 12 ? "/sdcard/otr/sq4" : s_mi == 11 ? "/sdcard/otr/sq1vga" : s_mi == 10 ? "/sdcard/otr/sq3" : s_mi == 9 ? "/sdcard/otr/pq2" : s_mi == 8 ? "/sdcard/otr/pq1" : s_mi == 7 ? "/sdcard/otr/sq2" : s_mi == 6 ? "/sdcard/otr/sq1" : s_mi == 5 ? "/sdcard/otr/zak/enhanced" : s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
-const char *saveRoot() { return s_mi == 16 ? "/sdcard/otr/lb1/saves" : s_mi == 17 ? "/sdcard/otr/lb2/saves" : s_mi == 18 ? "/sdcard/otr/drbrain/saves" : s_mi == 19 ? "/sdcard/otr/mh1/saves" : s_mi == 20 ? "/sdcard/otr/mh2/saves" : s_mi == 15 ? "/sdcard/otr/goldrush/saves" : s_mi == 14 ? "/sdcard/otr/pq3/saves" : s_mi == 13 ? "/sdcard/otr/sq5/saves" : s_mi == 12 ? "/sdcard/otr/sq4/saves" : s_mi == 11 ? "/sdcard/otr/sq1vga/saves" : s_mi == 10 ? "/sdcard/otr/sq3/saves" : s_mi == 9 ? "/sdcard/otr/pq2/saves" : s_mi == 8 ? "/sdcard/otr/pq1/saves" : s_mi == 7 ? "/sdcard/otr/sq2/saves" : s_mi == 6 ? "/sdcard/otr/sq1/saves" : s_mi == 5 ? "/sdcard/otr/zak/enhanced/saves" : s_mi == 3 ? "/sdcard/otr/indy3/saves" : s_mi == 4 ? "/sdcard/otr/indy4/saves" : s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
+// Game-library folder (game.ini type=scumm) overriding the legacy /sdcard/otr/<game> location; empty = legacy.
+char s_libDir[64] = "";   // short so every path built from it fits the existing buffers
+char s_libSave[72] = "";
+char s_libId[100] = "";
+const char *bootTag(const char *legacy) { return s_libId[0] ? s_libId : legacy; }
+const char *dataDir() { if (s_libDir[0]) return s_libDir; return s_mi == 16 ? "/sdcard/otr/lb1" : s_mi == 17 ? "/sdcard/otr/lb2" : s_mi == 18 ? "/sdcard/otr/drbrain" : s_mi == 19 ? "/sdcard/otr/mh1" : s_mi == 20 ? "/sdcard/otr/mh2" : s_mi == 15 ? "/sdcard/otr/goldrush" : s_mi == 14 ? "/sdcard/otr/pq3" : s_mi == 13 ? "/sdcard/otr/sq5" : s_mi == 12 ? "/sdcard/otr/sq4" : s_mi == 11 ? "/sdcard/otr/sq1vga" : s_mi == 10 ? "/sdcard/otr/sq3" : s_mi == 9 ? "/sdcard/otr/pq2" : s_mi == 8 ? "/sdcard/otr/pq1" : s_mi == 7 ? "/sdcard/otr/sq2" : s_mi == 6 ? "/sdcard/otr/sq1" : s_mi == 5 ? "/sdcard/otr/zak/enhanced" : s_mi == 3 ? "/sdcard/otr/indy3" : s_mi == 4 ? "/sdcard/otr/indy4" : s_mi == 1 ? "/sdcard/otr/monkey" : s_mi == 2 ? "/sdcard/otr/monkey2" : s_tentacle ? "/sdcard/otr/tentacle" : "/sdcard/otr/loom"; }
+const char *saveRoot() { if (s_libDir[0]) return s_libSave; return s_mi == 16 ? "/sdcard/otr/lb1/saves" : s_mi == 17 ? "/sdcard/otr/lb2/saves" : s_mi == 18 ? "/sdcard/otr/drbrain/saves" : s_mi == 19 ? "/sdcard/otr/mh1/saves" : s_mi == 20 ? "/sdcard/otr/mh2/saves" : s_mi == 15 ? "/sdcard/otr/goldrush/saves" : s_mi == 14 ? "/sdcard/otr/pq3/saves" : s_mi == 13 ? "/sdcard/otr/sq5/saves" : s_mi == 12 ? "/sdcard/otr/sq4/saves" : s_mi == 11 ? "/sdcard/otr/sq1vga/saves" : s_mi == 10 ? "/sdcard/otr/sq3/saves" : s_mi == 9 ? "/sdcard/otr/pq2/saves" : s_mi == 8 ? "/sdcard/otr/pq1/saves" : s_mi == 7 ? "/sdcard/otr/sq2/saves" : s_mi == 6 ? "/sdcard/otr/sq1/saves" : s_mi == 5 ? "/sdcard/otr/zak/enhanced/saves" : s_mi == 3 ? "/sdcard/otr/indy3/saves" : s_mi == 4 ? "/sdcard/otr/indy4/saves" : s_mi == 1 ? "/sdcard/otr/monkey/saves" : s_mi == 2 ? "/sdcard/otr/monkey2/saves" : s_tentacle ? "/sdcard/otr/tentacle/saves" : "/sdcard/otr/loom/saves"; }
 const char *gameName() { return s_mi == 16 ? "lb1" : s_mi == 17 ? "lb2" : s_mi == 18 ? "drbrain" : s_mi == 19 ? "mh1" : s_mi == 20 ? "mh2" : s_mi == 15 ? "gr" : s_mi == 14 ? "pq3" : s_mi == 13 ? "sq5" : s_mi == 12 ? "sq4" : s_mi == 11 ? "sq1vga" : s_mi == 10 ? "sq3" : s_mi == 9 ? "pq2" : s_mi == 8 ? "pq1" : s_mi == 7 ? "sq2" : s_mi == 6 ? "sq1" : s_mi == 5 ? "zak" : s_mi == 3 ? "indy3" : s_mi == 4 ? "atlantis" : s_mi == 1 ? "monkey" : s_mi == 2 ? "monkey2" : s_tentacle ? "tentacle" : "loom"; }
 Str gameTitle() { return s_mi == 16 ? Str::LB1_TITLE : s_mi == 17 ? Str::LB2_TITLE : s_mi == 18 ? Str::DRB_TITLE : s_mi == 19 ? Str::MH1_TITLE : s_mi == 20 ? Str::MH2_TITLE : s_mi == 15 ? Str::GR_TITLE : s_mi == 14 ? Str::PQ3_TITLE : s_mi == 13 ? Str::SQ5_TITLE : s_mi == 12 ? Str::SQ4_TITLE : s_mi == 11 ? Str::SQ1VGA_TITLE : s_mi == 10 ? Str::SQ3_TITLE : s_mi == 9 ? Str::PQ2_TITLE : s_mi == 8 ? Str::PQ1_TITLE : s_mi == 7 ? Str::SQ2_TITLE : s_mi == 6 ? Str::SQ1_TITLE : s_mi == 5 ? Str::ZAK_TITLE : s_mi == 3 ? Str::INDY3_TITLE : s_mi == 4 ? Str::INDY4_TITLE : s_mi == 1 ? Str::MI1_TITLE : s_mi == 2 ? Str::MI2_TITLE : s_tentacle ? Str::DOTT_TITLE : Str::LOOM_TITLE; }
 Str gameNoData() { return s_mi == 16 ? Str::LB1_NO_DATA : s_mi == 17 ? Str::LB2_NO_DATA : s_mi == 18 ? Str::DRB_NO_DATA : s_mi == 19 ? Str::MH1_NO_DATA : s_mi == 20 ? Str::MH2_NO_DATA : s_mi == 15 ? Str::GR_NO_DATA : s_mi == 14 ? Str::PQ3_NO_DATA : s_mi == 13 ? Str::SQ5_NO_DATA : s_mi == 12 ? Str::SQ4_NO_DATA : s_mi == 11 ? Str::SQ1VGA_NO_DATA : s_mi == 10 ? Str::SQ3_NO_DATA : s_mi == 9 ? Str::PQ2_NO_DATA : s_mi == 8 ? Str::PQ1_NO_DATA : s_mi == 7 ? Str::SQ2_NO_DATA : s_mi == 6 ? Str::SQ1_NO_DATA : s_mi == 5 ? Str::ZAK_NO_DATA : s_mi == 3 ? Str::INDY3_NO_DATA : s_mi == 4 ? Str::INDY4_NO_DATA : s_mi == 1 ? Str::MI1_NO_DATA : s_mi == 2 ? Str::MI2_NO_DATA : s_tentacle ? Str::DOTT_NO_DATA : Str::LOOM_NO_DATA; }
@@ -801,7 +808,7 @@ void show()
     s_mi = 0;
     s_session.file = "/loom_stats.bin";
     s_session.tag = "loom";
-    if (GameMode::enterFor("loom")) return;   // Reboots into the lean game mode first
+    if (GameMode::enterFor(bootTag("loom"))) return;   // Reboots into the lean game mode first
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -812,7 +819,7 @@ void showTentacle()
     s_mi = 0;
     s_session.file = "/tentacle_stats.bin";
     s_session.tag = "tentacle";
-    if (GameMode::enterFor("tentacle")) return;
+    if (GameMode::enterFor(bootTag("tentacle"))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -823,7 +830,7 @@ void showMonkey(int episode)
     s_mi = episode == 2 ? 2 : 1;
     s_session.file = s_mi == 2 ? "/monkey2_stats.bin" : "/monkey_stats.bin";
     s_session.tag = s_mi == 2 ? "monkey2" : "monkey";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -834,7 +841,7 @@ void showIndy(int episode)
     s_mi = episode == 3 ? 3 : 4;
     s_session.file = s_mi == 3 ? "/indy3_stats.bin" : "/indy4_stats.bin";
     s_session.tag = s_mi == 3 ? "indy3" : "indy4";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -845,7 +852,7 @@ void showSq1()
     s_mi = 6;
     s_session.file = "/sq1_stats.bin";
     s_session.tag = "sq1";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -856,7 +863,7 @@ void showPq1()
     s_mi = 8;
     s_session.file = "/pq1_stats.bin";
     s_session.tag = "pq1";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -867,7 +874,7 @@ void showPq2()
     s_mi = 9;
     s_session.file = "/pq2_stats.bin";
     s_session.tag = "pq2";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -878,7 +885,7 @@ void showSq3()
     s_mi = 10;
     s_session.file = "/sq3_stats.bin";
     s_session.tag = "sq3";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -889,7 +896,7 @@ void showSq1Vga()
     s_mi = 11;
     s_session.file = "/sq1vga_stats.bin";
     s_session.tag = "sq1vga";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -900,7 +907,7 @@ void showSq4()
     s_mi = 12;
     s_session.file = "/sq4_stats.bin";
     s_session.tag = "sq4";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -911,7 +918,7 @@ void showSq5()
     s_mi = 13;
     s_session.file = "/sq5_stats.bin";
     s_session.tag = "sq5";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -922,7 +929,7 @@ void showPq3()
     s_mi = 14;
     s_session.file = "/pq3_stats.bin";
     s_session.tag = "pq3";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -933,7 +940,7 @@ void showGoldRush()
     s_mi = 15;
     s_session.file = "/goldrush_stats.bin";
     s_session.tag = "goldrush";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -944,7 +951,7 @@ void showLb1()
     s_mi = 16;
     s_session.file = "/lb1_stats.bin";
     s_session.tag = "lb1";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -955,7 +962,7 @@ void showLb2()
     s_mi = 17;
     s_session.file = "/lb2_stats.bin";
     s_session.tag = "lb2";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -966,7 +973,7 @@ void showDrb()
     s_mi = 18;
     s_session.file = "/drbrain_stats.bin";
     s_session.tag = "drbrain";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -977,7 +984,7 @@ void showMh1()
     s_mi = 19;
     s_session.file = "/mh1_stats.bin";
     s_session.tag = "mh1";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -988,7 +995,7 @@ void showMh2()
     s_mi = 20;
     s_session.file = "/mh2_stats.bin";
     s_session.tag = "mh2";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -999,7 +1006,7 @@ void showSq2()
     s_mi = 7;
     s_session.file = "/sq2_stats.bin";
     s_session.tag = "sq2";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -1010,7 +1017,7 @@ void showZak()
     s_mi = 5;
     s_session.file = "/zak_stats.bin";
     s_session.tag = "zak";
-    if (GameMode::enterFor(s_session.tag)) return;
+    if (GameMode::enterFor(bootTag(s_session.tag))) return;
     s_session.chosen = false;
     GamePlayers::pick(s_session, launch);
 }
@@ -1030,7 +1037,7 @@ void launch()
     s_dlgOpen = false;
     s_resultPending = false;
     s_statusUntil = 0;
-    if (!(s_mi == 15 ? OtrScumm::startAgi(4, dataDir()) : s_mi >= 19 ? OtrScumm::startAgi(s_mi - 14, dataDir()) : s_mi >= 9 ? OtrScumm::startSci(s_mi - 8, dataDir()) : s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
+    if (!(s_specOn ? OtrScumm::startSpec(s_spec, dataDir()) : s_mi == 15 ? OtrScumm::startAgi(4, dataDir()) : s_mi >= 19 ? OtrScumm::startAgi(s_mi - 14, dataDir()) : s_mi >= 9 ? OtrScumm::startSci(s_mi - 8, dataDir()) : s_mi >= 6 ? OtrScumm::startAgi(s_mi - 5, dataDir()) : s_mi == 5 ? OtrScumm::startZak(dataDir()) : s_mi >= 3 ? OtrScumm::startIndy(s_mi, dataDir()) : s_mi ? OtrScumm::startMonkey(s_mi, dataDir()) : s_tentacle ? OtrScumm::startTentacle(dataDir()) : OtrScumm::startLoom(dataDir()))) {
         AppWeb::resume();
         const char *why = OtrSky::failReason();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -1038,7 +1045,7 @@ void launch()
         return;
     }
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { OtrSky::audioRender(acc, n, gainQ8); }, nullptr);
-    if (s_tentacle && s_mi != 1 && s_mi != 3 && s_mi != 5 && s_mi < 6) startSynth();
+    if (s_specOn ? !strcmp(s_spec.music, "soundfont") : (s_tentacle && s_mi != 1 && s_mi != 3 && s_mi != 5 && s_mi < 6)) startSynth();
 
     if (!Display::setLandscape(true, Config::get().karaFlip != 0)) {
         stopGame();
@@ -1229,4 +1236,73 @@ void launch()
 }
 }  // namespace
 
+bool showLibrary(const char *game, const char *dir, const char *bootId)
+{
+    struct Entry { const char *name; void (*fn)(); };
+    static const Entry kTable[] = {
+        {"loom", show}, {"tentacle", showTentacle}, {"zak", showZak},
+        {"monkey", [] { showMonkey(1); }}, {"monkey2", [] { showMonkey(2); }},
+        {"indy3", [] { showIndy(3); }}, {"indy4", [] { showIndy(4); }},
+        {"sq1", showSq1}, {"sq2", showSq2}, {"sq3", showSq3}, {"sq4", showSq4}, {"sq5", showSq5},
+        {"sq1vga", showSq1Vga}, {"pq1", showPq1}, {"pq2", showPq2}, {"pq3", showPq3},
+        {"lb1", showLb1}, {"lb2", showLb2}, {"drbrain", showDrb}, {"mh1", showMh1}, {"mh2", showMh2},
+        {"goldrush", showGoldRush},
+    };
+    for (const Entry &e : kTable) {
+        if (strcmp(e.name, game)) continue;
+        if (strlen(dir) >= sizeof(s_libDir)) return false;
+        snprintf(s_libDir, sizeof(s_libDir), "%s", dir);
+        snprintf(s_libSave, sizeof(s_libSave), "%s/saves", dir);
+        snprintf(s_libId, sizeof(s_libId), "%s", bootId);
+        e.fn();
+        return true;
+    }
+    return false;
+}
+
+static void fillSpec(const GameIni::Game &g, OtrScumm::Spec &s)
+{
+    snprintf(s.gameId, sizeof(s.gameId), "%s", g.gameId);
+    s.version = g.version;
+    snprintf(s.pattern, sizeof(s.pattern), "%s", g.pattern);
+    snprintf(s.index, sizeof(s.index), "%s", g.index);
+    snprintf(s.features, sizeof(s.features), "%s", g.features);
+    snprintf(s.platform, sizeof(s.platform), "%s", g.platform);
+    snprintf(s.music, sizeof(s.music), "%s", g.music);
+    snprintf(s.files, sizeof(s.files), "%s", g.files);
+    snprintf(s.variant, sizeof(s.variant), "%s", g.variant);
+}
+
+bool specGame(const GameIni::Game &g)
+{
+    OtrScumm::Spec s;
+    fillSpec(g, s);
+    return OtrScumm::specValid(s);
+}
+
+bool showSpec(const GameIni::Game &g, const char *dir, const char *bootId)
+{
+    if (strlen(dir) >= sizeof(s_libDir)) return false;
+    fillSpec(g, s_spec);
+    s_specOn = true;
+    snprintf(s_libDir, sizeof(s_libDir), "%s", dir);
+    snprintf(s_libSave, sizeof(s_libSave), "%s/saves", dir);
+    snprintf(s_libId, sizeof(s_libId), "%s", bootId);
+    s_tentacle = true;
+    s_mi = 0;
+    s_session.file = "/spec_stats.bin";
+    s_session.tag = "spec";
+    if (GameMode::enterFor(bootTag("spec"))) return true;
+    s_session.chosen = false;
+    GamePlayers::pick(s_session, launch);
+    return true;
+}
+
+bool libraryGame(const char *game)
+{
+    static const char *const k[] = {"loom", "tentacle", "zak", "monkey", "monkey2", "indy3", "indy4", "sq1", "sq2", "sq3", "sq4", "sq5",
+                                    "sq1vga", "pq1", "pq2", "pq3", "lb1", "lb2", "drbrain", "mh1", "mh2", "goldrush"};
+    for (const char *n : k) if (!strcmp(n, game)) return true;
+    return false;
+}
 }  // namespace UiLoom

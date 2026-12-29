@@ -64,6 +64,7 @@ public:
     bool fault = false;       // set on an unimplemented opcode
     uint8_t faultOp = 0;
     uint32_t faultAt = 0;
+    uint32_t irq1Delivered = 0;
     uint32_t pendingIrq = 0;  // bit n = hardware interrupt vector 8+n
     // Profiling: CPU cycles spent in step() per opcode, sampled every 64th instruction, plus totals.
     uint32_t opCyc[256] = {0};

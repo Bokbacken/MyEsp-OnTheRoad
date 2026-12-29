@@ -61,7 +61,7 @@ struct KeySpec {
     int n = 0;
 };
 
-enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2 };
+enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4 };
 // "ega64,nopageselect" -> DosFix bits; unknown names are counted in `bad`.
 uint32_t parseFixes(const char *text, int &bad);
 
@@ -71,16 +71,27 @@ struct Game : Entry {
     char optimize[64] = "";    // .opt file, relative to the game folder
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine
+    // Data-driven SCUMM game (type=scumm with gameid=): replaces the compiled-in entry of engine=<game>. See GAME_LIBRARY.md.
+    char gameId[24] = "";
+    char pattern[32] = "";
+    char index[16] = "";
+    char features[96] = "";
+    char platform[12] = "";
+    char music[12] = "";
+    char files[160] = "";
+    char variant[16] = "";
+    char group[32] = "";       // games with the same group are shown as one expandable entry; empty = ungrouped
+    char groupDescription[96] = "";   // text of that entry; one game of the group is enough
     int version = 0;
     uint32_t clockIps = 0;     // emulated clock in instructions per second; 0 = engine default
-    bool clockRejected = false;   // clock was given but is outside 0.5-8.0 MIPS or not a number
+    bool clockRejected = false;   // clock was given but is outside 0.1-8.0 MIPS or not a number
     uint32_t fixes = 0;        // DosFix bits from fix=a,b (dos)
     int badFixes = 0;          // unknown names in fix=
     bool pathRejected = false;    // execute/optimize contained ".." or an absolute path
     Layout layout;
 };
 
-// "2.7" or "2,7" (MIPS) -> instructions per second. False outside 0.5-8.0 MIPS or on malformed text.
+// "2.7" or "2,7" (MIPS) -> instructions per second. False outside 0.1-8.0 MIPS or on malformed text.
 bool parseMips(const char *text, uint32_t &ips);
 
 // True if `rel` is a non-empty relative path without "..", drive letters, backslashes or leading '/'.

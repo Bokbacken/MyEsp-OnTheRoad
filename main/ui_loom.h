@@ -1,8 +1,14 @@
 #pragma once
 
+#include "game_ini.h"
+
 namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
+bool showLibrary(const char *game, const char *dir, const char *bootId);   // game.ini type=scumm, engine=<game>
+bool libraryGame(const char *game);
+bool specGame(const GameIni::Game &g);                                              // game.ini type=scumm with gameid=: spec is complete and valid
+bool showSpec(const GameIni::Game &g, const char *dir, const char *bootId);
 void showSq1Vga();                // Space Quest I VGA remake (SCI1.1) from /otr/sq1vga (experimental)
     void showSq4();                // Space Quest IV (SCI, experimental) from /otr/sq4
     void showSq5();                // Space Quest V (SCI, experimental) from /otr/sq5

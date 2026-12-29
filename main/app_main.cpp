@@ -55,6 +55,7 @@
 #include "ui_yatzy.h"
 #include "ui_loom.h"
 #include "game_library.h"
+#include "screenshot.h"
 #include "ui_update.h"
 #include "ui_sky.h"
 #include "game_mode.h"
@@ -476,6 +477,7 @@ extern "C" void app_main(void)
         // Saved network -> connect screen (auto-connect already running), otherwise the network list.
         // Both lead to the main menu (Avbryt / success), so the games work without Wi-Fi.
         DisplayLock lock;
+        Screenshot::begin();
         if (gameMode) {
             if (updateMode) {
                 UiUpdate::show();
@@ -488,8 +490,6 @@ extern "C" void app_main(void)
             else if (!strcmp(gameId, "tentacle")) UiLoom::showTentacle();
             else if (!strcmp(gameId, "monkey")) UiLoom::showMonkey(1);
             else if (!strcmp(gameId, "monkey2")) UiLoom::showMonkey(2);
-            else if (!strcmp(gameId, "indy3")) UiLoom::showIndy(3);
-            else if (!strcmp(gameId, "indy4")) UiLoom::showIndy(4);
             else if (!strcmp(gameId, "zak")) UiLoom::showZak();
             else if (!strcmp(gameId, "sq1")) UiLoom::showSq1();
             else if (!strcmp(gameId, "sq2")) UiLoom::showSq2();

@@ -9,13 +9,20 @@ int main()
     uint32_t ips = 0;
     CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
     { int bad = 0; CHECK(GameIni::parseFixes("EGA64, nopageselect", bad) == 3 && bad == 0);
+      CHECK(GameIni::parseFixes("cgaports", bad) == 4 && bad == 0);
       CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1); }
+    { GameIni::Game g; GameIni::parseGame("Group=Keen\nGroupDescription=Keen 1-6 and Dreams\n", "x", g);
+      CHECK(!strcmp(g.group, "Keen") && !strcmp(g.groupDescription, "Keen 1-6 and Dreams") && g.unknownKeys == 0); }
+    { GameIni::Game g; GameIni::parseGame("type=scumm\nversion=5\ngameid=Monkey2\npattern=monkey2.%03d\nindex=roomnum\nfeatures=old256,use_key\nmusic=soundfont\nfiles=monkey2.000,monkey2.001\n", "x", g);
+      CHECK(!strcmp(g.gameId, "monkey2") && g.version == 5 && !strcmp(g.pattern, "monkey2.%03d") && !strcmp(g.index, "roomnum") && !strcmp(g.features, "old256,use_key") && !strcmp(g.music, "soundfont") && !strcmp(g.files, "monkey2.000,monkey2.001") && g.unknownKeys == 0); }
     { GameIni::Game g; GameIni::parseGame("fix=ega64\n", "x", g); CHECK(g.fixes == GameIni::FixEga64 && g.unknownKeys == 0); }
     CHECK(GameIni::parseMips("2,7", ips) && ips == 2700000);
     CHECK(GameIni::parseMips("0.5", ips) && ips == 500000);
+    CHECK(GameIni::parseMips("0.2", ips) && ips == 200000);
+    CHECK(!GameIni::parseMips("0.05", ips));
     CHECK(GameIni::parseMips("8", ips) && ips == 8000000);
     CHECK(GameIni::parseMips("3,05", ips) && ips == 3050000);
-    CHECK(!GameIni::parseMips("0.4", ips));
+    CHECK(!GameIni::parseMips("0.09", ips));
     CHECK(!GameIni::parseMips("8.1", ips));
     CHECK(!GameIni::parseMips("", ips));
     CHECK(!GameIni::parseMips("abc", ips));
@@ -77,6 +84,12 @@ int main()
     GameIni::KeySpec ks;
     CHECK(GameIni::resolveKeys("CTRL", ks) && ks.kind == GameIni::KeySpec::Key && ks.sc[0] == 0x1D);
     CHECK(GameIni::resolveKeys("f10+shift+g", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 3 && ks.sc[2] == 0x22);
+    CHECK(GameIni::resolveKeys("<", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 2 && ks.sc[0] == 0x2A && ks.sc[1] == 0x33);
+    CHECK(GameIni::resolveKeys(">", ks) && ks.n == 2 && ks.sc[1] == 0x34);
+    CHECK(GameIni::resolveKeys("!", ks) && ks.sc[0] == 0x2A && ks.sc[1] == 0x02);
+    CHECK(GameIni::resolveKeys(",", ks) && ks.kind == GameIni::KeySpec::Key && ks.sc[0] == 0x33);
+    CHECK(GameIni::resolveKeys("+", ks) && ks.n == 2 && ks.sc[1] == 0x0D);
+    CHECK(!GameIni::resolveKeys("ctrl+<", ks) || ks.n == 3);
     CHECK(GameIni::resolveKeys("@back", ks) && ks.kind == GameIni::KeySpec::Back);
     CHECK(!GameIni::resolveKeys("", ks) && !GameIni::resolveKeys("a+", ks));
     // '>' macros.

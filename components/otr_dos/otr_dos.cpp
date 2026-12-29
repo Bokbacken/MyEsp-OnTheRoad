@@ -348,9 +348,9 @@ void Dos::syncModeX() {
 void Dos::stateLine(char* buf, size_t n) const {
     auto vec = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4)); };
     auto vseg = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4 + 2)); };
-    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
+    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X kbdPend=%d kbdQ=%u irq1=%u/%u in60=%u CS:IP=%04X:%04X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
              vseg(8), vec(8), vseg(9), vec(9), vseg(0x1C), vec(0x1C), (unsigned)pitDiv_[0], (cpu.fl & F_IF) ? 1 : 0, (unsigned)cpu.pendingIrq,
-             cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
+             kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), (unsigned)irq1Raised_, (unsigned)cpu.irq1Delivered, (unsigned)port60Reads_, cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
 }
 
 uint16_t Dos::modeXHeight() const {
@@ -659,6 +659,9 @@ void Dos::advanceTime() {
         cpu.raiseIrq(0);
         pitNext_ = instrCount + period;
     }
+    if (kbdDefer_ && instrCount - kbdDeferAt_ > 4000) kbdDeliver();
+    // An IRQ1 that ran a handler which never read port 60h (hook installed after the key, or a handler that bailed) would stall the queue forever.
+    if (kbdPending_ && !scanRead_ && !kbdDefer_ && !(cpu.pendingIrq & 2) && instrCount - kbdIrqAt_ > 6000) { ++irq1Raised_; kbdDeliver(); }   // handlers that never send EOI
     uint32_t ticks = (uint32_t)((instrCount * 18206ull) / ((uint64_t)ips * 1000ull));
     uint8_t* b = cpu.mem + 0x46C;
     b[0] = (uint8_t)ticks; b[1] = (uint8_t)(ticks >> 8); b[2] = (uint8_t)(ticks >> 16); b[3] = (uint8_t)(ticks >> 24);
@@ -759,6 +762,9 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
     } else if (!kbdPending_) {
         scancode_ = code;
         kbdPending_ = true;
+        scanRead_ = false;
+        ++irq1Raised_;
+        kbdIrqAt_ = instrCount;
         cpu.raiseIrq(1);
     } else {
         // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).
@@ -796,9 +802,11 @@ uint8_t Dos::in8(uint16_t port) {
         }
         case 0x60: {
             const uint8_t v = scancode_;
+            ++port60Reads_;
+            scanRead_ = true;
             if (kbdPending_) {
                 if (scanQ_.empty()) kbdPending_ = false;
-                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); cpu.raiseIrq(1); }
+                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); scanRead_ = false; kbdDefer_ = true; kbdDeferAt_ = instrCount; }
             }
             return v;
         }
@@ -893,7 +901,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
             break;
-        case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
+        case 0x20: if (v == 0x20 && kbdDefer_) kbdDeliver(); break;
+        case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
         case 0x3C0:
             if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
             else {
@@ -910,6 +919,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
             break;
         // CGA mode/colour-select ports do nothing on an EGA/VGA (and in DOSBox with machine=vgaonly): only INT 10h AH=0B sets the CGA palette.
         case 0x3D8: case 0x3D9:
+            if (honorCgaPorts) { if (port == 0x3D9) cgaColor_ = v; else cgaCtl_ = v; break; }   // fix=cgaports: real-CGA programs that select the palette here
             if (warned_[0x10][3]++ < 4) log("CGA port %03X=%02X ignored (VGA)", port, v);
             break;
         case 0x3CE: gcIndex_ = v & 31; break;
@@ -988,9 +998,18 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
             break;
         case 0x33: int33(); break;
         case 0x67: c.r8(4) = 0x84; break;
-        case 8: case 9: case 0x1C: case 0x23: case 0x24: break;
+        case 9:   // BIOS keyboard handler: a game that hooks INT 9 and chains here without reading port 60 itself would otherwise stall the scancode queue
+            if (kbdPending_ && !scanRead_) in8(0x60);
+            if (kbdDefer_) kbdDeliver();
+            break;
+        case 8: case 0x1C: case 0x23: case 0x24: break;
         default:
-            if (warned_[n][0]++ == 0) log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+            if (warned_[n][0]++ == 0) {
+                log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                const uint16_t rip = c.rd16(c.s[SS], c.r[SP]), rcs = c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 2));
+                const uint32_t ra = ((uint32_t)rcs << 4) + rip - 8;
+                log("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
+            }
             break;
     }
     c.setFlag(F_IF, savedIf);
@@ -1078,6 +1097,25 @@ void Dos::teletype(uint8_t ch) {
     cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
 }
 
+void Dos::gfxPut(int col, int row, uint8_t ch, uint8_t color) {
+    const int bpp = videoMode == 6 ? 1 : 2;
+    if (col < 0 || row < 0 || col >= 320 * bpp / 8 || row >= 25) return;
+    const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+    for (int r = 0; r < 8; r++) {
+        const uint8_t bits = g[2 * r + 1];
+        const int y = row * 8 + r;
+        for (int i = 0; i < 8; i++) {
+            const int x = col * 8 + i;
+            uint8_t* b = cpu.mem + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80 + (x * bpp >> 3);
+            const int sh = 8 - bpp - (int)((x * bpp) & 7);
+            const uint8_t mask = (uint8_t)(((1 << bpp) - 1) << sh);
+            const uint8_t c = (uint8_t)(((color & ((1 << bpp) - 1)) << sh) & mask);
+            if ((bits >> (7 - i)) & 1) *b = (color & 0x80) ? (uint8_t)(*b ^ c) : (uint8_t)((*b & ~mask) | c);
+            else if (!(color & 0x80)) *b &= (uint8_t)~mask;
+        }
+    }
+}
+
 void Dos::conOut(uint8_t ch) {
     if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
     if (textMode()) teletype(ch);
@@ -1157,7 +1195,7 @@ void Dos::int10() {
             break;
         }
         case 0x02:
-            if (textMode() && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
+            if ((textMode() || cgaGfx()) && cpu.r8(7) == 0) { cpu.mem[0x450] = cpu.r8(2); cpu.mem[0x451] = cpu.r8(6); }
             break;
         case 0x06: case 0x07:
             if (textMode()) textScroll(ah == 0x06, al, cpu.r8(7), cpu.r8(5), cpu.r8(1), cpu.r8(6), cpu.r8(2));
@@ -1182,12 +1220,43 @@ void Dos::int10() {
                 const int n = cpu.r[CX];
                 for (int i = 0; i < n; i++) textPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, ah == 0x09 ? cpu.r8(3) : -1);
             }
+            else if (cgaGfx()) {
+                for (int i = 0; i < (int)cpu.r[CX]; i++) gfxPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3));
+            }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
             break;
         }
         case 0x0E:
+            if (cgaGfx()) {
+                const int cols = videoMode == 6 ? 80 : 40;
+                int cx = cpu.mem[0x450], cy = cpu.mem[0x451];
+                if (al == 13) cx = 0;
+                else if (al == 10) cy++;
+                else if (al == 8) { if (cx > 0) cx--; }
+                else if (al != 7) { gfxPut(cx, cy, al, cpu.r8(3) ? cpu.r8(3) : 3); cx++; }
+                if (cx >= cols) { cx = 0; cy++; }
+                if (cy > 24) cy = 24;
+                cpu.mem[0x450] = (uint8_t)cx; cpu.mem[0x451] = (uint8_t)cy;
+            }
             conOut(al);
+            break;
+        case 0x0C: case 0x0D:
+            // Write/read graphics pixel, CGA modes 4/5/6 (AL bit 7 = XOR on write).
+            if (videoMode == 4 || videoMode == 5 || videoMode == 6) {
+                const int bpp = videoMode == 6 ? 1 : 2;
+                const uint32_t x = cpu.r[CX], y = cpu.r[DX];
+                if (x < (uint32_t)(bpp == 1 ? 640 : 320) && y < 200) {
+                    uint8_t* b = cpu.mem + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80 + (x * bpp >> 3);
+                    const int sh = 8 - bpp - (int)((x * bpp) & 7);
+                    const uint8_t mask = (uint8_t)(((1 << bpp) - 1) << sh);
+                    if (ah == 0x0D) cpu.r8(0) = (uint8_t)((*b & mask) >> sh);
+                    else {
+                        const uint8_t c = (uint8_t)((al << sh) & mask);
+                        *b = (al & 0x80) ? (uint8_t)(*b ^ c) : (uint8_t)((*b & ~mask) | c);
+                    }
+                }
+            } else if (warned_[0x10][0]++ < 5) log("INT 10h AH=%02X pixel in mode %02X unhandled", ah, videoMode);
             break;
         case 0x13:
             if (textMode()) {

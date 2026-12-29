@@ -48,6 +48,7 @@ public:
     bool paletteDirty = false;
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
+    bool honorCgaPorts = false;   // CGA modes: ports 3D8/3D9 set the palette/background (game.ini fix=cgaports)
     bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)
     bool honorPageSelect = true;  // INT 10h AH=05 moves the display start; off = ignored (the hidden page is then sometimes shown)
     uint32_t startWrites = 0;   // CRTC start-address register writes (page flips), diagnostics only
@@ -145,6 +146,13 @@ private:
     uint8_t scancode_ = 0;
     std::vector<uint8_t> scanQ_;  // scancodes waiting behind the one on port 60h (an IRQ1 handler sees one per interrupt)
     uint8_t shiftFlags_ = 0;      // BIOS shift state (0040:0017): 1 RShift, 2 LShift, 4 Ctrl, 8 Alt
+    uint32_t port60Reads_ = 0;
+    uint32_t irq1Raised_ = 0;
+    bool kbdDefer_ = false;       // next queued scancode waits for the handler's EOI (a real PIC blocks IRQ1 until then)
+    uint64_t kbdDeferAt_ = 0;
+    uint64_t kbdIrqAt_ = 0;
+    void kbdDeliver() { kbdDefer_ = false; kbdIrqAt_ = instrCount; cpu.raiseIrq(1); }
+    bool scanRead_ = true;        // port 60h was read since the last IRQ1; the BIOS INT 9 stub reads it only if not
     bool kbdPending_ = false;     // a scancode was raised on IRQ1 and port 60h has not been read yet
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
@@ -203,6 +211,8 @@ private:
     void textScroll(bool up, int lines, int attr, int top, int left, int bottom, int right);   // lines 0 = clear the window
     void textPut(int col, int row, uint8_t ch, int attr);   // attr < 0 keeps the cell's attribute
     void teletype(uint8_t ch);
+    bool cgaGfx() const { return videoMode == 4 || videoMode == 5 || videoMode == 6; }
+    void gfxPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h character output in CGA graphics modes (8x8 cell, 8x16 font rows halved)
     void conOut(uint8_t ch);   // DOS console output: log line and, in text mode, the screen
     void int16();
     void int1a();
