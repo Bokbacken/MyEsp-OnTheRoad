@@ -178,26 +178,31 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
       <div class="cvedit" id="cv-drop">
         <div>
           <canvas id="cv-src" width="192" height="192"></canvas>
-          <div class="muted">Källa (dra för att flytta)</div>
+          <div class="muted">Källa (Beskär: dra här)</div>
         </div>
         <div>
           <canvas id="cv-out" class="cvpx big"></canvas>
-          <div class="muted" id="cv-info">Resultat</div>
+          <div class="muted" id="cv-info">Resultat (Placera: dra bilden)</div>
         </div>
       </div>
       <div class="row">
         <label>Läge <select id="cv-mode">
           <option value="crop">Beskär (fyll rutan)</option>
+          <option value="place">Placera (flytta i rutan)</option>
           <option value="fit">Anpassa (hela bilden)</option>
           <option value="stretch">Sträck</option>
         </select></label>
         <label>Storlek <select id="cv-size">
           <option value="64">64×64</option><option value="48">48×48</option><option value="32">32×32</option>
         </select></label>
-        <label>Zoom <input type="range" id="cv-zoom" min="100" max="400" value="100"></label>
+        <label>Zoom <input type="range" id="cv-zoom" min="25" max="400" value="100"></label>
         <label><input type="checkbox" id="cv-pix"> Skarpa pixlar</label>
       </div>
       <div class="row">
+        <span class="muted">Placering:</span>
+        <button type="button" class="secondary" data-al="l">Vänster</button>
+        <button type="button" class="secondary" data-al="c">Mitten</button>
+        <button type="button" class="secondary" data-al="r">Höger</button>
         <button type="button" id="cv-save">Spara på vald plats</button>
         <button type="button" class="secondary" id="cv-del">Ta bort vald plats</button>
       </div>
@@ -911,7 +916,7 @@ $('opt-apply').onclick = () => {
 /* ---------- cover ---------- */
 const CV_SLOTS = 6;
 const cvName = i => i === 0 ? 'cover.png' : 'cover' + (i + 1) + '.png';
-let cvFrames = [], cvSel = 0, cvImg = null, cvCx = 0, cvCy = 0, cvTimer = null, cvTick = 0;
+let cvPx = 0, cvPy = 0, cvFrames = [], cvSel = 0, cvImg = null, cvCx = 0, cvCy = 0, cvTimer = null, cvTick = 0;
 
 async function cvFetch(i) {
   const r = await fetch('/api/fs/download?' + qs({root, path: join(cur.dir, cvName(i))}), {cache: 'no-store'});
@@ -968,10 +973,19 @@ function cvSetImage(img) {
   cvImg = img;
   cvCx = img.width / 2; cvCy = img.height / 2;
   $('cv-zoom').value = 100;
+  cvAlign('c');
+}
+function cvAlign(a) {
+  if (!cvImg) return;
+  const N = +$('cv-size').value, s = N / Math.max(cvImg.width, cvImg.height) * $('cv-zoom').value / 100;
+  const dw = cvImg.width * s, dh = cvImg.height * s;
+  cvPx = a === 'l' ? 0 : a === 'r' ? N - dw : (N - dw) / 2;
+  cvPy = (N - dh) / 2;
   cvRender();
 }
+document.querySelectorAll('[data-al]').forEach(b => b.onclick = () => { $('cv-mode').value = 'place'; cvAlign(b.dataset.al); });
 function cvRegion() {
-  const w = cvImg.width, h = cvImg.height, z = $('cv-zoom').value / 100;
+  const w = cvImg.width, h = cvImg.height, z = Math.max(1, $('cv-zoom').value / 100);
   const S = Math.min(w, h) / z;
   cvCx = Math.min(w - S / 2, Math.max(S / 2, cvCx));
   cvCy = Math.min(h - S / 2, Math.max(S / 2, cvCy));
@@ -987,7 +1001,14 @@ function cvRender() {
   const w = cvImg.width, h = cvImg.height;
   const k = Math.min(src.width / w, src.height / h);
   sg.drawImage(cvImg, 0, 0, w * k, h * k);
-  if (mode === 'crop') {
+  if (mode === 'place') {
+    const s = N / Math.max(w, h) * $('cv-zoom').value / 100, dw = w * s, dh = h * s;
+    cvPx = Math.min(N - Math.min(dw, N), Math.max(Math.min(0, N - dw), cvPx));
+    cvPy = Math.min(N - Math.min(dh, N), Math.max(Math.min(0, N - dh), cvPy));
+    out.width = out.height = N;
+    og.imageSmoothingEnabled = smooth; og.imageSmoothingQuality = 'high';
+    og.drawImage(cvImg, cvPx, cvPy, dw, dh);
+  } else if (mode === 'crop') {
     const r = cvRegion();
     out.width = out.height = N;
     og.imageSmoothingEnabled = smooth; og.imageSmoothingQuality = 'high';
@@ -1003,7 +1024,7 @@ function cvRender() {
   }
   out.style.width = out.width * (128 / N) + 'px';
   out.style.height = out.height * (128 / N) + 'px';
-  $('cv-info').textContent = 'Resultat ' + out.width + '×' + out.height;
+  $('cv-info').textContent = 'Resultat ' + out.width + '×' + out.height + (mode === 'place' ? ' – dra bilden för att flytta' : '');
 }
 async function cvLoadBlob(b) {
   try { cvSetImage(await createImageBitmap(b)); say('Bild inläst – justera och spara.', 'ok'); }
@@ -1032,6 +1053,20 @@ cvDrop.ondrop = e => {
   const f = e.dataTransfer.files[0];
   if (f && f.type.startsWith('image/')) cvLoadBlob(f);
 };
+(() => {
+  const o = $('cv-out');
+  let d = null;
+  o.style.cursor = 'move'; o.style.touchAction = 'none';
+  o.onpointerdown = e => { d = {x: e.clientX, y: e.clientY}; o.setPointerCapture(e.pointerId); };
+  o.onpointerup = () => { d = null; };
+  o.onpointermove = e => {
+    if (!d || !cvImg || $('cv-mode').value !== 'place') return;
+    const k = o.clientWidth / o.width;
+    cvPx += (e.clientX - d.x) / k; cvPy += (e.clientY - d.y) / k;
+    d = {x: e.clientX, y: e.clientY};
+    cvRender();
+  };
+})();
 (() => {
   const src = $('cv-src');
   let drag = null;

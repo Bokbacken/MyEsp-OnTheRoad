@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.23
+
+- Omslagseditorn: nytt läge Placera – bilden behåller sin form och kan dras fritt i rutan (eller läggas Vänster/Mitten/Höger med knappar), t.ex. en smal 25×64-bild. Zoom kan nu även gå under 100 %. Endast webbsidan. Ej verifierat på hårdvara.
+
 ## 0.32.22
 
 - Webbeditorn (Spel → Omslag): miniatyrer för `cover.png` och `cover2.png`…`cover6.png`, klicka för att välja plats; animeringsförhandsvisning; importera, klistra in (Ctrl+V) eller släpp en bild, med läge Beskär/Anpassa/Sträck, zoom, flytta beskärning, storlek 32/48/64 och förhandsvisning i verklig storlek; spara på vald plats eller ta bort den. Ändringen finns bara i webbsidan. Ej verifierat på hårdvara.
