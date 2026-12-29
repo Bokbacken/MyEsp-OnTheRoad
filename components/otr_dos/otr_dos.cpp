@@ -348,9 +348,9 @@ void Dos::syncModeX() {
 void Dos::stateLine(char* buf, size_t n) const {
     auto vec = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4)); };
     auto vseg = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4 + 2)); };
-    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
+    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X kbdPend=%d kbdQ=%u CS:IP=%04X:%04X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
              vseg(8), vec(8), vseg(9), vec(9), vseg(0x1C), vec(0x1C), (unsigned)pitDiv_[0], (cpu.fl & F_IF) ? 1 : 0, (unsigned)cpu.pendingIrq,
-             cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
+             kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
 }
 
 uint16_t Dos::modeXHeight() const {
@@ -991,7 +991,12 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 0x67: c.r8(4) = 0x84; break;
         case 8: case 9: case 0x1C: case 0x23: case 0x24: break;
         default:
-            if (warned_[n][0]++ == 0) log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+            if (warned_[n][0]++ == 0) {
+                log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                const uint16_t rip = c.rd16(c.s[SS], c.r[SP]), rcs = c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 2));
+                const uint32_t ra = ((uint32_t)rcs << 4) + rip - 8;
+                log("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
+            }
             break;
     }
     c.setFlag(F_IF, savedIf);

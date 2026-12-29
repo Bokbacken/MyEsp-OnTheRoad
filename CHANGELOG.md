@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.9
+
+- DOS diagnostik (Defender reagerar inte på tangenter i spelet): state-raden i perf-loggen visar nu tangentkö (kbdPend/kbdQ) och CS:IP, och första ohanterade INT loggar anroparens adress och bytes. Ingen funktionsändring.
+
 ## 0.32.8
 
 - DOS: INT 10h AH=09/0A/0E skriver tecken även i CGA-grafiklägena 4/5/6 (8x8-cell, 8x16-fonten med varannan rad) och AH=02 flyttar markören där. Pac-Mans startmeny visade ingen vanlig text. Ej verifierat på hårdvara.
