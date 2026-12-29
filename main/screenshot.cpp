@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "board_display.h"
 #include "board_pins.h"
 #include "board_sd.h"
 #include "driver/gpio.h"
@@ -31,29 +32,33 @@ void le32(uint8_t *p, uint32_t v)
     p[0] = uint8_t(v); p[1] = uint8_t(v >> 8); p[2] = uint8_t(v >> 16); p[3] = uint8_t(v >> 24);
 }
 
-// Writes a 24-bit bottom-up BMP from the snapshot's ARGB8888/XRGB8888 pixels.
-bool writeBmp(const char *path, const lv_draw_buf_t *buf)
+// Writes a 24-bit bottom-up BMP from the panel's RGB565 frame buffer.
+bool writeBmp(const char *path, const uint16_t *fb, int w, int h)
 {
-    const uint32_t w = buf->header.w, h = buf->header.h;
-    const uint32_t row = (w * 3 + 3) & ~3u;
+    const uint32_t row = (uint32_t(w) * 3 + 3) & ~3u;
     FILE *f = fopen(path, "wb");
     if (!f) return false;
     uint8_t head[54] = {'B', 'M'};
-    le32(head + 2, 54 + row * h);
+    le32(head + 2, 54 + row * uint32_t(h));
     le32(head + 10, 54);
     le32(head + 14, 40);
-    le32(head + 18, w);
-    le32(head + 22, h);
+    le32(head + 18, uint32_t(w));
+    le32(head + 22, uint32_t(h));
     head[26] = 1;
     head[28] = 24;
-    le32(head + 34, row * h);
+    le32(head + 34, row * uint32_t(h));
     bool ok = fwrite(head, 1, sizeof head, f) == sizeof head;
-    uint8_t line[800 * 3 + 4];
+    static uint8_t line[1600 * 3 + 4];
     if (row > sizeof line) ok = false;
-    for (int32_t y = int32_t(h) - 1; ok && y >= 0; --y) {
-        const uint8_t *src = static_cast<const uint8_t *>(buf->data) + size_t(y) * buf->header.stride;
+    for (int y = h - 1; ok && y >= 0; --y) {
+        const uint16_t *src = fb + size_t(y) * w;
         memset(line, 0, row);
-        for (uint32_t x = 0; x < w; ++x) memcpy(line + x * 3, src + x * 4, 3);   // BGRA -> BGR
+        for (int x = 0; x < w; ++x) {
+            const uint16_t p = src[x];
+            line[x * 3] = uint8_t((p & 31) * 255 / 31);
+            line[x * 3 + 1] = uint8_t(((p >> 5) & 63) * 255 / 63);
+            line[x * 3 + 2] = uint8_t(((p >> 11) & 31) * 255 / 31);
+        }
         ok = fwrite(line, 1, row, f) == row;
     }
     ok = (fclose(f) == 0) && ok;
@@ -88,11 +93,11 @@ void capture()
         snprintf(path, sizeof path, "%s/shot_%04d.bmp", kDir, n);
         if (stat(path, &st) != 0) break;
     }
-    lv_draw_buf_t *buf = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_ARGB8888);
-    if (!buf) { ESP_LOGW(TAG, "snapshot failed (no memory)"); return; }
+    int w = 0, h = 0;
+    const uint16_t *fb = Display::framebuffer(&w, &h);
+    if (!fb) { ESP_LOGW(TAG, "no frame buffer"); return; }
     BoardSd::TryGuard guard(2000);
-    const bool ok = guard.held() && writeBmp(path, buf);
-    lv_draw_buf_destroy(buf);
+    const bool ok = guard.held() && writeBmp(path, fb, w, h);
     ESP_LOGI(TAG, "%s %s", ok ? "saved" : "FAILED", path);
     if (ok) flash();
 }

@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.21
+
+- Omslag: orsaken till att inga bilder syntes var att ikonrutans bredd lästes innan LVGL hade lagt ut kortet (bredd 0), så laddningen avbröts tyst. Layouten körs nu först. Ej verifierat på hårdvara.
+- Skärmdump: 0.32.20 försökte ta bilden med `lv_snapshot` (1,5 MB), men LVGL:s minnespool är 256 KB, så det misslyckades (bara mappen skapades). Bilden läses nu direkt ur panelens framebuffer och sparas som 480×800 BMP i panelens egen orientering. Ej verifierat på hårdvara.
+
 ## 0.32.20
 
 - Skärmdump: dubbelklicka på BOOT-knappen (GPIO35) så sparas aktuell skärm som `/sdcard/screenshots/shot_NNNN.bmp` (24-bitars BMP, skärmen blinkar till vid sparning). Gäller i menyer och i spelläge. Kräver SD-kort. Ej verifierat på hårdvara.

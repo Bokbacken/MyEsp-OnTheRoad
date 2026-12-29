@@ -11,6 +11,7 @@
 #include "board_pins.h"
 #include "driver/gpio.h"
 #include "driver/ppa.h"
+#include "esp_cache.h"
 #include "esp_heap_caps.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_panel_io.h"
@@ -232,6 +233,17 @@ bool setLandscape(bool on, bool flip)
 }
 
 bool landscape() { return g_ok && g_land; }
+
+const uint16_t *framebuffer(int *w, int *h)
+{
+    void *fb = nullptr;
+    if (!g_panelOk || esp_lcd_dpi_panel_get_frame_buffer(g_panel, 1, &fb) != ESP_OK || !fb) return nullptr;
+    // The PPA writes straight to memory: drop stale cache lines before the CPU reads.
+    esp_cache_msync(fb, LCD_H_RES * LCD_V_RES * 2, ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+    if (w) *w = LCD_H_RES;
+    if (h) *h = LCD_V_RES;
+    return static_cast<const uint16_t *>(fb);
+}
 
 bool videoBlit(const void *src, int picW, int picH, int x, int y, int w, int h)
 {

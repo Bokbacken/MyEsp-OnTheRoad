@@ -104,6 +104,8 @@ bool applyFiles(lv_obj_t *card, const char *const *paths, int count)
     if (!card || !paths || count < 1) return false;
     lv_obj_t *iconBox = lv_obj_get_child(card, 0);
     if (!iconBox) return false;
+    // A new object has width 0 until the layout runs; without this the box was always too small.
+    lv_obj_update_layout(iconBox);
     const int box = int(lv_obj_get_width(iconBox)) - 2;
     if (box < 8) { ESP_LOGW(TAG, "cover %s: icon box too small (%d)", paths[0], box); return false; }
     Anim *a = new (std::nothrow) Anim;

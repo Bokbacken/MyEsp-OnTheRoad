@@ -282,4 +282,4 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
 
 ## Skärmdump
 
-Dubbelklicka på BOOT-knappen (GPIO35, inom 0,7 s) för att spara skärmen som /sdcard/screenshots/shot_NNNN.bmp. Skärmen blinkar till när filen är sparad. Filen hämtas via webbens filhanterare. Fungerar i menyer och i spelläge; kräver SD-kort. Ej verifierat på hårdvara.
+Dubbelklicka på BOOT-knappen (GPIO35, inom 0,7 s) för att spara skärmen som /sdcard/screenshots/shot_NNNN.bmp. Skärmen blinkar till när filen är sparad. Bilden hämtas ur panelens framebuffer och har panelens egen storlek (480×800), så en liggande vy visas roterad i filen. Filen hämtas via webbens filhanterare. Fungerar i menyer och i spelläge; kräver SD-kort. Ej verifierat på hårdvara.
