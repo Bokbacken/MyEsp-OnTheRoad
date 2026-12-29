@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.18
+
+- Omslag: gränserna höjda till 512×512 och 256 KB (större bilder skalas ned), och en omslagsfil som finns men inte kan användas loggas nu med orsak (`cover <fil>: <orsak>`). Ej verifierat på hårdvara.
+
 ## 0.32.17
 
 - Spelmenyn: ett gruppkort animerar `cover.png` från varje medlem (upp till 6, 500 ms per bild). Medlemskorten visar sina egna omslag. Ej verifierat på hårdvara.

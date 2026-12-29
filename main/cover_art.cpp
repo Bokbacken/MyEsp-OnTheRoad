@@ -7,17 +7,20 @@
 
 #include "cover_scale.h"
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "lvgl_private.h"
 
 #if !LV_USE_LODEPNG
 #error "Cover images require LV_USE_LODEPNG"
 #endif
 
+static const char *TAG = "cover";
+
 namespace CoverArt {
 namespace {
 
-constexpr size_t kMaxFile = 64 * 1024;
-constexpr int kMaxSide = 256;
+constexpr size_t kMaxFile = 256 * 1024;
+constexpr int kMaxSide = 512;
 
 struct Anim {
     uint8_t *px[kMaxFrames] = {};
@@ -38,7 +41,8 @@ uint32_t be32(const uint8_t *p)
     return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
 }
 
-// Decodes one PNG file into a box x box BGRA buffer (PSRAM, caller frees), or nullptr.
+// Decodes one PNG file into a box x box BGRA buffer (PSRAM, caller frees), or nullptr. A file that exists but
+// cannot be used is logged with the reason.
 uint8_t *loadFrame(const char *path, int box)
 {
     FILE *f = fopen(path, "rb");
@@ -47,11 +51,17 @@ uint8_t *loadFrame(const char *path, int box)
     const size_t size = data ? fread(data, 1, kMaxFile + 1, f) : 0;
     fclose(f);
     uint8_t *out = nullptr;
+    const char *why = nullptr;
     static const uint8_t signature[] = {137, 80, 78, 71, 13, 10, 26, 10};
-    // Bound the file and dimensions before the decoder can allocate its output.
-    if (data && size >= 33 && size <= kMaxFile && !memcmp(data, signature, 8) && !memcmp(data + 12, "IHDR", 4)) {
+    if (!data) why = "no memory";
+    else if (size < 33 || memcmp(data, signature, 8) || memcmp(data + 12, "IHDR", 4)) why = "not a PNG";
+    else if (size > kMaxFile) why = "file too large";
+    else {
+        // Bound the dimensions before the decoder can allocate its output.
         const uint32_t w = be32(data + 16), h = be32(data + 20);
-        if (w >= 1 && h >= 1 && w <= kMaxSide && h <= kMaxSide) {
+        if (w < 1 || h < 1 || w > uint32_t(kMaxSide) || h > uint32_t(kMaxSide)) {
+            why = "image too large";
+        } else {
             lv_image_dsc_t image{};
             image.header.magic = LV_IMAGE_HEADER_MAGIC;
             image.header.cf = LV_COLOR_FORMAT_RAW_ALPHA;
@@ -60,21 +70,26 @@ uint8_t *loadFrame(const char *path, int box)
             lv_image_decoder_dsc_t decoded{};
             lv_image_decoder_args_t args{};
             args.no_cache = true;
-            if (lv_image_decoder_open(&decoded, &image, &args) == LV_RESULT_OK) {
+            if (lv_image_decoder_open(&decoded, &image, &args) != LV_RESULT_OK) {
+                why = "decode failed";
+            } else {
                 const auto *buf = decoded.decoded;
                 if (buf && buf->header.w == w && buf->header.h == h &&
                     (buf->header.cf == LV_COLOR_FORMAT_ARGB8888 || buf->header.cf == LV_COLOR_FORMAT_XRGB8888)) {
                     out = static_cast<uint8_t *>(psram(size_t(box) * box * 4));
                     if (out) CoverScale::fitBox(buf->data, int(w), int(h), int(buf->header.stride), out, box);
+                    else why = "no memory";
+                } else {
+                    why = "unsupported pixel format";
                 }
                 lv_image_decoder_close(&decoded);
             }
         }
     }
+    if (!out) ESP_LOGW(TAG, "cover %s: %s (%u bytes)", path, why ? why : "unusable", unsigned(size));
     heap_caps_free(data);
     return out;
 }
-
 void freeAnim(Anim *a)
 {
     if (a->timer) lv_timer_delete(a->timer);
