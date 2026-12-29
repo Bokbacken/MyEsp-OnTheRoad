@@ -159,7 +159,7 @@ button=<|@back|0,5|1,7|17,4|10
 Regler:
 
 - **Decimaltecken:** `.` och `,` accepteras båda i alla numeriska nycklar. Internt sparas klockan som heltal
-  (instruktioner per sekund). Värden utanför 0,5-8,0 MIPS avvisas med en loggrad och standardvärdet används.
+  (instruktioner per sekund). Värden utanför 0,1-8,0 MIPS (CGA-arkadspel som Defender kräver ca 0,2-0,4, ungefär en 4,77 MHz 8086) avvisas med en loggrad och standardvärdet används.
 - **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
   slutar fungera.
 - **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.

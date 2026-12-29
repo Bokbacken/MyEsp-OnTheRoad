@@ -140,7 +140,7 @@ uint32_t parseFixes(const char *text, int &bad)
 bool parseMips(const char *text, uint32_t &ips)
 {
     uint32_t v = 0;
-    if (!parseFixed(text, 1000, 1000000, v) || v < 500000u || v > 8000000u) return false;
+    if (!parseFixed(text, 1000, 1000000, v) || v < 100000u || v > 8000000u) return false;
     ips = v;
     return true;
 }

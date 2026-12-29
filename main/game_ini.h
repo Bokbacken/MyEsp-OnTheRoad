@@ -84,14 +84,14 @@ struct Game : Entry {
     char groupDescription[96] = "";   // text of that entry; one game of the group is enough
     int version = 0;
     uint32_t clockIps = 0;     // emulated clock in instructions per second; 0 = engine default
-    bool clockRejected = false;   // clock was given but is outside 0.5-8.0 MIPS or not a number
+    bool clockRejected = false;   // clock was given but is outside 0.1-8.0 MIPS or not a number
     uint32_t fixes = 0;        // DosFix bits from fix=a,b (dos)
     int badFixes = 0;          // unknown names in fix=
     bool pathRejected = false;    // execute/optimize contained ".." or an absolute path
     Layout layout;
 };
 
-// "2.7" or "2,7" (MIPS) -> instructions per second. False outside 0.5-8.0 MIPS or on malformed text.
+// "2.7" or "2,7" (MIPS) -> instructions per second. False outside 0.1-8.0 MIPS or on malformed text.
 bool parseMips(const char *text, uint32_t &ips);
 
 // True if `rel` is a non-empty relative path without "..", drive letters, backslashes or leading '/'.

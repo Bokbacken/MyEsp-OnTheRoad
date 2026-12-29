@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.14
+
+- DOS: `clock=` accepterar nu 0,1–8,0 MIPS (tidigare 0,5), eftersom Defender är för snabbt även vid 0,5. Defenders A/Z/mellanslag bekräftat fungerande på enheten i 0.32.13. Ej verifierat på hårdvara för de lägre hastigheterna.
+
 ## 0.32.13
 
 - DOS: Defenders tangenter: loggen från 0.32.12 visade `irq1=1/1 in60=0`, dvs en levererad IRQ1 som aldrig lästes, varefter kön låste sig. Nu levereras IRQ1 på nytt om scancoden inte lästs inom 6000 instruktioner. Ej verifierat på hårdvara.

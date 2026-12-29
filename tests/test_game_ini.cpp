@@ -1,4 +1,4 @@
-// Host test for main/game_ini.{h,cpp}
+﻿// Host test for main/game_ini.{h,cpp}
 #include <string.h>
 
 #include "check.h"
@@ -18,9 +18,11 @@ int main()
     { GameIni::Game g; GameIni::parseGame("fix=ega64\n", "x", g); CHECK(g.fixes == GameIni::FixEga64 && g.unknownKeys == 0); }
     CHECK(GameIni::parseMips("2,7", ips) && ips == 2700000);
     CHECK(GameIni::parseMips("0.5", ips) && ips == 500000);
+    CHECK(GameIni::parseMips("0.2", ips) && ips == 200000);
+    CHECK(!GameIni::parseMips("0.05", ips));
     CHECK(GameIni::parseMips("8", ips) && ips == 8000000);
     CHECK(GameIni::parseMips("3,05", ips) && ips == 3050000);
-    CHECK(!GameIni::parseMips("0.4", ips));
+    CHECK(!GameIni::parseMips("0.09", ips));
     CHECK(!GameIni::parseMips("8.1", ips));
     CHECK(!GameIni::parseMips("", ips));
     CHECK(!GameIni::parseMips("abc", ips));

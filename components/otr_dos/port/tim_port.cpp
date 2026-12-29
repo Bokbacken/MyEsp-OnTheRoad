@@ -553,7 +553,7 @@ void taskMain(void *)
     dos->honorCgaPorts = (s_fixes & 4) != 0;
     dos->init(s_mem, s_dir);
     bench(*dos);
-    dos->ips = (s_clockIps >= 500000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
+    dos->ips = (s_clockIps >= 100000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
     // Experiment: an empty file named <instructions per second>.ips (e.g. 2700000.ips, 500000..8000000) in the game folder replaces the default; rename it to change the value.
     if (DIR* d = opendir(s_dir)) {
         while (const dirent* e = readdir(d)) {
@@ -561,7 +561,7 @@ void taskMain(void *)
             if (!dot || strcasecmp(dot, ".ips") != 0) continue;
             char* end = nullptr;
             const unsigned long v = strtoul(e->d_name, &end, 10);
-            if (end == dot && v >= 500000 && v <= 8000000) { dos->ips = (uint32_t)v; break; }
+            if (end == dot && v >= 100000 && v <= 8000000) { dos->ips = (uint32_t)v; break; }
         }
         closedir(d);
     }
