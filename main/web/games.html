@@ -120,6 +120,7 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
             <option value="1" selected>1 %</option><option value="2.5">2,5 %</option></select></label>
       </div>
       <div class="stage" id="stage"></div>
+      <div class="imgdef" id="joy-panel" hidden></div>
       <div class="imgdef">
         <b>Bilddefinition</b>
         <div class="row" style="align-items:center;flex-wrap:wrap;gap:.4rem">
@@ -297,10 +298,11 @@ async function mkdir(path) {
 }
 
 /* ---------- ini model ---------- */
+const JOY_ORDER = ['up', 'down', 'left', 'right', 'upleft', 'upright', 'downleft', 'downright', 'center', 'deadzone', 'diag'];
 function parseIni(text) {
   const lines = (text || '').replace(/\r\n?/g, '\n').split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
-  const m = {lines, vals: {}, buttons: [], joy: null, unknown: []};
+  const m = {lines, vals: {}, buttons: [], joy: null, jkeys: {}, unknown: []};
   lines.forEach(l => {
     const t = l.trim();
     if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') return;
@@ -313,6 +315,8 @@ function parseIni(text) {
     } else if (k === 'joystick') {
       const f = v.split('|').map(pc);
       if (f.length === 4 && f[2] > 0 && f[3] > 0 && !m.joy) m.joy = {x: f[0], y: f[1], w: f[2], h: f[3]};
+    } else if (k.startsWith('joy.') && k.length > 4) {
+      if (!(k.slice(4) in m.jkeys)) m.jkeys[k.slice(4)] = v;
     } else if (SINGLE.has(k)) { if (!(k in m.vals)) m.vals[k] = v; }
     else m.unknown.push(k);
   });
@@ -324,11 +328,17 @@ function serializeIni(m, kind) {
   const out = [], done = new Set();
   let placed = false, jplaced = false;
   const joyLine = () => 'joystick=' + [m.joy.x, m.joy.y, m.joy.w, m.joy.h].map(fmt).join('|');
+  const jkeyLines = () => {
+    const ks = Object.keys(m.jkeys).filter(n => m.jkeys[n] !== '');
+    const rank = n => { const i = JOY_ORDER.indexOf(n); return i < 0 ? 99 : i; };
+    return ks.sort((a, b) => rank(a) - rank(b)).map(n => 'joy.' + n + '=' + m.jkeys[n]);
+  };
   const btn = () => m.buttons.map(b => 'button=' + [b.label, b.keys, fmt(b.x), fmt(b.y), fmt(b.w), fmt(b.h)].concat(b.color ? [b.color] : []).join('|'));
   for (const l of m.lines) {
     const t = l.trim(), i = t.indexOf('=');
     const k = (t && t[0] !== ';' && t[0] !== '#' && t[0] !== '[' && i > 0) ? t.slice(0, i).trim().toLowerCase() : '';
-    if (k === 'joystick' && kind === 'game') { if (m.joy && !jplaced) { out.push(joyLine()); jplaced = true; } continue; }
+    if (k === 'joystick' && kind === 'game') { if (m.joy && !jplaced) { out.push(joyLine(), ...jkeyLines()); jplaced = true; } continue; }
+    if (k.startsWith('joy.') && kind === 'game' && m.joy) continue;
     if (k === 'button' && kind === 'game') { if (!placed) { out.push(...btn()); placed = true; } continue; }
     if (k && known.has(k)) {
       if (done.has(k)) continue;
@@ -340,7 +350,7 @@ function serializeIni(m, kind) {
   }
   for (const k of known) if (!done.has(k) && m.vals[k] !== undefined && m.vals[k] !== '') out.push(k + '=' + m.vals[k]);
   if (!placed && kind === 'game') out.push(...btn());
-  if (!jplaced && kind === 'game' && m.joy) out.push(joyLine());
+  if (!jplaced && kind === 'game' && m.joy) out.push(joyLine(), ...jkeyLines());
   return out.join('\n') + '\n';
 }
 
@@ -631,12 +641,30 @@ function drawList() {
     });
     tb.appendChild(tr);
   });
+  drawJoyPanel();
   if (!$('keys')) {
     const dl = document.createElement('datalist'); dl.id = 'keys';
     dl.innerHTML = ['@back', '@rightclick'].concat(KEYS).map(k => '<option value="' + k + '">').join('');
     document.body.appendChild(dl);
   }
   check();
+}
+const JOY_GRID = [['upleft', 'up', 'upright'], ['left', 'center', 'right'], ['downleft', 'down', 'downright']];
+const JOY_LABEL = {up: 'upp', down: 'ner', left: 'vänster', right: 'höger', upleft: 'upp-vänster', upright: 'upp-höger',
+  downleft: 'ner-vänster', downright: 'ner-höger', center: 'mitten (noll)'};
+const JOY_HINT = {up: 'up', down: 'down', left: 'left', right: 'right'};
+function drawJoyPanel() {
+  const el = $('joy-panel');
+  const m = cur && cur.model;
+  if (!m || !m.joy) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = '<b>Joystick – tangent per riktning</b> <span class=\"muted\">(digital; tom ruta = standard: piltangenter, en diagonal håller sina två riktningar. Mitten körs när fingret ligger kvar i dödzonen, t.ex. Defenders <code>|</code> = stoppa lodrätt.)</span>' +
+    '<div class=\"jgrid\">' + JOY_GRID.flat().map(n => '<label>' + JOY_LABEL[n] + '<input list=\"keys\" data-jk=\"' + n + '\" placeholder=\"' + (JOY_HINT[n] || '') + '\" value=\"' + esc(m.jkeys[n] || '') + '\"></label>').join('') + '</div>' +
+    '<div class=\"row\" style=\"align-items:center;gap:.6rem\"><label>Dödzon % <input class=\"n\" inputmode=\"numeric\" data-jk=\"deadzone\" placeholder=\"25\" value=\"' + esc(m.jkeys.deadzone || '') + '\"></label>' +
+    '<label><input type=\"checkbox\" id=\"jk-diag\"' + (m.jkeys.diag === 'off' ? '' : ' checked') + '> Diagonaler</label>' +
+    '<span class=\"muted\">Analog styrspak (A1/A2, spelport 201h) stöds inte än.</span></div><div class=\"warn\" id=\"jk-warn\"></div>';
+  el.querySelectorAll('[data-jk]').forEach(i => i.oninput = () => { m.jkeys[i.dataset.jk] = i.value.trim().replace(/ /g, ''); dirty = true; check(); });
+  $('jk-diag').onchange = e => { if (e.target.checked) delete m.jkeys.diag; else m.jkeys.diag = 'off'; dirty = true; };
 }
 function touch(redrawOnly) { dirty = true; drawStage(); check(); }
 const MACRO_ROWS = [['1234567890-=', '!@#$%^&*()_+'], ['qwertyuiop[]', 'QWERTYUIOP{}'], ["asdfghjkl;'`", 'ASDFGHJKL:"~'], ['\\zxcvbnm,./', '|ZXCVBNM<>?']];
@@ -718,6 +746,9 @@ function check() {
     if (!validKeys(b.keys)) w.push(n + ': okänd tangent “' + b.keys + '”.');
     if (b.w <= 0 || b.h <= 0 || b.x < 0 || b.y < 0 || b.x + b.w > 100.001 || b.y + b.h > 100.001) w.push(n + ': ligger utanför skärmen.');
   });
+  const jk = cur.model.jkeys || {};
+  if (cur.model.joy) JOY_ORDER.slice(0, 9).forEach(n => { if (jk[n] && (!validKeys(jk[n]) || (jk[n][0] !== '>' && jk[n].split('+').length > 2))) w.push('Joystick ' + JOY_LABEL[n] + ': okänd tangent “' + jk[n] + '”.'); });
+  if (jk.deadzone && !(+jk.deadzone >= 0 && +jk.deadzone <= 80)) w.push('Dödzonen ska vara 0–80.');
   $('b-warn').textContent = w.join(' ');
 }
 function clampBtn(b) {

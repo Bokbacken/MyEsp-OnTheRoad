@@ -384,7 +384,7 @@ bool resolveKeys(const char *spec, KeySpec &out)
 }
 
 namespace {
-const char *const kJoyNames[JoyDirs] = {"up", "down", "left", "right", "upleft", "upright", "downleft", "downright"};
+const char *const kJoyNames[JoyDirs] = {"up", "down", "left", "right", "upleft", "upright", "downleft", "downright", "center"};
 const char *const kJoyDefault[4] = {"up", "down", "left", "right"};
 
 bool joyKeySpecOk(const char *spec)
@@ -408,6 +408,7 @@ bool joyBinding(const JoyDef &j, int dir, uint8_t sc[4], int &n, const char *&ma
         for (int i = 0; i < k.n; ++i) sc[n++] = k.sc[i];
         return n > 0;
     }
+    if (dir == JoyCenter) return false;   // no default: the dead zone only acts when `joy.center` is set
     const int vert = dir == JoyUpLeft || dir == JoyUpRight ? JoyUp : JoyDown;
     const int horz = dir == JoyUpLeft || dir == JoyDownLeft ? JoyLeft : JoyRight;
     uint8_t a[4], b[4];

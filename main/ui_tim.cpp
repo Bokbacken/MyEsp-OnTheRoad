@@ -414,7 +414,7 @@ void pollJoystick(const Touch::Contacts &c, bool fresh)
         Otr::JoyConfig cfg;
         cfg.zones = 1;
         const Otr::JoySample s = Otr::joySample(dx, dy, s_joy.r, s_joy.r * s_joy.deadzone / 100, cfg);
-        if (!s.moving) break;
+        if (!s.moving) { dir = int(GameIni::JoyCenter); break; }
         auto straight = [](Otr::Dir d) {
             return d == Otr::Dir::UP ? int(GameIni::JoyUp) : d == Otr::Dir::DOWN ? int(GameIni::JoyDown)
                  : d == Otr::Dir::LEFT ? int(GameIni::JoyLeft) : int(GameIni::JoyRight);

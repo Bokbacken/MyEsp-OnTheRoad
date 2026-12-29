@@ -320,3 +320,6 @@ Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanni
 - [x] Owner-rapporterat (0.30.138): Captain Comic 1 och 2 startar och har ljud (troligen PC-speaker); Jill of the Jungle startar och går att spela i EGA. Jills startmeny och Comic 1 är textskärmar som var svarta innan textläget.
 - [ ] Textläge 00-03/07 (0.31.1, `Dos::renderText`, 8x16-font): hårdvarutest med Jills meny och Comic 1.
 - [ ] Fler grafiklägen enligt tabellen i `docs/DOS_EMULATOR.md`: CGA 04-06, EGA 0Eh/10h, Mode X (Jill i VGA visar åtta miniatyrer idag). SVGA/VESA och PC-98 utanför.
+- [x] Joystickens mitt-/nollläge (`joy.center`, 0.32.24) och rutnätsredigerare i webbeditorn (en tangentruta per riktning). Ej hårdvaruverifierat.
+- [ ] Analog joystick (A1/A2 och flera knappar via spelport 201h) som alternativ till den digitala; väntar. Defender kan hantera analog styrning och är ett bättre val än tangentstyrning, men spelet är svårspelat och skjuts upp.
+- [ ] Bluetooth-handkontroll (8BitDo Pro 3) som indata till spelen. Se `docs/MULTI_BOARD_TODO.md` (Handkontroll över BLE).

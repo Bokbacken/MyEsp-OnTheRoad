@@ -145,10 +145,11 @@ button=<|@back|0,5|1,7|17,4|10
   joy.upright=>[up]{&}[right] ; ett >-makro körs en gång när riktningen intas
   joy.deadzone=25             ; procent av radien, 0-80 (standard 25)
   joy.diag=off                ; bara fyra riktningar (standard on)
+  joy.center=|                ; gäller när fingret ligger kvar i dödzonen (ingen standard)
   ```
 
   Nycklarna är `joy.up`, `joy.down`, `joy.left`, `joy.right`, `joy.upleft`, `joy.upright`, `joy.downleft`,
-  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek); tangenterna `joy.*` redigeras i fliken Text. Tolkas av `GameIni::joyBinding`.
+  `joy.downright`, `joy.center`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek) och visar ett 3×3-rutnät där du anger tangent per riktning, mitten, dödzon och diagonaler. Tolkas av `GameIni::joyBinding`.
   Den analoga spelporten (201h) emuleras inte.
 - Ogiltiga `aspect`/`margin`/`button`/`joystick`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
 - `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`

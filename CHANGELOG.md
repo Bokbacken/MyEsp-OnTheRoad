@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.24
+
+- Joystick: ny nyckel `joy.center` – en tangent (eller >-makro) som gäller när fingret ligger kvar i dödzonen, t.ex. Defenders `|` (stoppa lodrätt). Utan rad händer inget i mitten (som förut). Webbeditorn har ett halvgrafiskt 3×3-rutnät (upp, diagonaler, vänster/höger och mitten) med en tangentruta per riktning, dödzon och diagonaler. Analog joystick (spelport 201h) ingår inte och väntar. Ej verifierat på hårdvara.
+- Dokumentation: planer för Waveshare 7" P4 (EK79007, 1024×600, GT911) och BLE-handkontroll (8BitDo Pro 3) i `docs/MULTI_BOARD_TODO.md`.
+
 ## 0.32.23
 
 - Omslagseditorn: nytt läge Placera – bilden behåller sin form och kan dras fritt i rutan (eller läggas Vänster/Mitten/Höger med knappar), t.ex. en smal 25×64-bild. Zoom kan nu även gå under 100 %. Endast webbsidan. Ej verifierat på hårdvara.
