@@ -759,6 +759,7 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
     } else if (!kbdPending_) {
         scancode_ = code;
         kbdPending_ = true;
+        scanRead_ = false;
         cpu.raiseIrq(1);
     } else {
         // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).
@@ -796,9 +797,10 @@ uint8_t Dos::in8(uint16_t port) {
         }
         case 0x60: {
             const uint8_t v = scancode_;
+            scanRead_ = true;
             if (kbdPending_) {
                 if (scanQ_.empty()) kbdPending_ = false;
-                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); cpu.raiseIrq(1); }
+                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); scanRead_ = false; cpu.raiseIrq(1); }
             }
             return v;
         }
@@ -989,7 +991,10 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
             break;
         case 0x33: int33(); break;
         case 0x67: c.r8(4) = 0x84; break;
-        case 8: case 9: case 0x1C: case 0x23: case 0x24: break;
+        case 9:   // BIOS keyboard handler: a game that hooks INT 9 and chains here without reading port 60 itself would otherwise stall the scancode queue
+            if (kbdPending_ && !scanRead_) in8(0x60);
+            break;
+        case 8: case 0x1C: case 0x23: case 0x24: break;
         default:
             if (warned_[n][0]++ == 0) {
                 log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
