@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.25
+
+- Webbeditorn: joystickrutnätet fick riktig 3×3-layout (CSS saknades, så det blev en lång kolumn) med pilar ↖ ↑ ↗ / ← ø → / ↙ ↓ ↘ som etiketter. Ej verifierat på hårdvara.
+
 ## 0.32.24
 
 - Joystick: ny nyckel `joy.center` – en tangent (eller >-makro) som gäller när fingret ligger kvar i dödzonen, t.ex. Defenders `|` (stoppa lodrätt). Utan rad händer inget i mitten (som förut). Webbeditorn har ett halvgrafiskt 3×3-rutnät (upp, diagonaler, vänster/höger och mitten) med en tangentruta per riktning, dödzon och diagonaler. Analog joystick (spelport 201h) ingår inte och väntar. Ej verifierat på hårdvara.
