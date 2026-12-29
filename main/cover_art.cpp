@@ -7,14 +7,11 @@
 
 #include "cover_scale.h"
 #include "esp_heap_caps.h"
-#include "esp_log.h"
 #include "lvgl_private.h"
 
 #if !LV_USE_LODEPNG
 #error "Cover images require LV_USE_LODEPNG"
 #endif
-
-static const char *TAG = "cover";
 
 namespace CoverArt {
 namespace {
@@ -87,24 +84,19 @@ void freeAnim(Anim *a)
 
 }  // namespace
 
-bool apply(lv_obj_t *card, const char *dir)
+bool applyFiles(lv_obj_t *card, const char *const *paths, int count)
 {
-    if (!card || !dir) return false;
+    if (!card || !paths || count < 1) return false;
     lv_obj_t *iconBox = lv_obj_get_child(card, 0);
     if (!iconBox) return false;
     const int box = int(lv_obj_get_width(iconBox)) - 2;
     if (box < 8) return false;
     Anim *a = new (std::nothrow) Anim;
     if (!a) return false;
-    char path[320];
-    for (int i = 0; i < kMaxFrames; ++i) {
-        if (i == 0) snprintf(path, sizeof(path), "%s/cover.png", dir);
-        else snprintf(path, sizeof(path), "%s/cover%d.png", dir, i + 1);
-        a->px[i] = loadFrame(path, box);
-        if (!a->px[i]) {
-            if (i == 0) ESP_LOGD(TAG, "no cover in %s", dir);
-            break;
-        }
+    for (int p = 0; p < count && a->count < kMaxFrames; ++p) {
+        const int i = a->count;
+        a->px[i] = loadFrame(paths[p], box);
+        if (!a->px[i]) continue;
         lv_image_dsc_t &d = a->dsc[i];
         d.header.magic = LV_IMAGE_HEADER_MAGIC;
         d.header.cf = LV_COLOR_FORMAT_ARGB8888;
@@ -134,6 +126,24 @@ bool apply(lv_obj_t *card, const char *dir)
     lv_obj_add_event_cb(picture, [](lv_event_t *e) { freeAnim(static_cast<Anim *>(lv_event_get_user_data(e))); },
                         LV_EVENT_DELETE, a);
     return true;
+}
+
+bool apply(lv_obj_t *card, const char *dir)
+{
+    if (!dir) return false;
+    static char names[kMaxFrames][320];   // LVGL task only; the paths are used before this returns
+    const char *list[kMaxFrames];
+    int n = 0;
+    for (int i = 0; i < kMaxFrames; ++i) {
+        if (i == 0) snprintf(names[i], sizeof(names[i]), "%s/cover.png", dir);
+        else snprintf(names[i], sizeof(names[i]), "%s/cover%d.png", dir, i + 1);
+        // Frames end at the first missing file.
+        FILE *f = fopen(names[i], "rb");
+        if (!f) break;
+        fclose(f);
+        list[n++] = names[i];
+    }
+    return n && applyFiles(card, list, n);
 }
 
 }  // namespace CoverArt

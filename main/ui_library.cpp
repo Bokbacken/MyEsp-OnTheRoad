@@ -83,13 +83,20 @@ void buildList()
             const bool open = !strcmp(s_open, row.group);
             card = Theme::menuCard(s_page, UiMetrics::screenW() - 20, row.group, desc, nullptr,
                                    open ? LV_SYMBOL_DOWN : LV_SYMBOL_RIGHT, Theme::GREEN);
-            if (open) {
-                // an open group keeps its arrow; a closed one shows the cover of its first game
-            } else {
+            // The group cycles the cover.png of its members.
+            static char paths[CoverArt::kMaxFrames][200];
+            const char *list[CoverArt::kMaxFrames];
+            int n = 0;
+            for (const GameLibrary::Game &m : s_games) {
+                if (n >= CoverArt::kMaxFrames) break;
+                if (strcmp(m.ini.group, row.group)) continue;
                 char dir[160];
-                GameLibrary::gameDir(g, dir, sizeof(dir));
-                CoverArt::apply(card, dir);
+                GameLibrary::gameDir(m, dir, sizeof(dir));
+                snprintf(paths[n], sizeof(paths[n]), "%s/cover.png", dir);
+                list[n] = paths[n];
+                ++n;
             }
+            CoverArt::applyFiles(card, list, n);
         } else {
             const bool ok = GameLibrary::supported(g);
             card = Theme::menuCard(s_page, UiMetrics::screenW() - 20 - (row.member ? indent : 0), g.ini.title, g.ini.description,

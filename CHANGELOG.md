@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.17
+
+- Spelmenyn: ett gruppkort animerar `cover.png` från varje medlem (upp till 6, 500 ms per bild). Medlemskorten visar sina egna omslag. Ej verifierat på hårdvara.
+
 ## 0.32.16
 
 - Knappar och joystick: tangentfältet godtar nu ett enda tecken, t.ex. `<`, `>`, `!`, `,` (tidigare gav de ogiltig tangent, så knappen skapades inte). Skiftade tecken håller skift + tangenten. Ej verifierat på hårdvara.

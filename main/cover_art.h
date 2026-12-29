@@ -13,4 +13,8 @@ constexpr int kFrameMs = 500;
 // timer are freed together with the card.
 bool apply(lv_obj_t *card, const char *dir);
 
+// Same, but the frames are the given PNG files (a group card cycles the cover.png of its members). Missing or
+// invalid files are skipped.
+bool applyFiles(lv_obj_t *card, const char *const *paths, int count);
+
 }  // namespace CoverArt
