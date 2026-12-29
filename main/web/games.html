@@ -663,12 +663,19 @@ function drawJoyPanel() {
   if (!m || !m.joy) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   el.innerHTML = '<b>Joystick – tangent per riktning</b> <span class=\"muted\">(digital; tom ruta = standard: piltangenter, en diagonal håller sina två riktningar. Mitten körs när fingret ligger kvar i dödzonen, t.ex. Defenders <code>|</code> = stoppa lodrätt.)</span>' +
+    '<div class=\"row\" style=\"align-items:center;gap:.6rem;margin:.4rem 0\"><label>Typ <select id=\"jk-type\"><option>digital</option><option disabled>analog (inte än)</option></select></label> Position (%) ' +
+    ['x', 'y', 'w', 'h'].map(k => '<label>' + {x: 'x', y: 'y', w: 'b', h: 'h'}[k] + ' <input class=\"n\" inputmode=\"decimal\" data-jp=\"' + k + '\" value=\"' + fmt(m.joy[k]) + '\"></label>').join(' ') + '</div>' +
     '<div class=\"jgrid\">' + JOY_GRID.flat().map(n => '<label title=\"' + JOY_LABEL[n] + '\">' + JOY_ARROW[n] + '<input list=\"keys\" data-jk=\"' + n + '\" placeholder=\"' + (JOY_HINT[n] || '') + '\" value=\"' + esc(m.jkeys[n] || '') + '\"></label>').join('') + '</div>' +
-    '<div class=\"row\" style=\"align-items:center;gap:.6rem\"><label>Dödzon % <input class=\"n\" inputmode=\"numeric\" data-jk=\"deadzone\" placeholder=\"25\" value=\"' + esc(m.jkeys.deadzone || '') + '\"></label>' +
+    '<div class=\"row\" style=\"align-items:center;gap:.6rem\"><label>Dödzon % <input class=\"n\" inputmode=\"numeric\" data-jk=\"deadzone\" placeholder=\"25\" value=\"' + esc(m.jkeys.deadzone || '25') + '\"></label>' +
     '<label><input type=\"checkbox\" id=\"jk-diag\"' + (m.jkeys.diag === 'off' ? '' : ' checked') + '> Diagonaler</label>' +
     '<span class=\"muted\">Analog styrspak (A1/A2, spelport 201h) stöds inte än.</span></div><div class=\"warn\" id=\"jk-warn\"></div>';
   el.querySelectorAll('[data-jk]').forEach(i => i.oninput = () => { m.jkeys[i.dataset.jk] = i.value.trim().replace(/ /g, ''); dirty = true; check(); });
-  $('jk-diag').onchange = e => { if (e.target.checked) delete m.jkeys.diag; else m.jkeys.diag = 'off'; dirty = true; };
+  el.querySelectorAll('[data-jp]').forEach(i => i.oninput = () => { m.joy[i.dataset.jp] = pc(i.value); clampBtn(m.joy); dirty = true; drawStage(); });
+  const dz = el.querySelector('[data-jk=deadzone]');
+  dz.oninput = () => { const v = dz.value.trim(); if (v === '' || v === '25') delete m.jkeys.deadzone; else m.jkeys.deadzone = v; dirty = true; check(); };
+  const dimDiag = () => el.querySelectorAll('[data-jk]').forEach(i => { if (/^(up|down)(left|right)$/.test(i.dataset.jk)) i.disabled = m.jkeys.diag === 'off'; });
+  dimDiag();
+  $('jk-diag').onchange = e => { if (e.target.checked) delete m.jkeys.diag; else m.jkeys.diag = 'off'; dirty = true; dimDiag(); };
 }
 function touch(redrawOnly) { dirty = true; drawStage(); check(); }
 const MACRO_ROWS = [['1234567890-=', '!@#$%^&*()_+'], ['qwertyuiop[]', 'QWERTYUIOP{}'], ["asdfghjkl;'`", 'ASDFGHJKL:"~'], ['\\zxcvbnm,./', '|ZXCVBNM<>?']];

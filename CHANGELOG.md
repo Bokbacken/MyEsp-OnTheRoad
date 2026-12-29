@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.26
+
+- Webbeditorn, joystick: rad med Typ (digital; analog är avstängd tills den stöds) och Position x/y/b/h i procent. Diagonalfälten släcks när Diagonaler är av. Dödzonen visar standardvärdet 25 som vanlig text (det var en grå platshållare som såg ogiltig ut); 25 skrivs inte till ini-filen. Ej verifierat på hårdvara.
+
 ## 0.32.25
 
 - Webbeditorn: joystickrutnätet fick riktig 3×3-layout (CSS saknades, så det blev en lång kolumn) med pilar ↖ ↑ ↗ / ← ø → / ↙ ↓ ↘ som etiketter. Ej verifierat på hårdvara.
