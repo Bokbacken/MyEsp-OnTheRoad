@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.20
+
+- Skärmdump: dubbelklicka på BOOT-knappen (GPIO35) så sparas aktuell skärm som `/sdcard/screenshots/shot_NNNN.bmp` (24-bitars BMP, skärmen blinkar till vid sparning). Gäller i menyer och i spelläge. Kräver SD-kort. Ej verifierat på hårdvara.
+- Omslag loggar nu `cover <fil>: N frame(s)` när en bild används, så loggen visar om firmware hittar och läser den. Ej verifierat på hårdvara.
+
 ## 0.32.19
 
 - Omslag är ikoner: webbeditorn skalar `cover.png` till högst 64×64, och firmware accepterar högst 128×128 och 64 KB (större bilder avvisas med logg). Ej verifierat på hårdvara.

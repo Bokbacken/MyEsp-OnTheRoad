@@ -279,3 +279,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
 - Fel i en `.opt` ska aldrig kunna orsaka felaktig körning: mönster matchas på bytes och faller tillbaka på
   interpretatorn.
 - Kategorin `Äventyr` i dagens meny är fast; hur den slås ihop med en `games/adventure/`-kategori avgörs i steg 6.
+
+## Skärmdump
+
+Dubbelklicka på BOOT-knappen (GPIO35, inom 0,7 s) för att spara skärmen som /sdcard/screenshots/shot_NNNN.bmp. Skärmen blinkar till när filen är sparad. Filen hämtas via webbens filhanterare. Fungerar i menyer och i spelläge; kräver SD-kort. Ej verifierat på hårdvara.

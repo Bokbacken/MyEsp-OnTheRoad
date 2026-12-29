@@ -105,7 +105,7 @@ bool applyFiles(lv_obj_t *card, const char *const *paths, int count)
     lv_obj_t *iconBox = lv_obj_get_child(card, 0);
     if (!iconBox) return false;
     const int box = int(lv_obj_get_width(iconBox)) - 2;
-    if (box < 8) return false;
+    if (box < 8) { ESP_LOGW(TAG, "cover %s: icon box too small (%d)", paths[0], box); return false; }
     Anim *a = new (std::nothrow) Anim;
     if (!a) return false;
     for (int p = 0; p < count && a->count < kMaxFrames; ++p) {
@@ -123,6 +123,7 @@ bool applyFiles(lv_obj_t *card, const char *const *paths, int count)
         ++a->count;
     }
     if (!a->count) { freeAnim(a); return false; }
+    ESP_LOGI(TAG, "cover %s: %d frame(s), box %d", paths[0], a->count, box);
 
     while (lv_obj_get_child_count(iconBox)) lv_obj_delete(lv_obj_get_child(iconBox, 0));
     lv_obj_t *picture = lv_image_create(iconBox);
