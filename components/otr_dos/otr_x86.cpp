@@ -40,6 +40,7 @@ int Cpu::run(int maxInstr) {
         if (pendingIrq && (fl & F_IF)) {
             int line = __builtin_ctz(pendingIrq);
             pendingIrq &= ~(1u << line);
+            if (line == 1) ++irq1Delivered;
             halted = false;
             interrupt((uint8_t)(8 + line));
         }

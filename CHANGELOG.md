@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.12
+
+- DOS: diagnostik för Defender-tangenterna: tillståndsraden visar `irq1=<väckta>/<levererade> in60=<läsningar av port 60h>`. Ingen beteendeändring. Ej verifierat på hårdvara.
+
 ## 0.32.11
 
 - DOS: IRQ1 efterliknar PIC:ens blockering: nästa köade tangent levereras först när spelets tangentbordshanterare skickat EOI (OUT 20h) eller efter 4000 instruktioner. Defenders INT 9-hanterare är inte återinträdesskyddad; tidigare avbröts den mitt i av nästa tangent (orsak ej bekräftad). Ej verifierat på hårdvara.

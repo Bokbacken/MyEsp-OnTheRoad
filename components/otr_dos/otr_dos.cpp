@@ -348,9 +348,9 @@ void Dos::syncModeX() {
 void Dos::stateLine(char* buf, size_t n) const {
     auto vec = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4)); };
     auto vseg = [&](int v) { return cpu.rd16(0, (uint16_t)(v * 4 + 2)); };
-    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X kbdPend=%d kbdQ=%u CS:IP=%04X:%04X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
+    snprintf(buf, n, "state: int8=%04X:%04X int9=%04X:%04X int1C=%04X:%04X pit0=%u IF=%d pendIrq=%X kbdPend=%d kbdQ=%u irq1=%u/%u in60=%u CS:IP=%04X:%04X DS=%04X [2B60]=%04X [A0C0]=%04X [030C]=%02X",
              vseg(8), vec(8), vseg(9), vec(9), vseg(0x1C), vec(0x1C), (unsigned)pitDiv_[0], (cpu.fl & F_IF) ? 1 : 0, (unsigned)cpu.pendingIrq,
-             kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
+             kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), (unsigned)irq1Raised_, (unsigned)cpu.irq1Delivered, (unsigned)port60Reads_, cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
 }
 
 uint16_t Dos::modeXHeight() const {
@@ -761,6 +761,7 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
         scancode_ = code;
         kbdPending_ = true;
         scanRead_ = false;
+        ++irq1Raised_;
         cpu.raiseIrq(1);
     } else {
         // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).
@@ -798,6 +799,7 @@ uint8_t Dos::in8(uint16_t port) {
         }
         case 0x60: {
             const uint8_t v = scancode_;
+            ++port60Reads_;
             scanRead_ = true;
             if (kbdPending_) {
                 if (scanQ_.empty()) kbdPending_ = false;

@@ -146,6 +146,8 @@ private:
     uint8_t scancode_ = 0;
     std::vector<uint8_t> scanQ_;  // scancodes waiting behind the one on port 60h (an IRQ1 handler sees one per interrupt)
     uint8_t shiftFlags_ = 0;      // BIOS shift state (0040:0017): 1 RShift, 2 LShift, 4 Ctrl, 8 Alt
+    uint32_t port60Reads_ = 0;
+    uint32_t irq1Raised_ = 0;
     bool kbdDefer_ = false;       // next queued scancode waits for the handler's EOI (a real PIC blocks IRQ1 until then)
     uint64_t kbdDeferAt_ = 0;
     void kbdDeliver() { kbdDefer_ = false; cpu.raiseIrq(1); }
