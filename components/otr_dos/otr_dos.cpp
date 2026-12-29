@@ -659,6 +659,7 @@ void Dos::advanceTime() {
         cpu.raiseIrq(0);
         pitNext_ = instrCount + period;
     }
+    if (kbdDefer_ && instrCount - kbdDeferAt_ > 4000) kbdDeliver();   // handlers that never send EOI
     uint32_t ticks = (uint32_t)((instrCount * 18206ull) / ((uint64_t)ips * 1000ull));
     uint8_t* b = cpu.mem + 0x46C;
     b[0] = (uint8_t)ticks; b[1] = (uint8_t)(ticks >> 8); b[2] = (uint8_t)(ticks >> 16); b[3] = (uint8_t)(ticks >> 24);
@@ -800,7 +801,7 @@ uint8_t Dos::in8(uint16_t port) {
             scanRead_ = true;
             if (kbdPending_) {
                 if (scanQ_.empty()) kbdPending_ = false;
-                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); scanRead_ = false; cpu.raiseIrq(1); }
+                else { scancode_ = scanQ_.front(); scanQ_.erase(scanQ_.begin()); scanRead_ = false; kbdDefer_ = true; kbdDeferAt_ = instrCount; }
             }
             return v;
         }
@@ -895,7 +896,8 @@ void Dos::out8(uint16_t port, uint8_t v) {
             paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
             break;
-        case 0x20: case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
+        case 0x20: if (v == 0x20 && kbdDefer_) kbdDeliver(); break;
+        case 0x21: case 0xA0: case 0xA1: case 0x80: case 0x64: case 0x70: case 0x71: break;
         case 0x3C0:
             if (!attrFlip_) { acIndex_ = v & 31; attrFlip_ = 1; }
             else {
@@ -993,6 +995,7 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 0x67: c.r8(4) = 0x84; break;
         case 9:   // BIOS keyboard handler: a game that hooks INT 9 and chains here without reading port 60 itself would otherwise stall the scancode queue
             if (kbdPending_ && !scanRead_) in8(0x60);
+            if (kbdDefer_) kbdDeliver();
             break;
         case 8: case 0x1C: case 0x23: case 0x24: break;
         default:
