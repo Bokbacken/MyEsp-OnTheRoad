@@ -659,7 +659,9 @@ void Dos::advanceTime() {
         cpu.raiseIrq(0);
         pitNext_ = instrCount + period;
     }
-    if (kbdDefer_ && instrCount - kbdDeferAt_ > 4000) kbdDeliver();   // handlers that never send EOI
+    if (kbdDefer_ && instrCount - kbdDeferAt_ > 4000) kbdDeliver();
+    // An IRQ1 that ran a handler which never read port 60h (hook installed after the key, or a handler that bailed) would stall the queue forever.
+    if (kbdPending_ && !scanRead_ && !kbdDefer_ && !(cpu.pendingIrq & 2) && instrCount - kbdIrqAt_ > 6000) { ++irq1Raised_; kbdDeliver(); }   // handlers that never send EOI
     uint32_t ticks = (uint32_t)((instrCount * 18206ull) / ((uint64_t)ips * 1000ull));
     uint8_t* b = cpu.mem + 0x46C;
     b[0] = (uint8_t)ticks; b[1] = (uint8_t)(ticks >> 8); b[2] = (uint8_t)(ticks >> 16); b[3] = (uint8_t)(ticks >> 24);
@@ -762,6 +764,7 @@ void Dos::key(uint8_t scancode, uint8_t ascii, bool down) {
         kbdPending_ = true;
         scanRead_ = false;
         ++irq1Raised_;
+        kbdIrqAt_ = instrCount;
         cpu.raiseIrq(1);
     } else {
         // Events arriving before the handler read the last one would overwrite it (a jump press lost behind a direction press).

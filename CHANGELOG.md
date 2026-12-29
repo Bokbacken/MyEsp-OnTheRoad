@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.13
+
+- DOS: Defenders tangenter: loggen från 0.32.12 visade `irq1=1/1 in60=0`, dvs en levererad IRQ1 som aldrig lästes, varefter kön låste sig. Nu levereras IRQ1 på nytt om scancoden inte lästs inom 6000 instruktioner. Ej verifierat på hårdvara.
+
 ## 0.32.12
 
 - DOS: diagnostik för Defender-tangenterna: tillståndsraden visar `irq1=<väckta>/<levererade> in60=<läsningar av port 60h>`. Ingen beteendeändring. Ej verifierat på hårdvara.
