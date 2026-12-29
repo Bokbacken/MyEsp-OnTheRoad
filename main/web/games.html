@@ -650,10 +650,18 @@ function validMacro(s) {
   }
   return !join && flush(false) && n > 0;
 }function validKeys(s) {
-  if (s[0] === '>') return validMacro(s);
+  if (s[0] === '>' && s.length > 1) return validMacro(s);
   if (s === '@back' || s === '@rightclick') return true;
-  const p = s.toLowerCase().split('+');
-  return p.length >= 1 && p.length <= 3 && p.every(k => KEYS.includes(k));
+  const p = s === '+' ? ['+'] : s.split('+');
+  let n = 0;
+  for (const k of p) {
+    if (KEYS.includes(k.toLowerCase())) { n++; continue; }
+    if (k.length !== 1) return false;
+    const shifted = MACRO_ROWS.some(r => r[1].includes(k));
+    if (!shifted && !MACRO_ROWS.some(r => r[0].includes(k))) return false;
+    n += shifted ? 2 : 1;
+  }
+  return n >= 1 && n <= 3;
 }
 function check() {
   const w = [];

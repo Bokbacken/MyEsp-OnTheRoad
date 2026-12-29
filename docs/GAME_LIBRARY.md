@@ -111,7 +111,7 @@ button=<|@back|0,5|1,7|17,4|10
 ```
 
 - Tangent: ett namn (`ctrl`, `alt`, `shift`, `enter`, `esc`, `tab`, `space`, `up`, `down`, `left`, `right`,
-  `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`). Med `controls=buttons`
+  `a`-`z`, `0`-`9`, `f1`-`f12`, `del`, `ins`, `home`, `end`, `pgup`, `pgdn`, `bksp`) eller ett enda tecken (`<`, `>`, `!`, `,`, `.`, `+` osv.; skiftade tecken som `<` och `!` håller skift + tangenten). Med `controls=buttons`
   hålls tangenten så länge knappen berörs (flera knappar samtidigt). Med `controls=mouse` trycks den en gång.
 - `>`-makro: fältet börjar med `>` och är en sekvens som körs när knappen trycks. Varje tangent får eget tryck och
   eget släpp, så spel som kräver separata tryck fungerar (Jills fusk: `>x{*3}`):

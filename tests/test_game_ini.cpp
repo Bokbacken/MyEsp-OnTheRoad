@@ -1,4 +1,4 @@
-﻿// Host test for main/game_ini.{h,cpp}
+// Host test for main/game_ini.{h,cpp}
 #include <string.h>
 
 #include "check.h"
@@ -84,6 +84,12 @@ int main()
     GameIni::KeySpec ks;
     CHECK(GameIni::resolveKeys("CTRL", ks) && ks.kind == GameIni::KeySpec::Key && ks.sc[0] == 0x1D);
     CHECK(GameIni::resolveKeys("f10+shift+g", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 3 && ks.sc[2] == 0x22);
+    CHECK(GameIni::resolveKeys("<", ks) && ks.kind == GameIni::KeySpec::Macro && ks.n == 2 && ks.sc[0] == 0x2A && ks.sc[1] == 0x33);
+    CHECK(GameIni::resolveKeys(">", ks) && ks.n == 2 && ks.sc[1] == 0x34);
+    CHECK(GameIni::resolveKeys("!", ks) && ks.sc[0] == 0x2A && ks.sc[1] == 0x02);
+    CHECK(GameIni::resolveKeys(",", ks) && ks.kind == GameIni::KeySpec::Key && ks.sc[0] == 0x33);
+    CHECK(GameIni::resolveKeys("+", ks) && ks.n == 2 && ks.sc[1] == 0x0D);
+    CHECK(!GameIni::resolveKeys("ctrl+<", ks) || ks.n == 3);
     CHECK(GameIni::resolveKeys("@back", ks) && ks.kind == GameIni::KeySpec::Back);
     CHECK(!GameIni::resolveKeys("", ks) && !GameIni::resolveKeys("a+", ks));
     // '>' macros.

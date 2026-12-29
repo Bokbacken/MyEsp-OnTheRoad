@@ -352,7 +352,7 @@ bool resolveKeys(const char *spec, KeySpec &out)
 {
     out = KeySpec();
     if (!spec || !*spec) return false;
-    if (*spec == '>') {
+    if (*spec == '>' && spec[1]) {
         std::unique_ptr<Macro> m(new (std::nothrow) Macro);   // keep ~400 bytes off the stack
         out.kind = KeySpec::Sequence;
         return m && compileMacro(spec, *m);
@@ -360,9 +360,21 @@ bool resolveKeys(const char *spec, KeySpec &out)
     if (!strcasecmp(spec, "@back")) { out.kind = KeySpec::Back; return true; }
     if (!strcasecmp(spec, "@rightclick")) { out.kind = KeySpec::RightClick; return true; }
     for (const char *s = spec;;) {
-        const char *plus = strchr(s, '+');
+        // A lone "+" is the plus key itself; any other split is on "+".
+        const char *plus = (s[0] == '+' && (!s[1] || s[1] == '+')) ? s + 1 : strchr(s, '+');
+        if (plus && *plus != '+') plus = nullptr;
         const size_t n = plus ? size_t(plus - s) : strlen(s);
-        if (out.n >= 3 || !keyCode(s, n, out.sc[out.n])) return false;
+        MKey ck;
+        if (out.n < 3 && !keyCode(s, n, out.sc[out.n]) && n == 1 && charKey(s[0], ck)) {
+            // A single character such as "<", "!" or ",": shifted ones hold shift together with the key.
+            if (ck.shift) {
+                if (out.n >= 2) return false;
+                out.sc[out.n++] = 0x2A;
+            }
+            out.sc[out.n] = ck.sc;
+        } else if (out.n >= 3 || !keyCode(s, n, out.sc[out.n])) {
+            return false;
+        }
         ++out.n;
         if (!plus) break;
         s = plus + 1;

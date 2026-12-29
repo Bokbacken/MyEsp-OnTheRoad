@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.16
+
+- Knappar och joystick: tangentfältet godtar nu ett enda tecken, t.ex. `<`, `>`, `!`, `,` (tidigare gav de ogiltig tangent, så knappen skapades inte). Skiftade tecken håller skift + tangenten. Ej verifierat på hårdvara.
+
 ## 0.32.15
 
 - Spelmenyn visar omslag: `cover.png` i spel- och kategorimappen visas i kortets ikonruta (skalas ned, högst 256×256 och 64 KB). Extra bilder `cover2.png`…`cover6.png` växlas var 500 ms som en liten animation. Saknad/ogiltig fil ger den vanliga symbolen. Ej verifierat på hårdvara.
