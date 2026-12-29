@@ -255,7 +255,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
     nuvarande layout till `/games/.template/<namn>.ini`; en rad `description=` används som text i listan. "Nytt spel"
     kan skapas direkt från en mall.
 - **Optimering:** redigerar .opt (wait-counter, nibble-unpack) med hexkontroll; okända typer och fält behålls.
-- **Omslag:** laddar upp cover.png (skalas ned till högst 64x64 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 128×128 och 64 KB; webbeditorn skalar till 64×64; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); ett gruppkort (`group=`) växlar mellan medlemmarnas `cover.png`; webbeditorn laddar bara upp `cover.png`, övriga kopieras till SD-kortet för hand.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 64x64 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 128×128 och 64 KB; webbeditorn skalar till 64×64; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); ett gruppkort (`group=`) växlar mellan medlemmarnas `cover.png`; webbeditorn (fliken Omslag) hanterar alla sex platser: miniatyrer, animeringsförhandsvisning, import/inklistring/släpp av bild med beskärning (Beskär/Anpassa/Sträck), zoom och storlek 32/48/64 samt borttagning av vald plats.
 - **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
 - Start av spelet från editorn finns inte (beslut: inte i första versionen).
 ## Leveransordning

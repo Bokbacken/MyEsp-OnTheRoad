@@ -51,7 +51,14 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
 .ok { color: var(--otr-green); }
 .imgdef { border: 1px solid var(--otr-line); border-radius: .5rem; padding: .4rem .6rem; margin: .4rem 0; }
 .imgdef input.n { width: 4.5rem; margin: 0; }
-.cover img { max-width: 160px; max-height: 160px; border: 1px solid var(--otr-line); background: #000; }
+.cslots { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
+.cslot { border: 2px solid var(--otr-line); border-radius: .4rem; padding: .25rem; text-align: center; cursor: pointer; width: 84px; font-size: .75rem; background: transparent; color: inherit; }
+.cslot.sel { border-color: var(--otr-orange); }
+.cslot canvas, .cvpx { width: 64px; height: 64px; image-rendering: pixelated; background: #000; border: 1px solid var(--otr-line); display: block; margin: 0 auto; }
+.cvpx.big { width: 128px; height: 128px; }
+.cvedit { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin: .5rem 0; }
+#cv-src { background: #000; border: 1px solid var(--otr-line); cursor: move; touch-action: none; }
+.cvedit.over { outline: 2px dashed var(--otr-orange); }
 .pat { border: 1px solid var(--otr-line); border-radius: .5rem; padding: .4rem; margin: .4rem 0; }
 </style>
 </head>
@@ -157,9 +164,43 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
     </div>
 
     <div class="pane" id="p-cover" hidden>
-      <div class="cover" id="cover-view"><span class="muted">Inget omslag</span></div>
-      <p class="muted">PNG, helst kvadratiskt. Bilden skalas ned till högst 64×64 (ikonstorlek, kortets ikonruta är ca 40–60 px) i webbläsaren och sparas som <code>cover.png</code>.</p>
-      <input type="file" id="cover-file" accept="image/*">
+      <p class="muted">Omslaget visas som ikon på spelkortet (ca 40–60 px). Flera bilder (<code>cover.png</code>, <code>cover2.png</code> … <code>cover6.png</code>) växlas som animation. Klicka på en miniatyr för att välja plats.</p>
+      <div class="cslots" id="cv-slots"></div>
+      <div class="row">
+        <span class="muted">Animation:</span> <canvas id="cv-anim" width="64" height="64" class="cvpx"></canvas>
+      </div>
+      <h3 id="cv-title">Redigera</h3>
+      <div class="row">
+        <input type="file" id="cv-file" accept="image/*">
+        <button type="button" class="secondary" id="cv-paste">Klistra in</button>
+        <span class="muted">(Ctrl+V fungerar också, eller släpp en bild här)</span>
+      </div>
+      <div class="cvedit" id="cv-drop">
+        <div>
+          <canvas id="cv-src" width="192" height="192"></canvas>
+          <div class="muted">Källa (dra för att flytta)</div>
+        </div>
+        <div>
+          <canvas id="cv-out" class="cvpx big"></canvas>
+          <div class="muted" id="cv-info">Resultat</div>
+        </div>
+      </div>
+      <div class="row">
+        <label>Läge <select id="cv-mode">
+          <option value="crop">Beskär (fyll rutan)</option>
+          <option value="fit">Anpassa (hela bilden)</option>
+          <option value="stretch">Sträck</option>
+        </select></label>
+        <label>Storlek <select id="cv-size">
+          <option value="64">64×64</option><option value="48">48×48</option><option value="32">32×32</option>
+        </select></label>
+        <label>Zoom <input type="range" id="cv-zoom" min="100" max="400" value="100"></label>
+        <label><input type="checkbox" id="cv-pix"> Skarpa pixlar</label>
+      </div>
+      <div class="row">
+        <button type="button" id="cv-save">Spara på vald plats</button>
+        <button type="button" class="secondary" id="cv-del">Ta bort vald plats</button>
+      </div>
     </div>
 
     <div class="pane" id="p-raw" hidden>
@@ -868,29 +909,160 @@ $('opt-apply').onclick = () => {
 };
 
 /* ---------- cover ---------- */
-async function loadCover() {
-  const v = $('cover-view');
-  v.innerHTML = '<span class="muted">Inget omslag</span>';
-  const r = await fetch('/api/fs/download?' + qs({root, path: join(cur.dir, 'cover.png')}), {cache: 'no-store'});
-  if (r.ok) { const u = URL.createObjectURL(await r.blob()); v.innerHTML = '<img alt="Omslag" src="' + u + '">'; }
-}
-$('cover-file').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f || !cur) return;
-  try {
-    const img = await createImageBitmap(f);
-    const s = Math.min(1, 64 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-    await writeFile(join(cur.dir, 'cover.png'), blob, 'image/png');
-    say('Omslag sparat (' + c.width + '×' + c.height + ', ' + blob.size + ' byte).', 'ok');
-    loadCover();
-  } catch (err) { say('Omslaget kunde inte sparas: ' + err.message, 'err'); }
-  e.target.value = '';
-};
+const CV_SLOTS = 6;
+const cvName = i => i === 0 ? 'cover.png' : 'cover' + (i + 1) + '.png';
+let cvFrames = [], cvSel = 0, cvImg = null, cvCx = 0, cvCy = 0, cvTimer = null, cvTick = 0;
 
+async function cvFetch(i) {
+  const r = await fetch('/api/fs/download?' + qs({root, path: join(cur.dir, cvName(i))}), {cache: 'no-store'});
+  if (!r.ok) return null;
+  try { return await createImageBitmap(await r.blob()); } catch (e) { return null; }
+}
+async function loadCover() {
+  if (!cur) return;
+  cvFrames = await Promise.all(Array.from({length: CV_SLOTS}, (_, i) => cvFetch(i)));
+  cvSelect(cvSel);
+  clearInterval(cvTimer);
+  cvTick = 0;
+  cvTimer = setInterval(cvAnim, 500);
+  cvAnim();
+}
+function cvDrawSlots() {
+  const box = $('cv-slots');
+  box.innerHTML = '';
+  cvFrames.forEach((f, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cslot' + (i === cvSel ? ' sel' : '');
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    if (f) { const s = Math.min(64 / f.width, 64 / f.height); g.drawImage(f, 0, 0, f.width * s, f.height * s); }
+    b.appendChild(c);
+    b.appendChild(document.createTextNode(cvName(i) + (f ? ' ' + f.width + '×' + f.height : ' (tom)')));
+    b.onclick = () => { cvSelect(i); cvDrawSlots(); };
+    box.appendChild(b);
+  });
+  let gap = false;
+  for (let i = 1; i < CV_SLOTS; i++) if (cvFrames[i] && !cvFrames[i - 1]) gap = true;
+  $('cv-title').textContent = 'Redigera ' + cvName(cvSel) + (gap ? ' – obs: animationen slutar vid första lediga plats' : '');
+}
+function cvAnim() {
+  const n = (() => { let k = 0; while (k < CV_SLOTS && cvFrames[k]) k++; return k; })();
+  const c = $('cv-anim'), g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 64);
+  if (!n) return;
+  const f = cvFrames[cvTick++ % n];
+  g.imageSmoothingEnabled = false;
+  const s = Math.min(64 / f.width, 64 / f.height);
+  g.drawImage(f, 0, 0, f.width * s, f.height * s);
+}
+function cvSelect(i) {
+  cvSel = i;
+  cvImg = null;
+  if (cvFrames[i]) cvSetImage(cvFrames[i]); else cvRender();
+  cvDrawSlots();
+}
+function cvSetImage(img) {
+  cvImg = img;
+  cvCx = img.width / 2; cvCy = img.height / 2;
+  $('cv-zoom').value = 100;
+  cvRender();
+}
+function cvRegion() {
+  const w = cvImg.width, h = cvImg.height, z = $('cv-zoom').value / 100;
+  const S = Math.min(w, h) / z;
+  cvCx = Math.min(w - S / 2, Math.max(S / 2, cvCx));
+  cvCy = Math.min(h - S / 2, Math.max(S / 2, cvCy));
+  return {S, x: cvCx - S / 2, y: cvCy - S / 2};
+}
+function cvRender() {
+  const out = $('cv-out'), src = $('cv-src');
+  const sg = src.getContext('2d'), og = out.getContext('2d');
+  sg.clearRect(0, 0, src.width, src.height);
+  og.clearRect(0, 0, out.width, out.height);
+  if (!cvImg) { $('cv-info').textContent = 'Välj, klistra in eller släpp en bild'; return; }
+  const N = +$('cv-size').value, mode = $('cv-mode').value, smooth = !$('cv-pix').checked;
+  const w = cvImg.width, h = cvImg.height;
+  const k = Math.min(src.width / w, src.height / h);
+  sg.drawImage(cvImg, 0, 0, w * k, h * k);
+  if (mode === 'crop') {
+    const r = cvRegion();
+    out.width = out.height = N;
+    og.imageSmoothingEnabled = smooth; og.imageSmoothingQuality = 'high';
+    og.drawImage(cvImg, r.x, r.y, r.S, r.S, 0, 0, N, N);
+    sg.strokeStyle = '#ff9c3d'; sg.lineWidth = 2;
+    sg.strokeRect(r.x * k, r.y * k, r.S * k, r.S * k);
+  } else {
+    const s = N / Math.max(w, h);
+    out.width = mode === 'stretch' ? N : Math.max(1, Math.round(w * s));
+    out.height = mode === 'stretch' ? N : Math.max(1, Math.round(h * s));
+    og.imageSmoothingEnabled = smooth; og.imageSmoothingQuality = 'high';
+    og.drawImage(cvImg, 0, 0, out.width, out.height);
+  }
+  out.style.width = out.width * (128 / N) + 'px';
+  out.style.height = out.height * (128 / N) + 'px';
+  $('cv-info').textContent = 'Resultat ' + out.width + '×' + out.height;
+}
+async function cvLoadBlob(b) {
+  try { cvSetImage(await createImageBitmap(b)); say('Bild inläst – justera och spara.', 'ok'); }
+  catch (e) { say('Kunde inte läsa bilden: ' + e.message, 'err'); }
+}
+$('cv-file').onchange = async e => { const f = e.target.files[0]; if (f) await cvLoadBlob(f); e.target.value = ''; };
+['cv-mode', 'cv-size', 'cv-pix'].forEach(id => $(id).onchange = cvRender);
+$('cv-zoom').oninput = cvRender;
+$('cv-paste').onclick = async () => {
+  try {
+    for (const it of await navigator.clipboard.read())
+      for (const t of it.types) if (t.startsWith('image/')) return cvLoadBlob(await it.getType(t));
+    say('Ingen bild i urklipp.', 'err');
+  } catch (e) { say('Urklipp kräver https/localhost – använd Ctrl+V på sidan i stället.', 'err'); }
+};
+document.addEventListener('paste', e => {
+  if ($('p-cover').hidden || !cur) return;
+  for (const it of e.clipboardData.items)
+    if (it.type.startsWith('image/')) { e.preventDefault(); cvLoadBlob(it.getAsFile()); return; }
+});
+const cvDrop = $('cv-drop');
+cvDrop.ondragover = e => { e.preventDefault(); cvDrop.classList.add('over'); };
+cvDrop.ondragleave = () => cvDrop.classList.remove('over');
+cvDrop.ondrop = e => {
+  e.preventDefault(); cvDrop.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) cvLoadBlob(f);
+};
+(() => {
+  const src = $('cv-src');
+  let drag = null;
+  src.onpointerdown = e => { drag = {x: e.clientX, y: e.clientY}; src.setPointerCapture(e.pointerId); };
+  src.onpointerup = () => { drag = null; };
+  src.onpointermove = e => {
+    if (!drag || !cvImg || $('cv-mode').value !== 'crop') return;
+    const k = Math.min(src.width / cvImg.width, src.height / cvImg.height) * (src.clientWidth / src.width);
+    cvCx += (e.clientX - drag.x) / k; cvCy += (e.clientY - drag.y) / k;
+    drag = {x: e.clientX, y: e.clientY};
+    cvRender();
+  };
+})();
+$('cv-save').onclick = () => guarded(async () => {
+  if (!cur || !cvImg) { say('Ingen bild att spara.', 'err'); return; }
+  const c = $('cv-out');
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  if (blob.size > 65536) { say('Bilden blir för stor (' + blob.size + ' byte, max 64 KB). Välj mindre storlek.', 'err'); return; }
+  await writeFile(join(cur.dir, cvName(cvSel)), blob, 'image/png');
+  say(cvName(cvSel) + ' sparad (' + c.width + '×' + c.height + ', ' + blob.size + ' byte).', 'ok');
+  await loadCover();
+});
+$('cv-del').onclick = () => guarded(async () => {
+  if (!cur || !cvFrames[cvSel]) { say('Platsen är redan tom.', 'err'); return; }
+  const path = join(cur.dir, cvName(cvSel));
+  await answer(await fetch('/api/fs/delete?' + qs({root, path, pin: $('pin').value}),
+    {method: 'POST', headers: {'X-Admin-Pin': $('pin').value}}));
+  say(cvName(cvSel) + ' borttagen.', 'ok');
+  cvImg = null;
+  await loadCover();
+});
 /* ---------- save / new ---------- */
 async function guarded(fn) {
   if (busy) return;
