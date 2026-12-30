@@ -395,6 +395,25 @@ void Dos::dumpPanel() {
         b[n] = 0;
         log("panel y=%d %s", y, b);
     }
+    // Where does the VRAM content actually live? Non-zero bytes per 1K address block, then address 0 as 44-byte rows.
+    n = 0;
+    for (int blk = 0; blk < 64; blk++) {
+        unsigned nz = 0;
+        for (uint32_t a = 0; a < 1024; a++) nz += planes_[((uint32_t)blk * 1024 + a) * 4] | planes_[((uint32_t)blk * 1024 + a) * 4 + 1] | planes_[((uint32_t)blk * 1024 + a) * 4 + 2] | planes_[((uint32_t)blk * 1024 + a) * 4 + 3] ? 1u : 0u;
+        n += snprintf(b + n, sizeof b - n, "%X ", nz > 999 ? 99 : (nz + 9) / 10);
+    }
+    log("vram nz/10 per 1K: %s", b);
+    for (int y = 0; y < 42; y += 3) {
+        n = 0;
+        for (int x = 0; x < 24; x++) {
+            const uint32_t o = (uint32_t)y * stride + (x >> 3);
+            int c = 0;
+            for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
+            b[n++] = "0123456789ABCDEF"[c];
+        }
+        b[n] = 0;
+        log("vram0 y=%d %s", y, b);
+    }
 }
 
 uint16_t Dos::modeXHeight() const {
@@ -977,7 +996,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
             if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; ++startWrites; }
-            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
+            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && crtcLog_++ < 80) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;

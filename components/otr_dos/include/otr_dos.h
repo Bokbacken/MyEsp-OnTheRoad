@@ -158,6 +158,7 @@ private:
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
     uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;
+    uint16_t crtcLog_ = 0;
     uint8_t vgaRegs_[3][32] = {{0}};
     uint8_t attrFlip_ = 0, acIndex_ = 0;
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
