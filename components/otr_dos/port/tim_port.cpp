@@ -600,15 +600,15 @@ void taskMain(void *)
     } else {
         if (s_logLevel) {
             perfOpen();
-            char il[200];
-            snprintf(il, sizeof(il), "log level %s, emulated clock %u instr/s, op profile %d, fixes %u, args [%s]", s_logLevel >= 2 ? "debug" : "basic", (unsigned)dos->ips, OTR_X86_PROFILE, (unsigned)s_fixes, s_args);
+            char il[280];
+            snprintf(il, sizeof(il), "log level %s, emulated clock %u instr/s, op profile %d, fixes %u, wait loops %d (optimize=%s), args [%s]", s_logLevel >= 2 ? "debug" : "basic", (unsigned)dos->ips, OTR_X86_PROFILE, (unsigned)s_fixes, (int)dos->waitLoops.size(), s_opt[0] ? s_opt : "-", s_args);
             perfWrite(il);
         }
         const int64_t t0 = esp_timer_get_time();
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t prevEvt = 0, vrBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
+        uint32_t prevEvt = 0, vrBase = 0, spinBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
         int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0, swBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
@@ -662,13 +662,13 @@ void taskMain(void *)
                 if (s_perfN < kPerfMax) { s_perfMips[s_perfN] = uint16_t(s_mips10); s_perfPub[s_perfN] = uint16_t(pubUs / 1000); }
                 ++s_perfN;
                 if (s_perf && (s_logLevel >= 2 || s_perfN % 10 == 0)) {
-                    char pl[160];
-                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                    char pl[240];
+                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s, skipped %u kinstr/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)((dos->spinInstr - spinBase) / 1000));
                     perfWrite(pl);
                     if (s_fullFrames) { char kl[120]; snprintf(kl, sizeof(kl), "key changes: start %u, linecmp %u, height %u, mode %u, pan %u, offset %u, palette %u", (unsigned)s_keyChg[0], (unsigned)s_keyChg[1], (unsigned)s_keyChg[2], (unsigned)s_keyChg[3], (unsigned)s_keyChg[4], (unsigned)s_keyChg[5], (unsigned)s_keyChg[6]); perfWrite(kl); }
                     if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
                 }
-                swBase = dos->startWrites; vrBase = dos->vrPolls;
+                swBase = dos->startWrites; vrBase = dos->vrPolls; spinBase = dos->spinInstr;
                 s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0; memset(s_keyChg, 0, sizeof(s_keyChg));
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;

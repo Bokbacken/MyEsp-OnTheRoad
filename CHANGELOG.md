@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.47
+
+- **Logg visar optimeringen:** loggens rubrik anger antal väntloopar och `optimize=`-fil, och varje rad har `skipped N kinstr/s` (instruktioner som hoppades över). `0` betyder att optimeringen inte slår in. Ej byggt/verifierat på hårdvara.
+
 ## 0.32.46
 
 - **`.opt`-läsare:** DOS-spel läser nu `optimize=`-filen från spelmappen (mönstertyp `wait-flag-loop`).
