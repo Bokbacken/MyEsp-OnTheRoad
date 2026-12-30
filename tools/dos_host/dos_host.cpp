@@ -1,3 +1,5 @@
+#include <map>
+#include <algorithm>
 // Host runner for the DOS emulator (components/otr_dos): runs a game on the PC with scripted input and saves screenshots as PPM.
 // Build: see tools/dos_host/README.md. Usage:
 //   dos_host <gameDir> <exe> "<args>" <outDir> [--ega64] [--log] [--ips N] <t:step>...
@@ -40,6 +42,8 @@ static void saveShot(otr_dos::Dos& d, const std::string& path) {
     printf("SHOT %s mode=%02X %dx%d\n", path.c_str(), d.videoMode, w, h);
 }
 
+std::map<unsigned,unsigned> heat;
+bool dos_idle = false;
 int main(int argc, char** argv) {
     if (argc < 5) { fprintf(stderr, "usage: dos_host <gameDir> <exe> \"<args>\" <outDir> [--ega64] [--log] [--ips N] <t:step>...\n"); return 2; }
     const std::string dir = argv[1], exe = argv[2], args = argv[3], out = argv[4];
@@ -49,6 +53,7 @@ int main(int argc, char** argv) {
     for (int i = 5; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--ega64") ega64 = true;
+        else if (a == "--idle") dos_idle = true;
         else if (a == "--log") log = true;
         else if (a == "--trace") trace = true;
         else if (a == "--ips" && i + 1 < argc) ips = (uint32_t)strtoul(argv[++i], nullptr, 10);
@@ -62,6 +67,7 @@ int main(int argc, char** argv) {
     otr_dos::Dos* dos = new otr_dos::Dos();
     if (log) { dos->logCb = logLine; dos->logLevel = 2; }
     dos->egaFull64 = ega64;
+    dos->lemmingsIdle = dos_idle;
     dos->init(mem, dir.c_str());
     dos->ips = ips;
     if (!dos->load(exe.c_str(), args.c_str())) { fprintf(stderr, "cannot load %s\n", exe.c_str()); return 1; }
@@ -81,6 +87,7 @@ int main(int argc, char** argv) {
             else if (w.rfind("release", 0) == 0) dos->mouse(mx, my, 0);
             else if (w.rfind("shot=", 0) == 0) saveShot(*dos, out + "\\" + w.substr(5) + ".ppm");
             else if (w == "dump") dos->dumpPanel();
+            else if (w.rfind("mem=", 0) == 0) { unsigned sg = 0, of = 0; sscanf(w.c_str() + 4, "%x:%x", &sg, &of); printf("mem %04X:%04X:", sg, of); for (int q = 0; q < 48; q++) printf(" %02X", dos->cpu.mem[(sg << 4) + of + q]); printf("\n"); }
             else if (w == "end") goto done;
         }
         if (now > endT + 1) break;
@@ -99,9 +106,13 @@ int main(int argc, char** argv) {
                     goto done;
                 }
             }
-        } else dos->run(2000);
+        } else { dos->run(997); if (dos->instrCount > 30ull * dos->ips) ++heat[(dos->cpu.s[1] << 16 | dos->cpu.ip) >> 4]; }
     }
 done:
+    { std::vector<std::pair<unsigned,unsigned>> v; for (auto& kv : heat) v.push_back({kv.second, kv.first}); std::sort(v.rbegin(), v.rend()); for (size_t i = 0; i < v.size() && i < 12; i++) printf("pc %04X:%03Xx %u\n", v[i].second >> 12, (v[i].second & 0xFFF) << 4, v[i].first); }
+    const auto& c = dos->cpu;
+    printf("steps %llu repOps %llu bails %llu\n", (unsigned long long)c.steps, (unsigned long long)c.repOps, (unsigned long long)c.bails);
+    for (int k = 0; k < 8; k++) { int b = -1; for (int o = 0; o < 257; o++) if (c.fOpCyc[o] > (b < 0 ? 0u : c.fOpCyc[b])) b = o; if (b < 0) break; printf("  op %02X cnt %u cyc %u\n", b, (unsigned)c.fOpCnt[b], (unsigned)c.fOpCyc[b]); const_cast<uint32_t&>(c.fOpCyc[b]) = 0; }
     printf("END t=%.1f mode=%02X finished=%d fault=%d op=%02X\n", (double)dos->instrCount / dos->ips, dos->videoMode, (int)dos->finished, (int)dos->cpu.fault, (unsigned)dos->cpu.faultOp);
     return 0;
 }

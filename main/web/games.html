@@ -253,7 +253,7 @@ const FIELDS = {
     ['execute', 'Startfil', 'exe', 'Körbar fil i spelmappen (.exe/.com). Tomt = den enda som finns.', 'dos,scumm'],
     ['args', 'Parametrar', 'text', 'Kommandoradsparametrar till startfilen, t.ex. /e (EGA i Lemmings: startfil VGALEMMI.EXE).', 'dos'],
     ['optimize', 'Optimering (.opt)', 'text', 'Filnamn på en .opt i spelmappen.', 'dos'],
-    ['fix', 'Fixar', '', 'Komma-separerad: ega64 (alla 64 EGA-färger, om färger saknas/är svarta), nopageselect (ignorera sidväxling), cgaports (CGA-palett via port 3D8/3D9, om CGA-färger blir fel).', 'dos'],
+    ['fix', 'Fixar', '', 'Komma-separerad: ega64 (alla 64 EGA-färger, om färger saknas/är svarta), nopageselect (ignorera sidväxling), cgaports (CGA-palett via port 3D8/3D9, om CGA-färger blir fel), idle (Lemmings 1/Oh No: hoppa över spelets väntloop i emulerad tid, ger snabbare spel och mindre lagg).', 'dos'],
     ['clock', 'Klocka (MIPS)', 'dec', 'Emulerad hastighet 0,1–8,0 (standard 4,0). CGA-arkadspel: 0,2–0,5.', 'dos'],
     ['mips', 'MIPS-visning', ['', 'on', 'off'], 'off = dölj MIPS-räknaren under bilden. Visas bara om det finns plats utanför spelbilden.', 'dos'],
     ['log', 'Logg', ['', 'off', 'basic', 'debug'], 'off = ingen logg (snabbast, standard). basic = fel och en sammanfattning. debug = allt (långsammare, fyller SD-kortet).', 'dos'],

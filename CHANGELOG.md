@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.45
+
+- DOS: ny fix `idle` (t.ex. `fix=ega64,idle`, även i spelwebben) för Lemmings och Oh No More Lemmings. Spelets väntloop (räknar ned tills timeravbrottet sätter en flagga) hoppas över i emulerad tid i stället för att köras instruktion för instruktion. På PC-värden körs ca 60 % färre instruktioner under spel, och CPU-tiden kan gå till spellogik och muspekare. Av som standard. Ej verifierat på hårdvara.
+
 ## 0.32.44
 
 - DOS: ny nyckel `mips=off` döljer MIPS-räknaren i spelläget. Statusraden visas nu bara när det finns plats under spelbilden, så den täcker inte längre spelet. Ej verifierat på hårdvara.

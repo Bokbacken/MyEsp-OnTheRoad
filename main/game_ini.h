@@ -61,7 +61,7 @@ struct KeySpec {
     int n = 0;
 };
 
-enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4 };
+enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4, FixIdleSkip = 8 };
 // "ega64,nopageselect" -> DosFix bits; unknown names are counted in `bad`.
 uint32_t parseFixes(const char *text, int &bad);
 

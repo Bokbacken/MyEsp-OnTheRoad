@@ -816,6 +816,28 @@ int Dos::idleSkip(int budget) {
             }
         }
     }
+    int lemSkip = 0;
+    if (!spinning && lemmingsIdle) {
+        // Lemmings' delay loop: dec cx ; jnz +5 ; and dx,dx ; jz out ; dec dx ; cmp byte [X],0FFh ; jnz back.
+        // The timer ISR sets [X]; otherwise the loop runs cx + 65536*dx rounds of 4 instructions, which is kept in step.
+        static const uint8_t kSig[] = {0x49, 0x75, 0x05, 0x23, 0xD2, 0x74, 0x0A, 0x4A, 0x80, 0x3E};
+        for (uint32_t off : {0u, 1u, 8u, 13u}) {
+            const uint8_t* p = cpu.mem + base - off;
+            if (memcmp(p, kSig, sizeof(kSig)) != 0 || p[12] != 0xFF || p[13] != 0x75 || p[14] != 0xF1) continue;
+            if (cpu.mem[(dsb + (p[10] | (p[11] << 8))) & 0xFFFFF] == 0xFF) break;
+            const uint64_t total = (uint64_t)(cpu.r[CX] ? cpu.r[CX] : 65536) + ((uint64_t)cpu.r[DX] << 16);
+            if (total <= 8) break;
+            const uint64_t d = pitNext_ - instrCount;
+            const int skip = (int)std::min<uint64_t>(std::min<uint64_t>(d, (uint64_t)budget), (total - 4) * 4);
+            if (skip < 16) break;
+            const uint64_t rest = total - (uint64_t)skip / 4;
+            cpu.r[CX] = (uint16_t)(rest & 0xFFFF);
+            cpu.r[DX] = (uint16_t)(rest >> 16);
+            lemSkip = skip;
+            break;
+        }
+        if (lemSkip) { ++spinSkips; spinInstr += (uint32_t)lemSkip; return lemSkip; }
+    }
     if (!spinning) return 0;
     uint64_t d = pitNext_ - instrCount;
     int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);
