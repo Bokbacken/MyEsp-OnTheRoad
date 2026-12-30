@@ -689,7 +689,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");

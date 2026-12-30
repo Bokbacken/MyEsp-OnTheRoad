@@ -28,6 +28,7 @@ char s_dir[200];
 uint32_t s_fixes = 0;
 uint32_t s_clockIps = 0;   // from game.ini; 0 = default
 char s_exe[64];
+char s_args[72];
 char s_msg[300];
 volatile OtrTim::State s_state = OtrTim::State::Idle;
 volatile bool s_stopReq = false;
@@ -566,7 +567,7 @@ void taskMain(void *)
         closedir(d);
     }
     ESP_LOGI(TAG, "emulated clock %u instr/s", (unsigned)dos->ips);
-    if (!dos->load(s_exe, "")) {
+    if (!dos->load(s_exe, s_args)) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
     } else {
@@ -673,7 +674,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes, const char *args)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -715,6 +716,8 @@ bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fix
     s_clockIps = clockIps;
     s_fixes = fixes;
     strlcpy(s_exe, exe, sizeof(s_exe));
+    // DOS command tail starts with a blank, like the text after the program name on a command line.
+    snprintf(s_args, sizeof(s_args), "%s%s", (args && args[0] && args[0] != ' ') ? " " : "", args ? args : "");
     s_state = State::Running;
     static StaticTask_t tcb;
     static StackType_t *stack = nullptr;

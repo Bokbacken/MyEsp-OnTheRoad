@@ -232,6 +232,7 @@ bool run(const char *id)
     UiTim::Options &opt = *op;
     opt.clockIps = g.ini.clockIps;
     opt.fixes = g.ini.fixes;
+    strlcpy(opt.args, g.ini.args, sizeof(opt.args));
     opt.buttons = !strcmp(g.ini.controls, "buttons");
     opt.layout = g.ini.layout;
     UiTim::showGame(id, dir, g.ini.execute, opt);

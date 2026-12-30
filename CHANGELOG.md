@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.28
+
+- game.ini: ny nyckel `args=` ger startfilen kommandoradsparametrar (DOS-kommandosvans i PSP), t.ex. `execute=VGALEMMI.EXE` + `args=/e` för Lemmings EGA. Webbeditorn har fältet Parametrar. `.bat`-filer stöds fortfarande inte (ingen kommandotolk, ingen INT 21h/4Bh). Ej verifierat på hårdvara.
+
 ## 0.32.27
 
 - Webbeditorn, joystick: avstängda diagonalfält tonas ner tydligt, och Typ-listan får samma höjd som positionsfälten. Ej verifierat på hårdvara.

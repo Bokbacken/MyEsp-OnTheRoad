@@ -82,6 +82,7 @@ Samma syntax som `category.ini`.
 | `groupdescription` | Undertext för gruppraden; räcker i ett av gruppens spel (första som har den används) | tom |
 | `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
+| `args` | Parametrar efter startfilen (`dos`), t.ex. `args=/e` | inga |
 | `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |
 | `clock` | Emulerad klocka i MIPS, t.ex. `2.7` eller `2,7` (`dos`) | 4.0 |
 | `engine` | Undermotor för `scumm`, t.ex. `agi`, `sci`, `scumm5`, `monkey`, `zak` | krävs för `scumm` |
@@ -162,6 +163,7 @@ Regler:
   (instruktioner per sekund). Värden utanför 0,1-8,0 MIPS (CGA-arkadspel som Defender kräver ca 0,2-0,4, ungefär en 4,77 MHz 8086) avvisas med en loggrad och standardvärdet används.
 - **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
   slutar fungera.
+- **Parametrar:** `args=` skickas som kommandorad till startfilen. Ex. Lemmings EGA: `execute=VGALEMMI.EXE` och `args=/e` (`/v` = VGA). `.bat`-filer körs inte: emulatorn har ingen kommandotolk och INT 21h/4Bh (starta program) saknas, så `LEMMINGS.BAT` (som kör `autodet`) går inte. Välj version själv med `execute` + `args`.
 - **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.
 - **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
   `game.ini`.

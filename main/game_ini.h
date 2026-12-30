@@ -68,6 +68,7 @@ uint32_t parseFixes(const char *text, int &bad);
 struct Game : Entry {
     char type[8] = "";         // "dos", "scumm" or "esp"; empty = not given
     char execute[64] = "";     // start file, relative to the game folder
+    char args[64] = "";        // command-line parameters for the start file (DOS command tail, e.g. "/e")
     char optimize[64] = "";    // .opt file, relative to the game folder
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine

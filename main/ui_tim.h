@@ -8,6 +8,7 @@ namespace UiTim {
 struct Options {
     uint32_t clockIps = 0;   // emulated clock in instr/s; 0 = default
     uint32_t fixes = 0;      // GameIni::DosFix bits
+    char args[64] = "";      // command tail for the program (game.ini args=)
     bool buttons = false;    // touch buttons for a platformer instead of mouse emulation
     GameIni::Layout layout;  // picture area and touch buttons (presets already applied)
 };
