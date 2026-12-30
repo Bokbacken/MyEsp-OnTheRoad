@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.41
+
+- Diagnostik: 0.32.40 visade att Lemmings kopierar panelen (1760 byte) från VRAM-adress F91F till båda sidorna med spärrkopiering, men källan är tom hos oss. Loggen visar nu skrivningar till F91F–FFFF och hur mycket av källan som är icke-noll vid kopieringen. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.40
 
 - Diagnostik: 0.32.39 visade att panelen är tom på båda sidorna. Loggen följer nu alla skrivningar, fyllningar och kopieringar till två fasta panelceller (`pw`/`watch`) för att se vad som raderar ikonerna. Inga funktionsändringar. Ej verifierat på hårdvara.

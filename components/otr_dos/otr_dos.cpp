@@ -122,7 +122,7 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
         const uint32_t st = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
         const uint32_t sd = vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40;
         const uint32_t rel = (o - st) & 0xFFFF;
-        if (o == 0x443E || o == 0x443F || o == 0x1F1E || o == 0x1F1F) {
+        if (o >= 0xF91F && (o & 7) == 0) {
             ++panelTrace_;
             log("pw o=%04X st=%04X row=%u col=%u v=%02X wm=%d fn=%d rot=%d bm=%02X sre=%02X sr=%02X mask=%X lat=%02X%02X%02X%02X ip=%04X:%04X", (unsigned)o, (unsigned)st,
                 (unsigned)(rel / sd), (unsigned)(rel % sd), v, gc[5] & 3, (gc[3] >> 3) & 3, gc[3] & 7, gc[8], gc[1], gc[0], vgaRegs_[0][2],
@@ -183,7 +183,11 @@ bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
     uint32_t d = da - 0xA0000, s = sa - 0xA0000;
     if (!planes_ || n == 0 || d >= 0x10000 || s >= 0x10000 || d + n > 0x10000 || s + n > 0x10000) return false;
     if ((vgaRegs_[1][5] & 3) != 1 || vgaRegs_[0][2] != 0x0F || (d > s && d < s + n)) return false;
-    if (videoMode == 0x0D && ((d <= 0x443E && d + n > 0x443E) || (d <= 0x1F1E && d + n > 0x1F1E))) log("watch copy d=%04X s=%04X n=%u ip=%04X:%04X", (unsigned)d, (unsigned)s, (unsigned)n, cpu.s[CS], cpu.ip);
+    if (videoMode == 0x0D && s >= 0xF000) {
+        unsigned nzs = 0;
+        for (uint32_t i = 0; i < n; i++) nzs += planes_[(s + i) * 4] | planes_[(s + i) * 4 + 1] | planes_[(s + i) * 4 + 2] | planes_[(s + i) * 4 + 3] ? 1u : 0u;
+        log("watch copy d=%04X s=%04X n=%u srcnz=%u ip=%04X:%04X", (unsigned)d, (unsigned)s, (unsigned)n, nzs, cpu.s[CS], cpu.ip);
+    }
     vgaGen += n;
     vgaRdCount += n;
     for (uint32_t b = s >> 10; b <= (s + n - 1) >> 10; b++) heatRd_[b] += n;
@@ -201,7 +205,6 @@ bool Dos::vgaFill(uint32_t da, uint32_t n, uint8_t v) {
     const uint8_t* gc = vgaRegs_[1];
     if ((gc[5] & 3) != 0 || (gc[3] & 0x1F) != 0 || gc[8] != 0xFF) return false;
     const uint8_t mapMask = vgaRegs_[0][2], sre = gc[1], sr = gc[0];
-    if (videoMode == 0x0D && ((d <= 0x443E && d + n > 0x443E) || (d <= 0x1F1E && d + n > 0x1F1E))) log("watch fill d=%04X n=%u v=%02X ip=%04X:%04X", (unsigned)d, (unsigned)n, v, cpu.s[CS], cpu.ip);
     vgaGen += n;
     uint8_t val[4];
     for (int p = 0; p < 4; p++) val[p] = (sre & (1 << p)) ? ((sr & (1 << p)) ? 0xFF : 0x00) : v;
