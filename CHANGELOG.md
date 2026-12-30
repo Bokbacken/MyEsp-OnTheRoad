@@ -17,7 +17,7 @@ a published GitHub Release.
   Bit 7 respekteras nu även i planläge. Loggen visar rått AL vid lägesbyte.
 - Diagnostik: skrivningar till master-området buffras (max 48 poster) och loggas
   i panel-dumpen i stället för en loggrad per skrivning; spelet går snabbare.
-- Ägaren bekräftar på hårdvara (0.32.42): Lemmings visar nu panelens ikoner.
+- Ägaren bekräftar på hårdvara (0.32.42): Lemmings visar nu panelens ikoner. `pointer=off` fungerar, och Oh No! More Lemmings fungerar med `fix=ega64` påslaget.
 - Nytt: `tools/dos_host/` – värdkörare som kör emulatorn på PC med skriptad input och sparar skärmbilder (se README där).
 
 ## 0.32.41
