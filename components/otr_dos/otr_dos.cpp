@@ -449,6 +449,8 @@ void Dos::buildBios() {
         st[1] = (uint8_t)n;
         if (n == 8) {
             st[0] = 0xCD; st[1] = 0x1C; st[2] = 0xCF;   // BIOS timer tick chains to INT 1Ch; games like Crystal Caves hook only that
+        } else if (n == 0x25 || n == 0x26) {
+            st[2] = 0xCB;   // absolute disk read/write leave the caller's flags on the stack: plain RETF
         } else if (irq) {
             st[2] = 0xCF;
         } else {
@@ -993,6 +995,7 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 0x1A: int1a(); break;
         case 0x20: finished = true; exitCode = 0; c.halted = true; break;
         case 0x21: int21(); break;
+        case 0x25: case 0x26: c.r[AX] = 0x0802; setCarry(true); break;   // no raw disk access: report an error
         case 0x28: break;
         case 0x2F:
             if (c.r[AX] == 0x1680) c.r8(0) = 0;

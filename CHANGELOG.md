@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.31
+
+- DOS: INT 25h/26h (absolut diskläsning/-skrivning) returnerar fel och lämnar flaggorna på stacken som riktiga DOS. Tidigare returnerade de via IRET-stubben så stacken kom ur balans; Lemmings 2 anropar INT 25h direkt efter laddningen och hamnade sedan i nollor (svart skärm). Ej verifierat på hårdvara.
+
 ## 0.32.30
 
 - DOS: EGA-läge 10h (640x350, 16 färger) stöds; Lemmings titelbild/meny använder det.
