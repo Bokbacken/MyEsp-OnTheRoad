@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.32
+
+- DOS/EGA: palettregister 0x18-0x37 (6-bit EGA-värden, t.ex. Lemmings 0x20/0x21/0x31) pekade på svarta DAC-poster, så Lemmings färdighetsikoner blev svarta. De fylls nu med EGA-färger vid lägesbyte. Ej verifierat på hårdvara.
+
 ## 0.32.31
 
 - DOS: INT 25h/26h (absolut diskläsning/-skrivning) returnerar fel och lämnar flaggorna på stacken som riktiga DOS. Tidigare returnerade de via IRET-stubben så stacken kom ur balans; Lemmings 2 anropar INT 25h direkt efter laddningen och hamnade sedan i nollor (svart skärm). Ej verifierat på hårdvara.
