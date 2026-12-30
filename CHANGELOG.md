@@ -8,6 +8,15 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.29
+
+- DOS: INT 21h AH=1B/1C (allokeringsinfo för aktuell enhet) implementerad;
+  Lemmings anropade den och fick ogiltiga register.
+- DOS: de senaste 16 INT 21h-anropen (anropare, AX–DX, DS) loggas vid
+  CPU-fel och vid odefinierat INT 00, för att hitta vad som föregick ett
+  krasch-hopp till adress 0.
+- Ej verifierat på hårdvara; Lemmings-kraschen är inte bekräftat löst.
+
 ## 0.32.28
 
 - game.ini: ny nyckel `args=` ger startfilen kommandoradsparametrar (DOS-kommandosvans i PSP), t.ex. `execute=VGALEMMI.EXE` + `args=/e` för Lemmings EGA. Webbeditorn har fältet Parametrar. `.bat`-filer stöds fortfarande inte (ingen kommandotolk, ingen INT 21h/4Bh). Ej verifierat på hårdvara.

@@ -229,6 +229,9 @@ private:
     size_t findPos_ = 0;
     bool dosTrace_ = true;
     uint32_t warned_[256][8] = {{0}};
+    uint16_t trace_[16][7] = {{0}};   // last INT 21h calls: caller CS, IP, AX, BX, CX, DX, DS (dumped on a fault to find what led to it)
+    uint8_t traceN_ = 0;
+    void dumpTrace();
 
     // Sound Blaster 16 (DSP 4.05 at 220h, IRQ 5, DMA 1 / 5) and the 8237 DMA controllers behind it.
     struct DmaCh { uint16_t base = 0, cur = 0, baseCnt = 0, curCnt = 0; uint8_t page = 0, mode = 0; bool masked = true; };

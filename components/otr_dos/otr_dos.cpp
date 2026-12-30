@@ -735,6 +735,7 @@ bool Dos::run(int instr) {
     }
     if (cpu.fault) {
         log("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
+        dumpTrace();
         return false;
     }
     return !finished;
@@ -1006,6 +1007,7 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         default:
             if (warned_[n][0]++ == 0) {
                 log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                if (n == 0) dumpTrace();
                 const uint16_t rip = c.rd16(c.s[SS], c.r[SP]), rcs = c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 2));
                 const uint32_t ra = ((uint32_t)rcs << 4) + rip - 8;
                 log("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
@@ -1412,9 +1414,20 @@ void Dos::findFile(bool first) {
     setCarry(false);
 }
 
+void Dos::dumpTrace() {
+    for (int i = 0; i < 16; i++) {
+        const uint16_t* t = trace_[(traceN_ + i) & 15];
+        if (t[0] || t[1]) log("  int21 %04X:%04X AX=%04X BX=%04X CX=%04X DX=%04X DS=%04X", t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+    }
+}
+
 void Dos::int21() {
     uint8_t ah = cpu.r8(4), al = cpu.r8(0);
     Cpu& c = cpu;
+    {
+        uint16_t* t = trace_[traceN_++ & 15];
+        t[0] = c.s[CS]; t[1] = c.ip; t[2] = c.r[AX]; t[3] = c.r[BX]; t[4] = c.r[CX]; t[5] = c.r[DX]; t[6] = c.s[DS];
+    }
     setCarry(false);
     switch (ah) {
         case 0x00: finished = true; exitCode = 0; c.halted = true; break;
@@ -1450,6 +1463,10 @@ void Dos::int21() {
         case 0x0E: c.r8(0) = 3; break;
         case 0x19: c.r8(0) = 2; break;
         case 0x1A: dtaSeg_ = c.s[DS]; dtaOff_ = c.r[DX]; break;
+        case 0x1B: case 0x1C:   // allocation info: AL sectors/cluster, CX bytes/sector, DX clusters, DS:BX -> media descriptor byte
+            c.mem[0x500] = 0xF8;
+            c.r8(0) = 32; c.r[CX] = 512; c.r[DX] = 0x8000; c.s[DS] = 0; c.r[BX] = 0x500;
+            break;
         case 0x25: c.wr16(0, (uint16_t)(al * 4), c.r[DX]); c.wr16(0, (uint16_t)(al * 4 + 2), c.s[DS]); break;
         case 0x2A: c.r[CX] = 1993; c.r8(6) = 1; c.r8(2) = 1; c.r8(0) = 5; break;
         case 0x2C: {
