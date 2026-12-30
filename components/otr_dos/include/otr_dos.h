@@ -212,6 +212,9 @@ private:
     void textPut(int col, int row, uint8_t ch, int attr);   // attr < 0 keeps the cell's attribute
     void teletype(uint8_t ch);
     bool cgaGfx() const { return videoMode == 4 || videoMode == 5 || videoMode == 6; }
+    bool egaGfx() const { return cpu.vgaPlanar && (videoMode == 0x0D || videoMode == 0x10 || videoMode == 0x12); }
+    void egaPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h/DOS character output in EGA/VGA planar modes (0D: 8x8 cells, 10/12: 8x14/8x16)
+    void egaTeletype(uint8_t ch, uint8_t color);
     void gfxPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h character output in CGA graphics modes (8x8 cell, 8x16 font rows halved)
     void conOut(uint8_t ch);   // DOS console output: log line and, in text mode, the screen
     void int16();

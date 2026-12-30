@@ -65,7 +65,7 @@ void Dos::setPlanarMode() {
             pal[i][1] = (uint8_t)((((i >> 1) & 1) * 2 + ((i >> 4) & 1)) * 21);
             pal[i][2] = (uint8_t)(((i & 1) * 2 + ((i >> 3) & 1)) * 21);
         }
-    } else if (videoMode == 0x0D)
+    } else if (videoMode == 0x0D || videoMode == 0x10)
         for (int i = 0; i < 8; i++) memcpy(pal[0x10 + i], pal[8 + i], 3);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
     vgaRegs_[2][0x18] = 0xFF;
@@ -1118,9 +1118,42 @@ void Dos::gfxPut(int col, int row, uint8_t ch, uint8_t color) {
     }
 }
 
+void Dos::egaPut(int col, int row, uint8_t ch, uint8_t color) {
+    const bool narrow = videoMode == 0x0D;
+    const int cellH = narrow ? 8 : videoMode == 0x10 ? 14 : 16, bpr = narrow ? 40 : 80;
+    if (!planes_ || col < 0 || row < 0 || col >= bpr || row * cellH + cellH > (narrow ? 200 : videoMode == 0x10 ? 350 : 480)) return;
+    const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+    for (int r = 0; r < cellH; r++) {
+        const uint8_t bits = narrow ? g[2 * r + 1] : g[r];
+        const uint32_t o = (uint32_t)(row * cellH + r) * bpr + col;
+        for (int p = 0; p < 4; p++) planes_[o * 4 + p] = (color >> p) & 1 ? bits : 0;
+        dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
+    }
+    ++vgaGen;
+}
+
+void Dos::egaTeletype(uint8_t ch, uint8_t color) {
+    const bool narrow = videoMode == 0x0D;
+    const int cols = narrow ? 40 : 80, rows = narrow ? 25 : videoMode == 0x10 ? 25 : 30;
+    int col = cpu.mem[0x450], row = cpu.mem[0x451];
+    switch (ch) {
+        case 7: return;
+        case 8: if (col > 0) col--; break;
+        case 10: row++; break;
+        case 13: col = 0; break;
+        default:
+            egaPut(col, row, ch, color);
+            if (++col >= cols) { col = 0; row++; }
+            break;
+    }
+    if (row >= rows) row = rows - 1;
+    cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
+}
+
 void Dos::conOut(uint8_t ch) {
     if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
     if (textMode()) teletype(ch);
+    else if (egaGfx()) egaTeletype(ch, 15);
 }
 
 void Dos::renderText(uint8_t* out, size_t pitch) const {
@@ -1149,7 +1182,10 @@ void Dos::int10() {
             videoMode = mode;
             modeX_ = false;
             cpu.mem[0x449] = mode;
-            if (mode == 0x12) setPlanarMode();
+            if (mode == 0x12 || mode == 0x10) {
+                setPlanarMode();
+                if (mode == 0x10) { vgaRegs_[2][0x12] = 0x5D; mouseMaxY_ = 349; }
+            }
             else if (mode == 0x0D) {
                 setPlanarMode();
                 vgaRegs_[2][0x13] = 20;
@@ -1175,7 +1211,7 @@ void Dos::int10() {
                     if (!(al & 0x80)) textClear();
                 }
             }
-            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x10 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X", mode);
             break;
         }
@@ -1224,6 +1260,9 @@ void Dos::int10() {
             }
             else if (cgaGfx()) {
                 for (int i = 0; i < (int)cpu.r[CX]; i++) gfxPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3));
+            }
+            else if (egaGfx()) {
+                for (int i = 0; i < (int)cpu.r[CX]; i++) egaPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3) & 15 ? cpu.r8(3) & 15 : 15);
             }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
@@ -1445,6 +1484,7 @@ void Dos::int21() {
                 if (kbd_.empty()) { c.fl |= F_ZF; c.r8(0) = 0; }
                 else { c.fl &= ~F_ZF; c.r8(0) = (uint8_t)kbd_.front(); kbd_.erase(kbd_.begin()); }
             } else if (textMode()) teletype(c.r8(2));
+            else if (egaGfx()) egaTeletype(c.r8(2), 15);
             break;
         case 0x09: {
             std::string s;
@@ -1453,6 +1493,7 @@ void Dos::int21() {
                 if (ch == '$') break;
                 s += (char)ch;
                 if (textMode()) teletype(ch);
+                else if (egaGfx()) egaTeletype(ch, 15);
             }
             log("con: %s", s.c_str());
             break;

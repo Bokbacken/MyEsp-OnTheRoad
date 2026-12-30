@@ -511,6 +511,8 @@ void parseGame(const char *text, const char *folder, Game &out)
             else out.pathRejected = true;
         } else if (!strcmp(ln.key, "args")) {
             copy(out.args, sizeof(out.args), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "pointer")) {
+            out.hidePointer = !strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no");
         } else if (!strcmp(ln.key, "optimize")) {
             if (safeRelPath(ln.val)) copy(out.optimize, sizeof(out.optimize), ln.val, strlen(ln.val));
             else out.pathRejected = true;

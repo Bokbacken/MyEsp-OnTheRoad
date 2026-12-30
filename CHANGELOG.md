@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.30
+
+- DOS: EGA-läge 10h (640x350, 16 färger) stöds; Lemmings titelbild/meny använder det.
+- DOS: text från DOS/BIOS (INT 21h, INT 10h 09/0E) ritas nu även i grafikläge 0Dh/10h/12h (t.ex. "PC Lemmings Loading").
+- game.ini `pointer=off` döljer vår egen pekare för spel som ritar egen (webbeditorn: fältet Pekare).
+- Ej verifierat på hårdvara. Färgavvikelser i Lemmings är inte undersökta.
+
 ## 0.32.29
 
 - DOS: INT 21h AH=1B/1C (allokeringsinfo för aktuell enhet) implementerad;

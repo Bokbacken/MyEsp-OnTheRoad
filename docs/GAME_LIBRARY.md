@@ -88,6 +88,7 @@ Samma syntax som `category.ini`.
 | `engine` | Undermotor för `scumm`, t.ex. `agi`, `sci`, `scumm5`, `monkey`, `zak` | krävs för `scumm` |
 | `version` | Spelversion för motorn (t.ex. 1..4 för AGI) | motorns standard |
 
+| `pointer` | `off` döljer vår egen pekare (`dos`); för spel som ritar egen muspekare, t.ex. Lemmings | `on` |
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |

@@ -65,7 +65,10 @@ int main()
     CHECK(g.clockRejected && g.clockIps == 0);
     CHECK(g.version == 3 && !strcmp(g.engine, "agi"));
     CHECK(g.unknownKeys == 1 && !strcmp(g.title, "g"));
+    GameIni::parseGame("pointer=OFF\n", "g", g);
+    CHECK(g.hidePointer);
     GameIni::parseGame("execute=VGALEMMI.EXE\nargs=/e\n", "g", g);
+    CHECK(!g.hidePointer);
     CHECK(!strcmp(g.execute, "VGALEMMI.EXE") && !strcmp(g.args, "/e"));
 
     GameIni::parseGame("noequals\n=novalue\ntitle=A=B\n", "g", g);

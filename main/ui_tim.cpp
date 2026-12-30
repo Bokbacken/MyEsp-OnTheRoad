@@ -33,6 +33,7 @@ namespace {
 constexpr const char *TAG = "tim_ui";
 const char *s_dir = "/sdcard/otr/tim";
 const char *s_exe = "TIM.EXE";
+bool s_noCur = false;   // game.ini pointer=off: the game draws its own pointer, so ours is hidden
 bool s_cosmo = false;   // the folder is a Cosmo game: another data-missing message
 
 uint8_t *s_pix = nullptr;      // W*H palette indices
@@ -214,7 +215,7 @@ void updateCursorPpa();
 void updateCursor()
 {
     if (s_ppa) { updateCursorPpa(); return; }
-    if (!s_fb || s_cosmo) return;
+    if (!s_fb || s_cosmo || s_noCur) return;
     int nx, ny;
     cursorPos(nx, ny);
     if (s_curDrawn && nx == s_curX && ny == s_curY) return;
@@ -292,7 +293,7 @@ void fallbackSoftware()
 
 void updateCursorPpa()
 {
-    if (!s_src || s_cosmo) return;
+    if (!s_src || s_cosmo || s_noCur) return;
     if (s_curDrawn && int(s_cx) == s_curX && int(s_cy) == s_curY) return;
     if (s_curDrawn) {
         const int x1 = s_curX + CUR_W < OtrTim::W ? s_curX + CUR_W : OtrTim::W;
@@ -314,14 +315,14 @@ void redraw()
     }
     if (s_ppa && s_src) {
         convertRows(0, s_frameRows, 0, OtrTim::W);
-        if (!s_cosmo) paintCursorSrc();
+        if (!s_cosmo && !s_noCur) paintCursorSrc();
         if (presentPpa()) return;
         fallbackSoftware();
     }
     if (!s_fb) return;
     if (s_frameRows != s_rows) rebuildYMap(s_frameRows);
     scaleRect(0, 0, s_viewW, s_viewH);
-    if (!s_cosmo) {
+    if (!s_cosmo && !s_noCur) {
         int cx, cy;
         cursorPos(cx, cy);
         paintCursor(cx, cy);
@@ -677,6 +678,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_dir = dirBuf;
     s_exe = exeBuf;
     s_cosmo = opt.buttons;
+    s_noCur = opt.hidePointer;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[240];
