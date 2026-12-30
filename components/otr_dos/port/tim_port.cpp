@@ -264,6 +264,7 @@ void logHeat(otr_dos::Dos &dos)
         char st[240];
         dos.stateLine(st, sizeof st);
         perfWrite(st);
+        dos.dumpPanel();
     }
     {
         uint32_t rd[64], wr[64];

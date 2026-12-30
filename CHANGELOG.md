@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.33
+
+- Diagnostik: perf-loggen innehåller nu EGA-palettens register med RGB samt färgindex för några rader vid nedre panelen (Lemmings färdighetsikoner saknar fortfarande symboler). Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.32
 
 - DOS/EGA: palettregister 0x18-0x37 (6-bit EGA-värden, t.ex. Lemmings 0x20/0x21/0x31) pekade på svarta DAC-poster, så Lemmings färdighetsikoner blev svarta. De fylls nu med EGA-färger vid lägesbyte. Ej verifierat på hårdvara.

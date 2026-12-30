@@ -359,6 +359,27 @@ void Dos::stateLine(char* buf, size_t n) const {
              kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), (unsigned)irq1Raised_, (unsigned)cpu.irq1Delivered, (unsigned)port60Reads_, cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
 }
 
+// Diagnostics for EGA graphics: palette registers with their RGB and the colour indices of a few rows near the bottom panel.
+void Dos::dumpPanel() {
+    if (!planes_ || !cpu.vgaPlanar || (videoMode != 0x0D && videoMode != 0x10)) return;
+    char b[200];
+    int n = 0;
+    for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - n, "%02X:%02X%02X%02X ", ac_[i], pal[ac_[i] & 63][0], pal[ac_[i] & 63][1], pal[ac_[i] & 63][2]);
+    log("palette ac:rgb %s", b);
+    const int stride = videoMode == 0x0D ? 40 : 80;
+    for (int y = 164; y < 200; y += 6) {
+        n = 0;
+        for (int x = 0; x < 24; x++) {
+            const uint32_t o = (uint32_t)y * stride + (x >> 3);
+            int c = 0;
+            for (int p = 0; p < 4; p++) c |= ((planes_[o * 4 + p] >> (7 - (x & 7))) & 1) << p;
+            b[n++] = "0123456789ABCDEF"[c];
+        }
+        b[n] = 0;
+        log("panel y=%d %s", y, b);
+    }
+}
+
 uint16_t Dos::modeXHeight() const {
     const uint8_t* c = vgaRegs_[2];
     const int vde = (c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1;
