@@ -403,6 +403,14 @@ void Dos::dumpPanel() {
         n += snprintf(b + n, sizeof b - n, "%X ", nz > 999 ? 99 : (nz + 9) / 10);
     }
     log("vram nz/10 per 1K: %s", b);
+    // Rows (stride-aligned) whose first byte is solid colour 15 (the white count boxes): shows where the panel was drawn.
+    n = 0;
+    int found = 0;
+    for (uint32_t r = 0; r * stride < 0x10000 && found < 14; r++) {
+        const uint8_t* q = planes_ + r * stride * 4;
+        if ((q[0] & q[1] & q[2] & q[3]) == 0xFF) { n += snprintf(b + n, sizeof b - n, "%u(%X) ", (unsigned)r, (unsigned)(r * stride)); ++found; }
+    }
+    log("white rows (row(addr)): %s", b);
     for (int y = 0; y < 42; y += 3) {
         n = 0;
         for (int x = 0; x < 24; x++) {
@@ -995,7 +1003,11 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
-            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; ++startWrites; }
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) {
+                ++frameEvt; ++vgaGen; ++startWrites;
+                static unsigned startLog = 0;
+                if (crtcIndex_ == 0x0D && startLog++ < 60) log("start now %02X%02X ip=%04X:%04X", vgaRegs_[2][0x0C], v, cpu.s[CS], cpu.ip);
+            }
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && crtcLog_++ < 80) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.37
+
+- Diagnostik: loggar var de helvita räknarrutorna ligger i VRAM och de första 60 ändringarna av start-adressen (med anropsadress). 0.32.36-loggen visade ingen line compare-skrivning och att panelen inte finns på den visade adressen. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.36
 
 - Diagnostik: loggar var i VRAM innehållet ligger (icke-nollbytes per 1 KB) och en bilddump från adress 0, samt alla CRTC-skrivningar (inte bara de tre första per register), för att avgöra om Lemmings panel är en delad skärm (line compare). Inga funktionsändringar. Ej verifierat på hårdvara.
