@@ -45,6 +45,8 @@ Dos::Dos() {}
 void Dos::setPlanarMode() {
     memset(planes_, 0, kPlaneBytes);
     memset(dirty_, 0xFF, sizeof(dirty_));
+    acLog_ = 0;
+    dacLog_ = 0;
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -366,13 +368,16 @@ void Dos::dumpPanel() {
     int n = 0;
     for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - n, "%02X:%02X%02X%02X ", ac_[i], pal[ac_[i] & 63][0], pal[ac_[i] & 63][1], pal[ac_[i] & 63][2]);
     log("palette ac:rgb %s", b);
-    const int stride = videoMode == 0x0D ? 40 : 80;
-    for (int y = 164; y < 200; y += 6) {
+    const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    const uint32_t stride = videoMode == 0x0D ? (vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40) : 80;
+    log("panel start=%04X linecmp=%u stride=%u", start, (unsigned)lc, (unsigned)stride);
+    for (int y = 158; y < 200; y += 3) {
         n = 0;
         for (int x = 0; x < 24; x++) {
-            const uint32_t o = (uint32_t)y * stride + (x >> 3);
+            const uint32_t o = ((int)(y * 2) > (int)lc ? (uint32_t)(y * 2 - lc - 1) / 2 * stride : start + (uint32_t)y * stride) + (x >> 3);
             int c = 0;
-            for (int p = 0; p < 4; p++) c |= ((planes_[o * 4 + p] >> (7 - (x & 7))) & 1) << p;
+            for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
             b[n++] = "0123456789ABCDEF"[c];
         }
         b[n] = 0;
@@ -926,7 +931,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C8: dacIndex_ = v; dacPhase_ = 0; break;
         case 0x3C7: dacReadIndex_ = v; dacReadPhase_ = 0; break;
         case 0x3C9:
-            if (dacLog_++ < 24) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
+            if (dacLog_++ < 400) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
             pal[dacIndex_][dacPhase_] = v & 63;
             paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }

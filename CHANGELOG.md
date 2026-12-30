@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.34
+
+- Diagnostik: panelraderna i perf-loggen läses nu med spelets verkliga radbredd och delad skärm, och DAC-skrivningar loggas per lägesbyte (upp till 400). Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.33
 
 - Diagnostik: perf-loggen innehåller nu EGA-palettens register med RGB samt färgindex för några rader vid nedre panelen (Lemmings färdighetsikoner saknar fortfarande symboler). Inga funktionsändringar. Ej verifierat på hårdvara.
