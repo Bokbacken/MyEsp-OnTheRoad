@@ -8,6 +8,12 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.43
+
+- DOS: ny nyckel `log=off|basic|debug` i game.ini (standard `off`, även i webbredigeraren). `off` skriver inget till SD-kortet och hoppar över PC-sampling, värmekartor och dumpar. `basic` loggar fel/ej stödda funktioner och en MIPS-rad var 10:e sekund. `debug` är som tidigare (allt). Vid påslagen logg visar statusraden en påminnelse.
+- DOS: opkodsprofileringen (`OTR_X86_PROFILE`) är avstängd som standard; den läste cykelräknaren två gånger per emulerad instruktion. Sätt `-DOTR_X86_PROFILE=1` för mätbyggen.
+- Orsaken till låga MIPS i Oh No! More Lemmings (ca 1,3 MIPS i spelet, 4 MIPS krävs för full fart) är inte klarlagd; loggen visade mest REP-instruktioner och en väntloop. Ej verifierat på hårdvara.
+
 ## 0.32.42
 
 - **Lemmings: panelens ikoner (trolig rotorsak).** INT 10h AH=00 med bit 7 satt

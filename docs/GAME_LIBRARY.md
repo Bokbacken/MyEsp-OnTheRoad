@@ -89,6 +89,7 @@ Samma syntax som `category.ini`.
 | `version` | Spelversion för motorn (t.ex. 1..4 för AGI) | motorns standard |
 
 | `pointer` | `off` döljer vår egen pekare (`dos`); för spel som ritar egen muspekare, t.ex. Lemmings | `on` |
+| `log` | `off` (standard), `basic` eller `debug` (`dos`). `off` skriver ingenting till SD-kortet och är snabbast. `basic` loggar fel och en sammanfattning var 10:e sekund, `debug` loggar allt (långsammare, fyller kortet). Loggen ligger i `/otr/perf/`; vid påslagen logg visar statusraden en påminnelse | `off` |
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |

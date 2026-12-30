@@ -70,6 +70,13 @@ int main()
     GameIni::parseGame("execute=VGALEMMI.EXE\nargs=/e\n", "g", g);
     CHECK(!g.hidePointer);
     CHECK(!strcmp(g.execute, "VGALEMMI.EXE") && !strcmp(g.args, "/e"));
+    CHECK(g.logLevel == 0);
+    GameIni::parseGame("log=Debug\n", "g", g);
+    CHECK(g.logLevel == 2);
+    GameIni::parseGame("log=basic\n", "g", g);
+    CHECK(g.logLevel == 1);
+    GameIni::parseGame("log=bogus\n", "g", g);
+    CHECK(g.logLevel == 0);
 
     GameIni::parseGame("noequals\n=novalue\ntitle=A=B\n", "g", g);
     CHECK(!strcmp(g.title, "A=B") && g.unknownKeys == 0);

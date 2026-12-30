@@ -515,7 +515,17 @@ Dos::~Dos() {
 }
 
 void Dos::log(const char* fmt, ...) {
-    if (!logCb) return;
+    if (!logCb || logLevel < 2) return;
+    char buf[200];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    logCb(logUser, buf);
+}
+
+void Dos::logb(const char* fmt, ...) {
+    if (!logCb || logLevel < 1) return;
     char buf[200];
     va_list ap;
     va_start(ap, fmt);
@@ -661,7 +671,7 @@ std::string Dos::hostPath(const char* p) const {
 bool Dos::load(const char* name, const char* cmdTail) {
     std::string path = hostPath(name);
     FILE* f = fopen(path.c_str(), "rb");
-    if (!f) { log("load: cannot open %s", path.c_str()); return false; }
+    if (!f) { logb("load: cannot open %s", path.c_str()); return false; }
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
@@ -701,7 +711,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     uint16_t largest = 0;
     uint16_t block = alloc(0xFFFF, &largest);
     (void)block;
-    if (needParas > largest) { log("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
+    if (needParas > largest) { logb("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
     uint32_t want = isExe ? std::min<uint32_t>(0x10 + (imageBytes + 15) / 16 + maxAlloc, largest) : largest;
     psp_ = alloc((uint16_t)want, nullptr);
 
@@ -833,7 +843,7 @@ bool Dos::run(int instr) {
         checkMouseCallback();
     }
     if (cpu.fault) {
-        log("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
+        logb("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
         dumpTrace();
         return false;
     }
@@ -1114,11 +1124,11 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 8: case 0x1C: case 0x23: case 0x24: break;
         default:
             if (warned_[n][0]++ == 0) {
-                log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                logb("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
                 if (n == 0) dumpTrace();
                 const uint16_t rip = c.rd16(c.s[SS], c.r[SP]), rcs = c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 2));
                 const uint32_t ra = ((uint32_t)rcs << 4) + rip - 8;
-                log("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
+                logb("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
             }
             break;
     }
@@ -1319,7 +1329,7 @@ void Dos::int10() {
                     if (!(al & 0x80)) textClear();
                 }
             }
-            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x10 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
+            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x10 && mode != 0x0D) logb("set video mode %02X (not supported yet)", mode);
             else log("set video mode %02X (al=%02X%s)", mode, al, (al & 0x80) ? ", VRAM kept" : "");
             break;
         }
@@ -1514,7 +1524,7 @@ void Dos::int33() {
         case 0x000F: case 0x0010: case 0x0013: case 0x001A: case 0x001D: break;
         case 0x0024: cpu.r[BX] = 0x0805; cpu.r[CX] = 0x0400; break;
         default:
-            if (warned_[0x33][0]++ < 8) log("INT 33h AX=%04X unhandled", ax);
+            if (warned_[0x33][0]++ < 8) logb("INT 33h AX=%04X unhandled", ax);
             break;
     }
 }
@@ -1784,7 +1794,7 @@ void Dos::int21() {
             break;
         }
         case 0x4B: dosError(8); break;
-        case 0x4C: finished = true; exitCode = al; c.halted = true; log("program exit code %u", al); break;
+        case 0x4C: finished = true; exitCode = al; c.halted = true; logb("program exit code %u", al); break;
         case 0x4D: c.r[AX] = (uint16_t)exitCode; break;
         case 0x4E: findFile(true); break;
         case 0x4F: findFile(false); break;
@@ -1805,7 +1815,7 @@ void Dos::int21() {
         default:
             if (warned_[0x21][ah >> 5] & (1u << (ah & 31))) { dosError(1); break; }
             warned_[0x21][ah >> 5] |= 1u << (ah & 31);
-            log("INT 21h AH=%02X unhandled (AX=%04X BX=%04X)", ah, c.r[AX], c.r[BX]);
+            logb("INT 21h AH=%02X unhandled (AX=%04X BX=%04X)", ah, c.r[AX], c.r[BX]);
             dosError(1);
             break;
     }

@@ -29,6 +29,7 @@ public:
     // Diagnostics sink. Called with complete lines; null disables logging.
     void (*logCb)(void* user, const char* line) = nullptr;
     void* logUser = nullptr;
+    int logLevel = 0;   // 0 off, 1 basic (errors), 2 debug (everything)
 
     // Optional audio sinks.
     void (*oplCb)(void* user, uint8_t reg, uint8_t val) = nullptr;
@@ -198,7 +199,8 @@ private:
     bool inMouse_ = false;
     std::string con_;
 
-    void log(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+    void log(const char* fmt, ...) __attribute__((format(printf, 2, 3)));    // debug level only
+    void logb(const char* fmt, ...) __attribute__((format(printf, 2, 3)));   // basic level and up: errors and unsupported features
     void buildBios();
     void setCarry(bool c) { cpu.setFlag(otr_x86::F_CF, c); }
     void dosError(uint16_t code) { cpu.r[otr_x86::AX] = code; setCarry(true); }

@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
     }
     uint8_t* mem = (uint8_t*)calloc(otr_dos::Dos::kTotalSize, 1);
     otr_dos::Dos* dos = new otr_dos::Dos();
-    if (log) dos->logCb = logLine;
+    if (log) { dos->logCb = logLine; dos->logLevel = 2; }
     dos->egaFull64 = ega64;
     dos->init(mem, dir.c_str());
     dos->ips = ips;

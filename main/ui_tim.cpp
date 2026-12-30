@@ -53,6 +53,7 @@ bool s_ended = false;
 bool s_right = false;
 lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
+int s_logLevel = 0;   // game.ini log=: shown as a reminder in the status line
 lv_timer_t *s_cursorTimer = nullptr;
 
 // Cosmo: Keen-style touch buttons held through the controller contacts (two fingers at once).
@@ -653,9 +654,10 @@ void tick(lv_timer_t *)
     static int s_statTick = 0;
     if (++s_statTick >= 50 && s_status && !s_ended) {
         s_statTick = 0;
-        char buf[40];
+        char buf[64];
         const int m = OtrTim::mips10();
-        snprintf(buf, sizeof(buf), "%d.%d MIPS", m / 10, m % 10);
+        if (s_logLevel) snprintf(buf, sizeof(buf), "LOG %s (slower, writes to SD) - %d.%d MIPS", s_logLevel >= 2 ? "debug" : "basic", m / 10, m % 10);
+        else snprintf(buf, sizeof(buf), "%d.%d MIPS", m / 10, m % 10);
         lv_label_set_text(s_status, buf);
     }
     const OtrTim::State st = OtrTim::state();
@@ -679,6 +681,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_exe = exeBuf;
     s_cosmo = opt.buttons;
     s_noCur = opt.hidePointer;
+    s_logLevel = opt.logLevel;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[240];
@@ -691,7 +694,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args, opt.logLevel)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
