@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.40
+
+- Diagnostik: 0.32.39 visade att panelen är tom på båda sidorna. Loggen följer nu alla skrivningar, fyllningar och kopieringar till två fasta panelceller (`pw`/`watch`) för att se vad som raderar ikonerna. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.39
 
 - Diagnostik: Lemmings växlar mellan två sidor (start 02C2 och 27E2, bekräftat i DOSBox-X, ingen delad skärm). Loggen visar nu panelraderna även för sidan som inte visas (`panel2`). Inga funktionsändringar. Ej verifierat på hårdvara.
