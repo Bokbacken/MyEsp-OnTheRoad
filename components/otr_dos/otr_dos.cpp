@@ -371,7 +371,7 @@ void Dos::dumpPanel() {
     const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
     const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
     const uint32_t stride = videoMode == 0x0D ? (vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40) : 80;
-    log("panel start=%04X linecmp=%u stride=%u", start, (unsigned)lc, (unsigned)stride);
+    log("panel start=%04X linecmp=%u stride=%u", (unsigned)start, (unsigned)lc, (unsigned)stride);
     for (int y = 158; y < 200; y += 3) {
         n = 0;
         for (int x = 0; x < 24; x++) {
