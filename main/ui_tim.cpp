@@ -54,6 +54,8 @@ bool s_right = false;
 lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
 int s_logLevel = 0;   // game.ini log=: shown as a reminder in the status line
+bool s_showMips = true;   // game.ini mips=off hides the MIPS counter
+bool s_statRoom = false;  // the status line only fits in the margin below the picture; otherwise it would cover the game
 lv_timer_t *s_cursorTimer = nullptr;
 
 // Cosmo: Keen-style touch buttons held through the controller contacts (two fingers at once).
@@ -654,10 +656,10 @@ void tick(lv_timer_t *)
     static int s_statTick = 0;
     if (++s_statTick >= 50 && s_status && !s_ended) {
         s_statTick = 0;
-        char buf[64];
+        char buf[64] = "";
         const int m = OtrTim::mips10();
-        if (s_logLevel) snprintf(buf, sizeof(buf), "LOG %s (slower, writes to SD) - %d.%d MIPS", s_logLevel >= 2 ? "debug" : "basic", m / 10, m % 10);
-        else snprintf(buf, sizeof(buf), "%d.%d MIPS", m / 10, m % 10);
+        if (s_logLevel) snprintf(buf, sizeof(buf), "LOG %s (slower, writes to SD)%s", s_logLevel >= 2 ? "debug" : "basic", s_showMips ? " - " : "");
+        if (s_showMips) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d.%d MIPS", m / 10, m % 10);
         lv_label_set_text(s_status, buf);
     }
     const OtrTim::State st = OtrTim::state();
@@ -665,6 +667,7 @@ void tick(lv_timer_t *)
         s_ended = true;
         const char *why = OtrTim::message();
         lv_label_set_text(s_status, why && *why ? why : tr(Str::BTN_BACK));
+        lv_obj_remove_flag(s_status, LV_OBJ_FLAG_HIDDEN);
         if (st == OtrTim::State::Failed) ESP_LOGW(TAG, "emulator failed: %s", why ? why : "?");
     }
 }
@@ -682,6 +685,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_cosmo = opt.buttons;
     s_noCur = opt.hidePointer;
     s_logLevel = opt.logLevel;
+    s_showMips = opt.showMips;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[240];
@@ -783,6 +787,8 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     lv_obj_set_width(s_status, s_viewW - 16);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_pos(s_status, s_side + 8, LV_MIN(s_viewTop + s_viewH + 2, sh - 18));
+    s_statRoom = s_viewTop + s_viewH + 18 <= sh;
+    if (!s_statRoom) lv_obj_add_flag(s_status, LV_OBJ_FLAG_HIDDEN);
     auto *timer = lv_timer_create(tick, 20, nullptr);
     s_cursorTimer = lv_timer_create([](lv_timer_t *) { updateCursor(); }, 8, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {

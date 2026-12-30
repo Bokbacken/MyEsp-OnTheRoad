@@ -70,7 +70,9 @@ int main()
     GameIni::parseGame("execute=VGALEMMI.EXE\nargs=/e\n", "g", g);
     CHECK(!g.hidePointer);
     CHECK(!strcmp(g.execute, "VGALEMMI.EXE") && !strcmp(g.args, "/e"));
-    CHECK(g.logLevel == 0);
+    CHECK(g.logLevel == 0 && g.showMips);
+    GameIni::parseGame("mips=off\n", "g", g);
+    CHECK(!g.showMips);
     GameIni::parseGame("log=Debug\n", "g", g);
     CHECK(g.logLevel == 2);
     GameIni::parseGame("log=basic\n", "g", g);

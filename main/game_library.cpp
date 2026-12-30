@@ -236,6 +236,7 @@ bool run(const char *id)
     opt.buttons = !strcmp(g.ini.controls, "buttons");
     opt.hidePointer = g.ini.hidePointer;
     opt.logLevel = g.ini.logLevel;
+    opt.showMips = g.ini.showMips;
     opt.layout = g.ini.layout;
     UiTim::showGame(id, dir, g.ini.execute, opt);
     return true;

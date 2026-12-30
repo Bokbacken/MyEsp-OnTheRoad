@@ -513,6 +513,8 @@ void parseGame(const char *text, const char *folder, Game &out)
             copy(out.args, sizeof(out.args), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "pointer")) {
             out.hidePointer = !strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no");
+        } else if (!strcmp(ln.key, "mips")) {
+            out.showMips = !(!strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no"));
         } else if (!strcmp(ln.key, "log")) {
             out.logLevel = !strcasecmp(ln.val, "debug") ? 2 : (!strcasecmp(ln.val, "basic") || !strcasecmp(ln.val, "on") ? 1 : 0);
         } else if (!strcmp(ln.key, "optimize")) {

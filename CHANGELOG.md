@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.44
+
+- DOS: ny nyckel `mips=off` döljer MIPS-räknaren i spelläget. Statusraden visas nu bara när det finns plats under spelbilden, så den täcker inte längre spelet. Ej verifierat på hårdvara.
+
 ## 0.32.43
 
 - DOS: ny nyckel `log=off|basic|debug` i game.ini (standard `off`, även i webbredigeraren). `off` skriver inget till SD-kortet och hoppar över PC-sampling, värmekartor och dumpar. `basic` loggar fel/ej stödda funktioner och en MIPS-rad var 10:e sekund. `debug` är som tidigare (allt). Vid påslagen logg visar statusraden en påminnelse.
