@@ -145,10 +145,11 @@ button=<|@back|0,5|1,7|17,4|10
   joy.upright=>[up]{&}[right] ; ett >-makro körs en gång när riktningen intas
   joy.deadzone=25             ; procent av radien, 0-80 (standard 25)
   joy.diag=off                ; bara fyra riktningar (standard on)
+  joy.center=|                ; gäller när fingret ligger kvar i dödzonen (ingen standard)
   ```
 
   Nycklarna är `joy.up`, `joy.down`, `joy.left`, `joy.right`, `joy.upleft`, `joy.upright`, `joy.downleft`,
-  `joy.downright`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek); tangenterna `joy.*` redigeras i fliken Text. Tolkas av `GameIni::joyBinding`.
+  `joy.downright`, `joy.center`. En diagonal utan egen rad håller sina två raka riktningars tangenter. Webbeditorn ritar joysticken i knappfliken ("Joystick på/av", dra/ändra storlek) och visar ett 3×3-rutnät där du anger tangent per riktning, mitten, dödzon och diagonaler. Tolkas av `GameIni::joyBinding`.
   Den analoga spelporten (201h) emuleras inte.
 - Ogiltiga `aspect`/`margin`/`button`/`joystick`-rader (okänd tangent, utanför skärmen, fler än 24 knappar) hoppas över.
 - `layout=platformer` (Cosmo-liknande: 4:3-bild mellan två knappkolumner och en fuskrad) och `layout=mouse`
@@ -255,7 +256,7 @@ enheten). Använder /api/fs/* med Admin-PIN och sparar atomiskt (tempfil, namnby
     nuvarande layout till `/games/.template/<namn>.ini`; en rad `description=` används som text i listan. "Nytt spel"
     kan skapas direkt från en mall.
 - **Optimering:** redigerar .opt (wait-counter, nibble-unpack) med hexkontroll; okända typer och fält behålls.
-- **Omslag:** laddar upp cover.png (skalas ned till högst 64x64 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 128×128 och 64 KB; webbeditorn skalar till 64×64; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); ett gruppkort (`group=`) växlar mellan medlemmarnas `cover.png`; webbeditorn laddar bara upp `cover.png`, övriga kopieras till SD-kortet för hand.
+- **Omslag:** laddar upp cover.png (skalas ned till högst 64x64 i webbläsaren). Menyn visar `cover.png` på spel- och kategorikorten (högst 128×128 och 64 KB; webbeditorn skalar till 64×64; skalas till ikonrutan). Lägg extra bildrutor som `cover2.png`…`cover6.png` i samma mapp för en animation (500 ms per bild); ett gruppkort (`group=`) växlar mellan medlemmarnas `cover.png`; webbeditorn (fliken Omslag) hanterar alla sex platser: miniatyrer, animeringsförhandsvisning, import/inklistring/släpp av bild med beskärning (Beskär/Placera/Anpassa/Sträck; Placera flyttar bilden fritt i rutan eller till vänster/mitten/höger), zoom och storlek 32/48/64 samt borttagning av vald plats.
 - **Text:** rå ini. Kommentarer och okända rader behålls vid sparning från formuläret.
 - Start av spelet från editorn finns inte (beslut: inte i första versionen).
 ## Leveransordning

@@ -130,6 +130,9 @@ int main()
         CHECK(!g.layout.joy.present && !g.layout.joy.diagonals && g.layout.badLines == 2);
         GameIni::parseGame("type=dos\nexecute=A.EXE\njoystick=5|50|20|40\n", "f", g);
         CHECK(GameIni::joyBinding(g.layout.joy, GameIni::JoyDownLeft, sc, n, mac) && n == 2 && sc[0] == 0x50 && sc[1] == 0x4B);
+        CHECK(!GameIni::joyBinding(g.layout.joy, GameIni::JoyCenter, sc, n, mac));   // no default for the centre
+        GameIni::parseGame("type=dos\nexecute=A.EXE\njoystick=5|50|20|40\njoy.center=|\n", "f", g);
+        CHECK(g.layout.badLines == 0 && GameIni::joyBinding(g.layout.joy, GameIni::JoyCenter, sc, n, mac) && n >= 1 && !mac);
     }
     CHECK_DONE();
 }

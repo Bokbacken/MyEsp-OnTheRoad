@@ -32,7 +32,7 @@ struct ButtonDef {
 
 // Round touch joystick: a direction holds the keys bound to it (any spec the buttons accept, but at most two keys joined
 // by "+" are held together; a ">" macro runs once when the direction is entered). Position and size as for a button.
-enum JoyDir { JoyUp, JoyDown, JoyLeft, JoyRight, JoyUpLeft, JoyUpRight, JoyDownLeft, JoyDownRight, JoyDirs };
+enum JoyDir { JoyUp, JoyDown, JoyLeft, JoyRight, JoyUpLeft, JoyUpRight, JoyDownLeft, JoyDownRight, JoyCenter, JoyDirs };
 struct JoyDef {
     bool present = false;
     bool diagonals = true;             // false = four directions only

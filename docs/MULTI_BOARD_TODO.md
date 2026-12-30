@@ -1108,6 +1108,24 @@ tröskeln för att lägga till nya gemensamma deskriptorer beskrivs i
 
 ## IX. Fler kort i framtiden
 
+### Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (beställd)
+
+Referens: <https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-7B> (kodexempel). Enligt ägaren liknar kortet
+4,3"-kortet: samma ljudkretsar och samma RTC (kopplas på I2C). Skillnader:
+
+- Display: styrkrets EK79007, 1024×600 (MIPI-DSI), i stället för 480×800.
+- Touch: GT911.
+- Lägg till kortet enligt guiden nedan (`HwProfile`, `board_pins_<id>.h`, displaydrivrutin bakom `board_display.h`).
+  `Display::framebuffer()` och skärmdumpen antar idag 480×800 RGB565 och ska läsa upplösningen ur profilen.
+- [ ] Hämta pinkarta, init-sekvens för EK79007 och touchadress ur Waveshares exempel; verifiera mot ägarens kort innan något anges som verifierat.
+
+### Handkontroll över BLE (8BitDo Pro 3, beställd)
+
+- Pro 3 pratar Bluetooth (BLE-HID, "D"-läget för Android/Apple/SteamOS; "S" är Switch). Parkoppling enligt manualen: läge D, tryck Start, håll Pair 3 s (LED rullar), välj "8BitDo Pro 3". Även 2,4 GHz-adapter och USB finns, men de är inte relevanta för ESP.
+- ESP32-P4 saknar egen radio: BLE går via ESP32-C6 (ESP-Hosted). `ble_scan.cpp`/`ble_textkeys.cpp` finns redan för BLE-tangentbord; HID-värd för handkontroll (HID-over-GATT, rapportbeskrivare, bindning) är ny funktion.
+- [ ] Undersök om Pro 3 i D-läget går att para som BLE-HID-enhet mot värden (bindning/kryptering) och vilka rapporter den skickar (knappar, hatt, analoga spakar).
+- [ ] Mappa handkontrollens riktning/knappar till samma tangentbindningar som pekstyrningen (`game.ini`, `joy.*`/`button`).
+
 ### Guide: lägga till ett kort
 
 1. Lägg till ett ID och en rad i `HwProfile::Info` (`main/hw_profile.h/.cpp`):

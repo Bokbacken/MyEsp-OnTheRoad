@@ -8,6 +8,27 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.26
+
+- Webbeditorn, joystick: rad med Typ (digital; analog är avstängd tills den stöds) och Position x/y/b/h i procent. Diagonalfälten släcks när Diagonaler är av. Dödzonen visar standardvärdet 25 som vanlig text (det var en grå platshållare som såg ogiltig ut); 25 skrivs inte till ini-filen. Ej verifierat på hårdvara.
+
+## 0.32.25
+
+- Webbeditorn: joystickrutnätet fick riktig 3×3-layout (CSS saknades, så det blev en lång kolumn) med pilar ↖ ↑ ↗ / ← ø → / ↙ ↓ ↘ som etiketter. Ej verifierat på hårdvara.
+
+## 0.32.24
+
+- Joystick: ny nyckel `joy.center` – en tangent (eller >-makro) som gäller när fingret ligger kvar i dödzonen, t.ex. Defenders `|` (stoppa lodrätt). Utan rad händer inget i mitten (som förut). Webbeditorn har ett halvgrafiskt 3×3-rutnät (upp, diagonaler, vänster/höger och mitten) med en tangentruta per riktning, dödzon och diagonaler. Analog joystick (spelport 201h) ingår inte och väntar. Ej verifierat på hårdvara.
+- Dokumentation: planer för Waveshare 7" P4 (EK79007, 1024×600, GT911) och BLE-handkontroll (8BitDo Pro 3) i `docs/MULTI_BOARD_TODO.md`.
+
+## 0.32.23
+
+- Omslagseditorn: nytt läge Placera – bilden behåller sin form och kan dras fritt i rutan (eller läggas Vänster/Mitten/Höger med knappar), t.ex. en smal 25×64-bild. Zoom kan nu även gå under 100 %. Endast webbsidan. Ej verifierat på hårdvara.
+
+## 0.32.22
+
+- Webbeditorn (Spel → Omslag): miniatyrer för `cover.png` och `cover2.png`…`cover6.png`, klicka för att välja plats; animeringsförhandsvisning; importera, klistra in (Ctrl+V) eller släpp en bild, med läge Beskär/Anpassa/Sträck, zoom, flytta beskärning, storlek 32/48/64 och förhandsvisning i verklig storlek; spara på vald plats eller ta bort den. Ändringen finns bara i webbsidan. Ej verifierat på hårdvara.
+
 ## 0.32.21
 
 - Omslag: orsaken till att inga bilder syntes var att ikonrutans bredd lästes innan LVGL hade lagt ut kortet (bredd 0), så laddningen avbröts tyst. Layouten körs nu först. Ej verifierat på hårdvara.
