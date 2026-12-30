@@ -90,7 +90,8 @@ Samma syntax som `category.ini`.
 
 | `pointer` | `off` döljer vår egen pekare (`dos`); för spel som ritar egen muspekare, t.ex. Lemmings | `on` |
 | `log` | `off` (standard), `basic` eller `debug` (`dos`). `off` skriver ingenting till SD-kortet och är snabbast. `basic` loggar fel och en sammanfattning var 10:e sekund, `debug` loggar allt (långsammare, fyller kortet). Loggen ligger i `/otr/perf/`; vid påslagen logg visar statusraden en påminnelse | `off` |
-| `sensitivity` | Musens känslighet i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
+| `sensitivity` | Pekskärmens musrörelse i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
+| `extmouse` | Extern (Bluetooth) mus i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
 | `mips` | `off` döljer MIPS-räknaren i spelläget (`dos`). Räknaren visas bara om det finns marginal under spelbilden, så den hamnar aldrig över spelet | `on` |
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |

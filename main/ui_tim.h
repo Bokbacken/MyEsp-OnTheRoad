@@ -11,6 +11,7 @@ struct Options {
     char optimize[64] = "";   // .opt file in the game folder (game.ini optimize=)
     char args[64] = "";      // command tail for the program (game.ini args=)
     int mouseSpeed = 100;      // game.ini sensitivity=, percent
+    int extMouseSpeed = 100;   // game.ini extmouse=, percent
     bool showMips = true;      // game.ini mips=off hides the MIPS counter
     int logLevel = 0;          // game.ini log=: 0 off, 1 basic, 2 debug
     bool hidePointer = false;  // game.ini pointer=off

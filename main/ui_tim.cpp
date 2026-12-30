@@ -54,7 +54,8 @@ bool s_right = false;
 lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
 int s_logLevel = 0;   // game.ini log=: shown as a reminder in the status line
-float s_mouseGain = 1.f;   // game.ini sensitivity=
+float s_mouseGain = 1.f;   // game.ini sensitivity= (touch)
+float s_extGain = 1.f;     // game.ini extmouse= (BLE mouse)
 bool s_showMips = true;   // game.ini mips=off hides the MIPS counter
 bool s_statRoom = false;  // the status line only fits in the margin below the picture; otherwise it would cover the game
 lv_timer_t *s_cursorTimer = nullptr;
@@ -688,6 +689,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_noCur = opt.hidePointer;
     s_logLevel = opt.logLevel;
     s_showMips = opt.showMips;
+    s_extGain = float(opt.extMouseSpeed < 25 ? 25 : (opt.extMouseSpeed > 400 ? 400 : opt.extMouseSpeed)) / 100.f;
     s_mouseGain = float(opt.mouseSpeed < 25 ? 25 : (opt.mouseSpeed > 400 ? 400 : opt.mouseSpeed)) / 100.f;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
@@ -823,8 +825,8 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     if (BleHid::hasSaved(BleHid::Kind::Mouse)) {
         // Runs on the NimBLE task; the emulator takes absolute position and button bits, like the touchpad.
         BleHid::autoConnectMouse([](int dx, int dy, int, uint8_t buttons) {
-            s_cx = fminf(fmaxf(s_cx + float(dx), 0.f), float(OtrTim::W - 1));
-            s_cy = fminf(fmaxf(s_cy + float(dy), 0.f), float(s_frameRows - 1));
+            s_cx = fminf(fmaxf(s_cx + float(dx) * s_extGain, 0.f), float(OtrTim::W - 1));
+            s_cy = fminf(fmaxf(s_cy + float(dy) * s_extGain, 0.f), float(s_frameRows - 1));
             OtrTim::mouse(int(s_cx), int(s_cy), (buttons & 1) ? 1 : (buttons & 2) ? 2 : 0);
         });
     }

@@ -76,6 +76,8 @@ int main()
     CHECK(g.mouseSpeed == 150);
     GameIni::parseGame("sensitivity=9000\n", "g", g);
     CHECK(g.mouseSpeed == 400);
+    GameIni::parseGame("extmouse=60\n", "g", g);
+    CHECK(g.extMouseSpeed == 60);
     GameIni::parseGame("mips=off\n", "g", g);
     CHECK(!g.showMips);
     GameIni::parseGame("log=Debug\n", "g", g);

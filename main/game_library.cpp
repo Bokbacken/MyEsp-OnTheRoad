@@ -239,6 +239,7 @@ bool run(const char *id)
     opt.logLevel = g.ini.logLevel;
     opt.showMips = g.ini.showMips;
     opt.mouseSpeed = g.ini.mouseSpeed;
+    opt.extMouseSpeed = g.ini.extMouseSpeed;
     opt.layout = g.ini.layout;
     UiTim::showGame(id, dir, g.ini.execute, opt);
     return true;

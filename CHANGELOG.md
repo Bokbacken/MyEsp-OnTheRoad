@@ -13,6 +13,7 @@ a published GitHub Release.
 - **`.opt`-läsare:** DOS-spel läser nu `optimize=`-filen från spelmappen (mönstertyp `wait-flag-loop`).
   Första filen: `docs/opt/lemmings.opt` (samma optimering som `fix=idle`). Nyare `format` avvisas.
 - **Musens känslighet per spel:** `sensitivity=25..400` (procent, standard 100) i `game.ini` och webbredigeraren.
+- **Extern mus (BLE):** egen `extmouse=25..400` för Bluetooth-musens hastighet, skild från `sensitivity` (pekskärm).
 - Tester: `tests/test_otr_opt.cpp`, utökat `test_game_ini`. Ej byggt/verifierat på hårdvara.
 
 ## 0.32.45
