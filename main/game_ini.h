@@ -68,6 +68,7 @@ uint32_t parseFixes(const char *text, int &bad);
 struct Game : Entry {
     char type[8] = "";         // "dos", "scumm" or "esp"; empty = not given
     char execute[64] = "";     // start file, relative to the game folder
+    int mouseSpeed = 100;      // sensitivity: percent of the default touch-to-mouse speed (25..400)
     bool showMips = true;      // mips=off: hide the MIPS counter in game mode (dos)
     int logLevel = 0;          // log=off|basic|debug: run log on the SD card (dos); 0 off, 1 basic, 2 debug
     bool hidePointer = false;  // pointer=off: hide our touchpad pointer overlay (dos)

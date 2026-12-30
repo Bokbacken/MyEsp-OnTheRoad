@@ -1,5 +1,6 @@
 // DOS/BIOS/VGA/OPL/mouse emulation on top of otr_x86 (host-call stubs, no real DOS).
 #pragma once
+#include "otr_opt.h"
 #include "otr_x86.h"
 
 #include <cstdint>
@@ -49,7 +50,7 @@ public:
     bool paletteDirty = false;
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
-    bool lemmingsIdle = false;    // skip Lemmings' timer-wait loop in emulated time (game.ini fix=idle)
+    std::vector<WaitFlagLoop> waitLoops;   // timer wait loops skipped in emulated time (.opt patterns, game.ini fix=idle)
     bool honorCgaPorts = false;   // CGA modes: ports 3D8/3D9 set the palette/background (game.ini fix=cgaports)
     bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)
     bool honorPageSelect = true;  // INT 10h AH=05 moves the display start; off = ignored (the hidden page is then sometimes shown)

@@ -514,6 +514,9 @@ void parseGame(const char *text, const char *folder, Game &out)
             copy(out.args, sizeof(out.args), ln.val, strlen(ln.val));
         } else if (!strcmp(ln.key, "pointer")) {
             out.hidePointer = !strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no");
+        } else if (!strcmp(ln.key, "sensitivity")) {
+            int v;
+            if (parseInt(ln.val, v)) out.mouseSpeed = v < 25 ? 25 : (v > 400 ? 400 : v);
         } else if (!strcmp(ln.key, "mips")) {
             out.showMips = !(!strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no"));
         } else if (!strcmp(ln.key, "log")) {

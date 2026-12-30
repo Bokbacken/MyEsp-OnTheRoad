@@ -54,6 +54,7 @@ bool s_right = false;
 lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
 int s_logLevel = 0;   // game.ini log=: shown as a reminder in the status line
+float s_mouseGain = 1.f;   // game.ini sensitivity=
 bool s_showMips = true;   // game.ini mips=off hides the MIPS counter
 bool s_statRoom = false;  // the status line only fits in the margin below the picture; otherwise it would cover the game
 lv_timer_t *s_cursorTimer = nullptr;
@@ -371,6 +372,7 @@ void padEvent(lv_event_code_t code)
         const float v = dist / float(dt ? dt : 1);   // view px per ms
         float f = 0.4f + 2.5f * v;
         if (f > 3.0f) f = 3.0f;
+        f *= s_mouseGain;
         const float base = 0.5f * OtrTim::W / float(s_viewW);   // full-width drag = half the frame width
         s_cx += dx * base * f;
         s_cy += dy * 0.5f * float(s_frameRows) / float(s_viewH) * f;
@@ -686,6 +688,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_noCur = opt.hidePointer;
     s_logLevel = opt.logLevel;
     s_showMips = opt.showMips;
+    s_mouseGain = float(opt.mouseSpeed < 25 ? 25 : (opt.mouseSpeed > 400 ? 400 : opt.mouseSpeed)) / 100.f;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[240];
@@ -698,7 +701,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args, opt.logLevel)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args, opt.logLevel, opt.optimize)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");

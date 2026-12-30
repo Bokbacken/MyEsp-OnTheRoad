@@ -30,6 +30,7 @@ int s_logLevel = 0;   // game.ini log=: 0 off (nothing written), 1 basic, 2 debu
 uint32_t s_clockIps = 0;   // from game.ini; 0 = default
 char s_exe[64];
 char s_args[72];
+char s_opt[64] = "";
 char s_msg[300];
 volatile OtrTim::State s_state = OtrTim::State::Idle;
 volatile bool s_stopReq = false;
@@ -82,6 +83,27 @@ void perfWrite(const char *line)
     xSemaphoreTake(s_perfLock, portMAX_DELAY);
     if (s_perf) fprintf(s_perf, "%s\n", line);
     xSemaphoreGive(s_perfLock);
+}
+
+// game.ini optimize=<file>: patterns from the .opt file in the game folder. Any problem leaves the game unoptimised.
+void loadOpt(otr_dos::Dos &dos)
+{
+    if (!s_opt[0]) return;
+    char path[200];
+    snprintf(path, sizeof(path), "%s/%s", s_dir, s_opt);
+    FILE *f = fopen(path, "rb");
+    if (!f) { ESP_LOGW(TAG, "optimize: cannot open %s", path); return; }
+    char *buf = static_cast<char *>(malloc(8193));
+    const size_t n = buf ? fread(buf, 1, 8192, f) : 0;
+    fclose(f);
+    otr_dos::OptFile of;
+    if (buf && otr_dos::parseOpt(buf, n, of)) {
+        for (auto &w : of.loops) dos.waitLoops.push_back(w);
+        ESP_LOGI(TAG, "optimize: %s, %d wait loops, %d patterns ignored", s_opt, (int)of.loops.size(), of.ignored);
+    } else {
+        ESP_LOGW(TAG, "optimize: %s ignored (%s)", s_opt, buf ? of.error.c_str() : "no memory");
+    }
+    free(buf);
 }
 
 void perfOpen()
@@ -555,7 +577,8 @@ void taskMain(void *)
     dos->egaFull64 = (s_fixes & 1) != 0;
     dos->honorPageSelect = (s_fixes & 2) == 0;
     dos->honorCgaPorts = (s_fixes & 4) != 0;
-    dos->lemmingsIdle = (s_fixes & 8) != 0;
+    if (s_fixes & 8) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
+    loadOpt(*dos);
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = (s_clockIps >= 100000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
@@ -682,7 +705,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes, const char *args, int logLevel)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes, const char *args, int logLevel, const char *optFile)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -725,6 +748,7 @@ bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fix
     s_fixes = fixes;
     s_logLevel = logLevel < 0 ? 0 : (logLevel > 2 ? 2 : logLevel);
     strlcpy(s_exe, exe, sizeof(s_exe));
+    strlcpy(s_opt, optFile ? optFile : "", sizeof(s_opt));
     // DOS command tail starts with a blank, like the text after the program name on a command line.
     snprintf(s_args, sizeof(s_args), "%s%s", (args && args[0] && args[0] != ' ') ? " " : "", args ? args : "");
     s_state = State::Running;

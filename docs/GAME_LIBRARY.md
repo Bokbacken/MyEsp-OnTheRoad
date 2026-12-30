@@ -90,6 +90,7 @@ Samma syntax som `category.ini`.
 
 | `pointer` | `off` döljer vår egen pekare (`dos`); för spel som ritar egen muspekare, t.ex. Lemmings | `on` |
 | `log` | `off` (standard), `basic` eller `debug` (`dos`). `off` skriver ingenting till SD-kortet och är snabbast. `basic` loggar fel och en sammanfattning var 10:e sekund, `debug` loggar allt (långsammare, fyller kortet). Loggen ligger i `/otr/perf/`; vid påslagen logg visar statusraden en påminnelse | `off` |
+| `sensitivity` | Musens känslighet i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
 | `mips` | `off` döljer MIPS-räknaren i spelläget (`dos`). Räknaren visas bara om det finns marginal under spelbilden, så den hamnar aldrig över spelet | `on` |
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
@@ -220,6 +221,24 @@ Principer:
   `.opt` talar om var de gäller. De dagens hårdkodade optimeringarna flyttas hit:
   - `wait-counter`: väntloopar på ett räkneord som timern räknar upp (Cosmo form A och B).
   - `nibble-unpack`: Tims 4-bitars till 8-bitars uppackare.
+### Implementerat i firmware (0.32.46)
+
+Firmware läser `.opt` (max 8 KB) från spelmappen för DOS-spel. Hittills finns en mönstertyp, `wait-flag-loop`:
+en väntloop som räknar ner `cx:dx` tills en timer-avbruten flaggbyte i `ds` får ett värde. Emulatorn hoppar då
+fram till nästa timertick i stället för att köra varje varv.
+
+```json
+{ "format": 1, "patterns": [ {
+  "type": "wait-flag-loop",
+  "match": "49 75 05 23 D2 74 0A 4A 80 3E ???? FF 75 F1",
+  "flagAt": 10, "value": 255, "perRound": 4, "ipAt": [0, 1, 8, 13] } ] }
+```
+
+`match` är hex med `??` som jokertecken, `flagAt` är byteoffset till flaggadressen (16 bit) i mönstret,
+`ipAt` är offseter där loopen kan avbrytas. Okända eller ogiltiga mönster räknas som ignorerade. Första filen
+är `docs/opt/lemmings.opt` (Lemmings och Oh No! More Lemmings): kopiera den till spelmappen och sätt
+`optimize=lemmings.opt`. `fix=idle` är samma mönster inbyggt. Värdena ovan följer testet av `tests/test_otr_opt.cpp`.
+
 - **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
   Ett fel mönster kan då bara bli overksamt, inte felaktigt.
 - **Verifieringsläge:** för utveckling kan emulatorn köra både interpretatorn och ett mönster och jämföra

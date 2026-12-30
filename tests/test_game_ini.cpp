@@ -72,6 +72,10 @@ int main()
     CHECK(!g.hidePointer);
     CHECK(!strcmp(g.execute, "VGALEMMI.EXE") && !strcmp(g.args, "/e"));
     CHECK(g.logLevel == 0 && g.showMips);
+    GameIni::parseGame("sensitivity=150\n", "g", g);
+    CHECK(g.mouseSpeed == 150);
+    GameIni::parseGame("sensitivity=9000\n", "g", g);
+    CHECK(g.mouseSpeed == 400);
     GameIni::parseGame("mips=off\n", "g", g);
     CHECK(!g.showMips);
     GameIni::parseGame("log=Debug\n", "g", g);

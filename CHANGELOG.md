@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.46
+
+- **`.opt`-läsare:** DOS-spel läser nu `optimize=`-filen från spelmappen (mönstertyp `wait-flag-loop`).
+  Första filen: `docs/opt/lemmings.opt` (samma optimering som `fix=idle`). Nyare `format` avvisas.
+- **Musens känslighet per spel:** `sensitivity=25..400` (procent, standard 100) i `game.ini` och webbredigeraren.
+- Tester: `tests/test_otr_opt.cpp`, utökat `test_game_ini`. Ej byggt/verifierat på hårdvara.
+
 ## 0.32.45
 
 - DOS: ny fix `idle` (t.ex. `fix=ega64,idle`, även i spelwebben) för Lemmings och Oh No More Lemmings. Spelets väntloop (räknar ned tills timeravbrottet sätter en flagga) hoppas över i emulerad tid i stället för att köras instruktion för instruktion. På PC-värden körs ca 60 % färre instruktioner under spel, och CPU-tiden kan gå till spellogik och muspekare. Av som standard. Ej verifierat på hårdvara.

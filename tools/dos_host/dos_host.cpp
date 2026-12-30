@@ -44,6 +44,7 @@ static void saveShot(otr_dos::Dos& d, const std::string& path) {
 
 std::map<unsigned,unsigned> heat;
 bool dos_idle = false;
+std::string optFile;
 int main(int argc, char** argv) {
     if (argc < 5) { fprintf(stderr, "usage: dos_host <gameDir> <exe> \"<args>\" <outDir> [--ega64] [--log] [--ips N] <t:step>...\n"); return 2; }
     const std::string dir = argv[1], exe = argv[2], args = argv[3], out = argv[4];
@@ -54,6 +55,7 @@ int main(int argc, char** argv) {
         const std::string a = argv[i];
         if (a == "--ega64") ega64 = true;
         else if (a == "--idle") dos_idle = true;
+        else if (a == "--opt" && i + 1 < argc) optFile = argv[++i];
         else if (a == "--log") log = true;
         else if (a == "--trace") trace = true;
         else if (a == "--ips" && i + 1 < argc) ips = (uint32_t)strtoul(argv[++i], nullptr, 10);
@@ -67,7 +69,8 @@ int main(int argc, char** argv) {
     otr_dos::Dos* dos = new otr_dos::Dos();
     if (log) { dos->logCb = logLine; dos->logLevel = 2; }
     dos->egaFull64 = ega64;
-    dos->lemmingsIdle = dos_idle;
+    if (dos_idle) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
+    if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
     dos->init(mem, dir.c_str());
     dos->ips = ips;
     if (!dos->load(exe.c_str(), args.c_str())) { fprintf(stderr, "cannot load %s\n", exe.c_str()); return 1; }

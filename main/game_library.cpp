@@ -233,10 +233,12 @@ bool run(const char *id)
     opt.clockIps = g.ini.clockIps;
     opt.fixes = g.ini.fixes;
     strlcpy(opt.args, g.ini.args, sizeof(opt.args));
+    strlcpy(opt.optimize, g.ini.optimize, sizeof(opt.optimize));
     opt.buttons = !strcmp(g.ini.controls, "buttons");
     opt.hidePointer = g.ini.hidePointer;
     opt.logLevel = g.ini.logLevel;
     opt.showMips = g.ini.showMips;
+    opt.mouseSpeed = g.ini.mouseSpeed;
     opt.layout = g.ini.layout;
     UiTim::showGame(id, dir, g.ini.execute, opt);
     return true;
