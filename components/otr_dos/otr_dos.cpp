@@ -44,6 +44,8 @@ Dos::Dos() {}
 
 void Dos::setPlanarMode() {
     memset(planes_, 0, kPlaneBytes);
+    startLog_ = 0;
+    lastStartLog_ = 0xFFFFFFFFu;
     memset(dirty_, 0xFF, sizeof(dirty_));
     acLog_ = 0;
     dacLog_ = 0;
@@ -403,14 +405,18 @@ void Dos::dumpPanel() {
         n += snprintf(b + n, sizeof b - n, "%X ", nz > 999 ? 99 : (nz + 9) / 10);
     }
     log("vram nz/10 per 1K: %s", b);
-    // Rows (stride-aligned) whose first byte is solid colour 15 (the white count boxes): shows where the panel was drawn.
+    // Bytes that are solid colour 15 (the white count boxes) per 1K address block: shows where the panel was drawn.
     n = 0;
-    int found = 0;
-    for (uint32_t r = 0; r * stride < 0x10000 && found < 14; r++) {
-        const uint8_t* q = planes_ + r * stride * 4;
-        if ((q[0] & q[1] & q[2] & q[3]) == 0xFF) { n += snprintf(b + n, sizeof b - n, "%u(%X) ", (unsigned)r, (unsigned)(r * stride)); ++found; }
+    for (int blk = 0; blk < 64; blk++) {
+        unsigned w = 0;
+        for (uint32_t a = 0; a < 1024; a++) {
+            const uint8_t* q = planes_ + ((uint32_t)blk * 1024 + a) * 4;
+            if ((q[0] & q[1] & q[2] & q[3]) == 0xFF) ++w;
+        }
+        n += snprintf(b + n, sizeof b - n, "%X ", w > 255 ? 255 : w);
     }
-    log("white rows (row(addr)): %s", b);
+    b[n] = 0;
+    log("white bytes per 1K: %s", b);
     for (int y = 0; y < 42; y += 3) {
         n = 0;
         for (int x = 0; x < 24; x++) {
@@ -1005,8 +1011,12 @@ void Dos::out8(uint16_t port, uint8_t v) {
             vgaRegs_[2][crtcIndex_] = v;
             if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) {
                 ++frameEvt; ++vgaGen; ++startWrites;
-                static unsigned startLog = 0;
-                if (crtcIndex_ == 0x0D && startLog++ < 60) log("start now %02X%02X ip=%04X:%04X", vgaRegs_[2][0x0C], v, cpu.s[CS], cpu.ip);
+                const unsigned sv = ((unsigned)vgaRegs_[2][0x0C] << 8) | v;
+                if (crtcIndex_ == 0x0D && sv != lastStartLog_ && startLog_ < 60) {
+                    lastStartLog_ = sv;
+                    ++startLog_;
+                    log("start now %02X%02X ip=%04X:%04X", vgaRegs_[2][0x0C], v, cpu.s[CS], cpu.ip);
+                }
             }
             if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && crtcLog_++ < 80) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;

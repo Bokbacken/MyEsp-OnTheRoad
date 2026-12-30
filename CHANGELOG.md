@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.38
+
+- Diagnostik: start-adressloggen nollställs vid varje lägesbyte och loggar bara ändrade värden (0.32.37 fyllde loggen med sidväxlingen på titelbilden, 6D60/0000). Loggar även antal helvita bytes per 1 KB VRAM. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.37
 
 - Diagnostik: loggar var de helvita räknarrutorna ligger i VRAM och de första 60 ändringarna av start-adressen (med anropsadress). 0.32.36-loggen visade ingen line compare-skrivning och att panelen inte finns på den visade adressen. Inga funktionsändringar. Ej verifierat på hårdvara.
