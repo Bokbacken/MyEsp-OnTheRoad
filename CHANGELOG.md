@@ -8,6 +8,17 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.42
+
+- **Lemmings: panelens ikoner (trolig rotorsak).** INT 10h AH=00 med bit 7 satt
+  (rensa inte skärmminnet) rensade ändå VRAM i EGA/VGA-planläge (mode 0Dh/10h/12h).
+  Lemmings ritar panelens masterbild (VRAM F91F–FFFF) under "Please Wait" och
+  byter sedan läge; masterbilden raderades och kopierades som nollor till panelen.
+  Bit 7 respekteras nu även i planläge. Loggen visar rått AL vid lägesbyte.
+- Diagnostik: skrivningar till master-området buffras (max 48 poster) och loggas
+  i panel-dumpen i stället för en loggrad per skrivning; spelet går snabbare.
+- Ej verifierat på hårdvara.
+
 ## 0.32.41
 
 - Diagnostik: 0.32.40 visade att Lemmings kopierar panelen (1760 byte) från VRAM-adress F91F till båda sidorna med spärrkopiering, men källan är tom hos oss. Loggen visar nu skrivningar till F91F–FFFF och hur mycket av källan som är icke-noll vid kopieringen. Inga funktionsändringar. Ej verifierat på hårdvara.

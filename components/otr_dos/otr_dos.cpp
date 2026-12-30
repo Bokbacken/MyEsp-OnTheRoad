@@ -42,14 +42,16 @@ bool wildMatch(const char* pat, const char* s) {
 
 Dos::Dos() {}
 
-void Dos::setPlanarMode() {
-    memset(planes_, 0, kPlaneBytes);
+void Dos::setPlanarMode(bool keepVram) {
+    if (!keepVram) memset(planes_, 0, kPlaneBytes);
     startLog_ = 0;
     lastStartLog_ = 0xFFFFFFFFu;
     memset(dirty_, 0xFF, sizeof(dirty_));
     acLog_ = 0;
     dacLog_ = 0;
     panelTrace_ = 0;
+    pwN_ = 0;
+    pwTotal_ = pwNonZero_ = 0;
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -118,16 +120,10 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     ++heatWr_[o >> 10];
     dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
-    if (videoMode == 0x0D && panelTrace_ < 120) {
-        const uint32_t st = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
-        const uint32_t sd = vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40;
-        const uint32_t rel = (o - st) & 0xFFFF;
-        if (o >= 0xF91F && (o & 7) == 0) {
-            ++panelTrace_;
-            log("pw o=%04X st=%04X row=%u col=%u v=%02X wm=%d fn=%d rot=%d bm=%02X sre=%02X sr=%02X mask=%X lat=%02X%02X%02X%02X ip=%04X:%04X", (unsigned)o, (unsigned)st,
-                (unsigned)(rel / sd), (unsigned)(rel % sd), v, gc[5] & 3, (gc[3] >> 3) & 3, gc[3] & 7, gc[8], gc[1], gc[0], vgaRegs_[0][2],
-                latch_[0], latch_[1], latch_[2], latch_[3], cpu.s[CS], cpu.ip);
-        }
+    if (o >= 0xF91F && videoMode == 0x0D) {
+        ++pwTotal_;
+        if (v) ++pwNonZero_;
+        if (pwN_ < 48 && v) pwRec_[pwN_++] = {(uint16_t)o, (uint16_t)cpu.ip, v, (uint8_t)(gc[5] & 3), (uint8_t)((gc[3] >> 3) & 3), gc[8], gc[1], gc[0], vgaRegs_[0][2]};
     }
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
@@ -390,6 +386,10 @@ void Dos::dumpPanel() {
     const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
     const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
     const uint32_t stride = videoMode == 0x0D ? (vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40) : 80;
+    log("panel master F91F..: writes=%u nonzero=%u", pwTotal_, pwNonZero_);
+    for (int i = 0; i < pwN_; i++)
+        log("pwr o=%04X v=%02X wm=%d fn=%d bm=%02X sre=%02X sr=%02X mask=%X ip=%04X", (unsigned)pwRec_[i].o, pwRec_[i].v, pwRec_[i].wm, pwRec_[i].fn, pwRec_[i].bm, pwRec_[i].sre, pwRec_[i].sr, pwRec_[i].mask, (unsigned)pwRec_[i].ip);
+    pwN_ = 0;
     log("panel start=%04X linecmp=%u stride=%u", (unsigned)start, (unsigned)lc, (unsigned)stride);
     for (int y = 158; y < 200; y += 3) {
         n = 0;
@@ -1291,11 +1291,11 @@ void Dos::int10() {
             modeX_ = false;
             cpu.mem[0x449] = mode;
             if (mode == 0x12 || mode == 0x10) {
-                setPlanarMode();
+                setPlanarMode((al & 0x80) != 0);
                 if (mode == 0x10) { vgaRegs_[2][0x12] = 0x5D; mouseMaxY_ = 349; }
             }
             else if (mode == 0x0D) {
-                setPlanarMode();
+                setPlanarMode((al & 0x80) != 0);
                 vgaRegs_[2][0x13] = 20;
                 mouseMaxX_ = 639; mouseMaxY_ = 199;
             } else {
@@ -1320,7 +1320,7 @@ void Dos::int10() {
                 }
             }
             if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x10 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
-            else log("set video mode %02X", mode);
+            else log("set video mode %02X (al=%02X%s)", mode, al, (al & 0x80) ? ", VRAM kept" : "");
             break;
         }
         case 0x05: {

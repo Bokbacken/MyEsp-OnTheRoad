@@ -169,7 +169,7 @@ private:
     uint32_t heatRd_[64] = {}, heatWr_[64] = {};
     uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
-    void setPlanarMode();
+    void setPlanarMode(bool keepVram = false);
     void setLinearVga();   // mode 13h register defaults (chain-4 on)
     void syncModeX();      // follow sequencer register 04h: chain-4 off enters Mode X, on leaves it
     bool modeX_ = false;
@@ -180,6 +180,10 @@ private:
     int wmSeenN_ = 0;
     int acLog_ = 0;
     int panelTrace_ = 0;
+    struct PwRec { uint16_t o, ip; uint8_t v, wm, fn, bm, sre, sr, mask; };   // buffered writes to the panel master area, logged by dumpPanel
+    PwRec pwRec_[48];
+    int pwN_ = 0;
+    unsigned pwTotal_ = 0, pwNonZero_ = 0;
     int fontLog_ = 0;
     int dacLog_ = 0;
 
