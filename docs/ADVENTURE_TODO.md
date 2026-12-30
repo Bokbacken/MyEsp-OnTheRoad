@@ -322,4 +322,7 @@ Design: [GAME_LIBRARY.md](GAME_LIBRARY.md). 0.30.138 innehåller tolkare, skanni
 - [ ] Fler grafiklägen enligt tabellen i `docs/DOS_EMULATOR.md`: CGA 04-06, EGA 0Eh/10h, Mode X (Jill i VGA visar åtta miniatyrer idag). SVGA/VESA och PC-98 utanför.
 - [x] Joystickens mitt-/nollläge (`joy.center`, 0.32.24) och rutnätsredigerare i webbeditorn (en tangentruta per riktning). Ej hårdvaruverifierat.
 - [ ] Analog joystick (A1/A2 och flera knappar via spelport 201h) som alternativ till den digitala; väntar. Defender kan hantera analog styrning och är ett bättre val än tangentstyrning, men spelet är svårspelat och skjuts upp.
+  - Design: spelporten 201h har fyra axelbitar (monostabil timing: skrivning startar, biten faller efter ett antal läsningar proportionellt mot läget) och fyra knappbitar. Emulera genom att räkna läget (−128…127 från touch eller handkontroll) till antal läsningar/cykler tills biten faller; spelen kalibrerar ofta själva och värdet beror på CPU-hastigheten (`clock=`).
+  - INT 15h/84h (BIOS joystick) fanns sedan PC/AT men användes inte allmänt; de flesta spel läser 201h direkt. Lägg till 84h som billigt extra stöd först när något spel anropar den. Uppgifterna är från minnet, ej källverifierade.
+  - Webbeditorn har redan Typ-val (analog avstängt) som ska aktiveras; analog ska släcka tangentfälten.
 - [ ] Bluetooth-handkontroll (8BitDo Pro 3) som indata till spelen. Se `docs/MULTI_BOARD_TODO.md` (Handkontroll över BLE).
