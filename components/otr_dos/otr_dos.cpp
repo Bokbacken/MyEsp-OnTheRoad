@@ -47,6 +47,7 @@ void Dos::setPlanarMode() {
     memset(dirty_, 0xFF, sizeof(dirty_));
     acLog_ = 0;
     dacLog_ = 0;
+    panelTrace_ = 0;
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -115,6 +116,17 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     ++heatWr_[o >> 10];
     dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
+    if (videoMode == 0x0D && panelTrace_ < 150) {
+        const uint32_t st = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+        const uint32_t sd = vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40;
+        const uint32_t rel = (o - st) & 0xFFFF;
+        if (rel >= 160 * sd && rel < 200 * sd) {
+            ++panelTrace_;
+            log("pw o=%04X row=%u col=%u v=%02X wm=%d fn=%d rot=%d bm=%02X sre=%02X sr=%02X mask=%X lat=%02X%02X%02X%02X ip=%04X:%04X", (unsigned)o,
+                (unsigned)(rel / sd), (unsigned)(rel % sd), v, gc[5] & 3, (gc[3] >> 3) & 3, gc[3] & 7, gc[8], gc[1], gc[0], vgaRegs_[0][2],
+                latch_[0], latch_[1], latch_[2], latch_[3], cpu.s[CS], cpu.ip);
+        }
+    }
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
     uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;

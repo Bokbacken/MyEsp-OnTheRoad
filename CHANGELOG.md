@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.35
+
+- Diagnostik: loggar de första 150 skrivningarna till panelraderna (rad 160-199) i EGA-läge 0Dh med skrivläge, bitmask, set/reset och latchar, för att hitta varför Lemmings ikonfigurer saknas. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.34
 
 - Diagnostik: panelraderna i perf-loggen läses nu med spelets verkliga radbredd och delad skärm, och DAC-skrivningar loggas per lägesbyte (upp till 400). Inga funktionsändringar. Ej verifierat på hårdvara.
