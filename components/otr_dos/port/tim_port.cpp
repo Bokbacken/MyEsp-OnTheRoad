@@ -89,7 +89,7 @@ void perfWrite(const char *line)
 void loadOpt(otr_dos::Dos &dos)
 {
     if (!s_opt[0]) return;
-    char path[200];
+    char path[272];
     snprintf(path, sizeof(path), "%s/%s", s_dir, s_opt);
     FILE *f = fopen(path, "rb");
     if (!f) { ESP_LOGW(TAG, "optimize: cannot open %s", path); return; }
