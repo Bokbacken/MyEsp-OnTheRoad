@@ -397,6 +397,21 @@ void Dos::dumpPanel() {
         b[n] = 0;
         log("panel y=%d %s", y, b);
     }
+    // Lemmings flips between two pages (02C2 and 27E2): show the panel rows of the page that is not displayed, too.
+    {
+        const uint32_t other = start == 0x02C2 ? 0x27E2 : 0x02C2;
+        for (int y = 158; y < 200; y += 3) {
+            n = 0;
+            for (int x = 0; x < 48; x++) {
+                const uint32_t o = other + (uint32_t)y * stride + (x >> 3);
+                int c = 0;
+                for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
+                b[n++] = "0123456789ABCDEF"[c];
+            }
+            b[n] = 0;
+            log("panel2 %04X y=%d %s", (unsigned)other, y, b);
+        }
+    }
     // Where does the VRAM content actually live? Non-zero bytes per 1K address block, then address 0 as 44-byte rows.
     n = 0;
     for (int blk = 0; blk < 64; blk++) {

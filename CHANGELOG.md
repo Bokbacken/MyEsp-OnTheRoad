@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.39
+
+- Diagnostik: Lemmings växlar mellan två sidor (start 02C2 och 27E2, bekräftat i DOSBox-X, ingen delad skärm). Loggen visar nu panelraderna även för sidan som inte visas (`panel2`). Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.38
 
 - Diagnostik: start-adressloggen nollställs vid varje lägesbyte och loggar bara ändrade värden (0.32.37 fyllde loggen med sidväxlingen på titelbilden, 6D60/0000). Loggar även antal helvita bytes per 1 KB VRAM. Inga funktionsändringar. Ej verifierat på hårdvara.
