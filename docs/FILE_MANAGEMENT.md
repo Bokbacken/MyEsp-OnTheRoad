@@ -250,7 +250,7 @@ felåterhämtning behöver fortfarande testas på hårdvara.
 ### Normal loggning och tillfällig debug (v0.23.12)
 
 Diagnostik har nu **Enhetens loggnivå**: Fel, Varning och fel,
-Info (normal), samt Debug. Varning är standard och SD-loggningen är av som standard (v0.32.48), men vald nivä och SD-loggningens på/av sparas nu över omstart (v0.32.48). Nivän styr nya
+Info (normal), samt Debug. Varning är standard och SD-loggningen är av som standard (v0.32.48), men Fel/Varning och SD-loggningens på/av sparas över omstart (Info och Debug gäller bara tills nästa omstart) (v0.32.48). Nivän styr nya
 ESP-IDF-loggmeddelanden i serieport/RAM/SD/liveflöde; checkboxfiltren i
 loggfönstret filtrerar bara visningen. Redan insamlade rader, direkt
 loggade apphändelser och bootloader-/watchdog-utskrifter ändras inte.
