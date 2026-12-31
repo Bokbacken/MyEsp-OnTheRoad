@@ -8,6 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.52
+
+- **DOS: INT 21h/4Bh (starta program) stöds nu på riktigt:** föräldern ligger kvar i minnet medan barnet kör och återupptas när barnet avslutar (4Ch), och 4Dh returnerar barnets felkod. Behövs av startkedjor som Arkanoid II (`ARK2.COM` startar en resident startdel som i sin tur startar `REVOFDOH.DAT`). Tidigare gav 4Bh felkod 8 och spelet avslutades. På PC-värden når Arkanoid II nu EGA-titelbilden och spelet kör.
+- **`.opt` mönstertyp `tick-wait-loop`:** BIOS-tickväntan (`mov ax,[0040:006C]` … `sub`, `cmp al`, `jb`) hoppar fram till nästa tick i emulerad tid. `docs/dos-ini/arkanoid/arkanoid.opt` gör att Arkanoid 1 kör ca 30 % färre instruktioner på PC-värden.
+- **Exempelmappar** `docs/dos-ini/arkanoid` och `docs/dos-ini/arkanoid2` med `game.ini` (Arkanoid: E/M/K/Space, Arkanoid II: `args=EAM`, N/Y/Space). Ej verifierat på hårdvara.
+- **dos_host:** nytt steg `type=<text>` och flaggan `--log3`.
+
 ## 0.32.51
 
 - **Webbeditor:** när en pad finns visas fält för x, y, b, h (som Bilddefinition) för att justera den exakt.

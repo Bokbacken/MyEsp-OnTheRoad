@@ -168,7 +168,7 @@ Regler:
   (instruktioner per sekund). Värden utanför 0,1-8,0 MIPS (CGA-arkadspel som Defender kräver ca 0,2-0,4, ungefär en 4,77 MHz 8086) avvisas med en loggrad och standardvärdet används.
 - **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
   slutar fungera.
-- **Parametrar:** `args=` skickas som kommandorad till startfilen. Ex. Lemmings EGA: `execute=VGALEMMI.EXE` och `args=/e` (`/v` = VGA). `.bat`-filer körs inte: emulatorn har ingen kommandotolk och INT 21h/4Bh (starta program) saknas, så `LEMMINGS.BAT` (som kör `autodet`) går inte. Välj version själv med `execute` + `args`.
+- **Parametrar:** `args=` skickas som kommandorad till startfilen. Ex. Lemmings EGA: `execute=VGALEMMI.EXE` och `args=/e` (`/v` = VGA). `.bat`-filer körs inte: emulatorn har ingen kommandotolk och `.bat` stöds inte, så `LEMMINGS.BAT` (som kör `autodet`) går inte. Välj version själv med `execute` + `args`.
 - **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.
 - **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
   `game.ini`.
@@ -254,6 +254,8 @@ fram till nästa timertick i stället för att köra varje varv.
 `ipAt` är offseter där loopen kan avbrytas. Okända eller ogiltiga mönster räknas som ignorerade. Första filen
 är `docs/opt/lemmings.opt` (Lemmings och Oh No! More Lemmings): kopiera den till spelmappen och sätt
 `optimize=lemmings.opt`. `fix=idle` är samma mönster inbyggt. Värdena ovan följer testet av `tests/test_otr_opt.cpp`.
+
+Mönstertypen `tick-wait-loop` (0.32.52) hoppar över BIOS-tickväntan (`mov ax,es:[6Ch]` … `sub ax,[last]`, `cmp al,[limit]`, `jb`) till nästa tick: `lastAt` och `limitAt` är byteoffseter till de två 16-bitarsadresserna, `ipAt` som ovan. Exempel: `docs/dos-ini/arkanoid/arkanoid.opt` (Arkanoid 1). INT 21h/4Bh (starta program) stöds: föräldern ligger kvar och återupptas när barnet avslutar; exempelmappar för Arkanoid och Arkanoid II finns i `docs/dos-ini/`. Ej verifierat på hårdvara.
 
 - **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
   Ett fel mönster kan då bara bli overksamt, inte felaktigt.

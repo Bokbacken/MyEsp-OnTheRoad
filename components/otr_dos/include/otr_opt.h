@@ -19,7 +19,16 @@ struct WaitFlagLoop {
     std::vector<int> ipAt;              // byte offsets inside `bytes` where IP may rest
 };
 
+// A BIOS tick delay: `push es; mov ax,40h; mov es,ax; mov ax,es:[6Ch]; pop es; mov bx,ax; sub ax,[last]; cmp al,[limit]; jb back`.
+// While fewer than [limit] ticks have passed since [last], emulated time jumps to the next 18.2 Hz tick.
+struct TickWaitLoop {
+    std::vector<uint8_t> bytes, mask;
+    int lastAt = 0, limitAt = 0;        // indices in bytes of the 16-bit offsets of [last] and [limit]
+    std::vector<int> ipAt;
+};
+
 struct OptFile {
+    std::vector<TickWaitLoop> tickLoops;
     int format = 0;
     std::vector<WaitFlagLoop> loops;
     int ignored = 0;                    // patterns of unknown type or invalid fields

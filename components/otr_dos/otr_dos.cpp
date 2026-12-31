@@ -601,6 +601,7 @@ uint16_t Dos::alloc(uint16_t paras, uint16_t* largest) {
                 blocks_.insert(blocks_.begin() + i + 1, rest);
             }
             blocks_[i].used = true;
+            blocks_[i].owner = psp_;
             return seg;
         }
     }
@@ -668,7 +669,7 @@ std::string Dos::hostPath(const char* p) const {
     return out.empty() ? root_ : root_ + "/" + out;
 }
 
-bool Dos::load(const char* name, const char* cmdTail) {
+bool Dos::loadImpl(const char* name, const char* cmdTail, bool child) {
     std::string path = hostPath(name);
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) { logb("load: cannot open %s", path.c_str()); return false; }
@@ -680,14 +681,16 @@ bool Dos::load(const char* name, const char* cmdTail) {
     fclose(f);
 
     cpu.reset();
-    blocks_.clear();
-    blocks_.push_back(Block{0x0100, (uint16_t)(kTopSeg - 0x0100), false});
-    flushFileCache();
-    for (auto& h : h_) { if (h.f) fclose(h.f); h = Handle(); }
-    h_[0].dev = h_[1].dev = h_[2].dev = h_[3].dev = h_[4].dev = true;
-    finished = false;
-    exitCode = 0;
-    progName_ = name;
+    if (!child) {
+        blocks_.clear();
+        blocks_.push_back(Block{0x0100, (uint16_t)(kTopSeg - 0x0100), false});
+        flushFileCache();
+        for (auto& h : h_) { if (h.f) fclose(h.f); h = Handle(); }
+        h_[0].dev = h_[1].dev = h_[2].dev = h_[3].dev = h_[4].dev = true;
+        finished = false;
+        exitCode = 0;
+        progName_ = name;
+    }
 
     bool isExe = size >= 0x1C && img[0] == 'M' && img[1] == 'Z';
     uint16_t envSeg = alloc(0x20, nullptr);
@@ -714,6 +717,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     if (needParas > largest) { logb("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
     uint32_t want = isExe ? std::min<uint32_t>(0x10 + (imageBytes + 15) / 16 + maxAlloc, largest) : largest;
     psp_ = alloc((uint16_t)want, nullptr);
+    for (auto& b : blocks_) if (b.seg == psp_ || b.seg == envSeg) b.owner = psp_;
 
     uint8_t* psp = cpu.mem + ((uint32_t)psp_ << 4);
     psp[0] = 0xCD; psp[1] = 0x20;
@@ -757,6 +761,20 @@ bool Dos::load(const char* name, const char* cmdTail) {
     }
     cpu.r[AX] = 0;
     return true;
+}
+
+void Dos::restoreParent(bool freeChild) {
+    const Parent pf = parents_.back();
+    parents_.pop_back();
+    if (freeChild) {
+        for (bool again = true; again;) {
+            again = false;
+            for (auto& b : blocks_) if (b.used && b.owner == psp_ && b.seg != pf.psp) { freeBlock(b.seg); again = true; break; }
+        }
+    }
+    memcpy(cpu.r, pf.r, sizeof(pf.r)); memcpy(cpu.s, pf.s, sizeof(pf.s));
+    cpu.ip = pf.ip; cpu.fl = pf.fl; psp_ = pf.psp; dtaSeg_ = pf.dtaSeg; dtaOff_ = pf.dtaOff; progName_ = pf.name;
+    cpu.halted = false;
 }
 
 // ---- running ---------------------------------------------------------------------------
@@ -835,6 +853,28 @@ int Dos::idleSkip(int budget) {
                 const uint64_t rest = total - (uint64_t)skip / (uint64_t)w.perRound;
                 cpu.r[CX] = (uint16_t)(rest & 0xFFFF);
                 cpu.r[DX] = (uint16_t)(rest >> 16);
+                ++spinSkips;
+                spinInstr += (uint32_t)skip;
+                return skip;
+            }
+        }
+    }
+    if (!spinning) {
+        for (const TickWaitLoop &w : tickLoops) {
+            for (int off : w.ipAt) {
+                if (base < (uint32_t)off || base - off + w.bytes.size() > 0xFFFFF) continue;
+                const uint8_t *q = cpu.mem + base - off;
+                bool same = true;
+                for (size_t i = 0; i < w.bytes.size() && same; ++i) same = !w.mask[i] || q[i] == w.bytes[i];
+                if (!same) continue;
+                const uint32_t ticks = (uint32_t)((instrCount * 18206ull) / ((uint64_t)ips * 1000ull));
+                const uint8_t last = (uint8_t)word(dsb + (q[w.lastAt] | (q[w.lastAt + 1] << 8)));
+                const uint8_t limit = cpu.mem[(dsb + (q[w.limitAt] | (q[w.limitAt + 1] << 8))) & 0xFFFFF];
+                if ((uint8_t)(ticks - last) >= limit) break;
+                const uint64_t nextTick = ((uint64_t)(ticks + 1) * ips * 1000ull + 18205) / 18206ull;
+                const uint64_t d = std::min<uint64_t>(pitNext_, nextTick) - instrCount;
+                const int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);
+                if (skip < 16) break;
                 ++spinSkips;
                 spinInstr += (uint32_t)skip;
                 return skip;
@@ -1610,6 +1650,7 @@ void Dos::int21() {
         uint16_t* t = trace_[traceN_++ & 15];
         t[0] = c.s[CS]; t[1] = c.ip; t[2] = c.r[AX]; t[3] = c.r[BX]; t[4] = c.r[CX]; t[5] = c.r[DX]; t[6] = c.s[DS];
     }
+    if (logLevel >= 3) log("int21 AX=%04X BX=%04X CX=%04X DX=%04X DS=%04X at %04X:%04X", (unsigned)c.r[AX], (unsigned)c.r[BX], (unsigned)c.r[CX], (unsigned)c.r[DX], (unsigned)c.s[DS], (unsigned)c.s[CS], (unsigned)c.ip);
     setCarry(false);
     switch (ah) {
         case 0x00: finished = true; exitCode = 0; c.halted = true; break;
@@ -1818,8 +1859,31 @@ void Dos::int21() {
             if (!resize(c.s[ES], c.r[BX], &mx)) { dosError(8); c.r[BX] = mx; }
             break;
         }
-        case 0x4B: dosError(8); break;
-        case 0x4C: finished = true; exitCode = al; c.halted = true; logb("program exit code %u", al); break;
+        case 0x4B: {
+            // The parent stays resident (games such as ARK2.COM call back into it); the child runs until INT 21h/4Ch.
+            if (al != 0) { dosError(1); break; }
+            std::string prog = readDosString(cpu.s[DS], cpu.r[DX]);
+            uint16_t tOff = cpu.rd16(cpu.s[ES], (uint16_t)(cpu.r[BX] + 2)), tSeg = cpu.rd16(cpu.s[ES], (uint16_t)(cpu.r[BX] + 4));
+            std::string tail;
+            for (uint32_t n = cpu.rd8(tSeg, tOff), i = 0; i < n && i < 126; i++) tail += (char)cpu.rd8(tSeg, (uint16_t)(tOff + 1 + i));
+            const uint16_t stubIp = cpu.ip, stubCs = cpu.s[CS];
+            const uint16_t fl = cpu.fl;
+            logb("exec %s", prog.c_str());
+            Parent pf;
+            memcpy(pf.r, cpu.r, sizeof(pf.r)); memcpy(pf.s, cpu.s, sizeof(pf.s));
+            pf.ip = cpu.ip; pf.fl = cpu.fl; pf.psp = psp_; pf.dtaSeg = dtaSeg_; pf.dtaOff = dtaOff_; pf.name = progName_;
+            parents_.push_back(pf);
+            if (parents_.size() > 8 || !loadImpl(prog.c_str(), tail.c_str(), true)) { restoreParent(false); dosError(parents_.size() > 8 ? 8 : 2); break; }
+            const uint16_t eIp = cpu.ip, eCs = cpu.s[CS];
+            cpu.push(fl); cpu.push(eCs); cpu.push(eIp);   // the stub's IRET then enters the child
+            cpu.s[CS] = stubCs; cpu.ip = stubIp;
+            break;
+        }
+        case 0x4C:
+            logb("program exit code %u", al);
+            if (!parents_.empty()) { restoreParent(true); exitCode = al; setCarry(false); break; }
+            finished = true; exitCode = al; c.halted = true;
+            break;
         case 0x4D: c.r[AX] = (uint16_t)exitCode; break;
         case 0x4E: findFile(true); break;
         case 0x4F: findFile(false); break;

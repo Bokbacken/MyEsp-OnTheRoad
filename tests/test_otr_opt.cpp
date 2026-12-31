@@ -1,4 +1,4 @@
-﻿#include "otr_opt.h"
+#include "otr_opt.h"
 #include <cstdio>
 #include <cstring>
 static int fails = 0;
@@ -16,6 +16,10 @@ int main() {
     const char *oob = "{\"format\":1,\"patterns\":[{\"type\":\"wait-flag-loop\",\"match\":\"4975\",\"flagAt\":1,\"ipAt\":[0]}]}";
     CHECK(parseOpt(oob, strlen(oob), o) && o.loops.empty());
     CHECK(!parseOpt("{\"format\":", 10, o) && !parseOpt("[]", 2, o));
+    const char *tick = "{\"format\":1,\"patterns\":[{\"type\":\"tick-wait-loop\",\"match\":\"2B 06 ???? 3A 06 ????\",\"lastAt\":2,\"limitAt\":6,\"ipAt\":[0,4]}]}";
+    CHECK(parseOpt(tick, strlen(tick), o) && o.tickLoops.size() == 1 && o.tickLoops[0].lastAt == 2 && o.tickLoops[0].limitAt == 6 && o.ignored == 0);
+    const char *tickBad = "{\"format\":1,\"patterns\":[{\"type\":\"tick-wait-loop\",\"match\":\"2B 06\",\"lastAt\":2,\"limitAt\":0,\"ipAt\":[0]}]}";
+    CHECK(parseOpt(tickBad, strlen(tickBad), o) && o.tickLoops.empty() && o.ignored == 1);
     const WaitFlagLoop l = lemmingsWaitLoop();
     CHECK(l.bytes.size() == 15 && l.mask.size() == 15);
     printf(fails ? "%d failed\n" : "opt tests passed\n", fails);

@@ -58,6 +58,36 @@ int main() {
         CHECK(fread(b, 1, 2, o) == 2 && b[0] == 'H' && b[1] == 'I');
         fclose(o);
     }
+    // INT 21h/4Bh: the parent stays resident and resumes after the child exits; 4Dh returns the child's exit code.
+    {
+        static const uint8_t code[] = {
+            0xB4, 0x4A, 0xBB, 0x00, 0x10, 0xCD, 0x21,
+            0x8C, 0xC8, 0xA3, 0x44, 0x01, 0xA3, 0x48, 0x01, 0xA3, 0x4C, 0x01,
+            0xBA, 0x80, 0x01, 0xBB, 0x40, 0x01, 0xB8, 0x00, 0x4B, 0xCD, 0x21,
+            0xB4, 0x4D, 0xCD, 0x21, 0xB4, 0x4C, 0xCD, 0x21};
+        std::string p2(code, code + sizeof(code));
+        p2.resize(0x40, '\x90');
+        p2 += std::string("\0\0\x60\x01\0\0\x5C\0\0\0\x6C\0\0\0\0\0", 16);
+        p2.resize(0x60, '\0');
+        p2 += std::string("\x01 \r", 3);
+        p2.resize(0x80, '\0');
+        p2 += std::string("C.COM\0", 6);
+        static const uint8_t child[] = {0xB8, 0x05, 0x4C, 0xCD, 0x21};
+        FILE* pf = fopen((root + "/P.COM").c_str(), "wb");
+        FILE* cf = fopen((root + "/C.COM").c_str(), "wb");
+        CHECK(pf && cf);
+        if (!pf || !cf) CHECK_DONE();
+        fwrite(p2.data(), 1, p2.size(), pf);
+        fwrite(child, 1, sizeof(child), cf);
+        fclose(pf);
+        fclose(cf);
+        otr_dos::Dos xd;
+        xd.init(g_mem, root.c_str());
+        CHECK(xd.load("P.COM"));
+        for (int i = 0; i < 50 && !xd.finished; i++) xd.run(1000);
+        CHECK(xd.finished);
+        CHECK(xd.exitCode == 5);
+    }
     // Cosmo's frame limiter spin: skipped in emulated time until the counter reaches 13.
     {
         static const uint8_t spin[] = {0xFB, 0x83, 0x3E, 0x4E, 0xA4, 0x0D, 0x72, 0xF9, 0xB8, 0x00, 0x4C, 0xCD, 0x21};

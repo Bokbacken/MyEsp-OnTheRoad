@@ -99,6 +99,7 @@ void loadOpt(otr_dos::Dos &dos)
     otr_dos::OptFile of;
     if (buf && otr_dos::parseOpt(buf, n, of)) {
         for (auto &w : of.loops) dos.waitLoops.push_back(w);
+        for (auto &w : of.tickLoops) dos.tickLoops.push_back(w);
         ESP_LOGI(TAG, "optimize: %s, %d wait loops, %d patterns ignored", s_opt, (int)of.loops.size(), of.ignored);
     } else {
         ESP_LOGW(TAG, "optimize: %s ignored (%s)", s_opt, buf ? of.error.c_str() : "no memory");

@@ -45,6 +45,7 @@ static void saveShot(otr_dos::Dos& d, const std::string& path) {
 std::map<unsigned,unsigned> heat;
 bool dos_idle = false;
 std::string optFile;
+int logLvl = 2;
 int main(int argc, char** argv) {
     if (argc < 5) { fprintf(stderr, "usage: dos_host <gameDir> <exe> \"<args>\" <outDir> [--ega64] [--log] [--ips N] <t:step>...\n"); return 2; }
     const std::string dir = argv[1], exe = argv[2], args = argv[3], out = argv[4];
@@ -57,6 +58,7 @@ int main(int argc, char** argv) {
         else if (a == "--idle") dos_idle = true;
         else if (a == "--opt" && i + 1 < argc) optFile = argv[++i];
         else if (a == "--log") log = true;
+        else if (a == "--log3") { log = true; logLvl = 3; }
         else if (a == "--trace") trace = true;
         else if (a == "--ips" && i + 1 < argc) ips = (uint32_t)strtoul(argv[++i], nullptr, 10);
         else {
@@ -67,10 +69,10 @@ int main(int argc, char** argv) {
     }
     uint8_t* mem = (uint8_t*)calloc(otr_dos::Dos::kTotalSize, 1);
     otr_dos::Dos* dos = new otr_dos::Dos();
-    if (log) { dos->logCb = logLine; dos->logLevel = 2; }
+    if (log) { dos->logCb = logLine; dos->logLevel = logLvl; }
     dos->egaFull64 = ega64;
     if (dos_idle) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
-    if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
+    if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); for (auto& w : of.tickLoops) dos->tickLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
     dos->init(mem, dir.c_str());
     dos->ips = ips;
     if (!dos->load(exe.c_str(), args.c_str())) { fprintf(stderr, "cannot load %s\n", exe.c_str()); return 1; }
@@ -86,6 +88,15 @@ int main(int argc, char** argv) {
             if (w == "enter") { dos->key(0x1C, 13, true); dos->key(0x1C, 13, false); }
             else if (w == "f1") { dos->key(0x3B, 0, true); dos->key(0x3B, 0, false); }
             else if (w.rfind("key=", 0) == 0) { const uint8_t sc = (uint8_t)strtoul(w.c_str() + 4, nullptr, 0); dos->key(sc, 0, true); dos->key(sc, 0, false); }
+            else if (w.rfind("type=", 0) == 0) {
+                static const char* rows[] = {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"};
+                static const uint8_t base[] = {0x02, 0x10, 0x1E, 0x2C};
+                for (char ch : w.substr(5)) {
+                    uint8_t sc = ch == ' ' ? 0x39 : 0;
+                    for (int r = 0; r < 4 && !sc; r++) for (int q = 0; rows[r][q]; q++) if (rows[r][q] == ch) sc = (uint8_t)(base[r] + q);
+                    if (sc) { dos->key(sc, (uint8_t)ch, true); dos->key(sc, (uint8_t)ch, false); }
+                }
+            }
             else if (w.rfind("click=", 0) == 0) { sscanf(w.c_str() + 6, "%d,%d", &mx, &my); dos->mouse(mx, my, 1); }
             else if (w.rfind("release", 0) == 0) dos->mouse(mx, my, 0);
             else if (w.rfind("shot=", 0) == 0) saveShot(*dos, out + "\\" + w.substr(5) + ".ppm");
