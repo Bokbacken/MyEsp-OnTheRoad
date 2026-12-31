@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.53
+
+- **DOS: fix `noblaster` (Lemmings-regression):** sedan 0.30.91 annonserar emulatorn ett Sound Blaster via `BLASTER=` i milj?n. Lemmings v?ljer d? sitt SB-sp?r och stannar med svart sk?rm efter "Starting?". Med `fix=noblaster` (t.ex. `fix=ega64,idle,noblaster`, ?ven i spelwebben) utel?mnas variabeln och Lemmings g?r p? AdLib som f?rut. Reproducerat och bisectat p? PC-v?rden (`BLASTER` ?r orsaken). Av som standard f?r ?vriga spel. Ej verifierat p? h?rdvara.
+
 ## 0.32.52
 
 - **DOS: INT 21h/4Bh (starta program) stöds nu på riktigt:** föräldern ligger kvar i minnet medan barnet kör och återupptas när barnet avslutar (4Ch), och 4Dh returnerar barnets felkod. Behövs av startkedjor som Arkanoid II (`ARK2.COM` startar en resident startdel som i sin tur startar `REVOFDOH.DAT`). Tidigare gav 4Bh felkod 8 och spelet avslutades. På PC-värden når Arkanoid II nu EGA-titelbilden och spelet kör.

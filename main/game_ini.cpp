@@ -133,6 +133,7 @@ uint32_t parseFixes(const char *text, int &bad)
         else if (!strcmp(w, "nopageselect")) bits |= FixNoPageSelect;
         else if (!strcmp(w, "cgaports")) bits |= FixCgaPorts;
         else if (!strcmp(w, "idle")) bits |= FixIdleSkip;
+        else if (!strcmp(w, "noblaster")) bits |= FixNoBlaster;
         else ++bad;
     }
     return bits;

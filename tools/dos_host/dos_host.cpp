@@ -47,14 +47,15 @@ bool dos_idle = false;
 std::string optFile;
 int logLvl = 2;
 int main(int argc, char** argv) {
-    if (argc < 5) { fprintf(stderr, "usage: dos_host <gameDir> <exe> \"<args>\" <outDir> [--ega64] [--log] [--ips N] <t:step>...\n"); return 2; }
+    if (argc < 5) { fprintf(stderr, "usage: dos_host <gameDir> <exe> \"<args>\" <outDir> [--ega64] [--noblaster] [--log] [--ips N] <t:step>...\n"); return 2; }
     const std::string dir = argv[1], exe = argv[2], args = argv[3], out = argv[4];
-    bool ega64 = false, log = false, trace = false;
+    bool noBlaster = false, ega64 = false, log = false, trace = false;
     uint32_t ips = 4000000;
     std::vector<Step> steps;
     for (int i = 5; i < argc; i++) {
         const std::string a = argv[i];
         if (a == "--ega64") ega64 = true;
+        else if (a == "--noblaster") noBlaster = true;
         else if (a == "--idle") dos_idle = true;
         else if (a == "--opt" && i + 1 < argc) optFile = argv[++i];
         else if (a == "--log") log = true;
@@ -71,6 +72,7 @@ int main(int argc, char** argv) {
     otr_dos::Dos* dos = new otr_dos::Dos();
     if (log) { dos->logCb = logLine; dos->logLevel = logLvl; }
     dos->egaFull64 = ega64;
+    dos->blasterEnv = !noBlaster;
     if (dos_idle) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
     if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); for (auto& w : of.tickLoops) dos->tickLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
     dos->init(mem, dir.c_str());

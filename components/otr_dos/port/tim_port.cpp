@@ -578,6 +578,7 @@ void taskMain(void *)
     dos->egaFull64 = (s_fixes & 1) != 0;
     dos->honorPageSelect = (s_fixes & 2) == 0;
     dos->honorCgaPorts = (s_fixes & 4) != 0;
+    dos->blasterEnv = (s_fixes & 16) == 0;
     if (s_fixes & 8) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
     loadOpt(*dos);
     dos->init(s_mem, s_dir);
