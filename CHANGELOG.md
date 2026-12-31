@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.51
+
+- **Webbeditor:** när en pad finns visas fält för x, y, b, h (som Bilddefinition) för att justera den exakt.
+
 ## 0.32.50
 
 - **Webbeditor för SCUMM-layout:** fliken Knappar stödjer nu pad= (rita, flytta, åndra storlek, på/av), godkånner SCUMM-knappsyntax utan varning och har knappen "Importera standardlayout" som fyller i spelets ursprungliga bild, knappar och pad utifrån engine=. Owner-verifierat på hårdvara: åndrad game.ini för Indiana Jones 3 (knappar och pad till vånster, bild till höger) fungerar. Webbeditorn ej testad i webblåsare utanför vårdtest.

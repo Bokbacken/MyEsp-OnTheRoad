@@ -129,6 +129,7 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
       </div>
       <div class="stage" id="stage"></div>
       <div class="imgdef" id="joy-panel" hidden></div>
+      <div class="imgdef" id="pad-panel" hidden></div>
       <div class="imgdef">
         <b>Bilddefinition</b>
         <div class="row" style="align-items:center;flex-wrap:wrap;gap:.4rem">
@@ -669,6 +670,7 @@ function drawList() {
     tb.appendChild(tr);
   });
   drawJoyPanel();
+  drawPadPanel();
   if (!$('keys')) {
     const dl = document.createElement('datalist'); dl.id = 'keys';
     dl.innerHTML = ['@back', '@rightclick'].concat(SCUMM_ACTS.slice(0, 5), ['@type', 'note:c'], KEYS).map(k => '<option value="' + k + '">').join('');
@@ -700,6 +702,15 @@ function drawJoyPanel() {
   const dimDiag = () => el.querySelectorAll('[data-jk]').forEach(i => { if (/^(up|down)(left|right)$/.test(i.dataset.jk)) i.disabled = m.jkeys.diag === 'off'; });
   dimDiag();
   $('jk-diag').onchange = e => { if (e.target.checked) delete m.jkeys.diag; else m.jkeys.diag = 'off'; dirty = true; dimDiag(); };
+}
+function drawPadPanel() {
+  const el = $('pad-panel');
+  const m = cur && cur.model;
+  if (!m || !m.pad) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = '<b>Pad</b> <span class="muted">(position och storlek i procent av skärmen)</span> ' +
+    ['x', 'y', 'w', 'h'].map(k => '<label style="margin:0 .4rem">' + {x: 'x', y: 'y', w: 'b', h: 'h'}[k] + ' <input class="n" inputmode="decimal" data-pp="' + k + '" value="' + fmt(m.pad[k]) + '"></label>').join('');
+  el.querySelectorAll('[data-pp]').forEach(i => i.oninput = () => { m.pad[i.dataset.pp] = pc(i.value); clampBtn(m.pad); dirty = true; drawStage(); });
 }
 function touch(redrawOnly) { dirty = true; drawStage(); check(); }
 const MACRO_ROWS = [['1234567890-=', '!@#$%^&*()_+'], ['qwertyuiop[]', 'QWERTYUIOP{}'], ["asdfghjkl;'`", 'ASDFGHJKL:"~'], ['\\zxcvbnm,./', '|ZXCVBNM<>?']];
