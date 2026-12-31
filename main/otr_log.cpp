@@ -57,9 +57,9 @@ portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 vprintf_like_t s_prev = nullptr;
 SemaphoreHandle_t s_sdMtx = nullptr;
 std::atomic<int> s_sseClients{0};
-std::atomic<bool> s_sdEnabled{true};
+std::atomic<bool> s_sdEnabled{false};   // Default off: spares the SD card
 std::atomic<int> s_sdHold{0};
-std::atomic<int> s_logLevel{ESP_LOG_INFO};
+std::atomic<int> s_logLevel{ESP_LOG_WARN};
 bool s_ready = false;
 
 void *psAlloc(size_t n)
@@ -544,13 +544,11 @@ bool otr_log_init()
     {
         MyNvs::Handle p("otrlog", true);   // Persisted choice from the web diagnostics page
         if (p) {
-            const int lvl = p.getU8("level", ESP_LOG_INFO);
-            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_DEBUG) {
-                s_logLevel.store(lvl);
-                esp_log_level_set("*", (esp_log_level_t)lvl);
-            }
-            s_sdEnabled.store(p.getBool("sd", true));
+            const int lvl = p.getU8("level", ESP_LOG_WARN);
+            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_DEBUG) s_logLevel.store(lvl);
+            s_sdEnabled.store(p.getBool("sd", false));
         }
+        esp_log_level_set("*", (esp_log_level_t)s_logLevel.load());
     }
     s_prev = esp_log_set_vprintf(hook);
     if (createPsramStackTask(sdTask, "log_sd", 4096, nullptr, 1, tskNO_AFFINITY) != pdPASS) ESP_LOGW(TAG, "SD writer not started");

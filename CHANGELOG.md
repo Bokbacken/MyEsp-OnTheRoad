@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.32.48
 
-- **Loggnivä sparas:** den generella loggnivän (Fel/Varning/Info/Debug) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Standard är oförändrat (Info, SD på). Ej byggt/verifierat på härdvara.
+- **Loggnivä sparas:** den generella loggnivän (Fel/Varning/Info/Debug) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Ej byggt/verifierat på härdvara.
 
 ## 0.32.47
 
