@@ -26,8 +26,11 @@ const char *TAG = "tim";
 
 char s_dir[200];
 uint32_t s_fixes = 0;
+int s_logLevel = 0;   // game.ini log=: 0 off (nothing written), 1 basic, 2 debug
 uint32_t s_clockIps = 0;   // from game.ini; 0 = default
 char s_exe[64];
+char s_args[72];
+char s_opt[64] = "";
 char s_msg[300];
 volatile OtrTim::State s_state = OtrTim::State::Idle;
 volatile bool s_stopReq = false;
@@ -80,6 +83,27 @@ void perfWrite(const char *line)
     xSemaphoreTake(s_perfLock, portMAX_DELAY);
     if (s_perf) fprintf(s_perf, "%s\n", line);
     xSemaphoreGive(s_perfLock);
+}
+
+// game.ini optimize=<file>: patterns from the .opt file in the game folder. Any problem leaves the game unoptimised.
+void loadOpt(otr_dos::Dos &dos)
+{
+    if (!s_opt[0]) return;
+    char path[272];
+    snprintf(path, sizeof(path), "%s/%s", s_dir, s_opt);
+    FILE *f = fopen(path, "rb");
+    if (!f) { ESP_LOGW(TAG, "optimize: cannot open %s", path); return; }
+    char *buf = static_cast<char *>(malloc(8193));
+    const size_t n = buf ? fread(buf, 1, 8192, f) : 0;
+    fclose(f);
+    otr_dos::OptFile of;
+    if (buf && otr_dos::parseOpt(buf, n, of)) {
+        for (auto &w : of.loops) dos.waitLoops.push_back(w);
+        ESP_LOGI(TAG, "optimize: %s, %d wait loops, %d patterns ignored", s_opt, (int)of.loops.size(), of.ignored);
+    } else {
+        ESP_LOGW(TAG, "optimize: %s ignored (%s)", s_opt, buf ? of.error.c_str() : "no memory");
+    }
+    free(buf);
 }
 
 void perfOpen()
@@ -263,6 +287,7 @@ void logHeat(otr_dos::Dos &dos)
         char st[240];
         dos.stateLine(st, sizeof st);
         perfWrite(st);
+        dos.dumpPanel();
     }
     {
         uint32_t rd[64], wr[64];
@@ -544,13 +569,16 @@ void taskMain(void *)
         return;
     }
     otr_dos::Dos *dos = new (raw) otr_dos::Dos();
-    dos->logCb = logLine;
+    dos->logCb = s_logLevel ? logLine : nullptr;
+    dos->logLevel = s_logLevel;
     dos->speakerCb = speaker;
     dos->oplCb = oplWrite;
     dos->pcmCb = pcmPush;
     dos->egaFull64 = (s_fixes & 1) != 0;
     dos->honorPageSelect = (s_fixes & 2) == 0;
     dos->honorCgaPorts = (s_fixes & 4) != 0;
+    if (s_fixes & 8) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
+    loadOpt(*dos);
     dos->init(s_mem, s_dir);
     bench(*dos);
     dos->ips = (s_clockIps >= 100000 && s_clockIps <= 8000000) ? s_clockIps : 4000000;   // emulated clock; game timers run in real time only if the device sustains this many instructions per second
@@ -566,17 +594,21 @@ void taskMain(void *)
         closedir(d);
     }
     ESP_LOGI(TAG, "emulated clock %u instr/s", (unsigned)dos->ips);
-    if (!dos->load(s_exe, "")) {
+    if (!dos->load(s_exe, s_args)) {
         snprintf(s_msg, sizeof(s_msg), "cannot load %s", s_exe);
         s_state = OtrTim::State::Failed;
     } else {
-        perfOpen();
-        { char il[64]; snprintf(il, sizeof(il), "emulated clock %u instr/s, op profile %d", (unsigned)dos->ips, OTR_X86_PROFILE); perfWrite(il); }
+        if (s_logLevel) {
+            perfOpen();
+            char il[280];
+            snprintf(il, sizeof(il), "log level %s, emulated clock %u instr/s, op profile %d, fixes %u, wait loops %d (optimize=%s), args [%s]", s_logLevel >= 2 ? "debug" : "basic", (unsigned)dos->ips, OTR_X86_PROFILE, (unsigned)s_fixes, (int)dos->waitLoops.size(), s_opt[0] ? s_opt : "-", s_args);
+            perfWrite(il);
+        }
         const int64_t t0 = esp_timer_get_time();
         int64_t lastFrame = t0, lastStat = t0;
         uint64_t statBase = 0;
         int lastMouse = -1, lastMx = -1, lastMy = -1;
-        uint32_t prevEvt = 0, vrBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
+        uint32_t prevEvt = 0, vrBase = 0, spinBase = 0; uint32_t lastGen = ~0u, prevGen = 0, quietRun = 0, pubQuiet = 0, pubTimeout = 0; int64_t lastPubT = 0;
         int64_t frameGap = 100000, pubUs = 0, sleepUs = 0; uint32_t pubCnt = 0, gaBase = 0, rdBase = 0, swBase = 0; int heatTick = 0;
         while (!s_stopReq) {
             int32_t ev;
@@ -589,7 +621,7 @@ void taskMain(void *)
             }
             const uint32_t cyc0 = otr_x86::cpuCycles();
             if (!dos->run(2000)) break;
-            pcSample(dos->cpu, otr_x86::cpuCycles() - cyc0);
+            if (s_logLevel >= 2) pcSample(dos->cpu, otr_x86::cpuCycles() - cyc0);
             const int64_t now = esp_timer_get_time();
             // Never run faster than the emulated clock; a slower device simply runs below real time.
             const int64_t ahead = int64_t(dos->instrCount * 1000000 / dos->ips) - (now - t0);
@@ -626,22 +658,22 @@ void taskMain(void *)
             }
             if (now - lastStat >= 1000000) {
                 s_mips10 = int((dos->instrCount - statBase) * 10 / uint64_t(now - lastStat));
-                ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, vr polls %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)(dos->vrPolls - vrBase), (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
+                if (s_logLevel >= 2) ESP_LOGI(TAG, "%d.%d MIPS, publish %d ms/s (%u frames), frame gap %d ms, planar wr %u/s rd %u/s, idle %d ms/s, opl wr %u, sb irq %u smp %u, pub quiet %u timeout %u, vr polls %u, start %04X wr %u pan %d", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(frameGap / 1000), (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)s_oplWrites, (unsigned)dos->sbIrqCount, (unsigned)dos->sbSamples, (unsigned)pubQuiet, (unsigned)pubTimeout, (unsigned)(dos->vrPolls - vrBase), (unsigned)dos->crtcStart(), (unsigned)(dos->startWrites - swBase), dos->penPan());
                 if (s_perfN < kPerfMax) { s_perfMips[s_perfN] = uint16_t(s_mips10); s_perfPub[s_perfN] = uint16_t(pubUs / 1000); }
                 ++s_perfN;
-                if (s_perf) {
-                    char pl[160];
-                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000));
+                if (s_perf && (s_logLevel >= 2 || s_perfN % 10 == 0)) {
+                    char pl[240];
+                    snprintf(pl, sizeof(pl), "%d.%d MIPS, publish %d ms/s (%u frames: render %d ms, copy %d ms, %u dirty rows, %u full), planar wr %u/s rd %u/s, idle %d ms/s, skipped %u kinstr/s", s_mips10 / 10, s_mips10 % 10, int(pubUs / 1000), (unsigned)pubCnt, int(s_renderUs / 1000), int(s_copyUs / 1000), (unsigned)s_dirtyRows, (unsigned)s_fullFrames, (unsigned)(dos->vgaGen - gaBase), (unsigned)(dos->vgaRdCount - rdBase), int(sleepUs / 1000), (unsigned)((dos->spinInstr - spinBase) / 1000));
                     perfWrite(pl);
                     if (s_fullFrames) { char kl[120]; snprintf(kl, sizeof(kl), "key changes: start %u, linecmp %u, height %u, mode %u, pan %u, offset %u, palette %u", (unsigned)s_keyChg[0], (unsigned)s_keyChg[1], (unsigned)s_keyChg[2], (unsigned)s_keyChg[3], (unsigned)s_keyChg[4], (unsigned)s_keyChg[5], (unsigned)s_keyChg[6]); perfWrite(kl); }
                     if (s_perfN % 5 == 0) { xSemaphoreTake(s_perfLock, portMAX_DELAY); if (s_perf) fflush(s_perf); xSemaphoreGive(s_perfLock); }
                 }
-                swBase = dos->startWrites; vrBase = dos->vrPolls;
+                swBase = dos->startWrites; vrBase = dos->vrPolls; spinBase = dos->spinInstr;
                 s_renderUs = s_copyUs = 0; s_dirtyRows = s_fullFrames = 0; memset(s_keyChg, 0, sizeof(s_keyChg));
                 sleepUs = 0; pubUs = 0; pubCnt = 0; gaBase = dos->vgaGen; rdBase = dos->vgaRdCount;
                 statBase = dos->instrCount;
                 lastStat = now;
-                if (++heatTick >= 15) {
+                if (s_logLevel >= 2 && ++heatTick >= 15) {
                     heatTick = 0;
                     logHeat(*dos);
                 }
@@ -673,7 +705,7 @@ void taskMain(void *)
 
 namespace OtrTim {
 
-bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes)
+bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fixes, const char *args, int logLevel, const char *optFile)
 {
     if (s_task) return false;
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -714,7 +746,11 @@ bool start(const char *dataDir, const char *exe, uint32_t clockIps, uint32_t fix
     strlcpy(s_dir, dataDir, sizeof(s_dir));
     s_clockIps = clockIps;
     s_fixes = fixes;
+    s_logLevel = logLevel < 0 ? 0 : (logLevel > 2 ? 2 : logLevel);
     strlcpy(s_exe, exe, sizeof(s_exe));
+    strlcpy(s_opt, optFile ? optFile : "", sizeof(s_opt));
+    // DOS command tail starts with a blank, like the text after the program name on a command line.
+    snprintf(s_args, sizeof(s_args), "%s%s", (args && args[0] && args[0] != ' ') ? " " : "", args ? args : "");
     s_state = State::Running;
     static StaticTask_t tcb;
     static StackType_t *stack = nullptr;

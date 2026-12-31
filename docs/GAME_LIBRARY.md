@@ -82,15 +82,21 @@ Samma syntax som `category.ini`.
 | `groupdescription` | Undertext för gruppraden; räcker i ett av gruppens spel (första som har den används) | tom |
 | `type` | `dos`, `keen` (`version`=avsnitt 1–3, se [KEEN.md](KEEN.md)), `scumm` eller `esp` (se nedan) | gissas, se nedan |
 | `execute` | Startfil (`dos`) eller spelets huvudfil | enda `.exe`/`.com` i mappen |
+| `args` | Parametrar efter startfilen (`dos`), t.ex. `args=/e` | inga |
 | `optimize` | Filnamn på en `.opt`-fil i spelmappen (`dos`) | ingen |
 | `clock` | Emulerad klocka i MIPS, t.ex. `2.7` eller `2,7` (`dos`) | 4.0 |
 | `engine` | Undermotor för `scumm`, t.ex. `agi`, `sci`, `scumm5`, `monkey`, `zak` | krävs för `scumm` |
 | `version` | Spelversion för motorn (t.ex. 1..4 för AGI) | motorns standard |
 
+| `pointer` | `off` döljer vår egen pekare (`dos`); för spel som ritar egen muspekare, t.ex. Lemmings | `on` |
+| `log` | `off` (standard), `basic` eller `debug` (`dos`). `off` skriver ingenting till SD-kortet och är snabbast. `basic` loggar fel och en sammanfattning var 10:e sekund, `debug` loggar allt (långsammare, fyller kortet). Loggen ligger i `/otr/perf/`; vid påslagen logg visar statusraden en påminnelse | `off` |
+| `sensitivity` | Pekskärmens musrörelse i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
+| `extmouse` | Extern (Bluetooth) mus i spelläget (`dos`), procent av standardhastigheten, 25–400 | `100` |
+| `mips` | `off` döljer MIPS-räknaren i spelläget (`dos`). Räknaren visas bara om det finns marginal under spelbilden, så den hamnar aldrig över spelet | `on` |
 | `controls` | `mouse` (pekplatta som musen) eller `buttons` (touchknappar, flera fingrar) (`dos`) | `mouse` |
 | `layout` | Förinställning för bild och knappar: `mouse`, `platformer` eller `none` (`dos`) | efter `controls` |
 | `aspect` | Bildens form `B:H`, t.ex. `4:3` (`dos`) | efter förinställningen |
-| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05); `cgaports` = följ CGA-portarna 3D8/3D9 för palett/bakgrund (CGA-spel som Defender/Pac-Man med fel färger; ej enhetsprovat) | inga |
+| `fix` | Kompatibilitetsfixar (`dos`), kommaseparerade: `ega64` = hela EGA-paletten (64 färger) i DAC, för spel med saknade/svarta färger (t.ex. Keen 4; ej enhetsprovat); `nopageselect` = ignorera sidväxling (INT 10h AH=05); `cgaports` = följ CGA-portarna 3D8/3D9 för palett/bakgrund (CGA-spel som Defender/Pac-Man med fel färger; ej enhetsprovat); `idle` = hoppa över Lemmings väntloop (timer-väntan) i emulerad tid så CPU-tiden går till spelet (Lemmings/Oh No; på PC-värden ca 60 % färre instruktioner; ej provat på hårdvara) | inga |
 | `margin` | Skärmyta som lämnas fri: `vänster\|topp\|höger\|botten` i procent (`dos`) | efter förinställningen |
 | `button` | En touchknapp, kan upprepas, se nedan (`dos`) | efter förinställningen |
 
@@ -162,6 +168,7 @@ Regler:
   (instruktioner per sekund). Värden utanför 0,1-8,0 MIPS (CGA-arkadspel som Defender kräver ca 0,2-0,4, ungefär en 4,77 MHz 8086) avvisas med en loggrad och standardvärdet används.
 - **Okända nycklar** ignoreras med en varning i loggen, så att nya nycklar kan införas utan att gamla filer
   slutar fungera.
+- **Parametrar:** `args=` skickas som kommandorad till startfilen. Ex. Lemmings EGA: `execute=VGALEMMI.EXE` och `args=/e` (`/v` = VGA). `.bat`-filer körs inte: emulatorn har ingen kommandotolk och INT 21h/4Bh (starta program) saknas, så `LEMMINGS.BAT` (som kör `autodet`) går inte. Välj version själv med `execute` + `args`.
 - **Sökvägar** (`execute`, `optimize`) är relativa till spelmappen. `..` och absoluta sökvägar avvisas.
 - **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
   `game.ini`.
@@ -215,6 +222,24 @@ Principer:
   `.opt` talar om var de gäller. De dagens hårdkodade optimeringarna flyttas hit:
   - `wait-counter`: väntloopar på ett räkneord som timern räknar upp (Cosmo form A och B).
   - `nibble-unpack`: Tims 4-bitars till 8-bitars uppackare.
+### Implementerat i firmware (0.32.46)
+
+Firmware läser `.opt` (max 8 KB) från spelmappen för DOS-spel. Hittills finns en mönstertyp, `wait-flag-loop`:
+en väntloop som räknar ner `cx:dx` tills en timer-avbruten flaggbyte i `ds` får ett värde. Emulatorn hoppar då
+fram till nästa timertick i stället för att köra varje varv.
+
+```json
+{ "format": 1, "patterns": [ {
+  "type": "wait-flag-loop",
+  "match": "49 75 05 23 D2 74 0A 4A 80 3E ???? FF 75 F1",
+  "flagAt": 10, "value": 255, "perRound": 4, "ipAt": [0, 1, 8, 13] } ] }
+```
+
+`match` är hex med `??` som jokertecken, `flagAt` är byteoffset till flaggadressen (16 bit) i mönstret,
+`ipAt` är offseter där loopen kan avbrytas. Okända eller ogiltiga mönster räknas som ignorerade. Första filen
+är `docs/opt/lemmings.opt` (Lemmings och Oh No! More Lemmings): kopiera den till spelmappen och sätt
+`optimize=lemmings.opt`. `fix=idle` är samma mönster inbyggt. Värdena ovan följer testet av `tests/test_otr_opt.cpp`.
+
 - **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
   Ett fel mönster kan då bara bli overksamt, inte felaktigt.
 - **Verifieringsläge:** för utveckling kan emulatorn köra både interpretatorn och ett mönster och jämföra

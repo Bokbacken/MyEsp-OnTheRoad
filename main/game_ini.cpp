@@ -132,6 +132,7 @@ uint32_t parseFixes(const char *text, int &bad)
         if (!strcmp(w, "ega64")) bits |= FixEga64;
         else if (!strcmp(w, "nopageselect")) bits |= FixNoPageSelect;
         else if (!strcmp(w, "cgaports")) bits |= FixCgaPorts;
+        else if (!strcmp(w, "idle")) bits |= FixIdleSkip;
         else ++bad;
     }
     return bits;
@@ -509,6 +510,20 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "execute")) {
             if (safeRelPath(ln.val)) copy(out.execute, sizeof(out.execute), ln.val, strlen(ln.val));
             else out.pathRejected = true;
+        } else if (!strcmp(ln.key, "args")) {
+            copy(out.args, sizeof(out.args), ln.val, strlen(ln.val));
+        } else if (!strcmp(ln.key, "pointer")) {
+            out.hidePointer = !strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no");
+        } else if (!strcmp(ln.key, "sensitivity")) {
+            int v;
+            if (parseInt(ln.val, v)) out.mouseSpeed = v < 25 ? 25 : (v > 400 ? 400 : v);
+        } else if (!strcmp(ln.key, "extmouse")) {
+            int v;
+            if (parseInt(ln.val, v)) out.extMouseSpeed = v < 25 ? 25 : (v > 400 ? 400 : v);
+        } else if (!strcmp(ln.key, "mips")) {
+            out.showMips = !(!strcasecmp(ln.val, "off") || !strcmp(ln.val, "0") || !strcasecmp(ln.val, "no"));
+        } else if (!strcmp(ln.key, "log")) {
+            out.logLevel = !strcasecmp(ln.val, "debug") ? 2 : (!strcasecmp(ln.val, "basic") || !strcasecmp(ln.val, "on") ? 1 : 0);
         } else if (!strcmp(ln.key, "optimize")) {
             if (safeRelPath(ln.val)) copy(out.optimize, sizeof(out.optimize), ln.val, strlen(ln.val));
             else out.pathRejected = true;

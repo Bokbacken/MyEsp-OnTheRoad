@@ -33,6 +33,7 @@ namespace {
 constexpr const char *TAG = "tim_ui";
 const char *s_dir = "/sdcard/otr/tim";
 const char *s_exe = "TIM.EXE";
+bool s_noCur = false;   // game.ini pointer=off: the game draws its own pointer, so ours is hidden
 bool s_cosmo = false;   // the folder is a Cosmo game: another data-missing message
 
 uint8_t *s_pix = nullptr;      // W*H palette indices
@@ -52,6 +53,11 @@ bool s_ended = false;
 bool s_right = false;
 lv_obj_t *s_pad = nullptr;
 lv_obj_t *s_status = nullptr;
+int s_logLevel = 0;   // game.ini log=: shown as a reminder in the status line
+float s_mouseGain = 1.f;   // game.ini sensitivity= (touch)
+float s_extGain = 1.f;     // game.ini extmouse= (BLE mouse)
+bool s_showMips = true;   // game.ini mips=off hides the MIPS counter
+bool s_statRoom = false;  // the status line only fits in the margin below the picture; otherwise it would cover the game
 lv_timer_t *s_cursorTimer = nullptr;
 
 // Cosmo: Keen-style touch buttons held through the controller contacts (two fingers at once).
@@ -214,7 +220,7 @@ void updateCursorPpa();
 void updateCursor()
 {
     if (s_ppa) { updateCursorPpa(); return; }
-    if (!s_fb || s_cosmo) return;
+    if (!s_fb || s_cosmo || s_noCur) return;
     int nx, ny;
     cursorPos(nx, ny);
     if (s_curDrawn && nx == s_curX && ny == s_curY) return;
@@ -292,7 +298,7 @@ void fallbackSoftware()
 
 void updateCursorPpa()
 {
-    if (!s_src || s_cosmo) return;
+    if (!s_src || s_cosmo || s_noCur) return;
     if (s_curDrawn && int(s_cx) == s_curX && int(s_cy) == s_curY) return;
     if (s_curDrawn) {
         const int x1 = s_curX + CUR_W < OtrTim::W ? s_curX + CUR_W : OtrTim::W;
@@ -314,14 +320,14 @@ void redraw()
     }
     if (s_ppa && s_src) {
         convertRows(0, s_frameRows, 0, OtrTim::W);
-        if (!s_cosmo) paintCursorSrc();
+        if (!s_cosmo && !s_noCur) paintCursorSrc();
         if (presentPpa()) return;
         fallbackSoftware();
     }
     if (!s_fb) return;
     if (s_frameRows != s_rows) rebuildYMap(s_frameRows);
     scaleRect(0, 0, s_viewW, s_viewH);
-    if (!s_cosmo) {
+    if (!s_cosmo && !s_noCur) {
         int cx, cy;
         cursorPos(cx, cy);
         paintCursor(cx, cy);
@@ -367,6 +373,7 @@ void padEvent(lv_event_code_t code)
         const float v = dist / float(dt ? dt : 1);   // view px per ms
         float f = 0.4f + 2.5f * v;
         if (f > 3.0f) f = 3.0f;
+        f *= s_mouseGain;
         const float base = 0.5f * OtrTim::W / float(s_viewW);   // full-width drag = half the frame width
         s_cx += dx * base * f;
         s_cy += dy * 0.5f * float(s_frameRows) / float(s_viewH) * f;
@@ -652,9 +659,10 @@ void tick(lv_timer_t *)
     static int s_statTick = 0;
     if (++s_statTick >= 50 && s_status && !s_ended) {
         s_statTick = 0;
-        char buf[40];
+        char buf[64] = "";
         const int m = OtrTim::mips10();
-        snprintf(buf, sizeof(buf), "%d.%d MIPS", m / 10, m % 10);
+        if (s_logLevel) snprintf(buf, sizeof(buf), "LOG %s (slower, writes to SD)%s", s_logLevel >= 2 ? "debug" : "basic", s_showMips ? " - " : "");
+        if (s_showMips) snprintf(buf + strlen(buf), sizeof(buf) - strlen(buf), "%d.%d MIPS", m / 10, m % 10);
         lv_label_set_text(s_status, buf);
     }
     const OtrTim::State st = OtrTim::state();
@@ -662,6 +670,7 @@ void tick(lv_timer_t *)
         s_ended = true;
         const char *why = OtrTim::message();
         lv_label_set_text(s_status, why && *why ? why : tr(Str::BTN_BACK));
+        lv_obj_remove_flag(s_status, LV_OBJ_FLAG_HIDDEN);
         if (st == OtrTim::State::Failed) ESP_LOGW(TAG, "emulator failed: %s", why ? why : "?");
     }
 }
@@ -677,6 +686,11 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     s_dir = dirBuf;
     s_exe = exeBuf;
     s_cosmo = opt.buttons;
+    s_noCur = opt.hidePointer;
+    s_logLevel = opt.logLevel;
+    s_showMips = opt.showMips;
+    s_extGain = float(opt.extMouseSpeed < 25 ? 25 : (opt.extMouseSpeed > 400 ? 400 : opt.extMouseSpeed)) / 100.f;
+    s_mouseGain = float(opt.mouseSpeed < 25 ? 25 : (opt.mouseSpeed > 400 ? 400 : opt.mouseSpeed)) / 100.f;
     const char *noData = tr(s_cosmo ? Str::COSMO_NO_DATA : Str::TIM_NO_DATA);
 
     char path[240];
@@ -689,7 +703,7 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     }
 
     AppWeb::suspend();   // Frees RAM for the emulator; no file transfer while the game runs
-    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes)) {
+    if (!OtrTim::start(s_dir, s_exe, opt.clockIps, opt.fixes, opt.args, opt.logLevel, opt.optimize)) {
         AppWeb::resume();
         const char *why = OtrTim::message();
         ESP_LOGW(TAG, "cannot start: %s", why ? why : "?");
@@ -778,6 +792,8 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     lv_obj_set_width(s_status, s_viewW - 16);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_pos(s_status, s_side + 8, LV_MIN(s_viewTop + s_viewH + 2, sh - 18));
+    s_statRoom = s_viewTop + s_viewH + 18 <= sh;
+    if (!s_statRoom) lv_obj_add_flag(s_status, LV_OBJ_FLAG_HIDDEN);
     auto *timer = lv_timer_create(tick, 20, nullptr);
     s_cursorTimer = lv_timer_create([](lv_timer_t *) { updateCursor(); }, 8, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
@@ -809,8 +825,8 @@ void showGame(const char *id, const char *dir, const char *exe, const Options &o
     if (BleHid::hasSaved(BleHid::Kind::Mouse)) {
         // Runs on the NimBLE task; the emulator takes absolute position and button bits, like the touchpad.
         BleHid::autoConnectMouse([](int dx, int dy, int, uint8_t buttons) {
-            s_cx = fminf(fmaxf(s_cx + float(dx), 0.f), float(OtrTim::W - 1));
-            s_cy = fminf(fmaxf(s_cy + float(dy), 0.f), float(s_frameRows - 1));
+            s_cx = fminf(fmaxf(s_cx + float(dx) * s_extGain, 0.f), float(OtrTim::W - 1));
+            s_cy = fminf(fmaxf(s_cy + float(dy) * s_extGain, 0.f), float(s_frameRows - 1));
             OtrTim::mouse(int(s_cx), int(s_cy), (buttons & 1) ? 1 : (buttons & 2) ? 2 : 0);
         });
     }

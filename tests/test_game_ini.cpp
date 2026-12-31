@@ -10,7 +10,8 @@ int main()
     CHECK(GameIni::parseMips("2.7", ips) && ips == 2700000);
     { int bad = 0; CHECK(GameIni::parseFixes("EGA64, nopageselect", bad) == 3 && bad == 0);
       CHECK(GameIni::parseFixes("cgaports", bad) == 4 && bad == 0);
-      CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1); }
+      CHECK(GameIni::parseFixes("ega64,foo", bad) == 1 && bad == 1);
+      CHECK(GameIni::parseFixes("ega64,idle", bad) == 9 && bad == 1); }
     { GameIni::Game g; GameIni::parseGame("Group=Keen\nGroupDescription=Keen 1-6 and Dreams\n", "x", g);
       CHECK(!strcmp(g.group, "Keen") && !strcmp(g.groupDescription, "Keen 1-6 and Dreams") && g.unknownKeys == 0); }
     { GameIni::Game g; GameIni::parseGame("type=scumm\nversion=5\ngameid=Monkey2\npattern=monkey2.%03d\nindex=roomnum\nfeatures=old256,use_key\nmusic=soundfont\nfiles=monkey2.000,monkey2.001\n", "x", g);
@@ -65,6 +66,26 @@ int main()
     CHECK(g.clockRejected && g.clockIps == 0);
     CHECK(g.version == 3 && !strcmp(g.engine, "agi"));
     CHECK(g.unknownKeys == 1 && !strcmp(g.title, "g"));
+    GameIni::parseGame("pointer=OFF\n", "g", g);
+    CHECK(g.hidePointer);
+    GameIni::parseGame("execute=VGALEMMI.EXE\nargs=/e\n", "g", g);
+    CHECK(!g.hidePointer);
+    CHECK(!strcmp(g.execute, "VGALEMMI.EXE") && !strcmp(g.args, "/e"));
+    CHECK(g.logLevel == 0 && g.showMips);
+    GameIni::parseGame("sensitivity=150\n", "g", g);
+    CHECK(g.mouseSpeed == 150);
+    GameIni::parseGame("sensitivity=9000\n", "g", g);
+    CHECK(g.mouseSpeed == 400);
+    GameIni::parseGame("extmouse=60\n", "g", g);
+    CHECK(g.extMouseSpeed == 60);
+    GameIni::parseGame("mips=off\n", "g", g);
+    CHECK(!g.showMips);
+    GameIni::parseGame("log=Debug\n", "g", g);
+    CHECK(g.logLevel == 2);
+    GameIni::parseGame("log=basic\n", "g", g);
+    CHECK(g.logLevel == 1);
+    GameIni::parseGame("log=bogus\n", "g", g);
+    CHECK(g.logLevel == 0);
 
     GameIni::parseGame("noequals\n=novalue\ntitle=A=B\n", "g", g);
     CHECK(!strcmp(g.title, "A=B") && g.unknownKeys == 0);

@@ -42,9 +42,16 @@ bool wildMatch(const char* pat, const char* s) {
 
 Dos::Dos() {}
 
-void Dos::setPlanarMode() {
-    memset(planes_, 0, kPlaneBytes);
+void Dos::setPlanarMode(bool keepVram) {
+    if (!keepVram) memset(planes_, 0, kPlaneBytes);
+    startLog_ = 0;
+    lastStartLog_ = 0xFFFFFFFFu;
     memset(dirty_, 0xFF, sizeof(dirty_));
+    acLog_ = 0;
+    dacLog_ = 0;
+    panelTrace_ = 0;
+    pwN_ = 0;
+    pwTotal_ = pwNonZero_ = 0;
     cpu.vgaPlanar = true;
     static const uint8_t kAc[16] = {0, 1, 2, 3, 4, 5, 0x14, 7, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F};
     memcpy(ac_, kAc, 16);
@@ -59,13 +66,19 @@ void Dos::setPlanarMode() {
     for (int i = 0; i < 8; i++)
         for (int k = 0; k < 3; k++) pal[0x38 + i][k] = (uint8_t)(((i >> (2 - k)) & 1) ? 63 : 21);
     // EGA games (Cosmo) map the bright colours 8-15 to palette registers 0x10-0x17 and rely on the DAC defaults.
+    // Entries 0x18-0x37 are otherwise black; EGA games that use 6-bit palette values (Lemmings 0x20, 0x21, 0x31...) need them.
+    for (int i = 0x18; i < 0x38; i++) {
+        pal[i][0] = (uint8_t)((((i >> 2) & 1) * 2 + ((i >> 5) & 1)) * 21);
+        pal[i][1] = (uint8_t)((((i >> 1) & 1) * 2 + ((i >> 4) & 1)) * 21);
+        pal[i][2] = (uint8_t)(((i & 1) * 2 + ((i >> 3) & 1)) * 21);
+    }
     if (egaFull64) {
         for (int i = 0; i < 64; i++) {
             pal[i][0] = (uint8_t)((((i >> 2) & 1) * 2 + ((i >> 5) & 1)) * 21);
             pal[i][1] = (uint8_t)((((i >> 1) & 1) * 2 + ((i >> 4) & 1)) * 21);
             pal[i][2] = (uint8_t)(((i & 1) * 2 + ((i >> 3) & 1)) * 21);
         }
-    } else if (videoMode == 0x0D)
+    } else if (videoMode == 0x0D || videoMode == 0x10)
         for (int i = 0; i < 8; i++) memcpy(pal[0x10 + i], pal[8 + i], 3);
     memset(vgaRegs_, 0, sizeof(vgaRegs_));
     vgaRegs_[2][0x18] = 0xFF;
@@ -107,6 +120,11 @@ void Dos::vgaWr(uint32_t a, uint8_t v) {
     ++heatWr_[o >> 10];
     dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
     const uint8_t* gc = vgaRegs_[1];
+    if (o >= 0xF91F && videoMode == 0x0D) {
+        ++pwTotal_;
+        if (v) ++pwNonZero_;
+        if (pwN_ < 48 && v) pwRec_[pwN_++] = {(uint16_t)o, (uint16_t)cpu.ip, v, (uint8_t)(gc[5] & 3), (uint8_t)((gc[3] >> 3) & 3), gc[8], gc[1], gc[0], vgaRegs_[0][2]};
+    }
     uint8_t mapMask = vgaRegs_[0][2];
     int wm = gc[5] & 3, rot = gc[3] & 7, fn = (gc[3] >> 3) & 3;
     uint8_t rv = rot ? (uint8_t)((v >> rot) | (v << (8 - rot))) : v;
@@ -161,6 +179,11 @@ bool Dos::vgaCopy(uint32_t da, uint32_t sa, uint32_t n) {
     uint32_t d = da - 0xA0000, s = sa - 0xA0000;
     if (!planes_ || n == 0 || d >= 0x10000 || s >= 0x10000 || d + n > 0x10000 || s + n > 0x10000) return false;
     if ((vgaRegs_[1][5] & 3) != 1 || vgaRegs_[0][2] != 0x0F || (d > s && d < s + n)) return false;
+    if (videoMode == 0x0D && s >= 0xF000) {
+        unsigned nzs = 0;
+        for (uint32_t i = 0; i < n; i++) nzs += planes_[(s + i) * 4] | planes_[(s + i) * 4 + 1] | planes_[(s + i) * 4 + 2] | planes_[(s + i) * 4 + 3] ? 1u : 0u;
+        log("watch copy d=%04X s=%04X n=%u srcnz=%u ip=%04X:%04X", (unsigned)d, (unsigned)s, (unsigned)n, nzs, cpu.s[CS], cpu.ip);
+    }
     vgaGen += n;
     vgaRdCount += n;
     for (uint32_t b = s >> 10; b <= (s + n - 1) >> 10; b++) heatRd_[b] += n;
@@ -353,6 +376,80 @@ void Dos::stateLine(char* buf, size_t n) const {
              kbdPending_ ? 1 : 0, (unsigned)scanQ_.size(), (unsigned)irq1Raised_, (unsigned)cpu.irq1Delivered, (unsigned)port60Reads_, cpu.s[CS], cpu.ip, cpu.s[DS], cpu.rd16(cpu.s[DS], 0x2B60), cpu.rd16(cpu.s[DS], 0xA0C0), cpu.rd16(cpu.s[DS], 0x030C) & 0xFF);
 }
 
+// Diagnostics for EGA graphics: palette registers with their RGB and the colour indices of a few rows near the bottom panel.
+void Dos::dumpPanel() {
+    if (!planes_ || !cpu.vgaPlanar || (videoMode != 0x0D && videoMode != 0x10)) return;
+    char b[200];
+    int n = 0;
+    for (int i = 0; i < 16; i++) n += snprintf(b + n, sizeof b - n, "%02X:%02X%02X%02X ", ac_[i], pal[ac_[i] & 63][0], pal[ac_[i] & 63][1], pal[ac_[i] & 63][2]);
+    log("palette ac:rgb %s", b);
+    const uint32_t start = ((uint32_t)vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D];
+    const uint32_t lc = vgaRegs_[2][0x18] | ((uint32_t)(vgaRegs_[2][7] & 0x10) << 4) | ((uint32_t)(vgaRegs_[2][9] & 0x40) << 3);
+    const uint32_t stride = videoMode == 0x0D ? (vgaRegs_[2][0x13] ? (uint32_t)vgaRegs_[2][0x13] * 2 : 40) : 80;
+    log("panel master F91F..: writes=%u nonzero=%u", pwTotal_, pwNonZero_);
+    for (int i = 0; i < pwN_; i++)
+        log("pwr o=%04X v=%02X wm=%d fn=%d bm=%02X sre=%02X sr=%02X mask=%X ip=%04X", (unsigned)pwRec_[i].o, pwRec_[i].v, pwRec_[i].wm, pwRec_[i].fn, pwRec_[i].bm, pwRec_[i].sre, pwRec_[i].sr, pwRec_[i].mask, (unsigned)pwRec_[i].ip);
+    pwN_ = 0;
+    log("panel start=%04X linecmp=%u stride=%u", (unsigned)start, (unsigned)lc, (unsigned)stride);
+    for (int y = 158; y < 200; y += 3) {
+        n = 0;
+        for (int x = 0; x < 24; x++) {
+            const uint32_t o = ((int)(y * 2) > (int)lc ? (uint32_t)(y * 2 - lc - 1) / 2 * stride : start + (uint32_t)y * stride) + (x >> 3);
+            int c = 0;
+            for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
+            b[n++] = "0123456789ABCDEF"[c];
+        }
+        b[n] = 0;
+        log("panel y=%d %s", y, b);
+    }
+    // Lemmings flips between two pages (02C2 and 27E2): show the panel rows of the page that is not displayed, too.
+    {
+        const uint32_t other = start == 0x02C2 ? 0x27E2 : 0x02C2;
+        for (int y = 158; y < 200; y += 3) {
+            n = 0;
+            for (int x = 0; x < 48; x++) {
+                const uint32_t o = other + (uint32_t)y * stride + (x >> 3);
+                int c = 0;
+                for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
+                b[n++] = "0123456789ABCDEF"[c];
+            }
+            b[n] = 0;
+            log("panel2 %04X y=%d %s", (unsigned)other, y, b);
+        }
+    }
+    // Where does the VRAM content actually live? Non-zero bytes per 1K address block, then address 0 as 44-byte rows.
+    n = 0;
+    for (int blk = 0; blk < 64; blk++) {
+        unsigned nz = 0;
+        for (uint32_t a = 0; a < 1024; a++) nz += planes_[((uint32_t)blk * 1024 + a) * 4] | planes_[((uint32_t)blk * 1024 + a) * 4 + 1] | planes_[((uint32_t)blk * 1024 + a) * 4 + 2] | planes_[((uint32_t)blk * 1024 + a) * 4 + 3] ? 1u : 0u;
+        n += snprintf(b + n, sizeof b - n, "%X ", nz > 999 ? 99 : (nz + 9) / 10);
+    }
+    log("vram nz/10 per 1K: %s", b);
+    // Bytes that are solid colour 15 (the white count boxes) per 1K address block: shows where the panel was drawn.
+    n = 0;
+    for (int blk = 0; blk < 64; blk++) {
+        unsigned w = 0;
+        for (uint32_t a = 0; a < 1024; a++) {
+            const uint8_t* q = planes_ + ((uint32_t)blk * 1024 + a) * 4;
+            if ((q[0] & q[1] & q[2] & q[3]) == 0xFF) ++w;
+        }
+        n += snprintf(b + n, sizeof b - n, "%X ", w > 255 ? 255 : w);
+    }
+    b[n] = 0;
+    log("white bytes per 1K: %s", b);
+    for (int y = 0; y < 42; y += 3) {
+        n = 0;
+        for (int x = 0; x < 24; x++) {
+            const uint32_t o = (uint32_t)y * stride + (x >> 3);
+            int c = 0;
+            for (int p = 0; p < 4; p++) c |= ((planes_[(o & 0xFFFF) * 4 + p] >> (7 - (x & 7))) & 1) << p;
+            b[n++] = "0123456789ABCDEF"[c];
+        }
+        b[n] = 0;
+        log("vram0 y=%d %s", y, b);
+    }
+}
+
 uint16_t Dos::modeXHeight() const {
     const uint8_t* c = vgaRegs_[2];
     const int vde = (c[0x12] | ((c[7] & 2) << 7) | ((c[7] & 0x40) << 3)) + 1;
@@ -418,7 +515,17 @@ Dos::~Dos() {
 }
 
 void Dos::log(const char* fmt, ...) {
-    if (!logCb) return;
+    if (!logCb || logLevel < 2) return;
+    char buf[200];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    logCb(logUser, buf);
+}
+
+void Dos::logb(const char* fmt, ...) {
+    if (!logCb || logLevel < 1) return;
     char buf[200];
     va_list ap;
     va_start(ap, fmt);
@@ -449,6 +556,8 @@ void Dos::buildBios() {
         st[1] = (uint8_t)n;
         if (n == 8) {
             st[0] = 0xCD; st[1] = 0x1C; st[2] = 0xCF;   // BIOS timer tick chains to INT 1Ch; games like Crystal Caves hook only that
+        } else if (n == 0x25 || n == 0x26) {
+            st[2] = 0xCB;   // absolute disk read/write leave the caller's flags on the stack: plain RETF
         } else if (irq) {
             st[2] = 0xCF;
         } else {
@@ -562,7 +671,7 @@ std::string Dos::hostPath(const char* p) const {
 bool Dos::load(const char* name, const char* cmdTail) {
     std::string path = hostPath(name);
     FILE* f = fopen(path.c_str(), "rb");
-    if (!f) { log("load: cannot open %s", path.c_str()); return false; }
+    if (!f) { logb("load: cannot open %s", path.c_str()); return false; }
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
@@ -602,7 +711,7 @@ bool Dos::load(const char* name, const char* cmdTail) {
     uint16_t largest = 0;
     uint16_t block = alloc(0xFFFF, &largest);
     (void)block;
-    if (needParas > largest) { log("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
+    if (needParas > largest) { logb("load: not enough memory (%u paras needed, %u free)", (unsigned)needParas, (unsigned)largest); return false; }
     uint32_t want = isExe ? std::min<uint32_t>(0x10 + (imageBytes + 15) / 16 + maxAlloc, largest) : largest;
     psp_ = alloc((uint16_t)want, nullptr);
 
@@ -707,6 +816,31 @@ int Dos::idleSkip(int budget) {
             }
         }
     }
+    if (!spinning) {
+        // .opt wait-flag-loop patterns (and fix=idle): the timer ISR sets a flag byte; until then the loop runs
+        // cx + 65536*dx rounds, which is kept in step with the time that is skipped.
+        for (const WaitFlagLoop &w : waitLoops) {
+            for (int off : w.ipAt) {
+                if (base < (uint32_t)off || base - off + w.bytes.size() > 0xFFFFF) continue;
+                const uint8_t *q = cpu.mem + base - off;
+                bool same = true;
+                for (size_t i = 0; i < w.bytes.size() && same; ++i) same = !w.mask[i] || q[i] == w.bytes[i];
+                if (!same) continue;
+                if (cpu.mem[(dsb + (q[w.flagAt] | (q[w.flagAt + 1] << 8))) & 0xFFFFF] == w.value) break;
+                const uint64_t total = (uint64_t)(cpu.r[CX] ? cpu.r[CX] : 65536) + ((uint64_t)cpu.r[DX] << 16);
+                if (total <= 8) break;
+                const uint64_t d = pitNext_ - instrCount;
+                const int skip = (int)std::min<uint64_t>(std::min<uint64_t>(d, (uint64_t)budget), (total - 4) * (uint64_t)w.perRound);
+                if (skip < 16) break;
+                const uint64_t rest = total - (uint64_t)skip / (uint64_t)w.perRound;
+                cpu.r[CX] = (uint16_t)(rest & 0xFFFF);
+                cpu.r[DX] = (uint16_t)(rest >> 16);
+                ++spinSkips;
+                spinInstr += (uint32_t)skip;
+                return skip;
+            }
+        }
+    }
     if (!spinning) return 0;
     uint64_t d = pitNext_ - instrCount;
     int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);
@@ -734,7 +868,8 @@ bool Dos::run(int instr) {
         checkMouseCallback();
     }
     if (cpu.fault) {
-        log("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
+        logb("CPU fault: unimplemented opcode %02X at %05X (CS:IP %04X:%04X)", cpu.faultOp, (unsigned)cpu.faultAt, cpu.s[CS], cpu.ip);
+        dumpTrace();
         return false;
     }
     return !finished;
@@ -896,7 +1031,7 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3C8: dacIndex_ = v; dacPhase_ = 0; break;
         case 0x3C7: dacReadIndex_ = v; dacReadPhase_ = 0; break;
         case 0x3C9:
-            if (dacLog_++ < 24) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
+            if (dacLog_++ < 400) log("dac[%02X].%d=%02X", dacIndex_, dacPhase_, v);
             pal[dacIndex_][dacPhase_] = v & 63;
             paletteDirty = true; ++vgaGen;
             if (++dacPhase_ == 3) { dacPhase_ = 0; dacIndex_++; }
@@ -929,8 +1064,16 @@ void Dos::out8(uint16_t port, uint8_t v) {
         case 0x3D4: crtcIndex_ = v & 31; break;
         case 0x3D5:
             vgaRegs_[2][crtcIndex_] = v;
-            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) { ++frameEvt; ++vgaGen; ++startWrites; }
-            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && warned_[0x3D][crtcIndex_ & 7]++ < 3) log("crtc[%02X]=%02X", crtcIndex_, v);
+            if (crtcIndex_ == 0x0C || crtcIndex_ == 0x0D) {
+                ++frameEvt; ++vgaGen; ++startWrites;
+                const unsigned sv = ((unsigned)vgaRegs_[2][0x0C] << 8) | v;
+                if (crtcIndex_ == 0x0D && sv != lastStartLog_ && startLog_ < 60) {
+                    lastStartLog_ = sv;
+                    ++startLog_;
+                    log("start now %02X%02X ip=%04X:%04X", vgaRegs_[2][0x0C], v, cpu.s[CS], cpu.ip);
+                }
+            }
+            if (crtcIndex_ != 0x0C && crtcIndex_ != 0x0D && crtcLog_++ < 80) log("crtc[%02X]=%02X", crtcIndex_, v);
             break;
         default:
             if (port >= 0x3C0 && port < 0x3E0) break;
@@ -992,6 +1135,7 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 0x1A: int1a(); break;
         case 0x20: finished = true; exitCode = 0; c.halted = true; break;
         case 0x21: int21(); break;
+        case 0x25: case 0x26: c.r[AX] = 0x0802; setCarry(true); break;   // no raw disk access: report an error
         case 0x28: break;
         case 0x2F:
             if (c.r[AX] == 0x1680) c.r8(0) = 0;
@@ -1005,10 +1149,11 @@ void Dos::hleRun(Cpu& c, uint8_t n) {
         case 8: case 0x1C: case 0x23: case 0x24: break;
         default:
             if (warned_[n][0]++ == 0) {
-                log("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                logb("unhandled INT %02X AX=%04X BX=%04X", n, c.r[AX], c.r[BX]);
+                if (n == 0) dumpTrace();
                 const uint16_t rip = c.rd16(c.s[SS], c.r[SP]), rcs = c.rd16(c.s[SS], (uint16_t)(c.r[SP] + 2));
                 const uint32_t ra = ((uint32_t)rcs << 4) + rip - 8;
-                log("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
+                logb("  caller %04X:%04X bytes %02X %02X %02X %02X %02X %02X %02X %02X", rcs, rip, c.mem[ra & 0xFFFFF], c.mem[(ra + 1) & 0xFFFFF], c.mem[(ra + 2) & 0xFFFFF], c.mem[(ra + 3) & 0xFFFFF], c.mem[(ra + 4) & 0xFFFFF], c.mem[(ra + 5) & 0xFFFFF], c.mem[(ra + 6) & 0xFFFFF], c.mem[(ra + 7) & 0xFFFFF]);
             }
             break;
     }
@@ -1116,9 +1261,42 @@ void Dos::gfxPut(int col, int row, uint8_t ch, uint8_t color) {
     }
 }
 
+void Dos::egaPut(int col, int row, uint8_t ch, uint8_t color) {
+    const bool narrow = videoMode == 0x0D;
+    const int cellH = narrow ? 8 : videoMode == 0x10 ? 14 : 16, bpr = narrow ? 40 : 80;
+    if (!planes_ || col < 0 || row < 0 || col >= bpr || row * cellH + cellH > (narrow ? 200 : videoMode == 0x10 ? 350 : 480)) return;
+    const uint8_t* g = cpu.mem + ((uint32_t)kRomSeg << 4) + kFontOff + ch * 16;
+    for (int r = 0; r < cellH; r++) {
+        const uint8_t bits = narrow ? g[2 * r + 1] : g[r];
+        const uint32_t o = (uint32_t)(row * cellH + r) * bpr + col;
+        for (int p = 0; p < 4; p++) planes_[o * 4 + p] = (color >> p) & 1 ? bits : 0;
+        dirty_[o >> 11] |= 1u << ((o >> 6) & 31);
+    }
+    ++vgaGen;
+}
+
+void Dos::egaTeletype(uint8_t ch, uint8_t color) {
+    const bool narrow = videoMode == 0x0D;
+    const int cols = narrow ? 40 : 80, rows = narrow ? 25 : videoMode == 0x10 ? 25 : 30;
+    int col = cpu.mem[0x450], row = cpu.mem[0x451];
+    switch (ch) {
+        case 7: return;
+        case 8: if (col > 0) col--; break;
+        case 10: row++; break;
+        case 13: col = 0; break;
+        default:
+            egaPut(col, row, ch, color);
+            if (++col >= cols) { col = 0; row++; }
+            break;
+    }
+    if (row >= rows) row = rows - 1;
+    cpu.mem[0x450] = (uint8_t)col; cpu.mem[0x451] = (uint8_t)row;
+}
+
 void Dos::conOut(uint8_t ch) {
     if (ch == '\n') { log("con: %s", con_.c_str()); con_.clear(); } else if (ch != '\r') con_ += (char)ch;
     if (textMode()) teletype(ch);
+    else if (egaGfx()) egaTeletype(ch, 15);
 }
 
 void Dos::renderText(uint8_t* out, size_t pitch) const {
@@ -1147,9 +1325,12 @@ void Dos::int10() {
             videoMode = mode;
             modeX_ = false;
             cpu.mem[0x449] = mode;
-            if (mode == 0x12) setPlanarMode();
+            if (mode == 0x12 || mode == 0x10) {
+                setPlanarMode((al & 0x80) != 0);
+                if (mode == 0x10) { vgaRegs_[2][0x12] = 0x5D; mouseMaxY_ = 349; }
+            }
             else if (mode == 0x0D) {
-                setPlanarMode();
+                setPlanarMode((al & 0x80) != 0);
                 vgaRegs_[2][0x13] = 20;
                 mouseMaxX_ = 639; mouseMaxY_ = 199;
             } else {
@@ -1173,8 +1354,8 @@ void Dos::int10() {
                     if (!(al & 0x80)) textClear();
                 }
             }
-            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x0D) log("set video mode %02X (not supported yet)", mode);
-            else log("set video mode %02X", mode);
+            if (mode != 0x13 && !cgaMode() && !(mode <= 3 || mode == 7) && mode != 0x12 && mode != 0x10 && mode != 0x0D) logb("set video mode %02X (not supported yet)", mode);
+            else log("set video mode %02X (al=%02X%s)", mode, al, (al & 0x80) ? ", VRAM kept" : "");
             break;
         }
         case 0x05: {
@@ -1222,6 +1403,9 @@ void Dos::int10() {
             }
             else if (cgaGfx()) {
                 for (int i = 0; i < (int)cpu.r[CX]; i++) gfxPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3));
+            }
+            else if (egaGfx()) {
+                for (int i = 0; i < (int)cpu.r[CX]; i++) egaPut(cpu.mem[0x450] + i, cpu.mem[0x451], al, cpu.r8(3) & 15 ? cpu.r8(3) & 15 : 15);
             }
             if (al == '\n') { log("con: %s", con_.c_str()); con_.clear(); }
             else if (al != '\r') con_ += (char)al;
@@ -1365,7 +1549,7 @@ void Dos::int33() {
         case 0x000F: case 0x0010: case 0x0013: case 0x001A: case 0x001D: break;
         case 0x0024: cpu.r[BX] = 0x0805; cpu.r[CX] = 0x0400; break;
         default:
-            if (warned_[0x33][0]++ < 8) log("INT 33h AX=%04X unhandled", ax);
+            if (warned_[0x33][0]++ < 8) logb("INT 33h AX=%04X unhandled", ax);
             break;
     }
 }
@@ -1412,9 +1596,20 @@ void Dos::findFile(bool first) {
     setCarry(false);
 }
 
+void Dos::dumpTrace() {
+    for (int i = 0; i < 16; i++) {
+        const uint16_t* t = trace_[(traceN_ + i) & 15];
+        if (t[0] || t[1]) log("  int21 %04X:%04X AX=%04X BX=%04X CX=%04X DX=%04X DS=%04X", t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+    }
+}
+
 void Dos::int21() {
     uint8_t ah = cpu.r8(4), al = cpu.r8(0);
     Cpu& c = cpu;
+    {
+        uint16_t* t = trace_[traceN_++ & 15];
+        t[0] = c.s[CS]; t[1] = c.ip; t[2] = c.r[AX]; t[3] = c.r[BX]; t[4] = c.r[CX]; t[5] = c.r[DX]; t[6] = c.s[DS];
+    }
     setCarry(false);
     switch (ah) {
         case 0x00: finished = true; exitCode = 0; c.halted = true; break;
@@ -1432,6 +1627,7 @@ void Dos::int21() {
                 if (kbd_.empty()) { c.fl |= F_ZF; c.r8(0) = 0; }
                 else { c.fl &= ~F_ZF; c.r8(0) = (uint8_t)kbd_.front(); kbd_.erase(kbd_.begin()); }
             } else if (textMode()) teletype(c.r8(2));
+            else if (egaGfx()) egaTeletype(c.r8(2), 15);
             break;
         case 0x09: {
             std::string s;
@@ -1440,6 +1636,7 @@ void Dos::int21() {
                 if (ch == '$') break;
                 s += (char)ch;
                 if (textMode()) teletype(ch);
+                else if (egaGfx()) egaTeletype(ch, 15);
             }
             log("con: %s", s.c_str());
             break;
@@ -1450,6 +1647,10 @@ void Dos::int21() {
         case 0x0E: c.r8(0) = 3; break;
         case 0x19: c.r8(0) = 2; break;
         case 0x1A: dtaSeg_ = c.s[DS]; dtaOff_ = c.r[DX]; break;
+        case 0x1B: case 0x1C:   // allocation info: AL sectors/cluster, CX bytes/sector, DX clusters, DS:BX -> media descriptor byte
+            c.mem[0x500] = 0xF8;
+            c.r8(0) = 32; c.r[CX] = 512; c.r[DX] = 0x8000; c.s[DS] = 0; c.r[BX] = 0x500;
+            break;
         case 0x25: c.wr16(0, (uint16_t)(al * 4), c.r[DX]); c.wr16(0, (uint16_t)(al * 4 + 2), c.s[DS]); break;
         case 0x2A: c.r[CX] = 1993; c.r8(6) = 1; c.r8(2) = 1; c.r8(0) = 5; break;
         case 0x2C: {
@@ -1618,7 +1819,7 @@ void Dos::int21() {
             break;
         }
         case 0x4B: dosError(8); break;
-        case 0x4C: finished = true; exitCode = al; c.halted = true; log("program exit code %u", al); break;
+        case 0x4C: finished = true; exitCode = al; c.halted = true; logb("program exit code %u", al); break;
         case 0x4D: c.r[AX] = (uint16_t)exitCode; break;
         case 0x4E: findFile(true); break;
         case 0x4F: findFile(false); break;
@@ -1639,7 +1840,7 @@ void Dos::int21() {
         default:
             if (warned_[0x21][ah >> 5] & (1u << (ah & 31))) { dosError(1); break; }
             warned_[0x21][ah >> 5] |= 1u << (ah & 31);
-            log("INT 21h AH=%02X unhandled (AX=%04X BX=%04X)", ah, c.r[AX], c.r[BX]);
+            logb("INT 21h AH=%02X unhandled (AX=%04X BX=%04X)", ah, c.r[AX], c.r[BX]);
             dosError(1);
             break;
     }

@@ -31,6 +31,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "task_psram.h"
+#include "my_storage.h"
 #include "my_web.h"
 #include "otr_log_core.h"
 
@@ -56,9 +57,9 @@ portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 vprintf_like_t s_prev = nullptr;
 SemaphoreHandle_t s_sdMtx = nullptr;
 std::atomic<int> s_sseClients{0};
-std::atomic<bool> s_sdEnabled{true};
+std::atomic<bool> s_sdEnabled{false};   // Default off: spares the SD card
 std::atomic<int> s_sdHold{0};
-std::atomic<int> s_logLevel{ESP_LOG_INFO};
+std::atomic<int> s_logLevel{ESP_LOG_WARN};
 bool s_ready = false;
 
 void *psAlloc(size_t n)
@@ -450,6 +451,26 @@ esp_err_t handleDownload(httpd_req_t *req)
     return z.ok ? ESP_OK : ESP_FAIL;
 }
 
+// The SD/SDIO driver traces one burst per bus transfer (and the SD log writer itself causes transfers),
+// so at debug level they feed back into the log and swamp the device. Keep them at warning.
+void applyLevel(int level)
+{
+    esp_log_level_set("*", (esp_log_level_t)level);
+    const esp_log_level_t quiet = level > ESP_LOG_WARN ? ESP_LOG_WARN : (esp_log_level_t)level;
+    for (const char *tag : {"SD_HOST", "sdmmc_req", "sdmmc_cmd", "sdmmc_common", "sdmmc_init", "sdmmc_io",
+                            "eh_sdio", "eh_rpc_ll", "eh_rpc", "eh_transport"})
+        esp_log_level_set(tag, quiet);
+}
+
+void saveSettings()
+{
+    MyNvs::Handle p("otrlog", false);
+    if (!p) return;
+    // Info/debug are for the current session only: a flood of log lines must never survive a reboot.
+    p.setU8("level", (uint8_t)(s_logLevel.load() < ESP_LOG_WARN ? s_logLevel.load() : ESP_LOG_WARN));
+    p.setBool("sd", s_sdEnabled.load());
+}
+
 esp_err_t handleSdLogStatus(httpd_req_t *req)
 {
     return MyWeb::sendJsonStr(req, 200, s_sdEnabled.load() ? "{\"enabled\":true}" : "{\"enabled\":false}");
@@ -463,6 +484,7 @@ esp_err_t handleSdLogControl(httpd_req_t *req)
     if (!q.get("enabled", value, sizeof(value)) || (strcmp(value, "0") && strcmp(value, "1")))
         return MyWeb::sendError(req, 400, "enabled must be 0 or 1");
     s_sdEnabled.store(!strcmp(value, "1"));
+    saveSettings();
     ESP_LOGI(TAG, "SD log persistence %s (RAM capture remains on)",
              s_sdEnabled.load() ? "enabled" : "paused");
     return handleSdLogStatus(req);
@@ -507,12 +529,13 @@ esp_err_t handleLogConfigControl(httpd_req_t *req)
     if (enabled && !BoardSd::traceSupported())
         return MyWeb::sendError(req, 400, "SD tracing is unavailable on this build");
     xSemaphoreTake(s_sdMtx, portMAX_DELAY);
-    esp_log_level_set("*", (esp_log_level_t)selected);
+    applyLevel(selected);
     s_logLevel.store(selected);
     BoardSd::setTrace(enabled);
     // Explicit SD tracing remains visible even when general verbosity is warning/error.
     esp_log_level_set("sdtrace", enabled ? ESP_LOG_INFO : (esp_log_level_t)selected);
     xSemaphoreGive(s_sdMtx);
+    saveSettings();
     return handleLogConfigStatus(req);
 }
 
@@ -530,6 +553,15 @@ bool otr_log_init()
     }
     s_ring.attach(mem, RING_BYTES);
     s_ready = true;
+    {
+        MyNvs::Handle p("otrlog", true);   // Persisted choice from the web diagnostics page
+        if (p) {
+            const int lvl = p.getU8("level", ESP_LOG_WARN);
+            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_WARN) s_logLevel.store(lvl);
+            s_sdEnabled.store(p.getBool("sd", false));
+        }
+        applyLevel(s_logLevel.load());
+    }
     s_prev = esp_log_set_vprintf(hook);
     if (createPsramStackTask(sdTask, "log_sd", 4096, nullptr, 1, tskNO_AFFINITY) != pdPASS) ESP_LOGW(TAG, "SD writer not started");
     ESP_LOGI(TAG, "capture on: %u KB ring, SD %s/otr_{0..2}.log x %u KB", (unsigned)(RING_BYTES / 1024), LOG_DIR,

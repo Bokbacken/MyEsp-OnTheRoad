@@ -1,5 +1,6 @@
 // DOS/BIOS/VGA/OPL/mouse emulation on top of otr_x86 (host-call stubs, no real DOS).
 #pragma once
+#include "otr_opt.h"
 #include "otr_x86.h"
 
 #include <cstdint>
@@ -29,6 +30,7 @@ public:
     // Diagnostics sink. Called with complete lines; null disables logging.
     void (*logCb)(void* user, const char* line) = nullptr;
     void* logUser = nullptr;
+    int logLevel = 0;   // 0 off, 1 basic (errors), 2 debug (everything)
 
     // Optional audio sinks.
     void (*oplCb)(void* user, uint8_t reg, uint8_t val) = nullptr;
@@ -48,6 +50,7 @@ public:
     bool paletteDirty = false;
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
+    std::vector<WaitFlagLoop> waitLoops;   // timer wait loops skipped in emulated time (.opt patterns, game.ini fix=idle)
     bool honorCgaPorts = false;   // CGA modes: ports 3D8/3D9 set the palette/background (game.ini fix=cgaports)
     bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)
     bool honorPageSelect = true;  // INT 10h AH=05 moves the display start; off = ignored (the hidden page is then sometimes shown)
@@ -83,6 +86,7 @@ public:
     bool modeX() const { return modeX_; }
     // One-line interrupt/timer snapshot (vectors 08/09/1C, PIT divisor, IF, pending IRQs, DS:2B60) for hang diagnostics.
     void stateLine(char* buf, size_t n) const;
+    void dumpPanel();
     uint16_t modeXHeight() const;   // rows, from the CRTC vertical timing and the scan-line doubling
     void renderModeX(uint8_t* out, size_t pitch) const;   // modeXHeight() rows of 640 DAC indices (pixels doubled)
     // CGA graphics modes 04h/05h (320x200, 4 colours) and 06h (640x200, 2 colours) in B800:0000, two interlaced banks.
@@ -157,6 +161,8 @@ private:
     uint8_t oplAddr_ = 0, oplStatus_ = 0;
     uint8_t dacIndex_ = 0, dacPhase_ = 0, dacReadIndex_ = 0, dacReadPhase_ = 0;
     uint8_t crtcIndex_ = 0, seqIndex_ = 0, gcIndex_ = 0;
+    uint16_t crtcLog_ = 0, startLog_ = 0;
+    unsigned lastStartLog_ = 0xFFFFFFFFu;
     uint8_t vgaRegs_[3][32] = {{0}};
     uint8_t attrFlip_ = 0, acIndex_ = 0;
     uint8_t ac_[21] = {0};      // attribute controller registers (0-15 palette)
@@ -166,7 +172,7 @@ private:
     uint32_t heatRd_[64] = {}, heatWr_[64] = {};
     uint8_t* planes_ = nullptr;  // 4 x 64 KB interleaved (byte o*4+plane), placed after the 1 MB in the caller's buffer
     uint8_t latch_[4] = {0, 0, 0, 0};
-    void setPlanarMode();
+    void setPlanarMode(bool keepVram = false);
     void setLinearVga();   // mode 13h register defaults (chain-4 on)
     void syncModeX();      // follow sequencer register 04h: chain-4 off enters Mode X, on leaves it
     bool modeX_ = false;
@@ -176,6 +182,11 @@ private:
     uint16_t wmSeen_[32] = {0};   // distinct VGA write-path combinations already logged (diagnostics)
     int wmSeenN_ = 0;
     int acLog_ = 0;
+    int panelTrace_ = 0;
+    struct PwRec { uint16_t o, ip; uint8_t v, wm, fn, bm, sre, sr, mask; };   // buffered writes to the panel master area, logged by dumpPanel
+    PwRec pwRec_[48];
+    int pwN_ = 0;
+    unsigned pwTotal_ = 0, pwNonZero_ = 0;
     int fontLog_ = 0;
     int dacLog_ = 0;
 
@@ -190,7 +201,8 @@ private:
     bool inMouse_ = false;
     std::string con_;
 
-    void log(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+    void log(const char* fmt, ...) __attribute__((format(printf, 2, 3)));    // debug level only
+    void logb(const char* fmt, ...) __attribute__((format(printf, 2, 3)));   // basic level and up: errors and unsupported features
     void buildBios();
     void setCarry(bool c) { cpu.setFlag(otr_x86::F_CF, c); }
     void dosError(uint16_t code) { cpu.r[otr_x86::AX] = code; setCarry(true); }
@@ -212,6 +224,9 @@ private:
     void textPut(int col, int row, uint8_t ch, int attr);   // attr < 0 keeps the cell's attribute
     void teletype(uint8_t ch);
     bool cgaGfx() const { return videoMode == 4 || videoMode == 5 || videoMode == 6; }
+    bool egaGfx() const { return cpu.vgaPlanar && (videoMode == 0x0D || videoMode == 0x10 || videoMode == 0x12); }
+    void egaPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h/DOS character output in EGA/VGA planar modes (0D: 8x8 cells, 10/12: 8x14/8x16)
+    void egaTeletype(uint8_t ch, uint8_t color);
     void gfxPut(int col, int row, uint8_t ch, uint8_t color);   // INT 10h character output in CGA graphics modes (8x8 cell, 8x16 font rows halved)
     void conOut(uint8_t ch);   // DOS console output: log line and, in text mode, the screen
     void int16();
@@ -229,6 +244,9 @@ private:
     size_t findPos_ = 0;
     bool dosTrace_ = true;
     uint32_t warned_[256][8] = {{0}};
+    uint16_t trace_[16][7] = {{0}};   // last INT 21h calls: caller CS, IP, AX, BX, CX, DX, DS (dumped on a fault to find what led to it)
+    uint8_t traceN_ = 0;
+    void dumpTrace();
 
     // Sound Blaster 16 (DSP 4.05 at 220h, IRQ 5, DMA 1 / 5) and the 8237 DMA controllers behind it.
     struct DmaCh { uint16_t base = 0, cur = 0, baseCnt = 0, curCnt = 0; uint8_t page = 0, mode = 0; bool masked = true; };

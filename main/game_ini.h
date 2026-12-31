@@ -61,13 +61,19 @@ struct KeySpec {
     int n = 0;
 };
 
-enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4 };
+enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4, FixIdleSkip = 8 };
 // "ega64,nopageselect" -> DosFix bits; unknown names are counted in `bad`.
 uint32_t parseFixes(const char *text, int &bad);
 
 struct Game : Entry {
     char type[8] = "";         // "dos", "scumm" or "esp"; empty = not given
     char execute[64] = "";     // start file, relative to the game folder
+    int mouseSpeed = 100;      // sensitivity: percent of the default touch-to-mouse speed (25..400)
+    int extMouseSpeed = 100;   // extmouse: BLE/external mouse, percent
+    bool showMips = true;      // mips=off: hide the MIPS counter in game mode (dos)
+    int logLevel = 0;          // log=off|basic|debug: run log on the SD card (dos); 0 off, 1 basic, 2 debug
+    bool hidePointer = false;  // pointer=off: hide our touchpad pointer overlay (dos)
+    char args[64] = "";        // command-line parameters for the start file (DOS command tail, e.g. "/e")
     char optimize[64] = "";    // .opt file, relative to the game folder
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine

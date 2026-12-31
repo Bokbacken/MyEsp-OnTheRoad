@@ -53,6 +53,14 @@ struct Req {
 int sendError(httpd_req_t *r,int code,const char *text) { r->code=code; r->body=text; return ESP_FAIL; }
 int sendJsonStr(httpd_req_t *r,int code,const char *text) { r->code=code; r->body=text; return ESP_OK; }
 }
+namespace MyNvs {
+struct Handle {
+    Handle(const char *, bool) {}
+    explicit operator bool() const { return true; }
+    bool setU8(const char *, uint8_t) { return true; }
+    bool setBool(const char *, bool) { return true; }
+};
+}
 bool s_ready=true;
 std::atomic<bool> s_sdEnabled{true};
 std::atomic<int> s_sdHold{0};

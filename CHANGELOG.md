@@ -8,6 +8,112 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.48
+
+- **Loggnivä sparas:** den generella loggnivän Fel/Varning (Info och Debug gäller bara tills nästa omstart, så att en loggöversvämning aldrig överlever en boot) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Debug-nivän häller dessutom SD-/SDIO-drivrutinerna (SD_HOST, eh_sdio, eh_rpc_ll, sdmmc_*) på Varning: deras loggar kom en burst per bussoverföring och, tillsammans med SD-loggskrivningen, drog ner enheten. Ej byggt/verifierat på härdvara.
+
+## 0.32.47
+
+- **Logg visar optimeringen:** loggens rubrik anger antal väntloopar och `optimize=`-fil, och varje rad har `skipped N kinstr/s` (instruktioner som hoppades över). `0` betyder att optimeringen inte slår in. Ej byggt/verifierat på hårdvara.
+
+## 0.32.46
+
+- **`.opt`-läsare:** DOS-spel läser nu `optimize=`-filen från spelmappen (mönstertyp `wait-flag-loop`).
+  Första filen: `docs/opt/lemmings.opt` (samma optimering som `fix=idle`). Nyare `format` avvisas.
+- **Musens känslighet per spel:** `sensitivity=25..400` (procent, standard 100) i `game.ini` och webbredigeraren.
+- **Extern mus (BLE):** egen `extmouse=25..400` för Bluetooth-musens hastighet, skild från `sensitivity` (pekskärm).
+- Tester: `tests/test_otr_opt.cpp`, utökat `test_game_ini`. Ej byggt/verifierat på hårdvara.
+
+## 0.32.45
+
+- DOS: ny fix `idle` (t.ex. `fix=ega64,idle`, även i spelwebben) för Lemmings och Oh No More Lemmings. Spelets väntloop (räknar ned tills timeravbrottet sätter en flagga) hoppas över i emulerad tid i stället för att köras instruktion för instruktion. På PC-värden körs ca 60 % färre instruktioner under spel, och CPU-tiden kan gå till spellogik och muspekare. Av som standard. Ej verifierat på hårdvara.
+
+## 0.32.44
+
+- DOS: ny nyckel `mips=off` döljer MIPS-räknaren i spelläget. Statusraden visas nu bara när det finns plats under spelbilden, så den täcker inte längre spelet. Ej verifierat på hårdvara.
+
+## 0.32.43
+
+- DOS: ny nyckel `log=off|basic|debug` i game.ini (standard `off`, även i webbredigeraren). `off` skriver inget till SD-kortet och hoppar över PC-sampling, värmekartor och dumpar. `basic` loggar fel/ej stödda funktioner och en MIPS-rad var 10:e sekund. `debug` är som tidigare (allt). Vid påslagen logg visar statusraden en påminnelse.
+- DOS: opkodsprofileringen (`OTR_X86_PROFILE`) är avstängd som standard; den läste cykelräknaren två gånger per emulerad instruktion. Sätt `-DOTR_X86_PROFILE=1` för mätbyggen.
+- Orsaken till låga MIPS i Oh No! More Lemmings (ca 1,3 MIPS i spelet, 4 MIPS krävs för full fart) är inte klarlagd; loggen visade mest REP-instruktioner och en väntloop. Ej verifierat på hårdvara.
+
+## 0.32.42
+
+- **Lemmings: panelens ikoner (trolig rotorsak).** INT 10h AH=00 med bit 7 satt
+  (rensa inte skärmminnet) rensade ändå VRAM i EGA/VGA-planläge (mode 0Dh/10h/12h).
+  Lemmings ritar panelens masterbild (VRAM F91F–FFFF) under "Please Wait" och
+  byter sedan läge; masterbilden raderades och kopierades som nollor till panelen.
+  Bit 7 respekteras nu även i planläge. Loggen visar rått AL vid lägesbyte.
+- Diagnostik: skrivningar till master-området buffras (max 48 poster) och loggas
+  i panel-dumpen i stället för en loggrad per skrivning; spelet går snabbare.
+- Ägaren bekräftar på hårdvara (0.32.42): Lemmings visar nu panelens ikoner. `pointer=off` fungerar, och Oh No! More Lemmings fungerar med `fix=ega64` påslaget.
+- Nytt: `tools/dos_host/` – värdkörare som kör emulatorn på PC med skriptad input och sparar skärmbilder (se README där).
+
+## 0.32.41
+
+- Diagnostik: 0.32.40 visade att Lemmings kopierar panelen (1760 byte) från VRAM-adress F91F till båda sidorna med spärrkopiering, men källan är tom hos oss. Loggen visar nu skrivningar till F91F–FFFF och hur mycket av källan som är icke-noll vid kopieringen. Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.40
+
+- Diagnostik: 0.32.39 visade att panelen är tom på båda sidorna. Loggen följer nu alla skrivningar, fyllningar och kopieringar till två fasta panelceller (`pw`/`watch`) för att se vad som raderar ikonerna. Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.39
+
+- Diagnostik: Lemmings växlar mellan två sidor (start 02C2 och 27E2, bekräftat i DOSBox-X, ingen delad skärm). Loggen visar nu panelraderna även för sidan som inte visas (`panel2`). Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.38
+
+- Diagnostik: start-adressloggen nollställs vid varje lägesbyte och loggar bara ändrade värden (0.32.37 fyllde loggen med sidväxlingen på titelbilden, 6D60/0000). Loggar även antal helvita bytes per 1 KB VRAM. Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.37
+
+- Diagnostik: loggar var de helvita räknarrutorna ligger i VRAM och de första 60 ändringarna av start-adressen (med anropsadress). 0.32.36-loggen visade ingen line compare-skrivning och att panelen inte finns på den visade adressen. Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.36
+
+- Diagnostik: loggar var i VRAM innehållet ligger (icke-nollbytes per 1 KB) och en bilddump från adress 0, samt alla CRTC-skrivningar (inte bara de tre första per register), för att avgöra om Lemmings panel är en delad skärm (line compare). Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.35
+
+- Diagnostik: loggar de första 150 skrivningarna till panelraderna (rad 160-199) i EGA-läge 0Dh med skrivläge, bitmask, set/reset och latchar, för att hitta varför Lemmings ikonfigurer saknas. Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.34
+
+- Diagnostik: panelraderna i perf-loggen läses nu med spelets verkliga radbredd och delad skärm, och DAC-skrivningar loggas per lägesbyte (upp till 400). Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.33
+
+- Diagnostik: perf-loggen innehåller nu EGA-palettens register med RGB samt färgindex för några rader vid nedre panelen (Lemmings färdighetsikoner saknar fortfarande symboler). Inga funktionsändringar. Ej verifierat på hårdvara.
+
+## 0.32.32
+
+- DOS/EGA: palettregister 0x18-0x37 (6-bit EGA-värden, t.ex. Lemmings 0x20/0x21/0x31) pekade på svarta DAC-poster, så Lemmings färdighetsikoner blev svarta. De fylls nu med EGA-färger vid lägesbyte. Ej verifierat på hårdvara.
+
+## 0.32.31
+
+- DOS: INT 25h/26h (absolut diskläsning/-skrivning) returnerar fel och lämnar flaggorna på stacken som riktiga DOS. Tidigare returnerade de via IRET-stubben så stacken kom ur balans; Lemmings 2 anropar INT 25h direkt efter laddningen och hamnade sedan i nollor (svart skärm). Ej verifierat på hårdvara.
+
+## 0.32.30
+
+- DOS: EGA-läge 10h (640x350, 16 färger) stöds; Lemmings titelbild/meny använder det.
+- DOS: text från DOS/BIOS (INT 21h, INT 10h 09/0E) ritas nu även i grafikläge 0Dh/10h/12h (t.ex. "PC Lemmings Loading").
+- game.ini `pointer=off` döljer vår egen pekare för spel som ritar egen (webbeditorn: fältet Pekare).
+- Ej verifierat på hårdvara. Färgavvikelser i Lemmings är inte undersökta.
+
+## 0.32.29
+
+- DOS: INT 21h AH=1B/1C (allokeringsinfo för aktuell enhet) implementerad;
+  Lemmings anropade den och fick ogiltiga register.
+- DOS: de senaste 16 INT 21h-anropen (anropare, AX–DX, DS) loggas vid
+  CPU-fel och vid odefinierat INT 00, för att hitta vad som föregick ett
+  krasch-hopp till adress 0.
+- Ej verifierat på hårdvara; Lemmings-kraschen är inte bekräftat löst.
+
+## 0.32.28
+
+- game.ini: ny nyckel `args=` ger startfilen kommandoradsparametrar (DOS-kommandosvans i PSP), t.ex. `execute=VGALEMMI.EXE` + `args=/e` för Lemmings EGA. Webbeditorn har fältet Parametrar. `.bat`-filer stöds fortfarande inte (ingen kommandotolk, ingen INT 21h/4Bh). Ej verifierat på hårdvara.
+
 ## 0.32.27
 
 - Webbeditorn, joystick: avstängda diagonalfält tonas ner tydligt, och Typ-listan får samma höjd som positionsfälten. Ej verifierat på hårdvara.

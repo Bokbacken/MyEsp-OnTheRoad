@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "game": "Lemmings / Oh No! More Lemmings",
+  "patterns": [
+    {
+      "type": "wait-flag-loop",
+      "match": "49 75 05 23 D2 74 0A 4A 80 3E ???? FF 75 F1",
+      "flagAt": 10,
+      "value": 255,
+      "perRound": 4,
+      "ipAt": [0, 1, 8, 13]
+    }
+  ]
+}
