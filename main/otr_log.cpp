@@ -31,6 +31,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "task_psram.h"
+#include "my_storage.h"
 #include "my_web.h"
 #include "otr_log_core.h"
 
@@ -450,6 +451,14 @@ esp_err_t handleDownload(httpd_req_t *req)
     return z.ok ? ESP_OK : ESP_FAIL;
 }
 
+void saveSettings()
+{
+    MyNvs::Handle p("otrlog", false);
+    if (!p) return;
+    p.setU8("level", (uint8_t)s_logLevel.load());
+    p.setBool("sd", s_sdEnabled.load());
+}
+
 esp_err_t handleSdLogStatus(httpd_req_t *req)
 {
     return MyWeb::sendJsonStr(req, 200, s_sdEnabled.load() ? "{\"enabled\":true}" : "{\"enabled\":false}");
@@ -463,6 +472,7 @@ esp_err_t handleSdLogControl(httpd_req_t *req)
     if (!q.get("enabled", value, sizeof(value)) || (strcmp(value, "0") && strcmp(value, "1")))
         return MyWeb::sendError(req, 400, "enabled must be 0 or 1");
     s_sdEnabled.store(!strcmp(value, "1"));
+    saveSettings();
     ESP_LOGI(TAG, "SD log persistence %s (RAM capture remains on)",
              s_sdEnabled.load() ? "enabled" : "paused");
     return handleSdLogStatus(req);
@@ -513,6 +523,7 @@ esp_err_t handleLogConfigControl(httpd_req_t *req)
     // Explicit SD tracing remains visible even when general verbosity is warning/error.
     esp_log_level_set("sdtrace", enabled ? ESP_LOG_INFO : (esp_log_level_t)selected);
     xSemaphoreGive(s_sdMtx);
+    saveSettings();
     return handleLogConfigStatus(req);
 }
 
@@ -530,6 +541,17 @@ bool otr_log_init()
     }
     s_ring.attach(mem, RING_BYTES);
     s_ready = true;
+    {
+        MyNvs::Handle p("otrlog", true);   // Persisted choice from the web diagnostics page
+        if (p) {
+            const int lvl = p.getU8("level", ESP_LOG_INFO);
+            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_DEBUG) {
+                s_logLevel.store(lvl);
+                esp_log_level_set("*", (esp_log_level_t)lvl);
+            }
+            s_sdEnabled.store(p.getBool("sd", true));
+        }
+    }
     s_prev = esp_log_set_vprintf(hook);
     if (createPsramStackTask(sdTask, "log_sd", 4096, nullptr, 1, tskNO_AFFINITY) != pdPASS) ESP_LOGW(TAG, "SD writer not started");
     ESP_LOGI(TAG, "capture on: %u KB ring, SD %s/otr_{0..2}.log x %u KB", (unsigned)(RING_BYTES / 1024), LOG_DIR,

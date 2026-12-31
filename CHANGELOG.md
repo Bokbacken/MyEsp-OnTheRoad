@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.48
+
+- **Loggnivä sparas:** den generella loggnivän (Fel/Varning/Info/Debug) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Standard är oförändrat (Info, SD på). Ej byggt/verifierat på härdvara.
+
 ## 0.32.47
 
 - **Logg visar optimeringen:** loggens rubrik anger antal väntloopar och `optimize=`-fil, och varje rad har `skipped N kinstr/s` (instruktioner som hoppades över). `0` betyder att optimeringen inte slår in. Ej byggt/verifierat på hårdvara.

@@ -250,7 +250,7 @@ felåterhämtning behöver fortfarande testas på hårdvara.
 ### Normal loggning och tillfällig debug (v0.23.12)
 
 Diagnostik har nu **Enhetens loggnivå**: Fel, Varning och fel,
-Info (normal), samt Debug. Info är standard vid omstart. Nivån styr nya
+Info (normal), samt Debug. Info är standard, men vald nivä och SD-loggningens på/av sparas nu över omstart (v0.32.48). Nivän styr nya
 ESP-IDF-loggmeddelanden i serieport/RAM/SD/liveflöde; checkboxfiltren i
 loggfönstret filtrerar bara visningen. Redan insamlade rader, direkt
 loggade apphändelser och bootloader-/watchdog-utskrifter ändras inte.
@@ -261,7 +261,7 @@ Den är av vid start och slås av automatiskt efter tio minuter.
 Spårning visas även om den generella loggnivån är Fel eller Varning.
 Den kan stoppas manuellt och är endast tillgänglig i byggen med
 `CONFIG_OTR_SD_IO_DIAGNOSTICS` (vanliga P4-bygget, inte S3).
-Ändringar kräver Admin-PIN när en sådan är konfigurerad och sparas inte
+Ändringar kräver Admin-PIN när en sådan är konfigurerad och SD-spårningen sparas inte
 över omstart. SD-loggningens separata pausknapp och RAM-only ZIP finns kvar.
 Tillgänglig RAM-backlog behålls nu genom kortavbrott och misslyckade
 loggskrivningar, men äldre rader kan fortfarande skrivas över i 64 KiB-ringen.
