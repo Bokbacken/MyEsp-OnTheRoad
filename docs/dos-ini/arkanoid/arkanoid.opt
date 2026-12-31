@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "game": "Arkanoid (1988)",
+  "patterns": [
+    {
+      "type": "tick-wait-loop",
+      "match": "06 B8 40 00 8E C0 26 A1 6C 00 07 8B D8 2B 06 ???? 3A 06 ???? 72 E9",
+      "lastAt": 15,
+      "limitAt": 19,
+      "ipAt": [0, 1, 4, 6, 10, 11, 13, 17, 21]
+    }
+  ]
+}

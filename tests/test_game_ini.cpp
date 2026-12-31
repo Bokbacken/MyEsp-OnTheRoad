@@ -155,5 +155,17 @@ int main()
         GameIni::parseGame("type=dos\nexecute=A.EXE\njoystick=5|50|20|40\njoy.center=|\n", "f", g);
         CHECK(g.layout.badLines == 0 && GameIni::joyBinding(g.layout.joy, GameIni::JoyCenter, sc, n, mac) && n >= 1 && !mac);
     }
+    {
+        GameIni::Game g;
+        GameIni::parseGame("type=scumm\nengine=sq1\naspect=8:5\nmargin=0|0|20|16,7\npad=80,8|44,2|18,5|44,2\nbutton=Skriv|@type|0|84,2|9,5|15|green\nbutton=^|up|10|84,2|9,5|15\nbutton=N|note:c|20|84,2|9,5|15\nbutton=X|@bogus|30|84,2|9,5|15\n", "f", g);
+        CHECK(g.layout.aspectW == 8 && g.layout.nButtons == 3 && g.layout.pad.present && g.layout.pad.x == 808 && g.layout.badLines == 1);
+        GameIni::ScummAct a;
+        CHECK(GameIni::resolveScumm("@type", a) && a.kind == GameIni::ScummAct::Type);
+        CHECK(GameIni::resolveScumm("up", a) && a.kind == GameIni::ScummAct::Key && a.code == 17);
+        CHECK(GameIni::resolveScumm("note:C", a) && a.kind == GameIni::ScummAct::Note && a.code == 'C');
+        CHECK(GameIni::resolveScumm("5", a) && a.code == '5' && !GameIni::resolveScumm("@bogus", a));
+        GameIni::parseGame("type=scumm\nengine=sq1\n", "f", g);   // no DOS preset for SCUMM
+        CHECK(g.layout.nButtons == 0 && !g.layout.aspectW && !g.layout.hasMargin);
+    }
     CHECK_DONE();
 }

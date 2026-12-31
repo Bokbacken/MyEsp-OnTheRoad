@@ -23,7 +23,7 @@ public:
     // mem must point to kTotalSize bytes (caller-owned): 1 MB of real-mode memory followed by the four VGA planes.
     void init(uint8_t* mem, const char* rootDir);
     // Loads an .EXE or .COM (name relative to root, DOS or host separators) and prepares the CPU.
-    bool load(const char* name, const char* cmdTail = "");
+    bool load(const char* name, const char* cmdTail = "") { parents_.clear(); return loadImpl(name, cmdTail, false); }
     // Runs for roughly 'instr' instructions of emulated time. Returns false once the program ended or faulted.
     bool run(int instr);
 
@@ -50,6 +50,7 @@ public:
     bool paletteDirty = false;
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
+    std::vector<TickWaitLoop> tickLoops;   // BIOS tick delays (.opt tick-wait-loop)
     std::vector<WaitFlagLoop> waitLoops;   // timer wait loops skipped in emulated time (.opt patterns, game.ini fix=idle)
     bool honorCgaPorts = false;   // CGA modes: ports 3D8/3D9 set the palette/background (game.ini fix=cgaports)
     bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)
@@ -123,7 +124,12 @@ public:
     bool vgaFill(uint32_t da, uint32_t n, uint8_t v) override;
 
 private:
-    struct Block { uint16_t seg, paras; bool used; };
+    struct Block { uint16_t seg, paras; bool used; uint16_t owner = 0; };
+    // A parent program suspended by INT 21h/4Bh while its child runs.
+    struct Parent { uint16_t r[8], s[4], ip, fl, psp, dtaSeg, dtaOff; std::string name; };
+    std::vector<Parent> parents_;
+    bool loadImpl(const char* name, const char* cmdTail, bool child);
+    void restoreParent(bool freeChild);
     struct Handle { FILE* f = nullptr; bool dev = false; bool ro = false; std::string key; };
     // Read-only files kept open after INT 21h/3Eh so a re-open (Tim does this constantly) skips the slow FAT open.
     struct CachedFile { std::string key; FILE* f; };

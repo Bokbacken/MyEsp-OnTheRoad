@@ -5,7 +5,7 @@
 namespace UiLoom {
 // Starts Loom from /sdcard/otr/loom/ (experimental).
 void show();
-bool showLibrary(const char *game, const char *dir, const char *bootId);   // game.ini type=scumm, engine=<game>
+bool showLibrary(const char *game, const char *dir, const char *bootId, const GameIni::Layout *layout = nullptr);   // game.ini type=scumm, engine=<game>
 bool libraryGame(const char *game);
 bool specGame(const GameIni::Game &g);                                              // game.ini type=scumm with gameid=: spec is complete and valid
 bool showSpec(const GameIni::Game &g, const char *dir, const char *bootId);

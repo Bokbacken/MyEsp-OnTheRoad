@@ -8,6 +8,25 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.52
+
+- **DOS: INT 21h/4Bh (starta program) stöds nu på riktigt:** föräldern ligger kvar i minnet medan barnet kör och återupptas när barnet avslutar (4Ch), och 4Dh returnerar barnets felkod. Behövs av startkedjor som Arkanoid II (`ARK2.COM` startar en resident startdel som i sin tur startar `REVOFDOH.DAT`). Tidigare gav 4Bh felkod 8 och spelet avslutades. På PC-värden når Arkanoid II nu EGA-titelbilden och spelet kör.
+- **`.opt` mönstertyp `tick-wait-loop`:** BIOS-tickväntan (`mov ax,[0040:006C]` … `sub`, `cmp al`, `jb`) hoppar fram till nästa tick i emulerad tid. `docs/dos-ini/arkanoid/arkanoid.opt` gör att Arkanoid 1 kör ca 30 % färre instruktioner på PC-värden.
+- **Exempelmappar** `docs/dos-ini/arkanoid` och `docs/dos-ini/arkanoid2` med `game.ini` (Arkanoid: E/M/K/Space, Arkanoid II: `args=EAM`, N/Y/Space). Ej verifierat på hårdvara.
+- **dos_host:** nytt steg `type=<text>` och flaggan `--log3`.
+
+## 0.32.51
+
+- **Webbeditor:** när en pad finns visas fält för x, y, b, h (som Bilddefinition) för att justera den exakt.
+
+## 0.32.50
+
+- **Webbeditor för SCUMM-layout:** fliken Knappar stödjer nu pad= (rita, flytta, åndra storlek, på/av), godkånner SCUMM-knappsyntax utan varning och har knappen "Importera standardlayout" som fyller i spelets ursprungliga bild, knappar och pad utifrån engine=. Owner-verifierat på hårdvara: åndrad game.ini för Indiana Jones 3 (knappar och pad till vånster, bild till höger) fungerar. Webbeditorn ej testad i webblåsare utanför vårdtest.
+
+## 0.32.49
+
+- **Layout för SCUMM/AGI/SCI i `game.ini`:** spel med `type=scumm` kan nu styra bildyta och knappar med `aspect`, `margin`, `pad=` och `button=` (samma procentformat som DOS). Utan dessa nycklar ser spelet ut som förut. Ny knappsyntax för SCUMM: `@back @skip @pause @menu @lclick @rclick @type @draft+ @draft-`, `note:c`, tangentnamnen `up down left right stop bksp enter esc tab space` samt ett enskilt tecken. Dagens layout för alla 22 spel finns som mallar i `docs/scumm-ini/<spel>/game.ini`. Ej verifierat på härdvara.
+
 ## 0.32.48
 
 - **Loggnivä sparas:** den generella loggnivän Fel/Varning (Info och Debug gäller bara tills nästa omstart, så att en loggöversvämning aldrig överlever en boot) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Debug-nivän häller dessutom SD-/SDIO-drivrutinerna (SD_HOST, eh_sdio, eh_rpc_ll, sdmmc_*) på Varning: deras loggar kom en burst per bussoverföring och, tillsammans med SD-loggskrivningen, drog ner enheten. Ej byggt/verifierat på härdvara.
