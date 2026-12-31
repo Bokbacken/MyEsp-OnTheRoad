@@ -451,6 +451,17 @@ esp_err_t handleDownload(httpd_req_t *req)
     return z.ok ? ESP_OK : ESP_FAIL;
 }
 
+// The SD/SDIO driver traces one burst per bus transfer (and the SD log writer itself causes transfers),
+// so at debug level they feed back into the log and swamp the device. Keep them at warning.
+void applyLevel(int level)
+{
+    esp_log_level_set("*", (esp_log_level_t)level);
+    const esp_log_level_t quiet = level > ESP_LOG_WARN ? ESP_LOG_WARN : (esp_log_level_t)level;
+    for (const char *tag : {"SD_HOST", "sdmmc_req", "sdmmc_cmd", "sdmmc_common", "sdmmc_init", "sdmmc_io",
+                            "eh_sdio", "eh_rpc_ll", "eh_rpc", "eh_transport"})
+        esp_log_level_set(tag, quiet);
+}
+
 void saveSettings()
 {
     MyNvs::Handle p("otrlog", false);
@@ -518,7 +529,7 @@ esp_err_t handleLogConfigControl(httpd_req_t *req)
     if (enabled && !BoardSd::traceSupported())
         return MyWeb::sendError(req, 400, "SD tracing is unavailable on this build");
     xSemaphoreTake(s_sdMtx, portMAX_DELAY);
-    esp_log_level_set("*", (esp_log_level_t)selected);
+    applyLevel(selected);
     s_logLevel.store(selected);
     BoardSd::setTrace(enabled);
     // Explicit SD tracing remains visible even when general verbosity is warning/error.
@@ -549,7 +560,7 @@ bool otr_log_init()
             if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_WARN) s_logLevel.store(lvl);
             s_sdEnabled.store(p.getBool("sd", false));
         }
-        esp_log_level_set("*", (esp_log_level_t)s_logLevel.load());
+        applyLevel(s_logLevel.load());
     }
     s_prev = esp_log_set_vprintf(hook);
     if (createPsramStackTask(sdTask, "log_sd", 4096, nullptr, 1, tskNO_AFFINITY) != pdPASS) ESP_LOGW(TAG, "SD writer not started");

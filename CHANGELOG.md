@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.32.48
 
-- **Loggnivä sparas:** den generella loggnivän Fel/Varning (Info och Debug gäller bara tills nästa omstart, så att en loggöversvämning aldrig överlever en boot) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Ej byggt/verifierat på härdvara.
+- **Loggnivä sparas:** den generella loggnivän Fel/Varning (Info och Debug gäller bara tills nästa omstart, så att en loggöversvämning aldrig överlever en boot) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Debug-nivän häller dessutom SD-/SDIO-drivrutinerna (SD_HOST, eh_sdio, eh_rpc_ll, sdmmc_*) på Varning: deras loggar kom en burst per bussoverföring och, tillsammans med SD-loggskrivningen, drog ner enheten. Ej byggt/verifierat på härdvara.
 
 ## 0.32.47
 
