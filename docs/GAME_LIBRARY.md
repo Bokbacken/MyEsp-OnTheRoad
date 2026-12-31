@@ -186,7 +186,7 @@ tangentrad under bilden).
 - `button=etikett|åtgärd|x|y|b|h[|färg]` där åtgärd är `@back`, `@skip` (hoppa replik), `@pause`, `@menu`, `@lclick`, `@rclick`,
   `@type` (skrivfönster, AGI/SCI), `@draft+`/`@draft-` och `note:c` (Loom), en tangent (`up down left right stop bksp enter esc tab space`)
   eller ett enskilt tecken (t.ex. `5`).
-- Färdiga mallar med dagens layout: `docs/scumm-ini/<spel>/game.ini`. Webbeditorn har ännu ingen visuell editor för SCUMM-layout.
+- Färdiga mallar med dagens layout: `docs/scumm-ini/<spel>/game.ini`. Webbeditorn (fliken Knappar) ritar och flyttar SCUMM-knapparna och padden ("Pad på/av") och har knappen "Importera standardlayout", som fyller i bild, knappar och pad med spelets ursprungliga layout efter engine=.
 
 ### Chip's Challenge i biblioteket
 

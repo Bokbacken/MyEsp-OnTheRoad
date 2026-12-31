@@ -118,6 +118,8 @@ textarea.raw { width: 100%; min-height: 18rem; font-family: ui-monospace, Consol
         <button type="button" class="secondary" id="b-del">Ta bort vald</button>
         <button type="button" class="secondary" id="b-clear">Rensa alla</button>
         <button type="button" class="secondary" id="b-joy">Joystick på/av</button>
+        <button type="button" class="secondary" id="b-pad" title="Styrplatta (type=scumm)">Pad på/av</button>
+        <button type="button" class="secondary" id="b-def" title="Fyller i spelets ursprungliga layout (type=scumm)">Importera standardlayout</button>
         <select id="tpl" style="width:auto;margin:0" title="Mall"></select>
         <button type="button" class="secondary" id="tpl-use">Använd mall</button>
         <button type="button" class="secondary" id="tpl-save">Spara som mall</button>
@@ -314,7 +316,7 @@ const JOY_ORDER = ['up', 'down', 'left', 'right', 'upleft', 'upright', 'downleft
 function parseIni(text) {
   const lines = (text || '').replace(/\r\n?/g, '\n').split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop();
-  const m = {lines, vals: {}, buttons: [], joy: null, jkeys: {}, unknown: []};
+  const m = {lines, vals: {}, buttons: [], joy: null, pad: null, jkeys: {}, unknown: []};
   lines.forEach(l => {
     const t = l.trim();
     if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') return;
@@ -327,6 +329,9 @@ function parseIni(text) {
     } else if (k === 'joystick') {
       const f = v.split('|').map(pc);
       if (f.length === 4 && f[2] > 0 && f[3] > 0 && !m.joy) m.joy = {x: f[0], y: f[1], w: f[2], h: f[3]};
+    } else if (k === 'pad') {
+      const f = v.split('|').map(pc);
+      if (f.length === 4 && f[2] > 0 && f[3] > 0 && !m.pad) m.pad = {x: f[0], y: f[1], w: f[2], h: f[3]};
     } else if (k.startsWith('joy.') && k.length > 4) {
       if (!(k.slice(4) in m.jkeys)) m.jkeys[k.slice(4)] = v;
     } else if (SINGLE.has(k)) { if (!(k in m.vals)) m.vals[k] = v; }
@@ -338,7 +343,8 @@ function pc(s) { const v = parseFloat(String(s).replace(',', '.')); return isNaN
 function serializeIni(m, kind) {
   const known = new Set((kind === 'game' ? FIELDS.game : FIELDS.category).map(f => f[0]));
   const out = [], done = new Set();
-  let placed = false, jplaced = false;
+  let placed = false, jplaced = false, pplaced = false;
+  const padLine = () => 'pad=' + [m.pad.x, m.pad.y, m.pad.w, m.pad.h].map(fmt).join('|');
   const joyLine = () => 'joystick=' + [m.joy.x, m.joy.y, m.joy.w, m.joy.h].map(fmt).join('|');
   const jkeyLines = () => {
     const ks = Object.keys(m.jkeys).filter(n => m.jkeys[n] !== '');
@@ -350,6 +356,7 @@ function serializeIni(m, kind) {
     const t = l.trim(), i = t.indexOf('=');
     const k = (t && t[0] !== ';' && t[0] !== '#' && t[0] !== '[' && i > 0) ? t.slice(0, i).trim().toLowerCase() : '';
     if (k === 'joystick' && kind === 'game') { if (m.joy && !jplaced) { out.push(joyLine(), ...jkeyLines()); jplaced = true; } continue; }
+    if (k === 'pad' && kind === 'game') { if (m.pad && !pplaced) { out.push(padLine()); pplaced = true; } continue; }
     if (k.startsWith('joy.') && kind === 'game' && m.joy) continue;
     if (k === 'button' && kind === 'game') { if (!placed) { out.push(...btn()); placed = true; } continue; }
     if (k && known.has(k)) {
@@ -363,6 +370,7 @@ function serializeIni(m, kind) {
   for (const k of known) if (!done.has(k) && m.vals[k] !== undefined && m.vals[k] !== '') out.push(k + '=' + m.vals[k]);
   if (!placed && kind === 'game') out.push(...btn());
   if (!jplaced && kind === 'game' && m.joy) out.push(joyLine(), ...jkeyLines());
+  if (!pplaced && kind === 'game' && m.pad) out.push(padLine());
   return out.join('\n') + '\n';
 }
 
@@ -392,6 +400,7 @@ function marginToArea(margin) {
 }
 // What the firmware uses when aspect/margin are left empty.
 function defaultImage(vals) {
+  if ((vals.type || '').toLowerCase() === 'scumm') return {aspect: '8:5', margin: '0|0|20|16.7'};
   const l = (vals.layout || ((vals.controls || '').toLowerCase() === 'buttons' ? 'platformer' : 'mouse')).toLowerCase();
   if (l === 'platformer') return {aspect: '4:3', margin: '18.4|0|18.4|20.8'};
   if (l === 'mouse') return {aspect: '10:7', margin: '12.5|0|0|0'};
@@ -418,6 +427,7 @@ function builtinTemplates() {
 function applyTemplate(model, text) {
   const t = parseIni(text);
   for (const k of ['controls', 'layout', 'aspect', 'margin']) model.vals[k] = t.vals[k] || '';
+  model.pad = t.pad ? Object.assign({}, t.pad) : model.pad;
   model.buttons = t.buttons.map(b => Object.assign({}, b));
 }
 function templateLabel(name, text) { const d = parseIni(text).vals.description; return d ? name + ' – ' + d : name; }
@@ -632,6 +642,11 @@ function drawStage() {
     h += '<div class="btn joy' + (selJoy ? ' sel' : '') + '" data-j="1" style="left:' + jy.x + '%;top:' + jy.y + '%;width:' + jy.w + '%;height:' + jy.h + '%">' +
       '<div class="ring"><div class="knob"></div></div><span class="h" data-r="1"></span></div>';
   }
+  const pd = cur.model.pad;
+  if (pd) {
+    h += '<div class="btn joy' + (selPad ? ' sel' : '') + '" data-p="1" style="left:' + pd.x + '%;top:' + pd.y + '%;width:' + pd.w + '%;height:' + pd.h + '%">' +
+      'Pad<span class="h" data-r="1"></span></div>';
+  }
   st.innerHTML = h;
 }
 function drawList() {
@@ -656,7 +671,7 @@ function drawList() {
   drawJoyPanel();
   if (!$('keys')) {
     const dl = document.createElement('datalist'); dl.id = 'keys';
-    dl.innerHTML = ['@back', '@rightclick'].concat(KEYS).map(k => '<option value="' + k + '">').join('');
+    dl.innerHTML = ['@back', '@rightclick'].concat(SCUMM_ACTS.slice(0, 5), ['@type', 'note:c'], KEYS).map(k => '<option value="' + k + '">').join('');
     document.body.appendChild(dl);
   }
   check();
@@ -757,13 +772,39 @@ function validMacro(s) {
   }
   return n >= 1 && n <= 3;
 }
+// Mirrors resolveScumm() in main/game_ini.cpp.
+const SCUMM_KEYS = ['up', 'down', 'right', 'left', 'stop', 'bksp', 'tab', 'enter', 'esc', 'space'];
+const SCUMM_ACTS = ['@back', '@skip', '@pause', '@menu', '@lclick', '@rclick', '@rightclick', '@type', '@draft+', '@draft-'];
+function validScumm(s) {
+  return SCUMM_ACTS.includes(s) || SCUMM_KEYS.includes(s) || /^note:./.test(s) || /^[\x21-\x7e]$/.test(s);
+}
+function validButton(s) { return validKeys(s) || validScumm(s); }
+// Original layout of the built-in SCUMM/AGI/SCI screen (same data as docs/scumm-ini).
+function scummDefault(engine) {
+  const side = [['<', '@back', 0.8, 'muted'], ['Hoppa', '@skip', 11.7, 'blue'], ['Paus', '@pause', 22.5, 'muted'], ['Meny', '@menu', 33.3, 'blue']];
+  const b = [];
+  side.forEach(s => b.push({label: s[0], keys: s[1], x: 80.8, y: s[2], w: 18.5, h: 9.6, color: s[3]}));
+  b.push({label: 'L', keys: '@lclick', x: 80.8, y: 89.6, w: 8.9, h: 9.6, color: 'blue'});
+  b.push({label: 'R', keys: '@rclick', x: 90.4, y: 89.6, w: 8.9, h: 9.6, color: 'blue'});
+  const row = (items, w, step) => items.forEach((it, i) => b.push({label: it[0], keys: it[1], x: Math.round(i * step * 10) / 10, y: 84.2, w, h: 15, color: it[2] || 'blue'}));
+  const digits = n => Array.from({length: n}, (_, i) => { const d = String((i + 1) % 10); return [d, d]; });
+  const e = engine.toLowerCase();
+  if (e === 'loom') row(['c', 'd', 'e', 'f', 'g', 'a', 'b', 'C'].map(n => [n, 'note:' + n]).concat([['>>', '@draft+', 'green'], ['<<', '@draft-', 'green']]), 7.5, 8);
+  else if (e === 'indy3') row(digits(9), 8.5, 8.9);
+  else if (e === 'monkey2') row(digits(10).concat([['<-', 'bksp', 'green'], ['Enter', 'enter', 'green']]), 6.2, 6.6);
+  else if (['tentacle', 'zak', 'monkey', 'indy4'].includes(e)) { /* no key row */ }
+  else if (/^(sq|pq|lb|mh|goldrush|drbrain)/.test(e))
+    row([['Skriv', '@type', 'green'], ['^', 'up'], ['v', 'down'], ['<', 'left'], ['>', 'right'], ['Stopp', 'stop'], ['<-', 'bksp'], ['Enter', 'enter', 'green']], 9.5, 10);
+  else return null;
+  return {aspect: '8:5', margin: '0|0|20|16.7', buttons: b, pad: {x: 80.8, y: 44.2, w: 18.5, h: 44.2}};
+}
 function check() {
   const w = [];
   const bs = cur.model.buttons;
   if (bs.length > 24) w.push('Fler än 24 knappar: resten hoppas över.');
   bs.forEach((b, i) => {
     const n = '“' + (b.label || '#' + (i + 1)) + '”';
-    if (!validKeys(b.keys)) w.push(n + ': okänd tangent “' + b.keys + '”.');
+    if (!(typeOf() === 'scumm' ? validButton(b.keys) : validKeys(b.keys))) w.push(n + ': okänd tangent “' + b.keys + '”.');
     if (b.w <= 0 || b.h <= 0 || b.x < 0 || b.y < 0 || b.x + b.w > 100.001 || b.y + b.h > 100.001) w.push(n + ': ligger utanför skärmen.');
   });
   const jk = cur.model.jkeys || {};
@@ -775,21 +816,21 @@ function clampBtn(b) {
   b.w = Math.max(1, Math.min(100, b.w)); b.h = Math.max(1, Math.min(100, b.h));
   b.x = Math.max(0, Math.min(100 - b.w, b.x)); b.y = Math.max(0, Math.min(100 - b.h, b.y));
 }
-let drag = null, selJoy = false;
+let drag = null, selJoy = false, selPad = false;
 $('stage').addEventListener('pointerdown', e => {
   const el = e.target.closest('.btn');
-  if (!el) { selBtn = -1; selJoy = false; drawStage(); drawList(); return; }
-  const isJoy = !!el.dataset.j;
-  const i = isJoy ? -1 : +el.dataset.i, b = isJoy ? cur.model.joy : cur.model.buttons[i];
-  selBtn = i; selJoy = isJoy;
+  if (!el) { selBtn = -1; selJoy = false; selPad = false; drawStage(); drawList(); return; }
+  const isJoy = !!el.dataset.j, isPad = !!el.dataset.p;
+  const i = isJoy || isPad ? -1 : +el.dataset.i, b = isJoy ? cur.model.joy : isPad ? cur.model.pad : cur.model.buttons[i];
+  selBtn = i; selJoy = isJoy; selPad = isPad;
   const r = $('stage').getBoundingClientRect();
-  drag = {i, joy: isJoy, resize: !!e.target.dataset.r, px: e.clientX, py: e.clientY, b0: {...b}, r};
+  drag = {i, joy: isJoy, pad: isPad, resize: !!e.target.dataset.r, px: e.clientX, py: e.clientY, b0: {...b}, r};
   $('stage').setPointerCapture(e.pointerId);
   drawStage(); drawList();
 });
 $('stage').addEventListener('pointermove', e => {
   if (!drag) return;
-  const b = drag.joy ? cur.model.joy : cur.model.buttons[drag.i];
+  const b = drag.joy ? cur.model.joy : drag.pad ? cur.model.pad : cur.model.buttons[drag.i];
   const snap = parseFloat($('snap').value) || 0;
   const q = v => snap ? Math.round(v / snap) * snap : Math.round(v * 10) / 10;
   const dx = (e.clientX - drag.px) / drag.r.width * 100, dy = (e.clientY - drag.py) / drag.r.height * 100;
@@ -809,6 +850,22 @@ $('b-joy').onclick = () => {
   const m = cur.model;
   m.joy = m.joy ? null : {x: 2, y: 55, w: 22, h: 40};
   selJoy = !!m.joy; selBtn = -1; dirty = true; drawStage(); drawList();
+};
+$('b-pad').onclick = () => {
+  const m = cur.model;
+  m.pad = m.pad ? null : {x: 80.8, y: 44.2, w: 18.5, h: 44.2};
+  selPad = !!m.pad; selJoy = false; selBtn = -1; dirty = true; drawStage(); drawList();
+};
+$('b-def').onclick = () => {
+  if (cur.kind !== 'game') return;
+  const d = scummDefault(cur.model.vals.engine || '');
+  if (!d) { alert('Ingen standardlayout finns för engine=' + (cur.model.vals.engine || '(tomt)') + '.'); return; }
+  if ((cur.model.buttons.length || cur.model.pad) && !confirm('Ersätta nuvarande knappar och pad med standardlayouten?')) return;
+  cur.model.vals.type = cur.model.vals.type || 'scumm';
+  cur.model.vals.layout = 'none';
+  cur.model.vals.aspect = d.aspect; cur.model.vals.margin = d.margin;
+  cur.model.buttons = d.buttons; cur.model.pad = d.pad;
+  selBtn = -1; selPad = false; selJoy = false; dirty = true; imgSync(); drawStage(); drawList();
 };
 $('b-del').onclick = () => { if (selBtn >= 0) { cur.model.buttons.splice(selBtn, 1); selBtn = -1; dirty = true; drawStage(); drawList(); } };
 $('b-clear').onclick = () => { if (confirm('Ta bort alla knappar?')) { cur.model.buttons = []; selBtn = -1; dirty = true; drawStage(); drawList(); } };

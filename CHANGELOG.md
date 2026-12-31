@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.50
+
+- **Webbeditor för SCUMM-layout:** fliken Knappar stödjer nu pad= (rita, flytta, åndra storlek, på/av), godkånner SCUMM-knappsyntax utan varning och har knappen "Importera standardlayout" som fyller i spelets ursprungliga bild, knappar och pad utifrån engine=. Owner-verifierat på hårdvara: åndrad game.ini för Indiana Jones 3 (knappar och pad till vånster, bild till höger) fungerar. Webbeditorn ej testad i webblåsare utanför vårdtest.
+
 ## 0.32.49
 
 - **Layout för SCUMM/AGI/SCI i `game.ini`:** spel med `type=scumm` kan nu styra bildyta och knappar med `aspect`, `margin`, `pad=` och `button=` (samma procentformat som DOS). Utan dessa nycklar ser spelet ut som förut. Ny knappsyntax för SCUMM: `@back @skip @pause @menu @lclick @rclick @type @draft+ @draft-`, `note:c`, tangentnamnen `up down left right stop bksp enter esc tab space` samt ett enskilt tecken. Dagens layout för alla 22 spel finns som mallar i `docs/scumm-ini/<spel>/game.ini`. Ej verifierat på härdvara.
