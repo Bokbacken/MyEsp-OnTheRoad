@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.49
+
+- **Layout för SCUMM/AGI/SCI i `game.ini`:** spel med `type=scumm` kan nu styra bildyta och knappar med `aspect`, `margin`, `pad=` och `button=` (samma procentformat som DOS). Utan dessa nycklar ser spelet ut som förut. Ny knappsyntax för SCUMM: `@back @skip @pause @menu @lclick @rclick @type @draft+ @draft-`, `note:c`, tangentnamnen `up down left right stop bksp enter esc tab space` samt ett enskilt tecken. Dagens layout för alla 22 spel finns som mallar i `docs/scumm-ini/<spel>/game.ini`. Ej verifierat på härdvara.
+
 ## 0.32.48
 
 - **Loggnivä sparas:** den generella loggnivän Fel/Varning (Info och Debug gäller bara tills nästa omstart, så att en loggöversvämning aldrig överlever en boot) och SD-loggningens på/av som ställs i webbens Diagnostik sparas nu över omstart (NVS `otrlog`). Ny standard: Varning och SD-loggning av (skånar SD-kortet). Slå på Info/SD i Diagnostik vid behov, t.ex. för felsökning. Debug-nivän häller dessutom SD-/SDIO-drivrutinerna (SD_HOST, eh_sdio, eh_rpc_ll, sdmmc_*) på Varning: deras loggar kom en burst per bussoverföring och, tillsammans med SD-loggskrivningen, drog ner enheten. Ej byggt/verifierat på härdvara.

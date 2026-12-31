@@ -173,6 +173,21 @@ Regler:
 - **Gissning av `type`:** en mapp med en enda `.exe`/`.com` utan `type` behandlas som `dos`. Allt annat kräver
   `game.ini`.
 
+### Skärmyta och knappar för SCUMM/AGI/SCI (`type=scumm`)
+
+Spel med `type=scumm` använder `aspect`, `margin`, `pad=` och `button=` som DOS-spelen (positioner i procent av skärmen), men utan
+förinställning: saknas alla fyra används den inbyggda layouten (bild 640x400 uppe till vänster, sidokolumn till höger och
+tangentrad under bilden).
+
+- `aspect`/`margin` ger bilden: största rektangeln med formen `aspect` (standard 8:5) inom skärmen minus marginalerna, centrerad där.
+  Peksignalen följer bilden. Ändrar du bara bilden men inte knapparna ligger de inbyggda knapparna kvar där de var, så ange knappar också.
+- Så snart `button=` eller `pad=` finns ersätter de hela den inbyggda knappsatsen. Knappar läggs ovanpå bilden och kan överlappa den.
+- `pad=x|y|w|h`: pekplattan som flyttar pekaren (L/R-klick görs med `@lclick`/`@rclick`).
+- `button=etikett|åtgärd|x|y|b|h[|färg]` där åtgärd är `@back`, `@skip` (hoppa replik), `@pause`, `@menu`, `@lclick`, `@rclick`,
+  `@type` (skrivfönster, AGI/SCI), `@draft+`/`@draft-` och `note:c` (Loom), en tangent (`up down left right stop bksp enter esc tab space`)
+  eller ett enskilt tecken (t.ex. `5`).
+- Färdiga mallar med dagens layout: `docs/scumm-ini/<spel>/game.ini`. Webbeditorn har ännu ingen visuell editor för SCUMM-layout.
+
 ### Chip's Challenge i biblioteket
 
 Lägg spelet i t.ex. `/games/arkad/chips/` med `game.ini` (`type=chips`, `name=Chip's Challenge`). Nivåseten ligger

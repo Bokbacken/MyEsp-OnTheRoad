@@ -51,6 +51,7 @@ struct Layout {
     int nButtons = 0;
     ButtonDef buttons[kMaxButtons];
     JoyDef joy;
+    struct Pad { bool present = false; int16_t x = 0, y = 0, w = 0, h = 0; } pad;   // SCUMM touch pad (pad=x|y|w|h)
     int badLines = 0;                  // margin/aspect/button/joystick lines that could not be used
 };
 
@@ -60,6 +61,14 @@ struct KeySpec {
     uint8_t sc[3] = {0, 0, 0};         // PC/XT set 1 scan codes
     int n = 0;
 };
+
+// Action of a button in a type=scumm layout (see resolveScumm). Key codes are the engine's: ASCII, arrows 17-20 (up, down,
+// right, left), 21 = stop.
+struct ScummAct {
+    enum Kind { Key, Back, Skip, Pause, Menu, LClick, RClick, Type, DraftFwd, DraftRev, Note } kind = Key;
+    int code = 0;
+};
+bool resolveScumm(const char *spec, ScummAct &out);
 
 enum DosFix : uint32_t { FixEga64 = 1, FixNoPageSelect = 2, FixCgaPorts = 4, FixIdleSkip = 8 };
 // "ega64,nopageselect" -> DosFix bits; unknown names are counted in `bad`.

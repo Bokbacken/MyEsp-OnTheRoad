@@ -69,6 +69,9 @@ int s_padAccX = 0, s_padAccY = 0;
 char s_saveDir[96] = {0};   // saves/guest or saves/pN, like Beneath a Steel Sky
 GamePlayers::Session s_session{"/loom_stats.bin", "loom"};
 bool s_tentacle = false;   // Every game except Loom shares this screen: no distaff, notebook or notes
+GameIni::Layout s_layout;   // game.ini layout of a library game (type=scumm)
+bool s_useLayout = false;    // true when it sets aspect/margin/buttons/pad; otherwise the built-in layout is used
+int s_viewX = 0, s_viewY = 0;
 bool s_specOn = false;     // data-driven game from game.ini (OtrScumm::Spec), see showSpec
 OtrScumm::Spec s_spec;
 int s_mi = 0;              // 1/2 = Monkey Island, 3/4 = Indiana Jones, 5 = Zak, 6 = Space Quest I (AGI) (with s_tentacle set)
@@ -1023,6 +1026,69 @@ void showZak()
 }
 
 namespace {
+uint32_t layoutColor(const char *name)
+{
+    if (!strcasecmp(name, "blue")) return Theme::BLUE;
+    if (!strcasecmp(name, "red")) return Theme::RED;
+    if (!strcasecmp(name, "green")) return Theme::GREEN;
+    if (!strcasecmp(name, "accent")) return Theme::ACCENT;
+    if (!strcasecmp(name, "gold")) return 0xF2B632;
+    if (!strcasecmp(name, "teal")) return 0x2DD4BF;
+    return Theme::MUTED;
+}
+
+GameIni::ScummAct s_acts[GameIni::kMaxButtons];
+
+void layoutAction(lv_event_t *e)
+{
+    const auto *a = static_cast<const GameIni::ScummAct *>(lv_event_get_user_data(e));
+    switch (a->kind) {
+    case GameIni::ScummAct::Key: OtrSky::pressKey(a->code); break;
+    case GameIni::ScummAct::Back: leave(); break;
+    case GameIni::ScummAct::Skip: OtrSky::skipLine(); break;
+    case GameIni::ScummAct::Pause:
+        s_pausedOn = !s_pausedOn;
+        OtrSky::setPaused(s_pausedOn);
+        lv_obj_set_style_bg_color(static_cast<lv_obj_t *>(lv_event_get_current_target(e)),
+                                  lv_color_hex(s_pausedOn ? Theme::GREEN : Theme::MUTED), 0);
+        break;
+    case GameIni::ScummAct::Menu: if (!s_dlgOpen) openMenu(); break;
+    case GameIni::ScummAct::LClick: padClick(false); break;
+    case GameIni::ScummAct::RClick: padClick(true); break;
+    case GameIni::ScummAct::Type: openTyping(); break;
+    case GameIni::ScummAct::DraftFwd: if (!s_tentacle) replayDraft(false); break;
+    case GameIni::ScummAct::DraftRev: if (!s_tentacle) replayDraft(true); break;
+    case GameIni::ScummAct::Note: if (!s_tentacle) playNote(char(a->code)); break;
+    }
+}
+
+// Buttons and touch pad of the game.ini layout (positions are tenths of a percent of the screen).
+void buildLayoutControls(lv_obj_t *screen, int sw, int sh)
+{
+    const GameIni::Layout::Pad &p = s_layout.pad;
+    if (p.present) {
+        auto *pad = lv_obj_create(screen);
+        lv_obj_remove_style_all(pad);
+        lv_obj_set_size(pad, p.w * sw / 1000, p.h * sh / 1000);
+        lv_obj_set_pos(pad, p.x * sw / 1000, p.y * sh / 1000);
+        lv_obj_set_style_bg_color(pad, lv_color_hex(0x303030), 0);
+        lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(pad, 8, 0);
+        lv_obj_remove_flag(pad, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(pad, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(pad, padEvent, LV_EVENT_ALL, nullptr);
+    }
+    for (int i = 0; i < s_layout.nButtons; ++i) {
+        const GameIni::ButtonDef &d = s_layout.buttons[i];
+        if (!GameIni::resolveScumm(d.keys, s_acts[i])) continue;
+        const char *text = d.label;
+        if (s_acts[i].kind == GameIni::ScummAct::Back && !strcmp(text, "<")) text = LV_SYMBOL_LEFT;
+        auto *b = Theme::button(screen, text, d.w * sw / 1000, d.h * sh / 1000, layoutColor(d.color));
+        lv_obj_set_pos(b, d.x * sw / 1000, d.y * sh / 1000);
+        lv_obj_add_event_cb(b, layoutAction, LV_EVENT_CLICKED, &s_acts[i]);
+    }
+}
+
 void launch()
 {
     AppWeb::suspend();   // Frees RAM for the engine; no file transfer while the game runs
@@ -1059,6 +1125,28 @@ void launch()
         s_viewH = UiMetrics::screenH() - 40;
         s_viewW = s_viewH * SkyTouch::GAME_W / SkyTouch::GAME_H;
     }
+    s_viewX = s_viewY = 0;
+    if (s_useLayout && (s_layout.aspectW || s_layout.hasMargin)) {
+        // Largest picture of the given shape inside the screen minus the margins, centred there.
+        const int sw = UiMetrics::screenW(), sh = UiMetrics::screenH();
+        const int aw = s_layout.aspectW > 0 ? s_layout.aspectW : SkyTouch::GAME_W;
+        const int ah = s_layout.aspectH > 0 ? s_layout.aspectH : SkyTouch::GAME_H;
+        const int mL = s_layout.margin[0] * sw / 1000, mT = s_layout.margin[1] * sh / 1000;
+        const int availW = sw - mL - s_layout.margin[2] * sw / 1000;
+        const int availH = sh - mT - s_layout.margin[3] * sh / 1000;
+        int w = availW, h = w * ah / aw;
+        if (h > availH) {
+            h = availH;
+            w = h * aw / ah;
+        }
+        if (w >= 64 && h >= 40) {
+            s_viewW = w;
+            s_viewH = h;
+            s_viewX = mL + (availW - w) / 2;
+            s_viewY = mT + (availH - h) / 2;
+        }
+    }
+    const bool custom = s_useLayout && (s_layout.nButtons > 0 || s_layout.pad.present);
     s_stride = lv_draw_buf_width_to_stride(s_viewW, LV_COLOR_FORMAT_RGB565) / 2;
     s_pix = static_cast<uint8_t *>(heap_caps_calloc(OtrSky::PIXELS, 1, MALLOC_CAP_SPIRAM));
     s_pal = static_cast<uint8_t *>(heap_caps_calloc(768, 1, MALLOC_CAP_8BIT));
@@ -1085,6 +1173,7 @@ void launch()
 
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
+    if (!custom) {
     const int sideX = s_viewW + 6;
     const int bw = SIDE_W - 12, bh = 46;
     auto *back = Theme::button(screen, LV_SYMBOL_LEFT, bw, bh, Theme::MUTED);
@@ -1127,10 +1216,11 @@ void launch()
     auto *rb = Theme::button(screen, "R", hw, bh, Theme::BLUE);
     lv_obj_set_pos(rb, sideX + hw + 6, padY + padH + 6);
     lv_obj_add_event_cb(rb, [](lv_event_t *) { padClick(true); }, LV_EVENT_CLICKED, nullptr);
+    }
 
     s_canvas = lv_canvas_create(screen);
     lv_canvas_set_buffer(s_canvas, s_fb, s_viewW, s_viewH, LV_COLOR_FORMAT_RGB565);
-    lv_obj_set_pos(s_canvas, 0, 0);
+    lv_obj_set_pos(s_canvas, s_viewX, s_viewY);
     lv_obj_set_clickable(s_canvas, true);
     lv_obj_remove_flag(s_canvas, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_canvas, touchEvent, LV_EVENT_ALL, nullptr);
@@ -1138,9 +1228,11 @@ void launch()
     s_status = Theme::label(screen, "", &my_font_14, Theme::MUTED);
     lv_obj_set_width(s_status, s_viewW - 8);
     lv_label_set_long_mode(s_status, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_pos(s_status, 4, s_viewH - 22);
+    lv_obj_set_pos(s_status, s_viewX + 4, s_viewY + s_viewH - 22);
+    if (custom) buildLayoutControls(screen, UiMetrics::screenW(), UiMetrics::screenH());
 
     // Distaff keys and draft replay under the picture
+    if (!custom) {
     const int keyY = s_viewH + 4;
     const int keyH = LV_MAX(32, UiMetrics::screenH() - keyY - 4);
     const int kw = (s_viewW - 9 * 4) / 10;
@@ -1186,6 +1278,7 @@ void launch()
                 OtrSky::pressKey(int(reinterpret_cast<intptr_t>(lv_event_get_user_data(e))));
             }, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(i < 9 ? '1' + i : i == 9 ? '0' : i == 10 ? 8 : 13)));
         }
+    }
     }
     auto *timer = lv_timer_create(tick, 40, nullptr);
     lv_obj_add_event_cb(screen, [](lv_event_t *event) {
@@ -1236,8 +1329,10 @@ void launch()
 }
 }  // namespace
 
-bool showLibrary(const char *game, const char *dir, const char *bootId)
+bool showLibrary(const char *game, const char *dir, const char *bootId, const GameIni::Layout *layout)
 {
+    s_useLayout = layout && (layout->aspectW || layout->hasMargin || layout->nButtons > 0 || layout->pad.present);
+    if (s_useLayout) s_layout = *layout;
     struct Entry { const char *name; void (*fn)(); };
     static const Entry kTable[] = {
         {"loom", show}, {"tentacle", showTentacle}, {"zak", showZak},
@@ -1285,6 +1380,8 @@ bool showSpec(const GameIni::Game &g, const char *dir, const char *bootId)
     if (strlen(dir) >= sizeof(s_libDir)) return false;
     fillSpec(g, s_spec);
     s_specOn = true;
+    s_useLayout = g.layout.aspectW || g.layout.hasMargin || g.layout.nButtons > 0 || g.layout.pad.present;
+    if (s_useLayout) s_layout = g.layout;
     snprintf(s_libDir, sizeof(s_libDir), "%s", dir);
     snprintf(s_libSave, sizeof(s_libSave), "%s/saves", dir);
     snprintf(s_libId, sizeof(s_libId), "%s", bootId);

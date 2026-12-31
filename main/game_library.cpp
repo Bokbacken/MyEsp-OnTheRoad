@@ -224,7 +224,7 @@ bool run(const char *id)
         UiKeen::show(g.ini.version, dir, id);
         return true;
     }
-    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::showSpec(g.ini, dir, id) : UiLoom::showLibrary(g.ini.engine, dir, id);
+    if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::showSpec(g.ini, dir, id) : UiLoom::showLibrary(g.ini.engine, dir, id, &g.ini.layout);
     if (!strcmp(g.ini.type, "chips")) {
         UiChips::show(dir, id);
         return true;

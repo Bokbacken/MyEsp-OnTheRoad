@@ -384,6 +384,26 @@ bool resolveKeys(const char *spec, KeySpec &out)
     return true;
 }
 
+bool resolveScumm(const char *spec, ScummAct &out)
+{
+    out = ScummAct();
+    if (!spec || !*spec) return false;
+    struct Named { const char *name; ScummAct::Kind kind; };
+    static const Named kActs[] = {{"@back", ScummAct::Back}, {"@skip", ScummAct::Skip}, {"@pause", ScummAct::Pause},
+                                  {"@menu", ScummAct::Menu}, {"@lclick", ScummAct::LClick}, {"@rclick", ScummAct::RClick},
+                                  {"@rightclick", ScummAct::RClick}, {"@type", ScummAct::Type},
+                                  {"@draft+", ScummAct::DraftFwd}, {"@draft-", ScummAct::DraftRev}};
+    for (const Named &a : kActs)
+        if (!strcasecmp(spec, a.name)) { out.kind = a.kind; return true; }
+    if (!strncasecmp(spec, "note:", 5) && spec[5] && !spec[6]) { out.kind = ScummAct::Note; out.code = spec[5]; return true; }
+    struct Key { const char *name; int code; };
+    static const Key kNames[] = {{"up", 17}, {"down", 18}, {"right", 19}, {"left", 20}, {"stop", 21}, {"bksp", 8},
+                                 {"tab", 9}, {"enter", 13}, {"esc", 27}, {"space", 32}};
+    for (const Key &k : kNames)
+        if (!strcasecmp(spec, k.name)) { out.code = k.code; return true; }
+    if (spec[0] >= 32 && spec[0] < 127 && !spec[1]) { out.code = spec[0]; return true; }
+    return false;
+}
 namespace {
 const char *const kJoyNames[JoyDirs] = {"up", "down", "left", "right", "upleft", "upright", "downleft", "downright", "center"};
 const char *const kJoyDefault[4] = {"up", "down", "left", "right"};
@@ -606,7 +626,8 @@ void parseGame(const char *text, const char *folder, Game &out)
             ButtonDef b;
             KeySpec ks;
             int v[4] = {0, 0, 0, 0};
-            bool ok = (n == 6 || n == 7) && resolveKeys(keysField, ks);
+            ScummAct sa;
+            bool ok = (n == 6 || n == 7) && (resolveKeys(keysField, ks) || resolveScumm(keysField, sa));
             for (int i = 0; ok && i < 4; ++i) ok = parsePercent(f[2 + i], v[i]);
             if (ok && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1000 && v[1] + v[3] <= 1000 && out.layout.nButtons < kMaxButtons) {
                 copy(b.label, sizeof(b.label), f[0], strlen(f[0]));
@@ -614,6 +635,26 @@ void parseGame(const char *text, const char *folder, Game &out)
                 if (n == 7) copy(b.color, sizeof(b.color), f[6], strlen(f[6]));
                 b.x = int16_t(v[0]); b.y = int16_t(v[1]); b.w = int16_t(v[2]); b.h = int16_t(v[3]);
                 out.layout.buttons[out.layout.nButtons++] = b;
+            } else {
+                ++out.layout.badLines;
+            }
+        } else if (!strcmp(ln.key, "pad")) {
+            // x|y|w|h (SCUMM touch pad)
+            char f[4][12];
+            int n = 0, v[4] = {0, 0, 0, 0};
+            for (const char *s = ln.val; n < 4;) {
+                const char *bar = strchr(s, '|');
+                copy(f[n], sizeof(f[n]), s, bar ? size_t(bar - s) : strlen(s));
+                ++n;
+                if (!bar) break;
+                s = bar + 1;
+            }
+            bool ok = n == 4;
+            for (int i = 0; ok && i < 4; ++i) ok = parsePercent(f[i], v[i]);
+            if (ok && v[2] > 0 && v[3] > 0 && v[0] + v[2] <= 1000 && v[1] + v[3] <= 1000) {
+                out.layout.pad.present = true;
+                out.layout.pad.x = int16_t(v[0]); out.layout.pad.y = int16_t(v[1]);
+                out.layout.pad.w = int16_t(v[2]); out.layout.pad.h = int16_t(v[3]);
             } else {
                 ++out.layout.badLines;
             }
@@ -657,7 +698,7 @@ void parseGame(const char *text, const char *folder, Game &out)
         }
     }
     defaults(out, folder);
-    applyPreset(out.layout, !strcmp(out.controls, "buttons"));
+    if (strcmp(out.type, "scumm")) applyPreset(out.layout, !strcmp(out.controls, "buttons"));   // SCUMM: only what the file says
 }
 
 }  // namespace GameIni
