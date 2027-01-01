@@ -249,10 +249,15 @@ static void runTest(void *arg)
 	size_t scriptNext = 0;
 	uint32_t shownHash = 0;
 	int64_t tPresent = t0;
+	int64_t tVga = t0;
 	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
 		const int64_t now = esp_timer_get_time();
+		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
+			pc_vga_step(pc);
+			tVga = now;
+		}
 		if (scriptNext < sizeof(SCRIPT) / sizeof(SCRIPT[0]) && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
 			ESP_LOGI(TAG, "keys: %s", SCRIPT[scriptNext].text[0] == ' ' ? "<space>" : SCRIPT[scriptNext].text);
 			feedText(&feed, SCRIPT[scriptNext++].text);
