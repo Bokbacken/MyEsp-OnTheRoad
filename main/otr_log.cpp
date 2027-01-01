@@ -466,8 +466,8 @@ void saveSettings()
 {
     MyNvs::Handle p("otrlog", false);
     if (!p) return;
-    // Info/debug are for the current session only: a flood of log lines must never survive a reboot.
-    p.setU8("level", (uint8_t)(s_logLevel.load() < ESP_LOG_WARN ? s_logLevel.load() : ESP_LOG_WARN));
+    // Debug is for the current session only (a flood of log lines must never survive a reboot); info is kept.
+    p.setU8("level", (uint8_t)(s_logLevel.load() < ESP_LOG_INFO ? s_logLevel.load() : ESP_LOG_INFO));
     p.setBool("sd", s_sdEnabled.load());
 }
 
@@ -557,7 +557,7 @@ bool otr_log_init()
         MyNvs::Handle p("otrlog", true);   // Persisted choice from the web diagnostics page
         if (p) {
             const int lvl = p.getU8("level", ESP_LOG_WARN);
-            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_WARN) s_logLevel.store(lvl);
+            if (lvl >= ESP_LOG_ERROR && lvl <= ESP_LOG_INFO) s_logLevel.store(lvl);
             s_sdEnabled.store(p.getBool("sd", false));
         }
         applyLevel(s_logLevel.load());
