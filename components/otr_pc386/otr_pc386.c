@@ -27,6 +27,9 @@ static const char *TAG = "pc386";
 // Not attached: tiny386 can also use the raw SD card as a disk (/dev/mmcblk0), which this port does not offer.
 void *rawsd = NULL;
 
+/* Inget nätverk: ne2000 läser pekaren men ingen sändare registreras. */
+void (*_Atomic esp32_send_packet)(uint8_t *buf, int size) = NULL;
+
 uint32_t get_uticks()
 {
 	return (uint32_t) esp_system_get_time();
