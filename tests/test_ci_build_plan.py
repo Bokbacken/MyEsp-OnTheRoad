@@ -29,7 +29,7 @@ class BuildPlanTests(unittest.TestCase):
     def test_build_command_is_one_shell_argument(self):
         root = Path(__file__).resolve().parents[1]
         workflow = (root / ".github/workflows/build.yaml").read_text()
-        build = workflow.split("- name: Build with ESP-IDF v6.1", 1)[1]
+        build = workflow.split("- name: Build with ESP-IDF v6.2-beta1", 1)[1]
         command = build.split("command: |\n", 1)[1].split("\n      - name:", 1)[0]
         # The IDF action embeds its command in a single-quoted bash -c argument.
         self.assertEqual(len(shlex.split(f"bash -c '{command}'")), 3)
