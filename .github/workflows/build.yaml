@@ -228,10 +228,10 @@ jobs:
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Build with ESP-IDF v6.1
+      - name: Build with ESP-IDF v6.2-beta1
         uses: espressif/esp-idf-ci-action@v1
         with:
-          esp_idf_version: v6.1
+          esp_idf_version: v6.2-beta1
           target: ${{ matrix.target }}
           command: |
             set -eu
