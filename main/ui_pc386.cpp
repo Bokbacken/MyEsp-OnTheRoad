@@ -18,12 +18,19 @@ constexpr const char *TAG = "pc386_ui";
 std::atomic<bool> s_active{false};
 bool s_warned = false;
 
+// LVGL lock held (the Back button's handler).
 void leave()
 {
-    DisplayLock lock;
     if (!s_active.exchange(false)) return;
     Display::setLandscape(false);
     UiYatzy::showMenu();
+}
+
+// Called from the test task when it ends.
+void leaveLocked()
+{
+    DisplayLock lock;
+    leave();
 }
 
 void show()
