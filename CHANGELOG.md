@@ -10,7 +10,7 @@ a published GitHub Release.
 
 ## 0.32.66
 
-- PC-spåret: `pc386.test` startar nu gästen i spelläge (ingen Wi-Fi/webb, mer ledigt minne); när testet slutar eller Tillbaka trycks startar enheten om till normalt läge. Ej verifierat på hårdvara.
+- PC-spåret: `pc386.test` startar nu gästen i spelläge (ingen Wi-Fi/webb, mer ledigt minne); när testet slutar eller Tillbaka trycks startar enheten om till normalt läge. Loggen visar även ledigt körbart internminne (P4 har inget separat IRAM). Ej verifierat på hårdvara.
 
 ## 0.32.65
 
