@@ -6,7 +6,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <stdlib.h>
+
+#include "esp_heap_caps.h"
+#include "esp_littlefs.h"
 #include "esp_log.h"
+#include "esp_partition.h"
 #include "esp_system.h"
 #include "esp_vfs_fat.h"
 #include "my_log.h"
@@ -137,6 +142,8 @@ Usage usage()
 
 namespace MyFat {
 
+enum class Fs { NONE, FAT, LFS };
+static Fs s_fs = Fs::NONE;
 static bool s_mounted = false;
 static char s_base[16] = "";
 static char s_label[16] = "";
@@ -160,14 +167,14 @@ static void healthCheck()
     while ((e = readdir(d)) != nullptr) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         s_totalEntries++;
-        bool bad = e->d_name[0] == 0;
-        for (const unsigned char *p = (const unsigned char *)e->d_name; *p && !bad; ++p) {
+        bool bad = s_fs == Fs::FAT && e->d_name[0] == 0;
+        for (const unsigned char *p = (const unsigned char *)e->d_name; s_fs == Fs::FAT && *p && !bad; ++p) {
             if (*p < 0x20 || *p > 0x7E) bad = true;
         }
         if (bad) s_corruptEntries++;
     }
     closedir(d);
-    ESP_LOGI(TAG, "FAT health %s: %d entries, %d with invalid names, %llu/%llu kB used",
+    ESP_LOGI(TAG, "FS health %s: %d entries, %d with invalid names, %llu/%llu kB used",
              s_base, s_totalEntries, s_corruptEntries, usedBytes() >> 10, totalBytes() >> 10);
     if (s_corruptEntries > 0) {
         // Make corruption visible in the diagnostics event log instead of leaving it to chance.
@@ -215,7 +222,8 @@ static bool releaseFailedMount()
 static void shutdownHook();
 static void restoreBackups();
 
-bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
+// Legacy FAT mount. A blank volume is formatted as FAT unless wasBlank is given (then it is only reported).
+static bool mountFat(const char *label, const char *base, bool formatIfFail, int maxFiles, bool *wasBlank = nullptr)
 {
     if (s_mounted) return true;
     if (!label || !base || !*label || !*base || strlen(label) >= sizeof(s_label) || strlen(base) >= sizeof(s_base)) {
@@ -236,6 +244,10 @@ bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
         const bool blank = err == ESP_FAIL && !formatIfFail &&
                            s_wl != WL_INVALID_HANDLE && volumeErased(s_wl);
         if (!releaseFailedMount()) return false;
+        if (blank && wasBlank) {
+            *wasBlank = true;
+            return false;
+        }
         if (blank) {
             MyLog::event(TAG, "FAT '%s' has no data (all logical bytes 0xFF) - formatting", label);
             cfg.format_if_mount_failed = true;
@@ -248,6 +260,7 @@ bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
         return false;
     }
     s_mounted = true;
+    s_fs = Fs::FAT;
     static bool hooked = false;
     if (!hooked) hooked = esp_register_shutdown_handler(shutdownHook) == ESP_OK;
     ESP_LOGI(TAG, "FAT '%s' mounted at %s, %llu/%llu kB used", label, base, usedBytes() >> 10, totalBytes() >> 10);
@@ -259,7 +272,7 @@ bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
 int corruptEntries() { return s_corruptEntries; }
 int totalEntries() { return s_totalEntries; }
 
-bool format()
+[[maybe_unused]] static bool formatFat()
 {
     if (!s_label[0] || !s_base[0]) {
         ESP_LOGE(TAG, "FAT repair has no configured partition");
@@ -274,7 +287,7 @@ bool format()
         return false;
     }
     ESP_LOGW(TAG, "FAT '%s' reformatted", s_label);
-    if (!wasMounted) return mount(s_label, s_base, false, s_maxFiles);
+    if (!wasMounted) return mountFat(s_label, s_base, false, s_maxFiles);
     healthCheck();
     return true;
 }
@@ -284,7 +297,15 @@ const char *basePath() { return s_base; }
 
 static bool info(uint64_t &total, uint64_t &freeB)
 {
-    return s_mounted && esp_vfs_fat_info(s_base, &total, &freeB) == ESP_OK;
+    if (!s_mounted) return false;
+    if (s_fs == Fs::LFS) {
+        size_t t = 0, u = 0;
+        if (esp_littlefs_info(s_label, &t, &u) != ESP_OK) return false;
+        total = t;
+        freeB = t > u ? t - u : 0;
+        return true;
+    }
+    return esp_vfs_fat_info(s_base, &total, &freeB) == ESP_OK;
 }
 
 uint64_t totalBytes()
@@ -378,12 +399,255 @@ static void shutdownHook()
 {
     if (!s_mounted) return;
     MyLog::setEventFile(nullptr);   // Waits for an in-flight event-log write
-    esp_err_t err = esp_vfs_fat_spiflash_unmount_rw_wl(s_base, s_wl);
-    if (err == ESP_OK) {
-        s_wl = WL_INVALID_HANDLE;
-        s_mounted = false;
+    esp_err_t err;
+    if (s_fs == Fs::LFS) {
+        err = esp_vfs_littlefs_unregister(s_label);
+    } else {
+        err = esp_vfs_fat_spiflash_unmount_rw_wl(s_base, s_wl);
+        if (err == ESP_OK) s_wl = WL_INVALID_HANDLE;
     }
-    ESP_LOGI(TAG, "FAT unmounted before restart: %s", esp_err_to_name(err));
+    if (err == ESP_OK) {
+        s_mounted = false;
+        s_fs = Fs::NONE;
+    }
+    ESP_LOGI(TAG, "flash FS unmounted before restart: %s", esp_err_to_name(err));
+}
+
+// ---- LittleFS (copy-on-write, power-loss safe) with one-time migration from the old FAT volume ----
+
+static bool registerHook()
+{
+    static bool hooked = false;
+    if (!hooked) hooked = esp_register_shutdown_handler(shutdownHook) == ESP_OK;
+    return hooked;
+}
+
+static bool mountLfs(bool format)
+{
+    esp_vfs_littlefs_conf_t c = {};
+    c.base_path = s_base;
+    c.partition_label = s_label;
+    c.format_if_mount_failed = format;
+    const esp_err_t err = esp_vfs_littlefs_register(&c);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "LittleFS mount '%s' failed: %s", s_label, esp_err_to_name(err));
+        return false;
+    }
+    s_mounted = true;
+    s_fs = Fs::LFS;
+    registerHook();
+    ESP_LOGI(TAG, "LittleFS '%s' mounted at %s, %llu/%llu kB used", s_label, s_base, usedBytes() >> 10, totalBytes() >> 10);
+    return true;
+}
+
+// LittleFS keeps its superblock name at byte 8 of block 0 and 1. Used so a damaged LittleFS volume is never
+// probed through wear levelling, which would write its own metadata over the end of the partition.
+static bool looksLikeLfs()
+{
+    const esp_partition_t *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, s_label);
+    if (!part) return false;
+    for (size_t off = 0; off <= 4096; off += 4096) {
+        uint8_t b[16];
+        if (esp_partition_read(part, off, b, sizeof(b)) == ESP_OK && !memcmp(b + 8, "littlefs", 8)) return true;
+    }
+    return false;
+}
+
+static bool unmountFat()
+{
+    if (s_fs != Fs::FAT || !s_mounted) return true;
+    const esp_err_t err = esp_vfs_fat_spiflash_unmount_rw_wl(s_base, s_wl);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "FAT unmount failed: %s", esp_err_to_name(err));
+        return false;
+    }
+    s_wl = WL_INVALID_HANDLE;
+    s_mounted = false;
+    s_fs = Fs::NONE;
+    return true;
+}
+
+struct MigEntry {
+    char *rel;
+    bool dir;
+    uint8_t *data;
+    size_t size;
+};
+static constexpr int MIG_MAX_ENTRIES = 256;
+static constexpr size_t MIG_MAX_BYTES = 4u << 20;
+
+static void migFree(MigEntry *v, int n)
+{
+    for (int i = 0; i < n; i++) {
+        free(v[i].rel);
+        heap_caps_free(v[i].data);
+    }
+    free(v);
+}
+
+static bool migCollect(const char *rel, MigEntry *v, int &n, size_t &bytes)
+{
+    char dir[160];
+    snprintf(dir, sizeof(dir), "%s%s", s_base, rel);
+    DIR *d = opendir(dir);
+    if (!d) return false;
+    bool ok = true;
+    while (ok) {
+        struct dirent *e = readdir(d);
+        if (!e) break;
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char child[128], full[192];
+        if (snprintf(child, sizeof(child), "%s/%s", rel, e->d_name) >= (int)sizeof(child) || n >= MIG_MAX_ENTRIES) {
+            ok = false;
+            break;
+        }
+        snprintf(full, sizeof(full), "%s%s", s_base, child);
+        struct stat st;
+        if (stat(full, &st) != 0) {
+            ok = false;
+            break;
+        }
+        MigEntry &m = v[n];
+        m = MigEntry{};
+        m.rel = strdup(child);
+        if (!m.rel) {
+            ok = false;
+            break;
+        }
+        n++;
+        if (S_ISDIR(st.st_mode)) {
+            m.dir = true;
+            ok = migCollect(child, v, n, bytes);
+            continue;
+        }
+        m.size = (size_t)st.st_size;
+        bytes += m.size;
+        if (bytes > MIG_MAX_BYTES) {
+            ok = false;
+            break;
+        }
+        if (!m.size) continue;
+        m.data = (uint8_t *)heap_caps_malloc(m.size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (!m.data) m.data = (uint8_t *)malloc(m.size);
+        FILE *f = m.data ? fopen(full, "rb") : nullptr;
+        if (!f || fread(m.data, 1, m.size, f) != m.size) ok = false;
+        if (f) fclose(f);
+    }
+    closedir(d);
+    return ok;
+}
+
+// Copies the FAT contents to RAM, turns the partition into LittleFS and writes everything back.
+// If the contents do not fit in RAM or cannot be read, FAT stays mounted and nothing changes.
+static bool migrateToLfs()
+{
+    MigEntry *v = (MigEntry *)calloc(MIG_MAX_ENTRIES, sizeof(MigEntry));
+    if (!v) return false;
+    int n = 0;
+    size_t bytes = 0;
+    if (!migCollect("", v, n, bytes)) {
+        MyLog::event(TAG, "FAT -> LittleFS migration skipped (content unreadable or over %u kB); staying on FAT", (unsigned)(MIG_MAX_BYTES >> 10));
+        migFree(v, n);
+        return false;
+    }
+    MyLog::event(TAG, "migrating %d FAT entries (%u bytes) to LittleFS", n, (unsigned)bytes);
+    MyLog::setEventFile(nullptr);
+    if (!unmountFat()) {
+        migFree(v, n);
+        return false;
+    }
+    if (!mountLfs(true)) {
+        MyLog::event(TAG, "LittleFS format failed after FAT unmount; retrying");
+        if (!mountLfs(true)) {
+            migFree(v, n);
+            return false;
+        }
+    }
+    int failed = 0;
+    for (int i = 0; i < n; i++) {
+        char full[192];
+        snprintf(full, sizeof(full), "%s%s", s_base, v[i].rel);
+        if (v[i].dir) {
+            if (mkdir(full, 0775) != 0) failed++;
+            continue;
+        }
+        FILE *f = fopen(full, "wb");
+        bool ok = f && (!v[i].size || fwrite(v[i].data, 1, v[i].size, f) == v[i].size);
+        if (f) {
+            ok = fflush(f) == 0 && ok;
+            ok = fclose(f) == 0 && ok;
+        }
+        if (!ok) failed++;
+    }
+    migFree(v, n);
+    MyLog::event(TAG, "FAT -> LittleFS migration done, %d of %d entries failed", failed, n);
+    return true;
+}
+
+static void finishMount()
+{
+    registerHook();
+    restoreBackups();
+    healthCheck();
+}
+
+bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
+{
+    if (s_mounted) return true;
+    if (!label || !base || !*label || !*base || strlen(label) >= sizeof(s_label) || strlen(base) >= sizeof(s_base)) {
+        ESP_LOGE(TAG, "invalid flash FS mount target");
+        return false;
+    }
+    memmove(s_label, label, strlen(label) + 1);
+    memmove(s_base, base, strlen(base) + 1);
+    s_maxFiles = maxFiles;
+    if (mountLfs(false)) {
+        finishMount();
+        return true;
+    }
+    if (looksLikeLfs()) {
+        ESP_LOGE(TAG, "LittleFS volume '%s' is damaged and was left untouched; use Repair internal flash", label);
+        return false;
+    }
+    bool blank = false;
+    if (mountFat(label, base, false, maxFiles, &blank)) {
+        if (migrateToLfs()) finishMount();
+        return true;
+    }
+    if (blank) {
+        MyLog::event(TAG, "flash '%s' has no data - formatting as LittleFS", label);
+        if (!mountLfs(true)) return false;
+        finishMount();
+        return true;
+    }
+    (void)formatIfFail;   // Never erase a volume that holds unreadable data; explicit repair uses format()
+    return false;
+}
+
+bool format()
+{
+    if (!s_label[0] || !s_base[0]) {
+        ESP_LOGE(TAG, "flash FS repair has no configured partition");
+        return false;
+    }
+    if (s_mounted && s_fs == Fs::LFS) {
+        if (esp_vfs_littlefs_unregister(s_label) != ESP_OK) return false;
+        s_mounted = false;
+        s_fs = Fs::NONE;
+    } else if (s_mounted) {
+        if (!unmountFat()) return false;
+    } else if (!releaseFailedMount()) {
+        return false;
+    }
+    const esp_err_t err = esp_littlefs_format(s_label);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "LittleFS format '%s' failed: %s", s_label, esp_err_to_name(err));
+        return false;
+    }
+    ESP_LOGW(TAG, "flash '%s' reformatted as LittleFS", s_label);
+    if (!mountLfs(false)) return false;
+    finishMount();
+    return true;
 }
 
 }  // namespace MyFat

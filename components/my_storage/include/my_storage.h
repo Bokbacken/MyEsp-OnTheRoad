@@ -1,8 +1,9 @@
-// my_storage.h - NVS helpers + FAT (wear levelled) mount + atomic file writes.
+// my_storage.h - NVS helpers + flash filesystem mount (LittleFS) + atomic file writes.
 //
 // MyNvs keeps the Arduino "Preferences" encoding (strings as NVS str, bool as u8, bytes as blob),
 // so settings written by an Arduino build are read unchanged after moving to ESP-IDF.
-// MyFat mounts a "fat" data partition with wear levelling, exactly like Arduino FFat.
+// MyFat mounts the internal flash data partition as LittleFS (power-loss safe). A volume that is still the
+// old wear-levelled FAT is copied to RAM and converted once at boot.
 #pragma once
 
 #include <stddef.h>
@@ -56,7 +57,7 @@ Usage usage();
 namespace MyFat {
 
 // Mounts partition `label` at `basePath` (e.g. "ffat" at "/ffat"). A completely erased
-// logical volume is formatted automatically. formatIfFail also allows formatting nonblank
+// volume is formatted automatically; an old FAT volume is migrated to LittleFS. formatIfFail also allows formatting nonblank
 // volumes after a mount failure; leave false to preserve existing data.
 bool mount(const char *label, const char *basePath, bool formatIfFail, int maxFiles = 8);
 bool mounted();
