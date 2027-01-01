@@ -228,6 +228,13 @@ jobs:
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.board }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.board }}-
+
       - name: Build with ESP-IDF v6.2-beta1
         uses: espressif/esp-idf-ci-action@v1
         with:
@@ -235,6 +242,7 @@ jobs:
           target: ${{ matrix.target }}
           command: |
             set -eu
+            export IDF_CCACHE_ENABLE=1 CCACHE_DIR="$PWD/.ccache" CCACHE_BASEDIR="$PWD" CCACHE_MAXSIZE=500M
             idf.py --version
             idf.py -D SDKCONFIG_DEFAULTS="${{ matrix.defaults }}" set-target ${{ matrix.target }}
             if [ "${{ matrix.board }}" = p4-43 ]; then
@@ -245,6 +253,7 @@ jobs:
             grep -qx 'CONFIG_LOG_MAXIMUM_LEVEL=4' sdkconfig
             grep -qx 'CONFIG_LOG_DYNAMIC_LEVEL_CONTROL=y' sdkconfig
             idf.py build
+            ccache -s || true
             python3 tools/check_firmware_board.py build/MyEsp_OnTheRoad.bin ${{ matrix.identity }}
             idf.py merge-bin -o merged.bin
 
