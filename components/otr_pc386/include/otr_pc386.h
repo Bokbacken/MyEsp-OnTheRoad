@@ -12,6 +12,11 @@ extern "C" {
 void otr_pc386_set_job(const char *floppyB, const char *cmd);
 bool otr_pc386_start_test(int seconds);
 
+// Input for the running guest, callable from any task: Linux input keycode (KEY_A = 30 ...) and pressed state;
+// relative mouse movement (y down), wheel and buttons (bit 0 left, 1 right, 2 middle). Ignored when no guest runs.
+void otr_pc386_key(int linuxCode, bool down);
+void otr_pc386_mouse(int dx, int dy, int wheel, int buttons);
+
 // Optional screen for the test: show() is called once when the guest starts, present() with the guest's RGB565 frame
 // (width x height, stride width) whenever it changed, and done() when the test ends. active() says whether present() may be called.
 typedef struct {

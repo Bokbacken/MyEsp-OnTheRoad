@@ -95,6 +95,51 @@ void otr_pc386_set_view(const Pc386View *view)
 	g_view = view;
 }
 
+// Input from other tasks (BLE, touch): a small locked ring drained by the runner, which owns the guest.
+typedef struct { int16_t a, b; int8_t c; uint8_t kind; } InEv;   // kind 0 key (a = linux code, b = down), 1 mouse (a = dx, b = dy, c = wheel, buttons in the next slot)
+static InEv g_in[64];
+static volatile unsigned g_inHead, g_inTail;
+static portMUX_TYPE g_inMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool g_inOn;
+
+static void inPush(InEv e)
+{
+	if (!g_inOn) return;
+	portENTER_CRITICAL(&g_inMux);
+	if (g_inHead - g_inTail < 64) g_in[g_inHead++ & 63] = e;
+	portEXIT_CRITICAL(&g_inMux);
+}
+
+void otr_pc386_key(int linuxCode, bool down)
+{
+	InEv e = { (int16_t) linuxCode, down, 0, 0 };
+	inPush(e);
+}
+
+void otr_pc386_mouse(int dx, int dy, int wheel, int buttons)
+{
+	InEv e = { (int16_t) dx, (int16_t) dy, (int8_t) wheel, (uint8_t) (1 | (buttons & 7) << 1) };
+	inPush(e);
+}
+
+static void inDrain(PC *pc)
+{
+	static int buttons;
+	for (;;) {
+		InEv e;
+		portENTER_CRITICAL(&g_inMux);
+		bool have = g_inHead != g_inTail;
+		if (have) e = g_in[g_inTail++ & 63];
+		portEXIT_CRITICAL(&g_inMux);
+		if (!have) return;
+		if (e.kind == 0) ps2_put_keycode(pc->kbd, e.b, e.a);
+		else {
+			buttons = (e.kind >> 1) & 7;
+			ps2_mouse_event(pc->mouse, e.a, e.b, e.c, buttons);
+		}
+	}
+}
+
 static void redraw(void *opaque, int x, int y, int w, int h)
 {
 	(void) opaque; (void) x; (void) y; (void) w; (void) h;
@@ -273,9 +318,12 @@ static void runTest(void *arg)
 	uint32_t shownHash = 0;
 	int64_t tPresent = t0;
 	int64_t tVga = t0;
+	g_inHead = g_inTail = 0;
+	g_inOn = true;
 	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
+		inDrain(pc);
 		const int64_t now = esp_timer_get_time();
 		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
 			pc_vga_step(pc);
