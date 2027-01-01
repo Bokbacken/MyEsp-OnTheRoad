@@ -237,7 +237,14 @@ extern "C" void app_main(void)
     memMark("after BoardSd");
     if (sdOk) {   // Measurement run of the x86 PC track: a file /sdcard/otr/pc386.test (optionally holding the seconds) starts it once
         static const char *const marker = "/sdcard/otr/pc386.test";
-        if (FILE *mf = fopen(marker, "rb")) {
+        FILE *mf = fopen(marker, "rb");
+        // The guest runs in game mode (no network, more free memory, a clean ESP part afterwards); the marker survives the reboot.
+        if (mf && !gameMode) {
+            fclose(mf);
+            mf = nullptr;
+            GameMode::enterFor("pc386");
+        }
+        if (mf) {
             int secs = 0;
             if (fscanf(mf, "%d", &secs) != 1 || secs < 10 || secs > 600) secs = 60;
             // Optional lines 2 and 3: floppy file name (B:) and the command to run from it

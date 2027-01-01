@@ -5,6 +5,7 @@
 #include "board_display.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "game_mode.h"
 #include "my_theme.h"
 #include "otr_pc386.h"
 #include "ui_metrics.h"
@@ -67,6 +68,7 @@ void leave()
     BleHid::stop(BleHid::Kind::Mouse);
     Display::setLandscape(false);
     UiYatzy::showMenu();
+    GameMode::leaveToNormal();   // reboots to a normal boot when the guest ran in game mode
 }
 
 // Called from the test task when it ends.

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.66
+
+- PC-spåret: `pc386.test` startar nu gästen i spelläge (ingen Wi-Fi/webb, mer ledigt minne); när testet slutar eller Tillbaka trycks startar enheten om till normalt läge. Ej verifierat på hårdvara.
+
 ## 0.32.65
 
 - PC-spåret: BLE-tangentbord och BLE-mus styr gästen (sparade enheter ansluter automatiskt). Tangenter översätts till Linux-koder via en låst kö som körs i emulatorns egen task. Ej verifierat på hårdvara.
