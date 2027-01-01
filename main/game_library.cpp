@@ -233,7 +233,7 @@ bool run(const char *id)
         return true;
     }
     if (!strcmp(g.ini.type, "pc386")) {
-        char path[3][160];
+        static char path[3][340];
         for (int i = 0; i < 3; ++i) {
             path[i][0] = '\0';
             if (!g.ini.img[i][0]) continue;

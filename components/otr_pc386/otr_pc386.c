@@ -200,7 +200,7 @@ static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
 
 // Game library mode: explicit image paths (A:, B:, and a third one that must be a hard disk), no time limit.
 static bool g_game;
-static char g_gameImg[3][96];
+static char g_gameImg[3][340];
 static struct ScriptStep g_gameScript[] = {{25, g_cmdLine}};
 
 void otr_pc386_set_images(const char *a, const char *b, const char *c, const char *cmd)
