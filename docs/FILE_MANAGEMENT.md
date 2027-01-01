@@ -60,7 +60,7 @@ Mottagning och skrivning överlappar; tiderna får inte summeras till total tid.
 ## Inställningsminnet NVS
 
 NVS är en separat flashpartition med typade nycklar/värden, inte JSON-filer
-på intern flash (FFat). Wi-Fi, spel- och karaokeinställningar med mera lagras
+på intern flash (FFat). Sedan v0.32.55 ?r FFat ett LittleFS-filsystem (tidigare FAT; befintligt inneh?ll migreras automatiskt vid f?rsta start). Wi-Fi, spel- och karaokeinställningar med mera lagras
 där. Formatering/reparation av FFat raderar inte NVS.
 
 Öppna **NVS – inställningsminne och backup** i filhanteraren. Ange Admin-PIN
