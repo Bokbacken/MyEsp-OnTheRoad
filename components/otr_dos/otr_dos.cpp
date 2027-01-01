@@ -695,8 +695,10 @@ bool Dos::loadImpl(const char* name, const char* cmdTail, bool child) {
     bool isExe = size >= 0x1C && img[0] == 'M' && img[1] == 'Z';
     uint16_t envSeg = alloc(0x20, nullptr);
     {
-        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0BLASTER=A220 I5 D1 H5 T6\0\0\x01\0C:\\GAME.EXE";
-        memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnv, sizeof(kEnv));  // sizeof includes the final NUL
+        static const char kEnvSb[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0BLASTER=A220 I5 D1 H5 T6\0\0\x01\0C:\\GAME.EXE";
+        static const char kEnv[] = "PATH=C:\\\0COMSPEC=C:\\COMMAND.COM\0\0\x01\0C:\\GAME.EXE";
+        if (blasterEnv) memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnvSb, sizeof(kEnvSb));  // sizeof includes the final NUL
+        else memcpy(cpu.mem + ((uint32_t)envSeg << 4), kEnv, sizeof(kEnv));
     }
 
     uint32_t imageBytes = 0;
