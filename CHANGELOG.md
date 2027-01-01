@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.63
+
+- x86-PC-spåret (mätversion): VGA-uppdateringen (`pc_vga_step`) anropades aldrig, så bildminnet förblev svart i VGA-testet. Anropas nu var 10:e ms. Ej verifierat på hårdvara.
+
 ## 0.32.62
 
 - x86-PC-spåret (mätversion): cache töms mot PSRAM innan PPA läser bilden, och loggen visar antal omritningar, visade bilder och icke-svarta ord i bildminnet för att hitta varför VGA-testet gav svart bild. Ej verifierat på hårdvara.
