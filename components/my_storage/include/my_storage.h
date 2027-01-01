@@ -68,6 +68,8 @@ void path(char *out, size_t cap, const char *rel);
 bool exists(const char *fullPath);
 // Writes header + body to "<fullPath>.tmp", then renames over fullPath (power-cut safe).
 bool writeAtomic(const char *fullPath, const void *head, size_t headLen, const void *body, size_t bodyLen);
+// Restores fullPath from fullPath.bak if a reset interrupted writeAtomic (call after mount for each such file).
+void recoverInterrupted(const char *fullPath);
 
 // Root-directory health check results from the last mount() (see mount()). Observation only;
 // nothing is ever changed automatically. corruptEntries() counts root entries with invalid

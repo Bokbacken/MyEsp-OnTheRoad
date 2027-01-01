@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "esp_log.h"
+#include "esp_system.h"
 #include "esp_vfs_fat.h"
 #include "my_log.h"
 #include "nvs_flash.h"
@@ -211,6 +212,9 @@ static bool releaseFailedMount()
     return true;
 }
 
+static void shutdownHook();
+static void restoreBackups();
+
 bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
 {
     if (s_mounted) return true;
@@ -244,7 +248,10 @@ bool mount(const char *label, const char *base, bool formatIfFail, int maxFiles)
         return false;
     }
     s_mounted = true;
+    static bool hooked = false;
+    if (!hooked) hooked = esp_register_shutdown_handler(shutdownHook) == ESP_OK;
     ESP_LOGI(TAG, "FAT '%s' mounted at %s, %llu/%llu kB used", label, base, usedBytes() >> 10, totalBytes() >> 10);
+    restoreBackups();
     healthCheck();
     return true;
 }
@@ -315,12 +322,64 @@ bool writeAtomic(const char *p, const void *head, size_t headLen, const void *bo
         remove(tmp);
         return false;
     }
-    remove(p);
+    // Keep the old file as .bak until the new one is in place, so a reset between the steps loses nothing.
+    char bak[96];
+    snprintf(bak, sizeof(bak), "%s.bak", p);
+    const bool hadOld = exists(p);
+    if (hadOld) {
+        remove(bak);
+        if (rename(p, bak) != 0) {
+            ESP_LOGE(TAG, "backup of %s failed", p);
+            remove(tmp);
+            return false;
+        }
+    }
     if (rename(tmp, p) != 0) {
         ESP_LOGE(TAG, "rename %s failed", tmp);
+        if (hadOld) rename(bak, p);
         return false;
     }
+    if (hadOld) remove(bak);
     return true;
+}
+
+void recoverInterrupted(const char *p)
+{
+    char bak[96];
+    snprintf(bak, sizeof(bak), "%s.bak", p);
+    if (!s_mounted || exists(p) || !exists(bak)) return;
+    if (rename(bak, p) == 0) MyLog::event(TAG, "restored %s from its backup (interrupted write)", p);
+}
+
+static void restoreBackups()
+{
+    DIR *d = opendir(s_base);
+    if (!d) return;
+    char names[8][64];
+    int n = 0;
+    while (struct dirent *e = readdir(d)) {
+        const size_t len = strlen(e->d_name);
+        if (len > 4 && len < sizeof(names[0]) && n < 8 && !strcmp(e->d_name + len - 4, ".bak")) snprintf(names[n++], sizeof(names[0]), "%s", e->d_name);
+    }
+    closedir(d);
+    for (int i = 0; i < n; i++) {
+        char full[96];
+        snprintf(full, sizeof(full), "%s/%s", s_base, names[i]);
+        full[strlen(full) - 4] = 0;
+        recoverInterrupted(full);
+    }
+}
+
+static void shutdownHook()
+{
+    if (!s_mounted) return;
+    MyLog::setEventFile(nullptr);   // Waits for an in-flight event-log write
+    esp_err_t err = esp_vfs_fat_spiflash_unmount_rw_wl(s_base, s_wl);
+    if (err == ESP_OK) {
+        s_wl = WL_INVALID_HANDLE;
+        s_mounted = false;
+    }
+    ESP_LOGI(TAG, "FAT unmounted before restart: %s", esp_err_to_name(err));
 }
 
 }  // namespace MyFat
