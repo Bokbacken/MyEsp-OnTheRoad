@@ -240,7 +240,11 @@ extern "C" void app_main(void)
         if (FILE *mf = fopen(marker, "rb")) {
             int secs = 0;
             if (fscanf(mf, "%d", &secs) != 1 || secs < 10 || secs > 600) secs = 60;
+            // Optional lines 2 and 3: floppy file name (B:) and the command to run from it
+            char img[48] = "", cmd[32] = "";
+            if (fscanf(mf, " %47[A-Za-z0-9_.-] %31[A-Za-z0-9_.-]", img, cmd) < 1) img[0] = 0;
             fclose(mf);
+            otr_pc386_set_job(img, cmd);
             remove(marker);
             otr_pc386_set_view(UiPc386::view());
             otr_pc386_start_test(secs);

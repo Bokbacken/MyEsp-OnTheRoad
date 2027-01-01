@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.64
+
+- x86-PC-sp?ret (m?tversion): `pc386.test` kan ha rad 2 och 3 med diskettfil i `/sdcard/img` (B:) och kommando som skrivs efter start, t.ex. `120`, `keen2.img`, `KEEN2`. Utan dem g?ller `b.img` och Landmark-skriptet. Ej verifierat p? h?rdvara.
+
 ## 0.32.63
 
 - x86-PC-spåret (mätversion): VGA-uppdateringen (`pc_vga_step`) anropades aldrig, så bildminnet förblev svart i VGA-testet. Anropas nu var 10:e ms. Ej verifierat på hårdvara.

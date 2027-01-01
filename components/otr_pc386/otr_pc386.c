@@ -138,9 +138,23 @@ static void dumpText(const PC *pc)
 
 // Scripted keyboard input for the headless test (Linux input key codes; shift for ':').
 struct ScriptStep { int atSec; const char *text; };
-static const struct ScriptStep SCRIPT[] = {
+static const struct ScriptStep DEFAULT_SCRIPT[] = {
 	{25, "B:\n"}, {28, "LM600\n"}, {40, " "}, {50, " "}, {60, " "},
 };
+static char g_floppyB[48];   // file name in /sdcard/img, empty: b.img
+static char g_cmd[32];       // command typed on B: after boot, empty: the Landmark script
+static char g_cmdLine[34];
+static struct ScriptStep g_jobScript[] = {
+	{25, "B:\n"}, {28, g_cmdLine}, {45, " "}, {55, " "}, {65, " "}, {75, " "},
+};
+static const struct ScriptStep *SCRIPT = DEFAULT_SCRIPT;
+static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
+
+void otr_pc386_set_job(const char *floppyB, const char *cmd)
+{
+	snprintf(g_floppyB, sizeof(g_floppyB), "%s", floppyB ? floppyB : "");
+	snprintf(g_cmd, sizeof(g_cmd), "%s", cmd ? cmd : "");
+}
 
 static bool charKey(char c, int *code, bool *shift)
 {
@@ -219,9 +233,18 @@ static void runTest(void *arg)
 		conf.disks[0] = DISK_PATH;
 	}
 	// Valfri andra diskett (B:), t.ex. gjord med tools/make_floppy_img.py.
-	if (fileExists("/sdcard/img/b.img")) {
-		conf.fdd[1] = "/sdcard/img/b.img";
-		ESP_LOGI(TAG, "/sdcard/img/b.img used as floppy B:");
+	static char bPath[80];
+	snprintf(bPath, sizeof(bPath), "/sdcard/img/%s", g_floppyB[0] ? g_floppyB : "b.img");
+	if (fileExists(bPath)) {
+		conf.fdd[1] = bPath;
+		ESP_LOGI(TAG, "%s used as floppy B:", bPath);
+	} else {
+		ESP_LOGW(TAG, "%s not found", bPath);
+	}
+	if (g_cmd[0]) {
+		snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
+		SCRIPT = g_jobScript;
+		SCRIPT_N = sizeof(g_jobScript) / sizeof(g_jobScript[0]);
 	}
 	conf.fill_cmos = 1;
 	conf.width = FB_W;
@@ -258,7 +281,7 @@ static void runTest(void *arg)
 			pc_vga_step(pc);
 			tVga = now;
 		}
-		if (scriptNext < sizeof(SCRIPT) / sizeof(SCRIPT[0]) && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
+		if (scriptNext < SCRIPT_N && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
 			ESP_LOGI(TAG, "keys: %s", SCRIPT[scriptNext].text[0] == ' ' ? "<space>" : SCRIPT[scriptNext].text);
 			feedText(&feed, SCRIPT[scriptNext++].text);
 		}
