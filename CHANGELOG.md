@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.54
+
+- **Diagnostik: Info-loggnivån sparas över omstart:** tidigare återställdes Info till Varning vid varje omstart, så serieloggen missade händelser precis före en omstart (t.ex. när FFat blev korrupt). Nu sparas Fel/Varning/Info; Debug gäller fortfarande bara tills nästa omstart. SD-loggning är fortsatt en separat inställning (av som standard). Ej verifierat på hårdvara.
+- **FFat härdas mot korruption:** (1) `writeAtomic` tar numera en `.bak` av gamla filen i stället för att radera den före `rename`, så en omstart mitt i skrivningen inte förlorar filen; vid montering återställs saknade filer från `.bak`. (2) En shutdown-hook (gäller alla `esp_restart()`, även spelläge-omstart) stänger händelseloggen och avmonterar FFat rent innan omstart. Orsaken till tidigare korruption är inte påvisad; nästa steg är att byta FFat till LittleFS. Ej verifierat på hårdvara.
+
 ## 0.32.53
 
 - **DOS: fix `noblaster` (Lemmings-regression):** sedan 0.30.91 annonserar emulatorn ett Sound Blaster via `BLASTER=` i milj?n. Lemmings v?ljer d? sitt SB-sp?r och stannar med svart sk?rm efter "Starting?". Med `fix=noblaster` (t.ex. `fix=ega64,idle,noblaster`, ?ven i spelwebben) utel?mnas variabeln och Lemmings g?r p? AdLib som f?rut. Reproducerat och bisectat p? PC-v?rden (`BLASTER` ?r orsaken). Av som standard f?r ?vriga spel. Ej verifierat p? h?rdvara.
