@@ -114,6 +114,54 @@ static void dumpText(const PC *pc)
 	if (!any) ESP_LOGI(TAG, "text screen is blank");
 }
 
+// Scripted keyboard input for the headless test (Linux input key codes; shift for ':').
+struct ScriptStep { int atSec; const char *text; };
+static const struct ScriptStep SCRIPT[] = {
+	{25, "B:\n"}, {28, "LM600\n"}, {40, " "}, {50, " "}, {60, " "},
+};
+
+static bool charKey(char c, int *code, bool *shift)
+{
+	static const unsigned char letters[26] = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
+						  49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
+	*shift = false;
+	if (c >= 'A' && c <= 'Z') { *code = letters[c - 'A']; return true; }
+	if (c >= '1' && c <= '9') { *code = 2 + (c - '1'); return true; }
+	if (c == '0') { *code = 11; return true; }
+	if (c == '\n') { *code = 28; return true; }
+	if (c == ' ') { *code = 57; return true; }
+	if (c == ':') { *code = 39; *shift = true; return true; }
+	return false;
+}
+
+// Sends one queued character every 80 ms: press, hold, release.
+struct KeyFeed { char q[64]; int head, tail, code; bool shift, down; int64_t next; };
+
+static void feedText(struct KeyFeed *k, const char *s)
+{
+	while (*s && k->tail < (int) sizeof(k->q)) k->q[k->tail++] = *s++;
+}
+
+static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
+{
+	if (now < k->next) return;
+	if (k->down) {
+		ps2_put_keycode(pc->kbd, 0, k->code);
+		if (k->shift) ps2_put_keycode(pc->kbd, 0, 42);
+		k->down = false;
+	} else if (k->head < k->tail) {
+		if (charKey(k->q[k->head++], &k->code, &k->shift)) {
+			if (k->shift) ps2_put_keycode(pc->kbd, 1, 42);
+			ps2_put_keycode(pc->kbd, 1, k->code);
+			k->down = true;
+		}
+	} else {
+		k->head = k->tail = 0;
+		return;
+	}
+	k->next = now + 80000;
+}
+
 static void runTest(void *arg)
 {
 	const int seconds = (int) (intptr_t) arg;
@@ -172,10 +220,18 @@ static void runTest(void *arg)
 	const int64_t t0 = esp_timer_get_time();
 	int64_t tLast = t0, tDump = t0, tYield = t0;
 	long cycLast = 0;
+	struct KeyFeed feed;
+	memset(&feed, 0, sizeof(feed));
+	size_t scriptNext = 0;
 	uint32_t shownHash = 0;
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
 		const int64_t now = esp_timer_get_time();
+		if (scriptNext < sizeof(SCRIPT) / sizeof(SCRIPT[0]) && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
+			ESP_LOGI(TAG, "keys: %s", SCRIPT[scriptNext].text[0] == ' ' ? "<space>" : SCRIPT[scriptNext].text);
+			feedText(&feed, SCRIPT[scriptNext++].text);
+		}
+		feedStep(&feed, pc, now);
 		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
 			vTaskDelay(1);
 			tYield = esp_timer_get_time();
