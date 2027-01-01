@@ -8,9 +8,13 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.57
+
+- **x86-PC-spår (förhandsversion, enbart mätning):** ny komponent `components/otr_pc386` med tiny386/ESPC386:s x86-kärna (föravkodade block + SLJIT-JIT för heta block), full VGA, SB16/AdLib och IDE. Tim (`otr_dos`) är oförändrad. Komponenten har ingen meny eller bildvisning än; den startar bara ett huvudlöst test. Lägg filen `/sdcard/otr/pc386.test` på SD-kortet (valfritt med antal sekunder, 10-600, standard 60); filen raderas vid start så en krasch inte ger omstartsloop. 20 s efter start bootar testet `/sdcard/bios/bios.bin`, `/sdcard/bios/vgabios.bin` och `/sdcard/img/freedos.img` och loggar på serieporten ungefärligt antal instruktioner per sekund samt gästens textskärm. BIOS- och diskavbildningsfilerna medföljer inte; ägaren lägger dit dem. Syftet är att visa om JIT (kod som körs från PSRAM) fungerar på kortets chipversion och hur snabb kärnan är. Källkoden är tiny386 (BSD-3-Clause) i commit 27d1ec2 av ESPC386:s gren, SLJIT (BSD-2-Clause); licenserna ligger i `components/otr_pc386/tiny386/`. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
 ## 0.32.56
 
-- **Bygget använder ESP-IDF v6.2-beta1 (tidigare v6.1):** P4-bygget i `build.yaml` och `release.yaml` samt README:s bygginstruktioner. Inga källkodsändringar krävdes; `main/idf_component.yml` kräver fortfarande `>=6.1`. ESP32-C6-värdfirmware ligger kvar på v6.1. Ägaren har rapporterat att bygget startar på enheten och att Lemmings fungerar (bygget 0.32.55 med IDF 6.2, 2027-01-01 12:00). Övrigt ej verifierat på hårdvara. v6.2 är en betaversion; gå tillbaka till v6.1 vid problem.
+- **Bygget använder ESP-IDF v6.2-beta1 (tidigare v6.1):** P4-bygget i `build.yaml` och `release.yaml` samt README:s bygginstruktioner. Inga källkodsändringar krävdes; `main/idf_component.yml` kräver fortfarande `>=6.1`. ESP32-C6-värdfirmware ligger kvar på v6.1. Ägaren har rapporterat att bygget startar på enheten och att Lemmings fungerar (bygget 0.32.55 med IDF 6.2, 2027-01-01 12:00). Ägaren har även provkört Lemmings och Landmark på 0.32.56. Övrigt ej verifierat på hårdvara. v6.2 är en betaversion; gå tillbaka till v6.1 vid problem.
 
 ## 0.32.55
 

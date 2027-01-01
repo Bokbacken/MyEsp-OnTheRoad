@@ -1,0 +1,184 @@
+// Platform layer and headless test runner for tiny386 (see docs/PC386.md).
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "esp_private/system_internal.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "otr_pc386.h"
+#include "pc.h"
+
+static const char *TAG = "pc386";
+
+#define BIOS_PATH "/sdcard/bios/bios.bin"
+#define VGABIOS_PATH "/sdcard/bios/vgabios.bin"
+#define DISK_PATH "/sdcard/img/freedos.img"
+
+#define FB_W 800
+#define FB_H 600
+
+// --- tiny386 platform HAL ---------------------------------------------------------------------------------------
+
+// Not attached: tiny386 can also use the raw SD card as a disk (/dev/mmcblk0), which this port does not offer.
+void *rawsd = NULL;
+
+uint32_t get_uticks()
+{
+	return (uint32_t) esp_system_get_time();
+}
+
+void *bigmalloc(size_t size)
+{
+	return heap_caps_calloc(1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
+// pc_new() makes the small device state from a pool inside the guest's memory hole below the VGA BIOS.
+static char *pcram;
+static long pcram_off;
+static long pcram_len;
+
+void *pcmalloc(long size)
+{
+	size = (size + 31) / 32 * 32;
+	if (pcram_off + size > pcram_len) {
+		ESP_LOGE(TAG, "pcram exhausted (%ld, %ld of %ld)", size, pcram_off, pcram_len);
+		abort();
+	}
+	void *ret = pcram + pcram_off;
+	pcram_off += size;
+	return ret;
+}
+
+void pcmalloc_init(void *ptr, long len)
+{
+	pcram = ptr;
+	pcram_len = len;
+	pcram_off = 0;
+}
+
+int load_rom(void *phys_mem, const char *file, uword addr, int backward)
+{
+	FILE *fp = fopen(file, "rb");
+	if (!fp) {
+		ESP_LOGE(TAG, "cannot open %s", file);
+		return 0;
+	}
+	fseek(fp, 0, SEEK_END);
+	int len = (int) ftell(fp);
+	rewind(fp);
+	ESP_LOGI(TAG, "%s: %d bytes", file, len);
+	char *dst = (char *) phys_mem + addr - (backward ? len : 0);
+	if (fread(dst, 1, len, fp) != (size_t) len)
+		ESP_LOGW(TAG, "short read of %s", file);
+	fclose(fp);
+	return len;
+}
+
+// --- Headless runner ---------------------------------------------------------------------------------------------
+
+static void redraw(void *opaque, int x, int y, int w, int h)
+{
+	(void) opaque; (void) x; (void) y; (void) w; (void) h;
+}
+
+static bool fileExists(const char *p)
+{
+	struct stat st;
+	return stat(p, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// The VGA RAM keeps the four planes interleaved; in text mode plane 0 holds the character, plane 1 the attribute.
+static void dumpText(const PC *pc)
+{
+	char line[81];
+	bool any = false;
+	for (int r = 0; r < 25; ++r) {
+		int n = 0;
+		for (int c = 0; c < 80; ++c) {
+			const unsigned char ch = (unsigned char) pc->vga_mem[(r * 80 + c) * 4];
+			line[n++] = (ch >= 32 && ch < 127) ? (char) ch : ' ';
+		}
+		while (n > 0 && line[n - 1] == ' ') --n;
+		line[n] = 0;
+		if (n) { any = true; ESP_LOGI(TAG, "|%s", line); }
+	}
+	if (!any) ESP_LOGI(TAG, "text screen is blank");
+}
+
+static void runTest(void *arg)
+{
+	const int seconds = (int) (intptr_t) arg;
+	vTaskDelay(pdMS_TO_TICKS(20000));   // let the normal boot settle first
+	static const char *const files[] = {BIOS_PATH, VGABIOS_PATH, DISK_PATH};
+	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
+		if (!fileExists(files[i])) {
+			ESP_LOGE(TAG, "missing %s, test not run", files[i]);
+			vTaskDelete(NULL);
+			return;
+		}
+	}
+#ifdef FAST_JIT
+	ESP_LOGI(TAG, "start: %d s, CPU core: pre-decoding + native code (JIT)", seconds);
+#else
+	ESP_LOGI(TAG, "start: %d s, CPU core: pre-decoding", seconds);
+#endif
+	ESP_LOGI(TAG, "PSRAM free before: %u, internal free: %u", (unsigned) heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+
+	PCConfig conf;
+	memset(&conf, 0, sizeof(conf));
+	conf.bios = BIOS_PATH;
+	conf.vga_bios = VGABIOS_PATH;
+	conf.mem_size = 16 * 1024 * 1024;
+	conf.vga_mem_size = 1024 * 1024;
+	conf.disks[0] = DISK_PATH;
+	conf.fill_cmos = 1;
+	conf.width = FB_W;
+	conf.height = FB_H;
+	conf.cpu_gen = 4;
+	conf.fpu = 0;
+
+	u8 *fb = bigmalloc(FB_W * FB_H * 2);
+	PC *pc = fb ? pc_new(redraw, NULL, fb, &conf) : NULL;
+	if (!pc) {
+		ESP_LOGE(TAG, "out of memory");
+		vTaskDelete(NULL);
+		return;
+	}
+	load_bios_and_reset(pc);
+	pc->boot_start_time = get_uticks();
+
+	const int64_t t0 = esp_timer_get_time();
+	int64_t tLast = t0, tDump = t0;
+	uint64_t steps = 0, stepsLast = 0;
+	while (pc->shutdown_state != 8) {
+		pc_step(pc);
+		++steps;
+		const int64_t now = esp_timer_get_time();
+		if (now - tLast >= 5000000) {
+			// One pc_step runs up to PC_STEP_COUNT instructions; blocks cut a step short, so this is an upper bound.
+			const double mips = (double) (steps - stepsLast) * PC_STEP_COUNT / (double) (now - tLast);
+			ESP_LOGI(TAG, "%d s: <= %.2f M instr/s", (int) ((now - t0) / 1000000), mips);
+			tLast = now;
+			stepsLast = steps;
+		}
+		if (now - tDump >= 10000000) {
+			dumpText(pc);
+			tDump = now;
+		}
+		if (now - t0 >= (int64_t) seconds * 1000000) break;
+	}
+	dumpText(pc);
+	ESP_LOGI(TAG, "done after %d s", seconds);
+	vTaskDelete(NULL);
+}
+
+bool otr_pc386_start_test(int seconds)
+{
+	return xTaskCreatePinnedToCore(runTest, "pc386", 16384, (void *) (intptr_t) seconds, 1, NULL, 1) == pdPASS;
+}

@@ -6,6 +6,7 @@
 //   core 1  "lvgl"   LVGL timer handler + all UI code (Display::startTask)
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
+#include "otr_pc386.h"
 #include "esp_system.h"
 #include "app_backup.h"
 #include "ble_textkeys.h"
@@ -233,6 +234,16 @@ extern "C" void app_main(void)
     if (fsOk) MyLog::setEventFile("/ffat/events.log", 256 * 1024);
     const bool sdOk = BoardSd::begin();   // microSD at /sdcard (4-bit, 1-bit fallback); optional
     memMark("after BoardSd");
+    if (sdOk) {   // Measurement run of the x86 PC track: a file /sdcard/otr/pc386.test (optionally holding the seconds) starts it once
+        static const char *const marker = "/sdcard/otr/pc386.test";
+        if (FILE *mf = fopen(marker, "rb")) {
+            int secs = 0;
+            if (fscanf(mf, "%d", &secs) != 1 || secs < 10 || secs > 600) secs = 60;
+            fclose(mf);
+            remove(marker);
+            otr_pc386_start_test(secs);
+        }
+    }
     // A moved FFat partition can leave unrelated old bytes there: with an SD backup at hand, format it so the restore can run.
     if (!fsOk && sdOk && AppBackup::hasBackup()) fsOk = MyFat::format();
     AppBackup::restoreIfNeeded(sdOk);   // New partition or erased NVS: refill from the SD backup first
