@@ -1,7 +1,7 @@
 # MyEsp-OnTheRoad
 
 A portable touch-screen console for dice games, Sudoku, adventures (Chip's Challenge, Beneath a Steel Sky, Loom) and
-SoundFont-powered Karaoke. It runs on the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** board using **ESP-IDF 6.1**
+SoundFont-powered Karaoke. It runs on the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** board using **ESP-IDF 6.2 (beta1)**
 and **LVGL 9.6**.
 
 Play locally, join a hosted Yatzy game from another device or a browser, or
@@ -264,7 +264,7 @@ are recorded in the multi-board work plan.
 
 ## Building
 
-Requires **ESP-IDF 6.1** (`idf.py`). Managed components (LVGL 9.6.0, mdns, cJSON, led_strip and,
+Requires **ESP-IDF 6.2 (beta1)** (`idf.py`). Managed components (LVGL 9.6.0, mdns, cJSON, led_strip and,
 on ESP32-P4, ESP-Hosted) are fetched automatically on the first build; `dependencies.lock.<target>`
 pins the versions per target. Shared settings (custom partition table, app rollback, `-Os`) are in
 `sdkconfig.defaults`; board settings in `sdkconfig.defaults.esp32p4` (chip rev v3.x, 32 MB flash, PSRAM,
@@ -295,7 +295,7 @@ The P4 layout is:
 | coredump | 0x1FF0000 | 64 kB |
 
 ```sh
-. ~/esp/esp-idf-v6.1/export.sh
+. ~/esp/esp-idf-v6.2/export.sh
 # Waveshare ESP32-P4 4.3" (flash/monitor via the USB-UART Type-C port)
 idf.py -B build_esp32p4 -D SDKCONFIG=build_esp32p4/sdkconfig set-target esp32p4 build
 idf.py -B build_esp32p4 -D SDKCONFIG=build_esp32p4/sdkconfig merge-bin -o merged.bin
@@ -344,7 +344,7 @@ New PR updates cancel obsolete runs to avoid unnecessary waiting. These workflow
    moved since testing, test the new commit first; do not substitute an untested SHA.
    CLI equivalent: `gh workflow run release.yaml --ref main -f expected_sha=FULL_MAIN_SHA`.
 3. The workflow checks event/ref, checkout SHA and version, builds that exact dispatch
-   SHA using ESP-IDF v6.1 for **P4_43**, and runs `idf.py merge-bin`. It checks the generated target/profile, actual app header/version, app size against
+   SHA using ESP-IDF v6.2-beta1 for **P4_43**, and runs `idf.py merge-bin`. It checks the generated target/profile, actual app header/version, app size against
    **both generated OTA partitions**, required files and merged-image contents.
    Failed builds retain available debug/diagnostic CI artifacts.
 4. Only after the build/package job succeeds, a separate publishing job rechecks the
@@ -381,7 +381,7 @@ GitHub concurrency may replace an older pending run when multiple runs are queue
 | `SHA256SUMS` | SHA256 for every other release asset, including ZIPs and manifests. |
 
 Download assets together and run `sha256sum -c SHA256SUMS`. Example USB command
-(replace filenames, version and port; ESP-IDF v6.1's esptool installed):
+(replace filenames, version and port; ESP-IDF v6.2's esptool installed):
 
 ```sh
 python -m esptool --chip esp32p4 --port /dev/ttyUSB0 write-flash \
