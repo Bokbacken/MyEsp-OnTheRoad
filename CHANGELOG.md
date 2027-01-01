@@ -11,6 +11,7 @@ a published GitHub Release.
 ## 0.32.60
 
 - **x86-PC-spåret:** FreeDOS 1.4 startar från diskettavbilden och når prompten `A:\>` (ägarens logg från 0.32.59; körning från PSRAM med JIT fungerar). Mätvärdet i testet räknar nu instruktioner direkt från kärnan (`cpui386_get_cycle`) i stället för en övre gräns; testloopen ger vilotid åt tomgångsuppgiften så att `task_wdt` inte längre varnar; textskärmen loggas bara när den ändrats. Bygget är provat endast i CI; ej verifierat på hårdvara.
+- **x86-PC-spåret:** `/sdcard/img/b.img` kopplas som diskett B: om den finns. `tools/make_floppy_img.py <katalog> <b.img>` gör en FAT12-avbild (1,44 MB) av en katalogs filer, till exempel för Landmark.
 - **CI:** ccache för P4-bygget (`build.yaml`); effekten på byggtiden är ännu inte mätt.
 
 ## 0.32.59

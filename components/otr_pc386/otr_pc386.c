@@ -148,6 +148,11 @@ static void runTest(void *arg)
 	} else {
 		conf.disks[0] = DISK_PATH;
 	}
+	// Valfri andra diskett (B:), t.ex. gjord med tools/make_floppy_img.py.
+	if (fileExists("/sdcard/img/b.img")) {
+		conf.fdd[1] = "/sdcard/img/b.img";
+		ESP_LOGI(TAG, "/sdcard/img/b.img used as floppy B:");
+	}
 	conf.fill_cmos = 1;
 	conf.width = FB_W;
 	conf.height = FB_H;
