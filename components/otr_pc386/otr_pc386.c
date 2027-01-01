@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include "esp_cache.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -86,6 +87,7 @@ int load_rom(void *phys_mem, const char *file, uword addr, int backward)
 // --- Headless runner ---------------------------------------------------------------------------------------------
 
 static bool g_dirty;
+static unsigned g_redraws, g_presents;
 static const Pc386View *g_view;
 
 void otr_pc386_set_view(const Pc386View *view)
@@ -97,6 +99,7 @@ static void redraw(void *opaque, int x, int y, int w, int h)
 {
 	(void) opaque; (void) x; (void) y; (void) w; (void) h;
 	g_dirty = true;
+	++g_redraws;
 }
 
 static void logDma(const char *what)
@@ -261,7 +264,9 @@ static void runTest(void *arg)
 		}
 		if (g_view && g_view->present && now - tPresent >= 50000) {
 			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
+				esp_cache_msync(fb, FB_W * FB_H * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);   // the PPA reads memory, not the CPU cache
 				g_view->present((const uint16_t *) fb, FB_W, FB_H);
+				++g_presents;
 				g_dirty = false;
 				tPresent = esp_timer_get_time();
 			} else if (now - tPresent >= 1000000) {
@@ -275,6 +280,9 @@ static void runTest(void *arg)
 			tLast = now;
 			cycLast = cyc;
 			logDma("memory");
+			unsigned nz = 0;
+			for (int i = 0; i < FB_W * FB_H / 2; ++i) nz += ((const uint32_t *) fb)[i] != 0;
+			ESP_LOGI(TAG, "picture: %u redraws, %u presented, %u of %d words non-black", g_redraws, g_presents, nz, FB_W * FB_H / 2);
 		}
 		if (now - tDump >= 2000000) {
 			tDump = now;
