@@ -11,6 +11,10 @@ extern "C" {
 // Optional: floppy file in /sdcard/img for B: and the command typed on B: after boot (empty: Landmark test).
 void otr_pc386_set_job(const char *floppyB, const char *cmd);
 bool otr_pc386_start_test(int seconds);
+// Game library start: full paths of up to three images (empty = none). Images up to 2.88 MB are floppies (A:, then B:),
+// larger ones hard disks (C:); a third floppy is ignored. `cmd` is typed after boot (empty: nothing). Runs until the view
+// reports inactive (Back). Starts at once, no settle delay; follow with otr_pc386_start_test(0).
+void otr_pc386_set_images(const char *a, const char *b, const char *c, const char *cmd);
 
 // Input for the running guest, callable from any task: Linux input keycode (KEY_A = 30 ...) and pressed state;
 // relative mouse movement (y down), wheel and buttons (bit 0 left, 1 right, 2 middle). Ignored when no guest runs.

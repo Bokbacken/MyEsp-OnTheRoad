@@ -198,6 +198,19 @@ static struct ScriptStep g_jobScript[] = {
 static const struct ScriptStep *SCRIPT = DEFAULT_SCRIPT;
 static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
 
+// Game library mode: explicit image paths (A:, B:, and a third one that must be a hard disk), no time limit.
+static bool g_game;
+static char g_gameImg[3][96];
+static struct ScriptStep g_gameScript[] = {{25, g_cmdLine}};
+
+void otr_pc386_set_images(const char *a, const char *b, const char *c, const char *cmd)
+{
+	const char *src[3] = {a, b, c};
+	for (int i = 0; i < 3; ++i) snprintf(g_gameImg[i], sizeof(g_gameImg[i]), "%s", src[i] ? src[i] : "");
+	snprintf(g_cmd, sizeof(g_cmd), "%s", cmd ? cmd : "");
+	g_game = true;
+}
+
 void otr_pc386_set_job(const char *floppyB, const char *cmd)
 {
 	snprintf(g_floppyB, sizeof(g_floppyB), "%s", floppyB ? floppyB : "");
@@ -209,6 +222,8 @@ static bool charKey(char c, int *code, bool *shift)
 	static const unsigned char letters[26] = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
 						  49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
 	*shift = false;
+	if (c >= 'a' && c <= 'z') c -= 32;
+	if (c == '.') { *code = 52; return true; }
 	if (c >= 'A' && c <= 'Z') { *code = letters[c - 'A']; return true; }
 	if (c >= '1' && c <= '9') { *code = 2 + (c - '1'); return true; }
 	if (c == '0') { *code = 11; return true; }
@@ -248,10 +263,10 @@ static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
 
 static void runTest(void *arg)
 {
-	const int seconds = (int) (intptr_t) arg;
-	vTaskDelay(pdMS_TO_TICKS(20000));   // let the normal boot settle first
+	const int seconds = g_game ? 0 : (int) (intptr_t) arg;
+	if (!g_game) vTaskDelay(pdMS_TO_TICKS(20000));   // let the normal boot settle first
 	static const char *const files[] = {BIOS_PATH, VGABIOS_PATH, DISK_PATH};
-	for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
+	for (size_t i = 0; i < (g_game ? 2 : sizeof(files) / sizeof(files[0])); ++i) {
 		if (!fileExists(files[i])) {
 			ESP_LOGE(TAG, "missing %s, test not run", files[i]);
 			vTaskDelete(NULL);
@@ -272,8 +287,34 @@ static void runTest(void *arg)
 	conf.vga_bios = VGABIOS_PATH;
 	conf.mem_size = 16 * 1024 * 1024;
 	conf.vga_mem_size = 1024 * 1024;
-	// En diskett-avbild (högst 2,88 MB) kopplas som A:, annars som hårddisk.
 	struct stat st;
+	static char bPath[80];
+	if (g_game) {
+		int fl = 0, hd = 0;
+		for (int i = 0; i < 3; ++i) {
+			const char *p = g_gameImg[i];
+			if (!p[0]) continue;
+			if (stat(p, &st) != 0) {
+				ESP_LOGW(TAG, "img-%c: %s not found", 'a' + i, p);
+				continue;
+			}
+			if (st.st_size <= 2949120 && fl < 2) {
+				conf.fdd[fl] = p;
+				ESP_LOGI(TAG, "%s: floppy %c:", p, 'A' + fl++);
+			} else if (st.st_size > 2949120 && hd < 4) {
+				conf.disks[hd] = p;
+				ESP_LOGI(TAG, "%s: hard disk %d", p, hd++);
+			} else {
+				ESP_LOGW(TAG, "%s ignored: at most two floppies", p);
+			}
+		}
+		if (g_cmd[0]) {
+			snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
+			SCRIPT = g_gameScript;
+			SCRIPT_N = sizeof(g_gameScript) / sizeof(g_gameScript[0]);
+		}
+	} else {
+	// En diskett-avbild (högst 2,88 MB) kopplas som A:, annars som hårddisk.
 	if (stat(DISK_PATH, &st) == 0 && st.st_size <= 2949120) {
 		conf.fdd[0] = DISK_PATH;
 		ESP_LOGI(TAG, "%s: %ld bytes, used as floppy A:", DISK_PATH, (long) st.st_size);
@@ -281,7 +322,6 @@ static void runTest(void *arg)
 		conf.disks[0] = DISK_PATH;
 	}
 	// Valfri andra diskett (B:), t.ex. gjord med tools/make_floppy_img.py.
-	static char bPath[80];
 	snprintf(bPath, sizeof(bPath), "/sdcard/img/%s", g_floppyB[0] ? g_floppyB : "b.img");
 	if (fileExists(bPath)) {
 		conf.fdd[1] = bPath;
@@ -293,6 +333,7 @@ static void runTest(void *arg)
 		snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
 		SCRIPT = g_jobScript;
 		SCRIPT_N = sizeof(g_jobScript) / sizeof(g_jobScript[0]);
+	}
 	}
 	conf.fill_cmos = 1;
 	conf.width = FB_W;
@@ -372,7 +413,9 @@ static void runTest(void *arg)
 				dumpText(pc);
 			}
 		}
-		if (now - t0 >= (int64_t) seconds * 1000000) break;
+		if (g_game) {
+			if (g_view && g_view->active && !g_view->active() && now - t0 >= 3000000) break;   // Back pressed
+		} else if (now - t0 >= (int64_t) seconds * 1000000) break;
 	}
 	dumpText(pc);
 	ESP_LOGI(TAG, "done after %d s", seconds);

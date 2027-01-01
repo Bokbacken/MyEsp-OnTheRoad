@@ -548,6 +548,10 @@ void parseGame(const char *text, const char *folder, Game &out)
         } else if (!strcmp(ln.key, "optimize")) {
             if (safeRelPath(ln.val)) copy(out.optimize, sizeof(out.optimize), ln.val, strlen(ln.val));
             else out.pathRejected = true;
+        } else if (!strncmp(ln.key, "img-", 4) && ln.key[4] >= 'a' && ln.key[4] <= 'c' && !ln.key[5]) {
+            if (safeRelPath(ln.val) && !strchr(ln.val, '/') && strlen(ln.val) < sizeof(out.img[0]))
+                copy(out.img[ln.key[4] - 'a'], sizeof(out.img[0]), ln.val, strlen(ln.val));
+            else out.pathRejected = true;
         } else if (!strcmp(ln.key, "fix")) {
             out.fixes |= parseFixes(ln.val, out.badFixes);
         } else if (!strcmp(ln.key, "clock")) {

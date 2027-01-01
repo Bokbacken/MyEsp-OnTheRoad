@@ -13,9 +13,11 @@
 #include "esp_log.h"
 #include "fs_path.h"
 #include "game_mode.h"
+#include "otr_pc386.h"
 #include "ui_chips.h"
 #include "ui_keen.h"
 #include "ui_loom.h"
+#include "ui_pc386.h"
 #include "ui_tim.h"
 
 static const char *TAG = "gamelib";
@@ -105,6 +107,7 @@ bool load(const char *category, const char *folder, Game &out)
 bool supported(const Game &g)
 {
     if (!strcmp(g.ini.type, "chips")) return true;
+    if (!strcmp(g.ini.type, "pc386")) return g.ini.img[0][0] || g.ini.img[1][0] || g.ini.img[2][0];
     if (!strcmp(g.ini.type, "keen")) return g.ini.version >= 1 && g.ini.version <= 3;
     if (!strcmp(g.ini.type, "scumm")) return g.ini.gameId[0] ? UiLoom::specGame(g.ini) : UiLoom::libraryGame(g.ini.engine);
     return !strcmp(g.ini.type, "dos") && g.ini.execute[0];
@@ -228,6 +231,21 @@ bool run(const char *id)
     if (!strcmp(g.ini.type, "chips")) {
         UiChips::show(dir, id);
         return true;
+    }
+    if (!strcmp(g.ini.type, "pc386")) {
+        char path[3][160];
+        for (int i = 0; i < 3; ++i) {
+            path[i][0] = '\0';
+            if (!g.ini.img[i][0]) continue;
+            // Game folder first, then /sdcard/img; ".img" is added when the name has no extension.
+            const char *ext = strchr(g.ini.img[i], '.') ? "" : ".img";
+            struct stat st;
+            snprintf(path[i], sizeof(path[i]), "%s/%s%s", dir, g.ini.img[i], ext);
+            if (stat(path[i], &st) != 0) snprintf(path[i], sizeof(path[i]), "/sdcard/img/%s%s", g.ini.img[i], ext);
+        }
+        otr_pc386_set_images(path[0], path[1], path[2], g.ini.args);
+        otr_pc386_set_view(UiPc386::view());
+        return otr_pc386_start_test(0);
     }
     UiTim::Options &opt = *op;
     opt.clockIps = g.ini.clockIps;
