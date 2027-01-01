@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.61
+
+- **x86-PC-spåret, VGA-test:** med `/sdcard/otr/pc386.test` visas gästens bild (800×600 RGB565) nu på panelen i liggande läge, skalad 12/16 med PPA (ny skärm `main/ui_pc386.cpp`); bilden uppdateras högst var 50 ms när VGA-minnet ändrats. Testet loggar också internt och DMA-kapabelt minne före start och var 5:e sekund (ägarens logg visade DMA "min free 8" vid 0.32.60; orsaken är ännu inte utredd). Ej verifierat på hårdvara.
+
 ## 0.32.60
 
 - **x86-PC-spåret:** FreeDOS 1.4 startar från diskettavbilden och når prompten `A:\>` (ägarens logg från 0.32.59; körning från PSRAM med JIT fungerar). Mätvärdet i testet räknar nu instruktioner direkt från kärnan (`cpui386_get_cycle`) i stället för en övre gräns; testloopen ger vilotid åt tomgångsuppgiften så att `task_wdt` inte längre varnar; textskärmen loggas bara när den ändrats. Bygget är provat endast i CI; ej verifierat på hårdvara.

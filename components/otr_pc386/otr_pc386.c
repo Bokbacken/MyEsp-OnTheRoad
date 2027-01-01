@@ -99,6 +99,16 @@ static void redraw(void *opaque, int x, int y, int w, int h)
 	g_dirty = true;
 }
 
+static void logDma(const char *what)
+{
+	ESP_LOGI(TAG, "%s: internal free %u (min %u), DMA free %u largest %u (min %u)", what,
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+}
+
 static bool fileExists(const char *p)
 {
 	struct stat st;
@@ -224,6 +234,7 @@ static void runTest(void *arg)
 		vTaskDelete(NULL);
 		return;
 	}
+	logDma("before guest start");
 	load_bios_and_reset(pc);
 	pc->boot_start_time = get_uticks();
 
@@ -263,6 +274,7 @@ static void runTest(void *arg)
 				 (double) (cyc - cycLast) / (double) (now - tLast));
 			tLast = now;
 			cycLast = cyc;
+			logDma("memory");
 		}
 		if (now - tDump >= 2000000) {
 			tDump = now;
