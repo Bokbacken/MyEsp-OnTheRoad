@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.58
+
+- **x86-PC-spåret:** 0.32.57 kraschade i JIT-steget ("Instruction access fault" vid körning från PSRAM) eftersom chipversion v3 får PMP-skydd som gör PSRAM endast läs/skriv. `CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION` är nu avstängt för P4 så att JIT-kod kan köras från PSRAM. BIOS:en hann starta och läsa RAM-storleken i 0.32.57. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
 ## 0.32.57
 
 - **x86-PC-spår (förhandsversion, enbart mätning):** ny komponent `components/otr_pc386` med tiny386/ESPC386:s x86-kärna (föravkodade block + SLJIT-JIT för heta block), full VGA, SB16/AdLib och IDE. Tim (`otr_dos`) är oförändrad. Komponenten har ingen meny eller bildvisning än; den startar bara ett huvudlöst test. Lägg filen `/sdcard/otr/pc386.test` på SD-kortet (valfritt med antal sekunder, 10-600, standard 60); filen raderas vid start så en krasch inte ger omstartsloop. 20 s efter start bootar testet `/sdcard/bios/bios.bin`, `/sdcard/bios/vgabios.bin` och `/sdcard/img/freedos.img` och loggar på serieporten ungefärligt antal instruktioner per sekund samt gästens textskärm. BIOS- och diskavbildningsfilerna medföljer inte; ägaren lägger dit dem. Syftet är att visa om JIT (kod som körs från PSRAM) fungerar på kortets chipversion och hur snabb kärnan är. Källkoden är tiny386 (BSD-3-Clause) i commit 27d1ec2 av ESPC386:s gren, SLJIT (BSD-2-Clause); licenserna ligger i `components/otr_pc386/tiny386/`. Bygget är provat endast i CI; ej verifierat på hårdvara.
