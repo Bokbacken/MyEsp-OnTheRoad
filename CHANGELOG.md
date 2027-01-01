@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.62
+
+- x86-PC-spåret (mätversion): cache töms mot PSRAM innan PPA läser bilden, och loggen visar antal omritningar, visade bilder och icke-svarta ord i bildminnet för att hitta varför VGA-testet gav svart bild. Ej verifierat på hårdvara.
+
 ## 0.32.61
 
 - **x86-PC-spåret, VGA-test:** med `/sdcard/otr/pc386.test` visas gästens bild (800×600 RGB565) nu på panelen i liggande läge, skalad 12/16 med PPA (ny skärm `main/ui_pc386.cpp`); bilden uppdateras högst var 50 ms när VGA-minnet ändrats. Testet loggar också internt och DMA-kapabelt minne före start och var 5:e sekund (ägarens logg visade DMA "min free 8" vid 0.32.60; orsaken är ännu inte utredd). Ej verifierat på hårdvara.
