@@ -30,7 +30,9 @@ constexpr int WL_INVALID_HANDLE=-1, ESP_OK=0, ESP_FAIL=-1;
 #define ESP_LOGW(...) ((void)0)
 #define ESP_LOGE(...) ((void)0)
 inline const char *esp_err_to_name(int) { return "injected error"; }
-namespace MyLog { template<class... T> void event(T...) {} }
+namespace MyLog { template<class... T> void event(T...) {} inline void setEventFile(const char *, size_t = 0) {} }
+inline int esp_register_shutdown_handler(void (*)()) { return 0; }
+inline int esp_vfs_fat_spiflash_unmount_rw_wl(const char *, int) { return 0; }
 struct esp_vfs_fat_mount_config_t { bool format_if_mount_failed; int max_files; int allocation_unit_size; };
 inline bool diskValid=false, failFormat=false, failRemount=false, partitionBlank=false;
 inline bool wlActive=false, metadataWritten=false, failRead=false, failUnmount=false, failAutoFormat=false;
