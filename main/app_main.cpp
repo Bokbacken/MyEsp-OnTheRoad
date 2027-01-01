@@ -7,6 +7,7 @@
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
 #include "otr_pc386.h"
+#include "ui_pc386.h"
 #include "esp_system.h"
 #include "app_backup.h"
 #include "ble_textkeys.h"
@@ -241,6 +242,7 @@ extern "C" void app_main(void)
             if (fscanf(mf, "%d", &secs) != 1 || secs < 10 || secs > 600) secs = 60;
             fclose(mf);
             remove(marker);
+            otr_pc386_set_view(UiPc386::view());
             otr_pc386_start_test(secs);
         }
     }

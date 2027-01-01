@@ -85,9 +85,18 @@ int load_rom(void *phys_mem, const char *file, uword addr, int backward)
 
 // --- Headless runner ---------------------------------------------------------------------------------------------
 
+static bool g_dirty;
+static const Pc386View *g_view;
+
+void otr_pc386_set_view(const Pc386View *view)
+{
+	g_view = view;
+}
+
 static void redraw(void *opaque, int x, int y, int w, int h)
 {
 	(void) opaque; (void) x; (void) y; (void) w; (void) h;
+	g_dirty = true;
 }
 
 static bool fileExists(const char *p)
@@ -207,7 +216,8 @@ static void runTest(void *arg)
 	conf.cpu_gen = 4;
 	conf.fpu = 0;
 
-	u8 *fb = bigmalloc(FB_W * FB_H * 2);
+	// 64-byte aligned: the PPA reads it for the panel.
+	u8 *fb = heap_caps_aligned_calloc(64, 1, FB_W * FB_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 	PC *pc = fb ? pc_new(redraw, NULL, fb, &conf) : NULL;
 	if (!pc) {
 		ESP_LOGE(TAG, "out of memory");
@@ -224,6 +234,8 @@ static void runTest(void *arg)
 	memset(&feed, 0, sizeof(feed));
 	size_t scriptNext = 0;
 	uint32_t shownHash = 0;
+	int64_t tPresent = t0;
+	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
 		const int64_t now = esp_timer_get_time();
@@ -235,6 +247,15 @@ static void runTest(void *arg)
 		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
 			vTaskDelay(1);
 			tYield = esp_timer_get_time();
+		}
+		if (g_view && g_view->present && now - tPresent >= 50000) {
+			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
+				g_view->present((const uint16_t *) fb, FB_W, FB_H);
+				g_dirty = false;
+				tPresent = esp_timer_get_time();
+			} else if (now - tPresent >= 1000000) {
+				tPresent = now;
+			}
 		}
 		if (now - tLast >= 5000000) {
 			const long cyc = cpui386_get_cycle(pc->cpu);
@@ -256,6 +277,7 @@ static void runTest(void *arg)
 	}
 	dumpText(pc);
 	ESP_LOGI(TAG, "done after %d s", seconds);
+	if (g_view && g_view->done) g_view->done();
 	vTaskDelete(NULL);
 }
 
