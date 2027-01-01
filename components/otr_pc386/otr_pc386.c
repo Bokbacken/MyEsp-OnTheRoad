@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 #include "otr_pc386.h"
 #include "pc.h"
+#include "i386.h"
 
 static const char *TAG = "pc386";
 
@@ -164,22 +165,31 @@ static void runTest(void *arg)
 	pc->boot_start_time = get_uticks();
 
 	const int64_t t0 = esp_timer_get_time();
-	int64_t tLast = t0, tDump = t0;
-	uint64_t steps = 0, stepsLast = 0;
+	int64_t tLast = t0, tDump = t0, tYield = t0;
+	long cycLast = 0;
+	uint32_t shownHash = 0;
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
-		++steps;
 		const int64_t now = esp_timer_get_time();
-		if (now - tLast >= 5000000) {
-			// One pc_step runs up to PC_STEP_COUNT instructions; blocks cut a step short, so this is an upper bound.
-			const double mips = (double) (steps - stepsLast) * PC_STEP_COUNT / (double) (now - tLast);
-			ESP_LOGI(TAG, "%d s: <= %.2f M instr/s", (int) ((now - t0) / 1000000), mips);
-			tLast = now;
-			stepsLast = steps;
+		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
+			vTaskDelay(1);
+			tYield = esp_timer_get_time();
 		}
-		if (now - tDump >= 10000000) {
-			dumpText(pc);
+		if (now - tLast >= 5000000) {
+			const long cyc = cpui386_get_cycle(pc->cpu);
+			ESP_LOGI(TAG, "%d s: %.2f M instr/s (counted by the core)", (int) ((now - t0) / 1000000),
+				 (double) (cyc - cycLast) / (double) (now - tLast));
+			tLast = now;
+			cycLast = cyc;
+		}
+		if (now - tDump >= 2000000) {
 			tDump = now;
+			uint32_t h = 2166136261u;   // dump only when the screen changed
+			for (int i = 0; i < 80 * 25; ++i) h = (h ^ (unsigned char) pc->vga_mem[i * 4]) * 16777619u;
+			if (h != shownHash) {
+				shownHash = h;
+				dumpText(pc);
+			}
 		}
 		if (now - t0 >= (int64_t) seconds * 1000000) break;
 	}

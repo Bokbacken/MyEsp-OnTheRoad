@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.60
+
+- **x86-PC-spåret:** FreeDOS 1.4 startar från diskettavbilden och når prompten `A:\>` (ägarens logg från 0.32.59; körning från PSRAM med JIT fungerar). Mätvärdet i testet räknar nu instruktioner direkt från kärnan (`cpui386_get_cycle`) i stället för en övre gräns; testloopen ger vilotid åt tomgångsuppgiften så att `task_wdt` inte längre varnar; textskärmen loggas bara när den ändrats. Bygget är provat endast i CI; ej verifierat på hårdvara.
+- **CI:** ccache för P4-bygget (`build.yaml`); effekten på byggtiden är ännu inte mätt.
+
 ## 0.32.59
 
 - **x86-PC-spåret:** JIT-koden körs nu från PSRAM utan krasch (0.32.58, ägarens logg). `freedos.img` är en diskettavbild (1,44 MB) som BIOS:en startade som hårddisk och därför inte kunde starta från. Avbilder på högst 2,88 MB kopplas nu som diskett A:, större som hårddisk. Bygget är provat endast i CI; ej verifierat på hårdvara.
