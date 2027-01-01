@@ -139,7 +139,14 @@ static void runTest(void *arg)
 	conf.vga_bios = VGABIOS_PATH;
 	conf.mem_size = 16 * 1024 * 1024;
 	conf.vga_mem_size = 1024 * 1024;
-	conf.disks[0] = DISK_PATH;
+	// En diskett-avbild (högst 2,88 MB) kopplas som A:, annars som hårddisk.
+	struct stat st;
+	if (stat(DISK_PATH, &st) == 0 && st.st_size <= 2949120) {
+		conf.fdd[0] = DISK_PATH;
+		ESP_LOGI(TAG, "%s: %ld bytes, used as floppy A:", DISK_PATH, (long) st.st_size);
+	} else {
+		conf.disks[0] = DISK_PATH;
+	}
 	conf.fill_cmos = 1;
 	conf.width = FB_W;
 	conf.height = FB_H;

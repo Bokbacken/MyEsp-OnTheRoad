@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.59
+
+- **x86-PC-spåret:** JIT-koden körs nu från PSRAM utan krasch (0.32.58, ägarens logg). `freedos.img` är en diskettavbild (1,44 MB) som BIOS:en startade som hårddisk och därför inte kunde starta från. Avbilder på högst 2,88 MB kopplas nu som diskett A:, större som hårddisk. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
 ## 0.32.58
 
 - **x86-PC-spåret:** 0.32.57 kraschade i JIT-steget ("Instruction access fault" vid körning från PSRAM) eftersom chipversion v3 får PMP-skydd som gör PSRAM endast läs/skriv. `CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION` är nu avstängt för P4 så att JIT-kod kan köras från PSRAM. BIOS:en hann starta och läsa RAM-storleken i 0.32.57. Bygget är provat endast i CI; ej verifierat på hårdvara.
