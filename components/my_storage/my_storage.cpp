@@ -359,13 +359,17 @@ static void restoreBackups()
     int n = 0;
     while (struct dirent *e = readdir(d)) {
         const size_t len = strlen(e->d_name);
-        if (len > 4 && len < sizeof(names[0]) && n < 8 && !strcmp(e->d_name + len - 4, ".bak")) snprintf(names[n++], sizeof(names[0]), "%s", e->d_name);
+        if (len > 4 && len < sizeof(names[0]) && n < 8 && !strcmp(e->d_name + len - 4, ".bak")) { memcpy(names[n], e->d_name, len + 1); n++; }
     }
     closedir(d);
     for (int i = 0; i < n; i++) {
         char full[96];
-        snprintf(full, sizeof(full), "%s/%s", s_base, names[i]);
-        full[strlen(full) - 4] = 0;
+        const size_t bl = strnlen(s_base, 16);
+        memcpy(full, s_base, bl);
+        full[bl] = '/';
+        const size_t nl = strlen(names[i]) - 4;
+        memcpy(full + bl + 1, names[i], nl);
+        full[bl + 1 + nl] = 0;
         recoverInterrupted(full);
     }
 }
