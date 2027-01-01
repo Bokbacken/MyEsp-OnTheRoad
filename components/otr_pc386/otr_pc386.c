@@ -155,11 +155,9 @@ static void logDma(const char *what)
 		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
 		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
 		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
-	// The P4 has no separate IRAM: code may run from any internal block with MALLOC_CAP_EXEC.
-	ESP_LOGI(TAG, "%s: executable internal free %u largest %u (min %u)", what,
-		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_EXEC | MALLOC_CAP_INTERNAL),
-		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_EXEC | MALLOC_CAP_INTERNAL),
-		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_EXEC | MALLOC_CAP_INTERNAL));
+	// The P4 has no separate IRAM (no MALLOC_CAP_EXEC): code can run from any internal block, so its largest free block is the room for hot code.
+	ESP_LOGI(TAG, "%s: internal largest free block %u", what,
+		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
 }
 
 static bool fileExists(const char *p)
