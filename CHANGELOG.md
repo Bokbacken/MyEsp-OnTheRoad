@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.56
+
+- **Bygget använder ESP-IDF v6.2-beta1 (tidigare v6.1):** P4-bygget i `build.yaml` och `release.yaml` samt README:s bygginstruktioner. Inga källkodsändringar krävdes; `main/idf_component.yml` kräver fortfarande `>=6.1`. ESP32-C6-värdfirmware ligger kvar på v6.1. Ägaren har rapporterat att bygget startar på enheten och att Lemmings fungerar (bygget 0.32.55 med IDF 6.2, 2027-01-01 12:00). Övrigt ej verifierat på hårdvara. v6.2 är en betaversion; gå tillbaka till v6.1 vid problem.
+
 ## 0.32.55
 
 - **Intern flash (FFat) byter filsystem till LittleFS:** FAT p? flash skadades upprepade g?nger p? b?da P4-enheterna vid avbrutna skrivningar. LittleFS ?r str?mavbrottss?kert (copy-on-write). Partitionen `ffat` ?r of?r?ndrad, s? ingen ny partitionstabell kr?vs. Vid f?rsta start med denna version l?ses ett befintligt FAT-inneh?ll (upp till 256 poster / 4 MB) in i PSRAM, partitionen formateras som LittleFS och filerna skrivs tillbaka automatiskt. Ett tomt flash-minne formateras direkt som LittleFS. En skadad LittleFS-volym l?mnas or?rd (montering misslyckas) tills reparation g?rs uttryckligen. Mounten heter fortfarande `/ffat`. Under sj?lva migreringen (n?gra sekunder, en g?ng) f?rloras data vid str?mavbrott; ha g?rna en SD-backup f?rst. Objektnamn upp till 255 byte (`CONFIG_LITTLEFS_OBJ_NAME_LEN`). Ej verifierat p? h?rdvara.
