@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.67
+
+- Rättar 0.32.66: spelläget `pc386` saknade en gren i uppstarten, så enheten startade direkt om till normalt läge innan gästen hann visas. Ej verifierat på hårdvara.
+
 ## 0.32.66
 
 - PC-spåret: `pc386.test` startar nu gästen i spelläge (ingen Wi-Fi/webb, mer ledigt minne); när testet slutar eller Tillbaka trycks startar enheten om till normalt läge. Loggen visar även största lediga interna block (P4 har inget separat IRAM; kod kan köras från internminne). Ej verifierat på hårdvara.

@@ -530,6 +530,7 @@ extern "C" void app_main(void)
     else if (!strcmp(gameId, "sq5")) UiLoom::showSq5();
     else if (!strcmp(gameId, "sq4")) UiLoom::showSq4();
     else if (!strcmp(gameId, "sq1vga")) UiLoom::showSq1Vga();
+            else if (!strcmp(gameId, "pc386")) { /* the guest task started above opens its own screen and leaves game mode itself */ }
             else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
         } else {
             if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);
