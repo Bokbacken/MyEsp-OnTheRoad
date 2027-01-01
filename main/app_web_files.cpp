@@ -1,5 +1,5 @@
 // app_web_files.cpp - /api/fs/* : file browser for the microSD card (/sdcard) and the internal
-// Flash-FAT (/ffat). Every path goes through FsPath::resolve(); changing requests need the admin
+// Flash LittleFS (/ffat). Every path goes through FsPath::resolve(); changing requests need the admin
 // PIN. SD access takes the BoardSd lock per operation / per chunk so music streaming keeps going.
 //
 //   GET  /api/fs/list?root=sd|ffat&path=/dir        {ok, root, path, mounted, total, free, entries[]}

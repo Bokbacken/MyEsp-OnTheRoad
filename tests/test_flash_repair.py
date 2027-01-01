@@ -83,6 +83,18 @@ inline int esp_vfs_fat_spiflash_format_rw_wl(const char *base, const char *label
 inline int esp_vfs_fat_info(const char *, uint64_t *total, uint64_t *free) {
     *total=6000000; *free=5900000; return ESP_OK;
 }
+struct esp_vfs_littlefs_conf_t { const char *base_path; const char *partition_label; bool format_if_mount_failed; bool dont_mount; };
+inline int esp_vfs_littlefs_register(const esp_vfs_littlefs_conf_t *) { return ESP_FAIL; }
+inline int esp_vfs_littlefs_unregister(const char *) { return ESP_OK; }
+inline int esp_littlefs_info(const char *, size_t *, size_t *) { return ESP_FAIL; }
+inline int esp_littlefs_format(const char *) { return ESP_FAIL; }
+struct esp_partition_t { size_t size; };
+constexpr int ESP_PARTITION_TYPE_DATA=1, ESP_PARTITION_SUBTYPE_ANY=0xFF;
+inline const esp_partition_t *esp_partition_find_first(int, int, const char *) { return nullptr; }
+inline int esp_partition_read(const esp_partition_t *, size_t, void *, size_t) { return ESP_FAIL; }
+constexpr int MALLOC_CAP_SPIRAM=1, MALLOC_CAP_8BIT=2;
+inline void *heap_caps_malloc(size_t n, int) { return std::malloc(n); }
+inline void heap_caps_free(void *p) { std::free(p); }
 '''
 
 TEST = r'''
@@ -91,13 +103,13 @@ int main(int argc, char **argv) {
     const char *mode=argc>1 ? argv[1] : "";
     if (std::strcmp(mode,"existing")==0) {
         diskValid=true;
-        assert(mount("ffat","/ffat",false,11) && mounted() && autoFormats==0 && mounts==1);
+        assert(mountFat("ffat","/ffat",false,11) && mounted() && autoFormats==0 && mounts==1);
         return 0;
     }
     if (std::strcmp(mode,"blank")==0 || std::strcmp(mode,"wl-only")==0) {
         partitionBlank=true;
         metadataWritten=std::strcmp(mode,"wl-only")==0; // Prior failed boot, WL metadata already exists.
-        assert(mount("ffat","/ffat",false,11) && mounted() && autoFormats==1 && mounts==2);
+        assert(mountFat("ffat","/ffat",false,11) && mounted() && autoFormats==1 && mounts==2);
         assert(unmounts==1 && wlActive);
         return 0;
     }
@@ -105,38 +117,38 @@ int main(int argc, char **argv) {
         partitionBlank=true;
         failRead=std::strcmp(mode,"readfail")==0;
         failAutoFormat=!failRead;
-        assert(!mount("ffat","/ffat",false,11) && !mounted() && !wlActive);
+        assert(!mountFat("ffat","/ffat",false,11) && !mounted() && !wlActive);
         assert(autoFormats==(failRead ? 0 : 1) && unmounts==(failRead ? 1 : 2));
         return 0;
     }
     if (std::strcmp(mode,"cleanupfail")==0) {
         partitionBlank=true;
         failUnmount=true;
-        assert(!mount("ffat","/ffat",false,11) && !mounted() && mounts==1 && autoFormats==0);
+        assert(!mountFat("ffat","/ffat",false,11) && !mounted() && mounts==1 && autoFormats==0);
         failUnmount=false;
-        assert(format() && mounted() && unmounts==1); // Recover explicitly after cleanup works.
+        assert(formatFat() && mounted() && unmounts==1); // Recover explicitly after cleanup works.
         return 0;
     }
     if (std::strcmp(mode,"last-byte")==0) dataOffset=volumeSize-1;
     if (std::strcmp(mode,"middle-byte")==0) dataOffset=4097;
-    assert(!format() && formats==0); // No partition has been selected.
-    assert(!mount("ffat","/ffat",false,11));
+    assert(!formatFat() && formats==0); // No partition has been selected.
+    assert(!mountFat("ffat","/ffat",false,11));
     assert(!mounted() && formats==0 && autoFormats==0 && mounts==1); // Non-blank data is never auto-formatted.
     assert(!wlActive && unmounts==1);
     assert(std::strcmp(basePath(),"/ffat")==0);
     if (std::strcmp(mode,"formatfail")==0) {
         failFormat=true;
-        assert(!format() && !mounted() && mounts==1);
+        assert(!formatFat() && !mounted() && mounts==1);
         failFormat=false;
     }
     if (std::strcmp(mode,"remountfail")==0) {
         failRemount=true;
-        assert(!format() && !mounted());
+        assert(!formatFat() && !mounted());
         failRemount=false;
     }
-    assert(format() && mounted() && totalBytes()==6000000);
+    assert(formatFat() && mounted() && totalBytes()==6000000);
     const int oldMounts=mounts, oldFormats=formats;
-    assert(format() && mounted()); // Preserve mounted-volume repair behavior.
+    assert(formatFat() && mounted()); // Preserve mounted-volume repair behavior.
     assert(mounts==oldMounts && formats==oldFormats+1);
 }
 '''

@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.55
+
+- **Intern flash (FFat) byter filsystem till LittleFS:** FAT p? flash skadades upprepade g?nger p? b?da P4-enheterna vid avbrutna skrivningar. LittleFS ?r str?mavbrottss?kert (copy-on-write). Partitionen `ffat` ?r of?r?ndrad, s? ingen ny partitionstabell kr?vs. Vid f?rsta start med denna version l?ses ett befintligt FAT-inneh?ll (upp till 256 poster / 4 MB) in i PSRAM, partitionen formateras som LittleFS och filerna skrivs tillbaka automatiskt. Ett tomt flash-minne formateras direkt som LittleFS. En skadad LittleFS-volym l?mnas or?rd (montering misslyckas) tills reparation g?rs uttryckligen. Mounten heter fortfarande `/ffat`. Under sj?lva migreringen (n?gra sekunder, en g?ng) f?rloras data vid str?mavbrott; ha g?rna en SD-backup f?rst. Objektnamn upp till 255 byte (`CONFIG_LITTLEFS_OBJ_NAME_LEN`). Ej verifierat p? h?rdvara.
+
 ## 0.32.54
 
 - **Diagnostik: Info-loggnivån sparas över omstart:** tidigare återställdes Info till Varning vid varje omstart, så serieloggen missade händelser precis före en omstart (t.ex. när FFat blev korrupt). Nu sparas Fel/Varning/Info; Debug gäller fortfarande bara tills nästa omstart. SD-loggning är fortsatt en separat inställning (av som standard). Ej verifierat på hårdvara.
