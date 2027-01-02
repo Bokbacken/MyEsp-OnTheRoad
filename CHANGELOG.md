@@ -8,6 +8,43 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.78
+
+- PC-spåret: ljud. AdLib, Sound Blaster och PC-högtalare fanns i emulatorn men ingenting skickade deras utdata till appens mixer. Gästens mixer körs nu i takt med klockan och nedmixas till mixerns 22,05 kHz mono (ringbuffert 16 KB i PSRAM). Ej verifierat på hårdvara.
+- PC-spåret: pekknappar. Back-knappen skapades aldrig (skärmen har ingen rubrik, så `Theme::screenBack` gav ingenting). I marginalerna bredvid bilden finns nu Back, Esc, Enter, Space, Y, N, piltangenter, Ctrl, Alt och Shift; knapparna hålls av pekkontakterna så två kan tryckas samtidigt. Ej verifierat på hårdvara.
+
+## 0.32.77
+
+- PC-spåret: pil som fastnade. Loggen visade orsaken: spelet läser varje scancode-byte två gånger (sin egen rutin och BIOS). När en släppning och ett nytt tryck kom nästan samtidigt låg två byte i kön, så den andra läsningen tog nästa byte och spelets rutin missade släppningen (`E0 CB` följt av `E0 4D`). Tangenthändelser skickas nu först när föregående tangent är läst och minst 4 ms gått. Diagnosloggen från 0.32.76 finns kvar. Ej verifierat på hårdvara.
+
+## 0.32.76
+
+- PC-spåret, diagnosbygge: loggar varje tangenthändelse som skickas in (`kbd put`) och varje byte spelet läser från tangentbordsporten (`kbd read`), för att hitta varför en pil ibland fastnar. Ingen funktionsändring. Ej verifierat på hårdvara.
+
+## 0.32.75
+
+- PC-spåret: en tangentsläppning kunde försvinna när indatakön (64 platser) hann fyllas av muspekarhändelser medan emulatorn var upptagen, och då fortsatte spelet gå åt ett håll. Musrörelser slås nu ihop med föregående musrörelse i kön och tangenthändelser får ersätta äldsta musrörelse om kön ändå är full. Orsaken är inte bekräftad på hårdvara. Ej verifierat på hårdvara.
+
+## 0.32.74
+
+- PC-spåret: grafikuppdateringen (58 % av tiden i Keen, cirka 36 ms per ritning) använder nu tiny386:s egna snabba vägar som tidigare låg avstängda: `VGA_PLANAR_FAST` (16-färgslägen ritas åtta pixlar åt gången och oförändrade ord hoppas över) via `VGA_STORE_CHANGED`, och `VGA_LINE_TRACK` (bara rader med ändrat videominne ritas). Bilden ska vara oförändrad. Ej verifierat på hårdvara.
+
+## 0.32.73
+
+- Internt RAM i rent ESP32-läge: pc386 (0.32.57) la fast cirka 50 KB internt RAM i binären även när spelet inte kördes (32 KB TLB-cache `ftlb_both`, 4 KB profiltabell och cirka 16 KB `IRAM_ATTR`-kod). TLB-cachen allokeras nu först när pc386 kör (internt RAM, PSRAM som reserv), profiltabellen ligger i PSRAM och pc386-koden körs från flash via cache i stället för IRAM. Förväntat: `meminv` total cirka +50 KB och fritt minne efter boot cirka +50 KB jämfört med 0.32.72. Ej verifierat på hårdvara; hastigheten i pc386 kan påverkas av att koden inte längre ligger i IRAM.
+
+## 0.32.72
+
+- PC-spåret: mätkörningen (`pc386.test`) skickar inga tangenttryck längre (inga `B:`, `LM600` eller mellanslag); bara spelbibliotekets startkommando skrivs. Profilen loggar även grafikuppdateringar per sekund som begärs, hoppas över av 20/s-taket och ritas (`prof vga refresh/s`), eftersom 0.32.71 inte ändrade VGA-andelen (ca 58 %). Ej verifierat på hårdvara.
+
+## 0.32.71
+
+- PC-sp�ret: profilen (0.32.70, Keen 2) visade att VGA-uppdateringen tog ca 58 % av tiden och emulerad CPU bara ca 22 % i spelet; uppdateringen k�rdes 100 g�nger/s medan panelen visar 20. Grafikuppdateringen �r nu begr�nsad till 20/s (VGA_GRAPHIC_FPS_CAP=20). Ej verifierat p� h�rdvara.
+
+## 0.32.70
+
+- PC-spåret: profilbygge. Var 5:e sekund loggas tidsfördelning (CPU-kärna, enheter, VGA-uppdatering, panelvisning, yield), CPU:ns VGA-skrivningar per sekund, JIT-statistik (andel instruktioner i inbyggd kod, kompileringstid, kodstorlek) och de fyra hetaste 64-byteblocken med bytes. Se `docs/PC386.md`. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.69
 
 - Tim: ny `.opt`-mönstertyp `counter-wait-loop` hoppar över id Softwares `WaitTicks` (Keen 4 och 5: 44 % respektive 35 % av instruktionerna under titelfasen i värdmätning). Exempel `docs/opt/keen-id.opt`; sätt `optimize=keen-id.opt` i `game.ini`. Nytt värdverktyg `tools/dosprof.cpp` hittar heta loopar; sammanställning i `docs/EMULATOR_OPTIMIZATION.md`. pc386 påverkas inte (går efter verklig tid). Ej verifierat på hårdvara.

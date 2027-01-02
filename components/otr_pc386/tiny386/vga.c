@@ -70,6 +70,8 @@ struct vga_line_key {
 
 #ifdef BUILD_ESP32
 #include "esp_attr.h"
+#undef IRAM_ATTR
+#define IRAM_ATTR
 #include "esp_heap_caps.h"
 void *pcmalloc(long size);
 #define RETRACE_INTERVAL_US 5000
@@ -247,6 +249,10 @@ void VGA_PICTURE_HOOK(int x, int y, int w, int h);
 extern volatile int VGA_GRAPHIC_FPS_VAR;
 #undef VGA_GRAPHIC_FPS_CAP
 #define VGA_GRAPHIC_FPS_CAP VGA_GRAPHIC_FPS_VAR
+#endif
+
+#ifdef PC386_PROF   /* profile build: graphics refreshes asked for and the ones the rate cap skipped */
+unsigned long prof_gr_calls, prof_gr_skipped;
 #endif
 
 static void simplefb_clear(FBDevice *fb_dev)
@@ -1270,8 +1276,15 @@ static void vga_graphic_refresh(VGAState *s,
        it at most this often. */
     static uint32_t next_time;
     uint32_t now = get_uticks();
-    if (!full_update && !after_eq(now, next_time))
+#ifdef PC386_PROF
+    ++prof_gr_calls;
+#endif
+    if (!full_update && !after_eq(now, next_time)) {
+#ifdef PC386_PROF
+        ++prof_gr_skipped;
+#endif
         return;
+    }
     next_time = now + 1000000 / VGA_GRAPHIC_FPS_CAP;
 #endif
     FBDevice *fb_dev = s->fb_dev;
@@ -2524,8 +2537,16 @@ static const uint32_t mask16[16] = {
 
 //#define DEBUG_VGA_MEM
 //#define TARGET_FMT_plx "%x"
+#ifdef PC386_PROF   /* profile build: CPU accesses to the VGA window, read by otr_pc386.c */
+unsigned long prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr;
+#define PROF_ADD(c, n) ((c) += (n))
+#else
+#define PROF_ADD(c, n) ((void) 0)
+#endif
+
 void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
 {
+    PROF_ADD(prof_vw16, 1);
     if (!(s->msr & MSR_RAM_ENABLE))
         return;
     if (!(s->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M)) {
@@ -2574,6 +2595,7 @@ void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
 
 void IRAM_ATTR vga_mem_write32(VGAState *s, uint32_t addr, uint32_t val)
 {
+    PROF_ADD(prof_vw32, 1);
     if (!(s->msr & MSR_RAM_ENABLE))
         return;
     if (!(s->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M)) {
@@ -2623,6 +2645,8 @@ void IRAM_ATTR vga_mem_write32(VGAState *s, uint32_t addr, uint32_t val)
 
 bool IRAM_ATTR vga_mem_write_string(VGAState *s, uint32_t addr, uint8_t *buf, int len)
 {
+    PROF_ADD(prof_vws, 1);
+    PROF_ADD(prof_vwsb, len);
     if (!(s->msr & MSR_RAM_ENABLE))
         return true;    /* written to nothing */
     if (!(s->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M)) {
@@ -2672,6 +2696,7 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
 {
     uint32_t val = val8;
 
+    PROF_ADD(prof_vw8, 1);
     /* misc output bit 1 off: the CPU's writes go nowhere */
     if (!(s->msr & MSR_RAM_ENABLE))
         return;
@@ -2829,6 +2854,7 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
     int memory_map_mode, plane;
     uint32_t ret;
 
+    PROF_ADD(prof_vr, 1);
     if (!(s->msr & MSR_RAM_ENABLE))
         return 0xff;
 

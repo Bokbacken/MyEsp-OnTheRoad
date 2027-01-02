@@ -20,6 +20,8 @@ void otr_pc386_set_images(const char *a, const char *b, const char *c, const cha
 // relative mouse movement (y down), wheel and buttons (bit 0 left, 1 right, 2 middle). Ignored when no guest runs.
 void otr_pc386_key(int linuxCode, bool down);
 void otr_pc386_mouse(int dx, int dy, int wheel, int buttons);
+// Sound for the app mixer: adds n mono samples (22.05 kHz) to `acc`, scaled by gainQ8 (256 = unity). Any task.
+void otr_pc386_audio_render(int32_t *acc, int n, int gainQ8);
 
 // Optional screen for the test: show() is called once when the guest starts, present() with the guest's RGB565 frame
 // (width x height, stride width) whenever it changed, and done() when the test ends. active() says whether present() may be called.

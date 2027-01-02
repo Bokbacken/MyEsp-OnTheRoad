@@ -102,11 +102,73 @@ static volatile unsigned g_inHead, g_inTail;
 static portMUX_TYPE g_inMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool g_inOn;
 
+// Sound: the guest's mixer (AdLib, Sound Blaster, PC speaker) is run here at 44.1 kHz in small blocks, in step with
+// the wall clock, and downmixed to the app mixer's 22.05 kHz mono. The app's mixer task reads the ring through
+// otr_pc386_audio_render(); one producer, one consumer.
+#define AUD_RING 8192   // mono samples (16 KB, PSRAM), a power of two
+#define AUD_BLOCK 256   // bytes per mixer_callback call: 64 stereo frames, the most the guest mixer takes
+static int16_t *g_audRing;
+static volatile unsigned g_audW, g_audR;
+static volatile bool g_audOn;
+
+static void audioProduce(PC *pc, int64_t now, int64_t *base, unsigned long *made)
+{
+	if (!g_audRing) return;
+	// Samples due at 22.05 kHz since the start.
+	unsigned long due = (unsigned long) ((now - *base) * 22050 / 1000000);
+	for (int n = 0; n < 4 && due - *made >= AUD_BLOCK / 8; ++n) {
+		if (g_audW - g_audR > AUD_RING / 2) {   // the consumer is behind: drop instead of building latency
+			*made = due;
+			return;
+		}
+		int16_t blk[AUD_BLOCK / 2];
+		memset(blk, 0, sizeof(blk));
+		mixer_callback(pc, (uint8_t *) blk, AUD_BLOCK);
+		unsigned w = g_audW;
+		for (int i = 0; i < AUD_BLOCK / 8; ++i) {
+			const int s = (blk[4 * i] + blk[4 * i + 1] + blk[4 * i + 2] + blk[4 * i + 3]) / 4;
+			g_audRing[w++ & (AUD_RING - 1)] = (int16_t) s;
+		}
+		g_audW = w;
+		*made += AUD_BLOCK / 8;
+	}
+}
+
+void otr_pc386_audio_render(int32_t *acc, int n, int gainQ8)
+{
+	if (!g_audOn || !g_audRing) return;
+	unsigned r = g_audR;
+	const unsigned w = g_audW;
+	for (int i = 0; i < n && r != w; ++i, ++r)
+		acc[i] += (g_audRing[r & (AUD_RING - 1)] * gainQ8) >> 9;
+	g_audR = r;
+}
+
 static void inPush(InEv e)
 {
 	if (!g_inOn) return;
 	portENTER_CRITICAL(&g_inMux);
-	if (g_inHead - g_inTail < 64) g_in[g_inHead++ & 63] = e;
+	// A mouse event merges into a mouse event queued just before it, so a busy mouse cannot fill the ring
+	// and make a key release disappear (the game would then keep walking).
+	InEv *last = g_inHead != g_inTail ? &g_in[(g_inHead - 1) & 63] : NULL;
+	if (e.kind && last && last->kind) {
+		int dx = last->a + e.a, dy = last->b + e.b, w = last->c + e.c;
+		last->a = (int16_t) (dx < -32768 ? -32768 : dx > 32767 ? 32767 : dx);
+		last->b = (int16_t) (dy < -32768 ? -32768 : dy > 32767 ? 32767 : dy);
+		last->c = (int8_t) (w < -128 ? -128 : w > 127 ? 127 : w);
+		last->kind = e.kind;
+	} else if (g_inHead - g_inTail < 64) {
+		g_in[g_inHead++ & 63] = e;
+	} else if (!e.kind) {
+		// Full: a key event replaces the oldest mouse event if there is one.
+		for (unsigned i = g_inTail; i != g_inHead; ++i)
+			if (g_in[i & 63].kind) {
+				for (unsigned j = i; j != g_inTail; --j) g_in[j & 63] = g_in[(j - 1) & 63];
+				++g_inTail;
+				g_in[g_inHead++ & 63] = e;
+				break;
+			}
+	}
 	portEXIT_CRITICAL(&g_inMux);
 }
 
@@ -125,11 +187,21 @@ void otr_pc386_mouse(int dx, int dy, int wheel, int buttons)
 static void inDrain(PC *pc)
 {
 	static int buttons;
+	static int64_t lastKey;
 	for (;;) {
 		InEv e;
 		portENTER_CRITICAL(&g_inMux);
 		bool have = g_inHead != g_inTail;
-		if (have) e = g_in[g_inTail++ & 63];
+		if (have) e = g_in[g_inTail & 63];
+		// The guest reads every scancode byte twice (its own handler and the BIOS one). A key sent while the
+		// previous one is still unread makes the second read take the next byte, and a release goes missing.
+		// So a key waits until the previous one has been read and a few ms have passed.
+		if (have && !e.kind) {
+			const int64_t now = esp_timer_get_time();
+			if (!ps2_kbd_idle(pc->kbd) || now - lastKey < 4000) have = false;
+			else lastKey = now;
+		}
+		if (have) ++g_inTail;
 		portEXIT_CRITICAL(&g_inMux);
 		if (!have) return;
 		if (e.kind == 0) ps2_put_keycode(pc->kbd, e.b, e.a);
@@ -184,19 +256,14 @@ static void dumpText(const PC *pc)
 	if (!any) ESP_LOGI(TAG, "text screen is blank");
 }
 
-// Scripted keyboard input for the headless test (Linux input key codes; shift for ':').
+// Scripted keyboard input: only the game library's start command is typed (Linux input key codes; shift for ':').
 struct ScriptStep { int atSec; const char *text; };
-static const struct ScriptStep DEFAULT_SCRIPT[] = {
-	{25, "B:\n"}, {28, "LM600\n"}, {40, " "}, {50, " "}, {60, " "},
-};
+static const struct ScriptStep NO_SCRIPT[] = {{0, ""}};   // the measurement run sends no keys
 static char g_floppyB[48];   // file name in /sdcard/img, empty: b.img
 static char g_cmd[32];       // command typed on B: after boot, empty: the Landmark script
 static char g_cmdLine[34];
-static struct ScriptStep g_jobScript[] = {
-	{25, "B:\n"}, {28, g_cmdLine}, {45, " "}, {55, " "}, {65, " "}, {75, " "},
-};
-static const struct ScriptStep *SCRIPT = DEFAULT_SCRIPT;
-static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
+static const struct ScriptStep *SCRIPT = NO_SCRIPT;
+static size_t SCRIPT_N = 0;
 
 // Game library mode: explicit image paths (A:, B:, and a third one that must be a hard disk), no time limit.
 static bool g_game;
@@ -260,6 +327,96 @@ static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
 	}
 	k->next = now + 80000;
 }
+
+// --- Profile build (-DPC386_PROF): where the time and the instructions go, reported every 5 s ---------------------
+
+#ifdef PC386_PROF
+int64_t prof_dev_us, prof_cpu_us;   // pc.c: devices before the CPU core, and the core itself
+static int64_t prof_vga_us, prof_present_us, prof_yield_us;
+extern unsigned long prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr, prof_gr_calls, prof_gr_skipped;   // vga.c
+#ifdef FAST_JIT
+extern unsigned long jit_n_compiled, jit_n_refused, jit_n_failed, jit_n_dropped, jit_n_full, jit_code_bytes;
+extern unsigned long jit_m_calls, jit_m_steps, jit_m_us;
+#endif
+
+#define HOT_N 256
+static struct hotEntry { uint32_t sel, blk, n; uint8_t pm; } *g_hot;   // CS:IP in 64-byte blocks, allocated in PSRAM at the first sample
+static unsigned g_hotTotal, g_hotLost;
+
+// Samples where the guest is between two steps; the step length is fixed, so it is a fair picture of where the time goes.
+static void profSample(PC *pc)
+{
+	if (!g_hot && !(g_hot = heap_caps_calloc(HOT_N, sizeof(*g_hot), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))) return;
+	CPUI386_State st;
+	cpui386_get_state(pc->cpu, &st);
+	const uint32_t sel = st.seg[1], blk = st.ip >> 6;
+	const uint8_t pm = st.cr0 & 1;
+	unsigned h = (sel * 31u + blk) & (HOT_N - 1);
+	for (int i = 0; i < 8; ++i, h = (h + 1) & (HOT_N - 1)) {
+		if (g_hot[h].n == 0) { g_hot[h].sel = sel; g_hot[h].blk = blk; g_hot[h].pm = pm; }
+		if (g_hot[h].sel == sel && g_hot[h].blk == blk && g_hot[h].pm == pm) { ++g_hot[h].n; ++g_hotTotal; return; }
+	}
+	++g_hotLost;
+}
+
+static void profReport(const PC *pc, int64_t windowUs, long instr)
+{
+	static int64_t last[4];
+	static unsigned long lv[6], lj[4];
+	const int64_t cur[4] = {prof_dev_us, prof_cpu_us, prof_vga_us, prof_present_us};
+	const double w = (double) windowUs;
+	const int64_t yieldUs = prof_yield_us;
+	static int64_t lastYield;
+	const double cpu = (cur[1] - last[1]) / w * 100, dev = (cur[0] - last[0]) / w * 100, vga = (cur[2] - last[2]) / w * 100;
+	const double pres = (cur[3] - last[3]) / w * 100, yld = (yieldUs - lastYield) / w * 100;
+	ESP_LOGI(TAG, "prof time: cpu core %.0f%%, devices %.0f%%, vga refresh %.0f%%, present %.0f%%, yield %.0f%%, rest %.0f%%",
+		 cpu, dev, vga, pres, yld, 100 - cpu - dev - vga - pres - yld);
+	for (int i = 0; i < 4; ++i) last[i] = cur[i];
+	lastYield = yieldUs;
+
+	const double sec = w / 1e6;
+	const unsigned long v[6] = {prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr};
+	ESP_LOGI(TAG, "prof vga/s: write8 %.0f, write16 %.0f, write32 %.0f, string %.0f (%.0f B), read8 %.0f",
+		 (v[0] - lv[0]) / sec, (v[1] - lv[1]) / sec, (v[2] - lv[2]) / sec, (v[3] - lv[3]) / sec, (v[4] - lv[4]) / sec, (v[5] - lv[5]) / sec);
+	for (int i = 0; i < 6; ++i) lv[i] = v[i];
+	static unsigned long lg[2];
+	ESP_LOGI(TAG, "prof vga refresh/s: asked %.1f, skipped by the cap %.1f, drawn %.1f",
+		 (prof_gr_calls - lg[0]) / sec, (prof_gr_skipped - lg[1]) / sec, ((prof_gr_calls - lg[0]) - (prof_gr_skipped - lg[1])) / sec);
+	lg[0] = prof_gr_calls; lg[1] = prof_gr_skipped;
+#ifdef FAST_JIT
+	const unsigned long j[4] = {jit_m_calls, jit_m_steps, jit_m_us, jit_n_compiled};
+	ESP_LOGI(TAG, "prof jit: %.0f%% of instructions in native code (%.1f per run), compiled +%lu (%lu in all, %lu refused, %lu failed, %lu dropped, %lu full), compile time %lu ms, code %lu KB",
+		 instr > 0 ? 100.0 * (j[1] - lj[1]) / instr : 0.0, (j[0] - lj[0]) ? (double) (j[1] - lj[1]) / (j[0] - lj[0]) : 0.0,
+		 j[3] - lj[3], jit_n_compiled, jit_n_refused, jit_n_failed, jit_n_dropped, jit_n_full, (j[2] - lj[2]) / 1000, jit_code_bytes / 1024);
+	for (int i = 0; i < 4; ++i) lj[i] = j[i];
+#endif
+
+	for (int k = 0; k < 4 && g_hotTotal; ++k) {
+		int best = 0;
+		for (int i = 1; i < HOT_N; ++i)
+			if (g_hot[i].n > g_hot[best].n) best = i;
+		if (!g_hot[best].n) break;
+		char hex[3 * 16 + 1] = "";
+		if (!g_hot[best].pm) {
+			const uint32_t lin = (g_hot[best].sel << 4) + (g_hot[best].blk << 6);
+			if (lin + 16 <= (uint32_t) pc->phys_mem_size) {
+				int o = 0;
+				for (int b = 0; b < 16; ++b) o += snprintf(hex + o, 4, "%02X ", (unsigned char) pc->phys_mem[lin + b]);
+			}
+		}
+		ESP_LOGI(TAG, "prof hot %d: %04X:%04X %s %.1f%% %s", k + 1, (unsigned) g_hot[best].sel, (unsigned) (g_hot[best].blk << 6),
+			 g_hot[best].pm ? "PM" : "RM", 100.0 * g_hot[best].n / g_hotTotal, hex);
+		g_hot[best].n = 0;   // out of the ranking; the table is cleared below
+		g_hot[best].sel = 0xFFFFFFFF;
+	}
+	if (g_hotLost) ESP_LOGI(TAG, "prof hot: %u samples did not fit the table", g_hotLost);
+	if (g_hot) memset(g_hot, 0, HOT_N * sizeof(*g_hot));
+	g_hotTotal = g_hotLost = 0;
+}
+#define PROF(x) x
+#else
+#define PROF(x)
+#endif
 
 static void runTest(void *arg)
 {
@@ -329,11 +486,6 @@ static void runTest(void *arg)
 	} else {
 		ESP_LOGW(TAG, "%s not found", bPath);
 	}
-	if (g_cmd[0]) {
-		snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
-		SCRIPT = g_jobScript;
-		SCRIPT_N = sizeof(g_jobScript) / sizeof(g_jobScript[0]);
-	}
 	}
 	conf.fill_cmos = 1;
 	conf.width = FB_W;
@@ -364,13 +516,21 @@ static void runTest(void *arg)
 	int64_t tVga = t0;
 	g_inHead = g_inTail = 0;
 	g_inOn = true;
+	if (!g_audRing) g_audRing = heap_caps_calloc(AUD_RING, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	g_audW = g_audR = 0;
+	int64_t audBase = esp_timer_get_time();
+	unsigned long audMade = 0;
+	g_audOn = g_audRing != NULL;
 	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
+		PROF(profSample(pc));
 		inDrain(pc);
 		const int64_t now = esp_timer_get_time();
+		if (g_audOn) audioProduce(pc, now, &audBase, &audMade);
 		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
 			pc_vga_step(pc);
+			PROF(prof_vga_us += esp_timer_get_time() - now);
 			tVga = now;
 		}
 		if (scriptNext < SCRIPT_N && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
@@ -379,8 +539,10 @@ static void runTest(void *arg)
 		}
 		feedStep(&feed, pc, now);
 		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
+			PROF(const int64_t tyield0 = esp_timer_get_time());
 			vTaskDelay(1);
 			tYield = esp_timer_get_time();
+			PROF(prof_yield_us += tYield - tyield0);
 		}
 		if (g_view && g_view->present && now - tPresent >= 50000) {
 			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
@@ -389,6 +551,7 @@ static void runTest(void *arg)
 				++g_presents;
 				g_dirty = false;
 				tPresent = esp_timer_get_time();
+				PROF(prof_present_us += tPresent - now);
 			} else if (now - tPresent >= 1000000) {
 				tPresent = now;
 			}
@@ -397,6 +560,7 @@ static void runTest(void *arg)
 			const long cyc = cpui386_get_cycle(pc->cpu);
 			ESP_LOGI(TAG, "%d s: %.2f M instr/s (counted by the core)", (int) ((now - t0) / 1000000),
 				 (double) (cyc - cycLast) / (double) (now - tLast));
+			PROF(profReport(pc, now - tLast, cyc - cycLast));
 			tLast = now;
 			cycLast = cyc;
 			logDma("memory");
@@ -419,6 +583,7 @@ static void runTest(void *arg)
 	}
 	dumpText(pc);
 	ESP_LOGI(TAG, "done after %d s", seconds);
+	g_audOn = false;
 	if (g_view && g_view->done) g_view->done();
 	vTaskDelete(NULL);
 }

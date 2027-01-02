@@ -13,6 +13,7 @@ void ps2_queue(void *, int b);
 void ps2_keyboard_set_translation(void *opaque, int mode);
 
 void ps2_put_keycode(PS2KbdState *s, int is_down, int keycode);
+int ps2_kbd_idle(PS2KbdState *s);
 void ps2_mouse_event(PS2MouseState *s,
                      int dx, int dy, int dz, int buttons_state);
 
