@@ -57,9 +57,11 @@ bool landscape();
 // Valid while the display lives; read-only use (screenshots).
 const uint16_t *framebuffer(int *w, int *h);
 bool videoBlit(const void *src, int picW, int picH, int x, int y, int w, int h);
-// Scales a whole RGB565 picture by kx/16 and ky/16 with the PPA and rotates it into the landscape framebuffer at (x, y);
-// the result is (picW*kx/16) x (picH*ky/16). Returns false if the PPA refuses the operation.
-bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16);
+// Scales a RGB565 picture by kx/16 and ky/16 with the PPA and rotates it into the landscape framebuffer at (x, y);
+// the result is (srcW*kx/16) x (srcH*ky/16). srcW/srcH 0 = the whole picture, otherwise the part at srcX, srcY.
+// Returns false if the PPA refuses the operation.
+bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16,
+                     int srcX = 0, int srcY = 0, int srcW = 0, int srcH = 0);
 
 }  // namespace Display
 

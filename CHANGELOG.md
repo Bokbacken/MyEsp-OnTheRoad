@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.83
+
+- PC-spåret: där spelet ritar varje punkt och rad dubbelt (320x200 i EGA och läge 13h) ritas nu en riktig 320x200-bild i stället för 640x400, en fjärdedel av pixlarna. Visningen skalar bara själva bilden (upp till 600 px bred) i stället för hela 800x600-bufferten. Ej verifierat på hårdvara.
+
 ## 0.32.82
 
 - PC-spåret: timertick som missades medan emulatorn ritade bilden (upp till 8 perioder) tas nu igen i stället för att kastas. Tidigare gick spel som räknar tid med timern (Keen 4) långsamt vid scrollning, eftersom ritningen tog flera tick. Ej verifierat på hårdvara.

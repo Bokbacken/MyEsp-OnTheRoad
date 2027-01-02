@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <stdint.h>
 #include "app_config.h"
@@ -190,14 +191,15 @@ void show()
     if (BleHid::hasSaved(BleHid::Kind::Mouse)) BleHid::autoConnectMouse(onMouse);
 }
 
-void present(const uint16_t *fb, int w, int h)
+void present(const uint16_t *fb, int w, int h, int px, int py, int pw, int ph)
 {
     if (!s_active) return;
     const int sw = UiMetrics::screenW(), sh = UiMetrics::screenH();
-    // 12/16 of 800x600 is 600x450, the largest multiple of 1/16 that fits the 480 pixel height.
-    const int k = 12;
-    const int dw = w * k / 16, dh = h * k / 16;
-    if (!Display::videoBlitScaled(fb, w, h, (sw - dw) / 2, (sh - dh) / 2, k, k) && !s_warned) {
+    // Only the guest's picture is scaled, as large as fits between the button columns (600 wide) and the height;
+    // in sixteenths, and at most 2x.
+    const int k = std::max(1, std::min({600 * 16 / pw, sh * 16 / ph, 32}));
+    const int dw = pw * k / 16, dh = ph * k / 16;
+    if (!Display::videoBlitScaled(fb, w, h, (sw - dw) / 2, (sh - dh) / 2, k, k, px, py, pw, ph) && !s_warned) {
         s_warned = true;
         ESP_LOGW(TAG, "scaled blit failed");
     }

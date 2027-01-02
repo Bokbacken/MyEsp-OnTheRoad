@@ -89,6 +89,15 @@ int load_rom(void *phys_mem, const char *file, uword addr, int backward)
 static bool g_dirty;
 static unsigned g_redraws, g_presents;
 static const Pc386View *g_view;
+static int g_picX, g_picY, g_picW, g_picH;   // where the guest's picture is in the frame buffer (set by the VGA code, same task)
+
+void otr_pc386_picture(int x, int y, int w, int h)
+{
+	g_picX = x;
+	g_picY = y;
+	g_picW = w;
+	g_picH = h;
+}
 
 void otr_pc386_set_view(const Pc386View *view)
 {
@@ -546,8 +555,18 @@ static void runTest(void *arg)
 		}
 		if (g_view && g_view->present && now - tPresent >= 50000) {
 			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
-				esp_cache_msync(fb, FB_W * FB_H * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);   // the PPA reads memory, not the CPU cache
-				g_view->present((const uint16_t *) fb, FB_W, FB_H);
+				int px = g_picX, py = g_picY, pw = g_picW, ph = g_picH;
+				if (pw <= 0 || ph <= 0 || px < 0 || py < 0 || px + pw > FB_W || py + ph > FB_H) {
+					px = py = 0;
+					pw = FB_W;
+					ph = FB_H;
+				}
+				// only the rows of the picture, in whole cache lines (the PPA reads memory, not the CPU cache)
+				size_t from = ((size_t) py * FB_W * 2) & ~(size_t) 127;
+				size_t to = (((size_t) (py + ph) * FB_W * 2) + 127) & ~(size_t) 127;
+				if (to > (size_t) FB_W * FB_H * 2) to = (size_t) FB_W * FB_H * 2;
+				esp_cache_msync(fb + from, to - from, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+				g_view->present((const uint16_t *) fb, FB_W, FB_H, px, py, pw, ph);
 				++g_presents;
 				g_dirty = false;
 				tPresent = esp_timer_get_time();

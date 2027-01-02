@@ -27,7 +27,7 @@ void otr_pc386_audio_render(int32_t *acc, int n, int gainQ8);
 // (width x height, stride width) whenever it changed, and done() when the test ends. active() says whether present() may be called.
 typedef struct {
 	void (*show)(void);
-	void (*present)(const uint16_t *fb, int width, int height);
+	void (*present)(const uint16_t *fb, int width, int height, int picX, int picY, int picW, int picH);
 	bool (*active)(void);
 	void (*done)(void);
 } Pc386View;

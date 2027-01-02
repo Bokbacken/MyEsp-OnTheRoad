@@ -283,11 +283,13 @@ bool videoBlit(const void *src, int picW, int picH, int x, int y, int w, int h)
     return ppa_do_scale_rotate_mirror(client, &op) == ESP_OK;
 }
 
-bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16)
+bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16, int srcX, int srcY, int srcW, int srcH)
 {
     static ppa_client_handle_t client = nullptr;
+    if (srcW <= 0 || srcH <= 0) { srcX = srcY = 0; srcW = picW; srcH = picH; }
     if (!g_ok || !g_land || g_panelSleeping || !src || picW <= 0 || picH <= 0 || kx16 < 1 || ky16 < 1) return false;
-    const int w = picW * kx16 / 16, h = picH * ky16 / 16;
+    if (srcX < 0 || srcY < 0 || srcX + srcW > picW || srcY + srcH > picH) return false;
+    const int w = srcW * kx16 / 16, h = srcH * ky16 / 16;
     if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > LCD_V_RES || y + h > LCD_H_RES) return false;
     if (!client) {
         ppa_client_config_t cc = {};
@@ -302,8 +304,10 @@ bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16
     op.in.buffer = src;
     op.in.pic_w = picW;
     op.in.pic_h = picH;
-    op.in.block_w = picW;
-    op.in.block_h = picH;
+    op.in.block_w = srcW;
+    op.in.block_h = srcH;
+    op.in.block_offset_x = srcX;
+    op.in.block_offset_y = srcY;
     op.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
     op.out.buffer = fb;
     op.out.buffer_size = LCD_H_RES * LCD_V_RES * 2;

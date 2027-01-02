@@ -1345,6 +1345,21 @@ static void vga_graphic_refresh(VGAState *s,
 
     int y1 = 0;
     int i0 = 0;
+#ifdef VGA_HALF_RES
+    /* Where each dot is drawn twice across (half the dot clock, as in mode
+       13h and the 320x200 16-colour modes) and each row twice down (double
+       scan), the picture is worked out at the size it really has, 320x200
+       and not 640x400: a quarter of the pixels.  The display driver scales
+       it (VGA_PICTURE_HOOK tells it where it is). */
+    bool half = xdiv == 2 && multi_scan == 1 && h >= 2 && !vbe_enabled(s);
+    if (half) {
+        xdiv = 1;
+        w /= 2;
+        h /= 2;
+        multi_scan = 0;
+        multi_run = 0;
+    }
+#endif
 #if defined(SCALE_3_2) || defined(SCALE_2_1) || defined(SWAPXY)
 #if defined(SCALE_3_2)
     int hx = fb_dev->height * 3 / 2;
@@ -1443,6 +1458,10 @@ static void vga_graphic_refresh(VGAState *s,
     if (vbe)
         line_compare = 0xffff;
     int split_after = (line_compare + 1) / (multi_scan + 1) * (multi_scan + 1) - 1;
+#ifdef VGA_HALF_RES
+    if (half)   /* the split falls after the row that holds scan line line_compare */
+        split_after = (line_compare + 1) / 2 - 1;
+#endif
     if (split_after < 0) {
         addr1 = 0;
         if (s->ar[0x10] & 0x20)
