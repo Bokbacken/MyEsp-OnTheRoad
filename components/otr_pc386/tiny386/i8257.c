@@ -30,6 +30,8 @@
 
 #ifdef BUILD_ESP32
 #include "esp_attr.h"
+#undef IRAM_ATTR
+#define IRAM_ATTR
 #else
 #define IRAM_ATTR
 #define DRAM_ATTR

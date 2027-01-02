@@ -268,12 +268,13 @@ extern unsigned long jit_m_calls, jit_m_steps, jit_m_us;
 #endif
 
 #define HOT_N 256
-static struct { uint32_t sel, blk, n; uint8_t pm; } g_hot[HOT_N];   // CS:IP in 64-byte blocks
+static struct hotEntry { uint32_t sel, blk, n; uint8_t pm; } *g_hot;   // CS:IP in 64-byte blocks, allocated in PSRAM at the first sample
 static unsigned g_hotTotal, g_hotLost;
 
 // Samples where the guest is between two steps; the step length is fixed, so it is a fair picture of where the time goes.
 static void profSample(PC *pc)
 {
+	if (!g_hot && !(g_hot = heap_caps_calloc(HOT_N, sizeof(*g_hot), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT))) return;
 	CPUI386_State st;
 	cpui386_get_state(pc->cpu, &st);
 	const uint32_t sel = st.seg[1], blk = st.ip >> 6;
@@ -337,7 +338,7 @@ static void profReport(const PC *pc, int64_t windowUs, long instr)
 		g_hot[best].sel = 0xFFFFFFFF;
 	}
 	if (g_hotLost) ESP_LOGI(TAG, "prof hot: %u samples did not fit the table", g_hotLost);
-	memset(g_hot, 0, sizeof(g_hot));
+	if (g_hot) memset(g_hot, 0, HOT_N * sizeof(*g_hot));
 	g_hotTotal = g_hotLost = 0;
 }
 #define PROF(x) x

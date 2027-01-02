@@ -7,6 +7,9 @@
 
 #ifdef BUILD_ESP32
 #include "esp_attr.h"
+/* code runs from flash through the cache: static IRAM would take internal RAM from the pure ESP32 mode */
+#undef IRAM_ATTR
+#define IRAM_ATTR
 #define noinline __attribute__((noinline))
 #else
 #define IRAM_ATTR

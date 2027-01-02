@@ -70,6 +70,8 @@ struct vga_line_key {
 
 #ifdef BUILD_ESP32
 #include "esp_attr.h"
+#undef IRAM_ATTR
+#define IRAM_ATTR
 #include "esp_heap_caps.h"
 void *pcmalloc(long size);
 #define RETRACE_INTERVAL_US 5000

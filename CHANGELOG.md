@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.73
+
+- Internt RAM i rent ESP32-läge: pc386 (0.32.57) la fast cirka 50 KB internt RAM i binären även när spelet inte kördes (32 KB TLB-cache `ftlb_both`, 4 KB profiltabell och cirka 16 KB `IRAM_ATTR`-kod). TLB-cachen allokeras nu först när pc386 kör (internt RAM, PSRAM som reserv), profiltabellen ligger i PSRAM och pc386-koden körs från flash via cache i stället för IRAM. Förväntat: `meminv` total cirka +50 KB och fritt minne efter boot cirka +50 KB jämfört med 0.32.72. Ej verifierat på hårdvara; hastigheten i pc386 kan påverkas av att koden inte längre ligger i IRAM.
+
 ## 0.32.72
 
 - PC-spåret: mätkörningen (`pc386.test`) skickar inga tangenttryck längre (inga `B:`, `LM600` eller mellanslag); bara spelbibliotekets startkommando skrivs. Profilen loggar även grafikuppdateringar per sekund som begärs, hoppas över av 20/s-taket och ritas (`prof vga refresh/s`), eftersom 0.32.71 inte ändrade VGA-andelen (ca 58 %). Ej verifierat på hårdvara.

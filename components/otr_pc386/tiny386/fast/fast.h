@@ -47,8 +47,9 @@ struct ftlb_entry {
 #endif
 };
 /* user pages and supervisor pages differ under paging: one TLB for CPL 3, one for CPL 0-2 */
-static struct ftlb_entry ftlb_both[2][FTLB_N];
-static struct ftlb_entry *ftlb = ftlb_both[0];
+/* allocated by the first ftlb_flush so that the pure ESP32 mode does not carry 32 KB of internal RAM for a guest it never runs */
+static struct ftlb_entry (*ftlb_both)[FTLB_N];
+static struct ftlb_entry *ftlb;
 static uword ftlb_cr0 = -1, ftlb_cr3;
 static unsigned ftlb_gen;
 static CPUI386 *ftlb_cpu;           /* the CPU and RAM it maps for (one TLB for all CPUs) */
@@ -65,6 +66,14 @@ static unsigned ftlb_flushes;
 static void ftlb_flush(CPUI386 *cpu)
 {
 	ftlb_flushes++;
+	if (!ftlb_both) {
+		/* internal RAM is faster; the guest runs in game mode, where it may use it */
+		ftlb_both = heap_caps_aligned_alloc(64, 2 * sizeof(*ftlb_both), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+		if (!ftlb_both)
+			ftlb_both = heap_caps_aligned_alloc(64, 2 * sizeof(*ftlb_both), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+		if (!ftlb_both)
+			abort();
+	}
 	for (int k = 0; k < 2; k++)
 		for (int i = 0; i < FTLB_N; i++)
 			ftlb_both[k][i].rtag = ftlb_both[k][i].wtag = -1;
