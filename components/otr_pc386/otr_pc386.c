@@ -184,19 +184,14 @@ static void dumpText(const PC *pc)
 	if (!any) ESP_LOGI(TAG, "text screen is blank");
 }
 
-// Scripted keyboard input for the headless test (Linux input key codes; shift for ':').
+// Scripted keyboard input: only the game library's start command is typed (Linux input key codes; shift for ':').
 struct ScriptStep { int atSec; const char *text; };
-static const struct ScriptStep DEFAULT_SCRIPT[] = {
-	{25, "B:\n"}, {28, "LM600\n"}, {40, " "}, {50, " "}, {60, " "},
-};
+static const struct ScriptStep NO_SCRIPT[] = {{0, ""}};   // the measurement run sends no keys
 static char g_floppyB[48];   // file name in /sdcard/img, empty: b.img
 static char g_cmd[32];       // command typed on B: after boot, empty: the Landmark script
 static char g_cmdLine[34];
-static struct ScriptStep g_jobScript[] = {
-	{25, "B:\n"}, {28, g_cmdLine}, {45, " "}, {55, " "}, {65, " "}, {75, " "},
-};
-static const struct ScriptStep *SCRIPT = DEFAULT_SCRIPT;
-static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
+static const struct ScriptStep *SCRIPT = NO_SCRIPT;
+static size_t SCRIPT_N = 0;
 
 // Game library mode: explicit image paths (A:, B:, and a third one that must be a hard disk), no time limit.
 static bool g_game;
@@ -266,7 +261,7 @@ static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
 #ifdef PC386_PROF
 int64_t prof_dev_us, prof_cpu_us;   // pc.c: devices before the CPU core, and the core itself
 static int64_t prof_vga_us, prof_present_us, prof_yield_us;
-extern unsigned long prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr;   // vga.c
+extern unsigned long prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr, prof_gr_calls, prof_gr_skipped;   // vga.c
 #ifdef FAST_JIT
 extern unsigned long jit_n_compiled, jit_n_refused, jit_n_failed, jit_n_dropped, jit_n_full, jit_code_bytes;
 extern unsigned long jit_m_calls, jit_m_steps, jit_m_us;
@@ -311,6 +306,10 @@ static void profReport(const PC *pc, int64_t windowUs, long instr)
 	ESP_LOGI(TAG, "prof vga/s: write8 %.0f, write16 %.0f, write32 %.0f, string %.0f (%.0f B), read8 %.0f",
 		 (v[0] - lv[0]) / sec, (v[1] - lv[1]) / sec, (v[2] - lv[2]) / sec, (v[3] - lv[3]) / sec, (v[4] - lv[4]) / sec, (v[5] - lv[5]) / sec);
 	for (int i = 0; i < 6; ++i) lv[i] = v[i];
+	static unsigned long lg[2];
+	ESP_LOGI(TAG, "prof vga refresh/s: asked %.1f, skipped by the cap %.1f, drawn %.1f",
+		 (prof_gr_calls - lg[0]) / sec, (prof_gr_skipped - lg[1]) / sec, ((prof_gr_calls - lg[0]) - (prof_gr_skipped - lg[1])) / sec);
+	lg[0] = prof_gr_calls; lg[1] = prof_gr_skipped;
 #ifdef FAST_JIT
 	const unsigned long j[4] = {jit_m_calls, jit_m_steps, jit_m_us, jit_n_compiled};
 	ESP_LOGI(TAG, "prof jit: %.0f%% of instructions in native code (%.1f per run), compiled +%lu (%lu in all, %lu refused, %lu failed, %lu dropped, %lu full), compile time %lu ms, code %lu KB",
@@ -413,11 +412,6 @@ static void runTest(void *arg)
 		ESP_LOGI(TAG, "%s used as floppy B:", bPath);
 	} else {
 		ESP_LOGW(TAG, "%s not found", bPath);
-	}
-	if (g_cmd[0]) {
-		snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
-		SCRIPT = g_jobScript;
-		SCRIPT_N = sizeof(g_jobScript) / sizeof(g_jobScript[0]);
 	}
 	}
 	conf.fill_cmos = 1;

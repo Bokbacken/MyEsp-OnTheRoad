@@ -249,6 +249,10 @@ extern volatile int VGA_GRAPHIC_FPS_VAR;
 #define VGA_GRAPHIC_FPS_CAP VGA_GRAPHIC_FPS_VAR
 #endif
 
+#ifdef PC386_PROF   /* profile build: graphics refreshes asked for and the ones the rate cap skipped */
+unsigned long prof_gr_calls, prof_gr_skipped;
+#endif
+
 static void simplefb_clear(FBDevice *fb_dev)
 {
     memset(fb_dev->fb_data, 0, fb_dev->width * fb_dev->height * (BPP / 8));
@@ -1270,8 +1274,15 @@ static void vga_graphic_refresh(VGAState *s,
        it at most this often. */
     static uint32_t next_time;
     uint32_t now = get_uticks();
-    if (!full_update && !after_eq(now, next_time))
+#ifdef PC386_PROF
+    ++prof_gr_calls;
+#endif
+    if (!full_update && !after_eq(now, next_time)) {
+#ifdef PC386_PROF
+        ++prof_gr_skipped;
+#endif
         return;
+    }
     next_time = now + 1000000 / VGA_GRAPHIC_FPS_CAP;
 #endif
     FBDevice *fb_dev = s->fb_dev;

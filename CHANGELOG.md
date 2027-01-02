@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.72
+
+- PC-spÃ¥ret: mÃ¤tkÃ¶rningen (`pc386.test`) skickar inga tangenttryck lÃ¤ngre (inga `B:`, `LM600` eller mellanslag); bara spelbibliotekets startkommando skrivs. Profilen loggar Ã¤ven grafikuppdateringar per sekund som begÃ¤rs, hoppas Ã¶ver av 20/s-taket och ritas (`prof vga refresh/s`), eftersom 0.32.71 inte Ã¤ndrade VGA-andelen (ca 58 %). Ej verifierat pÃ¥ hÃ¥rdvara.
+
 ## 0.32.71
 
 - PC-spåret: profilen (0.32.70, Keen 2) visade att VGA-uppdateringen tog ca 58 % av tiden och emulerad CPU bara ca 22 % i spelet; uppdateringen kördes 100 gånger/s medan panelen visar 20. Grafikuppdateringen är nu begränsad till 20/s (VGA_GRAPHIC_FPS_CAP=20). Ej verifierat på hårdvara.
