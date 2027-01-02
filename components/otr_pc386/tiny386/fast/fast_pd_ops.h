@@ -377,8 +377,9 @@ pd_start:
 #ifdef FAST_JIT
 	/* native code for the block's first uops, once it has run often enough; it may go on into other blocks' */
 	{
+		extern int jit_off;
 		const unsigned jbad = nullsegs | (sp_mask == 0xffff ? JIT_SP32 : JIT_SP16);
-		if ((bk->native || (unlikely(++bk->jruns == JIT_HOT) && JIT_COMPILE(cpu, bk, EIP_OF(bh)))) &&
+		if ((bk->native || (unlikely(++bk->jruns == JIT_HOT) && !jit_off && JIT_COMPILE(cpu, bk, EIP_OF(bh)))) &&
 		    likely(bk->jeip == EIP_OF(bh) && !(jbad & bk->jsegs)) && bk->jn >= JIT_ENTER_MIN) {
 #ifdef JIT_VERIFY
 			const CPUI386 jv_snap = *cpu;

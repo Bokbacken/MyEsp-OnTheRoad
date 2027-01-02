@@ -248,6 +248,9 @@ static bool fileExists(const char *p)
 }
 
 // The VGA RAM keeps the four planes interleaved; in text mode plane 0 holds the character, plane 1 the attribute.
+// diagnostic: no native code is made while set (file /sdcard/pc386_nojit)
+int jit_off;
+
 // diagnostic: the picture as the emulation drew it, as a 24-bit BMP, to tell a wrong picture from a wrong screen
 static void dumpFb(const u8 *fb, int px, int py, int pw, int ph, const char *name)
 {
@@ -565,6 +568,8 @@ static void runTest(void *arg)
 		extern int vga_force_full;
 		struct stat st;
 		vga_force_full = stat("/sdcard/pc386_fullredraw", &st) == 0;
+		jit_off = stat("/sdcard/pc386_nojit", &st) == 0;
+		ESP_LOGI(TAG, "jit: %s", jit_off ? "off (pc386_nojit)" : "on");
 		ESP_LOGI(TAG, "vga: %s", vga_force_full ? "every picture drawn whole (pc386_fullredraw)" : "changed parts only");
 	}
 	if (!g_audRing) g_audRing = heap_caps_calloc(AUD_RING, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

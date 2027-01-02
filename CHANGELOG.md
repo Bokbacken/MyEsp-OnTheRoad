@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.88
+
+- PC-spåret (diagnostik): bildfilerna från 0.32.87 visar att felen (saknade bokstäver, grå och gröna block i startskärmen) finns i bilden som emuleringen ritar, inte i visningen; spelbilden var ren i dumparna. Finns filen `/sdcard/pc386_nojit` görs ingen inbyggd kod (JIT) och processorn kör bara de förtolkade blocken. Försvinner felen är det JIT-kompilatorn som räknar fel. Ej verifierat på hårdvara.
+
 ## 0.32.87
 
 - PC-spåret (diagnostik): `pc386_fullredraw` gav inga förändringar (störningarna fanns kvar i både text och grafik), så de kommer inte från hoppa-över-ritningen. Finns filen `/sdcard/pc386_dumpfb` sparas bilden som emuleringen ritat som `/sdcard/pc386_fb1.bmp`, `_fb2.bmp` och `_fb3.bmp` efter 20, 40 och 60 s. Visar BMP-filen samma fel som skärmen sitter felet i emuleringen; är den ren sitter det i visningen. Ej verifierat på hårdvara.
