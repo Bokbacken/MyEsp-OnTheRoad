@@ -106,7 +106,27 @@ static void inPush(InEv e)
 {
 	if (!g_inOn) return;
 	portENTER_CRITICAL(&g_inMux);
-	if (g_inHead - g_inTail < 64) g_in[g_inHead++ & 63] = e;
+	// A mouse event merges into a mouse event queued just before it, so a busy mouse cannot fill the ring
+	// and make a key release disappear (the game would then keep walking).
+	InEv *last = g_inHead != g_inTail ? &g_in[(g_inHead - 1) & 63] : NULL;
+	if (e.kind && last && last->kind) {
+		int dx = last->a + e.a, dy = last->b + e.b, w = last->c + e.c;
+		last->a = (int16_t) (dx < -32768 ? -32768 : dx > 32767 ? 32767 : dx);
+		last->b = (int16_t) (dy < -32768 ? -32768 : dy > 32767 ? 32767 : dy);
+		last->c = (int8_t) (w < -128 ? -128 : w > 127 ? 127 : w);
+		last->kind = e.kind;
+	} else if (g_inHead - g_inTail < 64) {
+		g_in[g_inHead++ & 63] = e;
+	} else if (!e.kind) {
+		// Full: a key event replaces the oldest mouse event if there is one.
+		for (unsigned i = g_inTail; i != g_inHead; ++i)
+			if (g_in[i & 63].kind) {
+				for (unsigned j = i; j != g_inTail; --j) g_in[j & 63] = g_in[(j - 1) & 63];
+				++g_inTail;
+				g_in[g_inHead++ & 63] = e;
+				break;
+			}
+	}
 	portEXIT_CRITICAL(&g_inMux);
 }
 

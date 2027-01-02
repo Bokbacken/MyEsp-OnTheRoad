@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.75
+
+- PC-spåret: en tangentsläppning kunde försvinna när indatakön (64 platser) hann fyllas av muspekarhändelser medan emulatorn var upptagen, och då fortsatte spelet gå åt ett håll. Musrörelser slås nu ihop med föregående musrörelse i kön och tangenthändelser får ersätta äldsta musrörelse om kön ändå är full. Orsaken är inte bekräftad på hårdvara. Ej verifierat på hårdvara.
+
 ## 0.32.74
 
 - PC-spåret: grafikuppdateringen (58 % av tiden i Keen, cirka 36 ms per ritning) använder nu tiny386:s egna snabba vägar som tidigare låg avstängda: `VGA_PLANAR_FAST` (16-färgslägen ritas åtta pixlar åt gången och oförändrade ord hoppas över) via `VGA_STORE_CHANGED`, och `VGA_LINE_TRACK` (bara rader med ändrat videominne ritas). Bilden ska vara oförändrad. Ej verifierat på hårdvara.
