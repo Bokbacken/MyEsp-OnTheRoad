@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.87
+
+- PC-spåret (diagnostik): `pc386_fullredraw` gav inga förändringar (störningarna fanns kvar i både text och grafik), så de kommer inte från hoppa-över-ritningen. Finns filen `/sdcard/pc386_dumpfb` sparas bilden som emuleringen ritat som `/sdcard/pc386_fb1.bmp`, `_fb2.bmp` och `_fb3.bmp` efter 20, 40 och 60 s. Visar BMP-filen samma fel som skärmen sitter felet i emuleringen; är den ren sitter det i visningen. Ej verifierat på hårdvara.
+
 ## 0.32.86
 
 - PC-spåret (diagnostik): finns filen `/sdcard/pc386_fullredraw` ritas varje bild helt, utan att ord, rader eller textceller hoppas över. Försvinner störningarna med filen ligger felet i den ändringsbaserade ritningen; annars ligger det i själva emuleringen. Utan filen är beteendet som i 0.32.85. Ej verifierat på hårdvara.

@@ -248,6 +248,41 @@ static bool fileExists(const char *p)
 }
 
 // The VGA RAM keeps the four planes interleaved; in text mode plane 0 holds the character, plane 1 the attribute.
+// diagnostic: the picture as the emulation drew it, as a 24-bit BMP, to tell a wrong picture from a wrong screen
+static void dumpFb(const u8 *fb, int px, int py, int pw, int ph, const char *name)
+{
+	FILE *f = fopen(name, "wb");
+	if (!f) return;
+	const uint32_t rowBytes = ((uint32_t) pw * 3 + 3) & ~3u;
+	const uint32_t size = 54 + rowBytes * (uint32_t) ph;
+	uint8_t h[54] = {'B', 'M'};
+	memcpy(h + 2, &size, 4);
+	h[10] = 54;
+	h[14] = 40;
+	const int32_t w32 = pw, h32 = ph;
+	memcpy(h + 18, &w32, 4);
+	memcpy(h + 22, &h32, 4);
+	h[26] = 1;
+	h[28] = 24;
+	fwrite(h, 1, 54, f);
+	uint8_t *row = malloc(rowBytes);
+	if (row) {
+		for (int y = ph - 1; y >= 0; --y) {
+			const uint16_t *s = (const uint16_t *) fb + (size_t) (py + y) * FB_W + px;
+			memset(row, 0, rowBytes);
+			for (int x = 0; x < pw; ++x) {
+				const uint16_t c = s[x];
+				row[x * 3] = (uint8_t) ((c & 31) * 255 / 31);
+				row[x * 3 + 1] = (uint8_t) (((c >> 5) & 63) * 255 / 63);
+				row[x * 3 + 2] = (uint8_t) ((c >> 11) * 255 / 31);
+			}
+			fwrite(row, 1, rowBytes, f);
+		}
+		free(row);
+	}
+	fclose(f);
+}
+
 static void dumpText(const PC *pc)
 {
 	char line[81];
@@ -516,6 +551,7 @@ static void runTest(void *arg)
 
 	const int64_t t0 = esp_timer_get_time();
 	int64_t tLast = t0, tDump = t0, tYield = t0;
+	int dumpStage = 0;
 	long cycLast = 0;
 	struct KeyFeed feed;
 	memset(&feed, 0, sizeof(feed));
@@ -553,7 +589,22 @@ static void runTest(void *arg)
 			feedText(&feed, SCRIPT[scriptNext++].text);
 		}
 		feedStep(&feed, pc, now);
-		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
+		if (dumpStage < 3 && now - t0 >= (dumpStage == 0 ? 20000000 : dumpStage == 1 ? 40000000 : 60000000)) {
+			struct stat st;
+			if (stat("/sdcard/pc386_dumpfb", &st) == 0) {
+				char name[32];
+				snprintf(name, sizeof(name), "/sdcard/pc386_fb%d.bmp", dumpStage + 1);
+				int px = g_picX, py = g_picY, pw = g_picW, ph = g_picH;
+				if (pw <= 0 || ph <= 0 || px < 0 || py < 0 || px + pw > FB_W || py + ph > FB_H) {
+					px = py = 0;
+					pw = FB_W;
+					ph = FB_H;
+				}
+				dumpFb(fb, px, py, pw, ph, name);
+				ESP_LOGI(TAG, "picture saved: %s (%dx%d)", name, pw, ph);
+			}
+			++dumpStage;
+		}		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
 			PROF(const int64_t tyield0 = esp_timer_get_time());
 			vTaskDelay(1);
 			tYield = esp_timer_get_time();
