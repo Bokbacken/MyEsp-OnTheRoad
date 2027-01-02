@@ -309,7 +309,10 @@ void i8254_update_irq(PITState *pit)
 				   ring 0 stack runs off its page.  last_irq_count is
 				   a whole number of periods from the load, so the
 				   next interrupt stays in step with the counter. */
-				if (d - s->last_irq_count >= 2 * s->count)
+#ifndef PIT_CATCHUP_MAX
+#define PIT_CATCHUP_MAX 2   // periods of lag after which ticks are dropped instead of made up
+#endif
+				if (d - s->last_irq_count >= PIT_CATCHUP_MAX * s->count)
 					s->last_irq_count = d - d % s->count - s->count;
 				pit->set_irq(pit->pic, s->irq, 1);
 				pit->set_irq(pit->pic, s->irq, 0);

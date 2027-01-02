@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.82
+
+- PC-spåret: timertick som missades medan emulatorn ritade bilden (upp till 8 perioder) tas nu igen i stället för att kastas. Tidigare gick spel som räknar tid med timern (Keen 4) långsamt vid scrollning, eftersom ritningen tog flera tick. Ej verifierat på hårdvara.
+
 ## 0.32.81
 
 - PC-spåret: bildtaket sänkt till 15 bilder/s och radspårningen för EGA 320x200 är på igen. Med 0.32.80 gick ca 45 % av tiden till ritning och bildskickning vid scrollning i Keen 4. Ej verifierat på hårdvara.
