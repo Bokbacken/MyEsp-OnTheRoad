@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.76
+
+- PC-spåret, diagnosbygge: loggar varje tangenthändelse som skickas in (`kbd put`) och varje byte spelet läser från tangentbordsporten (`kbd read`), för att hitta varför en pil ibland fastnar. Ingen funktionsändring. Ej verifierat på hårdvara.
+
 ## 0.32.75
 
 - PC-spåret: en tangentsläppning kunde försvinna när indatakön (64 platser) hann fyllas av muspekarhändelser medan emulatorn var upptagen, och då fortsatte spelet gå åt ett håll. Musrörelser slås nu ihop med föregående musrörelse i kön och tangenthändelser får ersätta äldsta musrörelse om kön ändå är full. Orsaken är inte bekräftad på hårdvara. Ej verifierat på hårdvara.
