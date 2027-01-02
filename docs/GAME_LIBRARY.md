@@ -277,6 +277,8 @@ fram till nästa timertick i stället för att köra varje varv.
 
 Mönstertypen `tick-wait-loop` (0.32.52) hoppar över BIOS-tickväntan (`mov ax,es:[6Ch]` … `sub ax,[last]`, `cmp al,[limit]`, `jb`) till nästa tick: `lastAt` och `limitAt` är byteoffseter till de två 16-bitarsadresserna, `ipAt` som ovan. Exempel: `docs/dos-ini/arkanoid/arkanoid.opt` (Arkanoid 1). INT 21h/4Bh (starta program) stöds: föräldern ligger kvar och återupptas när barnet avslutar; exempelmappar för Arkanoid och Arkanoid II finns i `docs/dos-ini/`. Ej verifierat på hårdvara.
 
+Mönstertypen `counter-wait-loop` (0.32.69) hoppar över id Softwares `WaitTicks` (Keen 4, 5, 6 m.fl.): loopen väntar så länge `(ord [counterAt] - ord [lastAt]) < limit` (`limitAt` är en 8-bitars konstant i koden) och timeravbrottet räknar upp `[counter]`. Emulatorn hoppar då till nästa timertick. Exempel: `docs/opt/keen-id.opt` (kopiera till spelmappen och sätt `optimize=keen-id.opt`). Mätt på värden: Keen 4 hoppar över 44 % och Keen 5 35 % av instruktionerna under titelfasen; Keen 6 och Keen Dreams har ännu inget mönster. Ej verifierat på hårdvara.
+
 - **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
   Ett fel mönster kan då bara bli overksamt, inte felaktigt.
 - **Verifieringsläge:** för utveckling kan emulatorn köra både interpretatorn och ett mönster och jämföra

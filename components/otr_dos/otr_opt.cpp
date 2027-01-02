@@ -142,6 +142,27 @@ bool parseOpt(const char *text, size_t len, OptFile &out) {
     if (pats->t != J::Arr) { out.error = "patterns is not a list"; return false; }
     for (const J &pat : pats->a) {
         const J *type = pat.t == J::Obj ? pat.get("type") : nullptr;
+        if (type && type->t == J::Str && type->s == "counter-wait-loop") {
+            CounterWaitLoop c;
+            const J *m = pat.get("match"), *at = pat.get("ipAt");
+            int counterAt = 0, lastAt = 0, limitAt = 0;
+            bool good = m && m->t == J::Str && parseMatch(m->s, c.bytes, c.mask) && intField(pat, "counterAt", 0, 126, counterAt) &&
+                        intField(pat, "lastAt", 0, 126, lastAt) && intField(pat, "limitAt", 0, 126, limitAt) &&
+                        counterAt + 2 <= (int)c.bytes.size() && lastAt + 2 <= (int)c.bytes.size() && limitAt + 1 <= (int)c.bytes.size() &&
+                        at && at->t == J::Arr && !at->a.empty() && at->a.size() <= 16;
+            if (good) {
+                for (const J &v : at->a) {
+                    if (v.t != J::Num || v.n < 0 || v.n >= (double)c.bytes.size()) { good = false; break; }
+                    c.ipAt.push_back((int)v.n);
+                }
+            }
+            if (!good) { ++out.ignored; continue; }
+            c.counterAt = counterAt;
+            c.lastAt = lastAt;
+            c.limitAt = limitAt;
+            out.counterLoops.push_back(std::move(c));
+            continue;
+        }
         if (type && type->t == J::Str && type->s == "tick-wait-loop") {
             TickWaitLoop t;
             const J *m = pat.get("match"), *at = pat.get("ipAt");

@@ -883,6 +883,25 @@ int Dos::idleSkip(int budget) {
             }
         }
     }
+    if (!spinning) {
+        for (const CounterWaitLoop &w : counterLoops) {
+            for (int off : w.ipAt) {
+                if (base < (uint32_t)off || base - off + w.bytes.size() > 0xFFFFF) continue;
+                const uint8_t *q = cpu.mem + base - off;
+                bool same = true;
+                for (size_t i = 0; i < w.bytes.size() && same; ++i) same = !w.mask[i] || q[i] == w.bytes[i];
+                if (!same) continue;
+                const uint16_t counter = (uint16_t)word(dsb + (q[w.counterAt] | (q[w.counterAt + 1] << 8)));
+                const uint16_t last = (uint16_t)word(dsb + (q[w.lastAt] | (q[w.lastAt + 1] << 8)));
+                if ((uint16_t)(counter - last) >= q[w.limitAt]) break;
+                const int skip = (int)std::min<uint64_t>(pitNext_ - instrCount, (uint64_t)budget);
+                if (skip < 16) break;
+                ++spinSkips;
+                spinInstr += (uint32_t)skip;
+                return skip;
+            }
+        }
+    }
     if (!spinning) return 0;
     uint64_t d = pitNext_ - instrCount;
     int skip = (int)std::min<uint64_t>(d, (uint64_t)budget);

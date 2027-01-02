@@ -51,6 +51,7 @@ public:
     uint16_t crtcStart() const { return (uint16_t)((vgaRegs_[2][0x0C] << 8) | vgaRegs_[2][0x0D]); }
     int penPan() const { return ac_[0x13] & 7; }
     std::vector<TickWaitLoop> tickLoops;   // BIOS tick delays (.opt tick-wait-loop)
+    std::vector<CounterWaitLoop> counterLoops;   // game-timer delays (.opt counter-wait-loop)
     std::vector<WaitFlagLoop> waitLoops;   // timer wait loops skipped in emulated time (.opt patterns, game.ini fix=idle)
     bool honorCgaPorts = false;   // CGA modes: ports 3D8/3D9 set the palette/background (game.ini fix=cgaports)
     bool egaFull64 = false;       // EGA modes: fill DAC 0-63 with the full 6-bit EGA colour set (game.ini fix=ega64)

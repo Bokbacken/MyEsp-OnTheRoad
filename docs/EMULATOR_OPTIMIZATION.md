@@ -56,8 +56,42 @@ Förslag, i mätordning (inget av detta är genomfört):
    den starkaste ledtråden.
 3. **Grafiken**: `vga.c` renderar till RGB565 på CPU. Mät kostnaden per `pc_vga_step` (var 10:e ms) och lägg
    uppdateringen på ändrade rader/lägen; PPA gör redan skalningen.
-4. **Väntloopar**: Keen och andra spel väntar på retrace/timer. Tims `wait-flag-loop`-idé kan ge gratis takt.
+4. **Väntloopar**: pc386 går efter verklig tid (tiny386:s PIT använder `get_uticks()`), inte efter instruktionsantal som
+   Tim. Att hoppa över en väntloop ger därför ingen högre spelhastighet där; den sparar bara värdtid. Vinsten för pc386
+   ligger i de heta *beräkningsloopar* som kartan nedan visar (till exempel Keens Huffman-uppackare).
 5. **Gästminne**: i dag 16 MB gäst i PSRAM. Många DOS-spel klarar 4-8 MB, vilket ger färre cachemissar; mät innan.
 6. **DMA2D**: i P4 är det PPA-blocket (skala, rotera, blanda, färgkonvertera) som redan används. Det ersätter inte
    emuleringens CPU-arbete. Möjlig användning är att flytta kvarvarande bildkonvertering (t.ex. palett- eller lägesbyte)
    från CPU. Vad IDF 6.2 ändrar här är inte undersökt; verifiera mot dokumentationen innan något byggs.
+## Karta över heta loopar (värdprofil)
+
+Verktyget `tools/dosprof.cpp` kör ett DOS-program utan skärm i Tim på PC:n, provtar CS:IP och skriver ut de hetaste
+kodfönstren med bytes. Bygg och kör:
+
+```
+g++ -std=c++17 -O2 -Icomponents/otr_dos/include tools/dosprof.cpp components/otr_dos/otr_dos.cpp components/otr_dos/otr_x86.cpp components/otr_dos/otr_opt.cpp -o dosprof
+dosprof <spelmapp> <program.exe> [miljoner instruktioner] [ips] [fil.opt]
+```
+
+Enter, blanksteg och Esc trycks i tur och ordning var 3:e miljon instruktioner för att ta sig förbi menyer. Med `.opt`-fil
+skrivs också hur stor andel av instruktionerna som hoppades över. Profilen visar bara det som händer i titel och meny;
+spelets egna loopar kräver riktig spelning (skript med knapptryck är en möjlig fortsättning). Mätt på 200 M instruktioner:
+
+| Spel | Hetaste kod | Typ | Åtgärd |
+|---|---|---|---|
+| Keen 4, Keen 5 | `WaitTicks`: jämför 16-bitars timerräknare med förra värdet, 44 % / 35 % av titelfasen | väntloop | `counter-wait-loop`, `docs/opt/keen-id.opt` (0.32.69) |
+| Keen 4, 5, 6, Dreams | Huffman-uppackare (`8A 2C 46 B1 01 84 CD 75 ...`), 6-29 % vid laddning | beräkning | kandidat för inbyggd rutin (som spriteuppackaren i Tim) |
+| Keen 6 | EGA-skrivloopar (`1DDC:065A`, `146C:0784`) | grafik | ej analyserad |
+| Comic 1 | `cmp byte cs:[X],1 ; jnz back` (timerflagga), 15 %; huvudloop 80 % | väntloop | nytt mönster behövs (`wait-flag-loop` med CS-prefix) |
+| Comic 2 | `cmp byte cs:[X],0 ; jz back` (`2E 80 3E .. 74 F8`), ~70 % | väntloop | samma |
+| Cosmo 1 | `cmp word [X],0Dh ; jb back` | väntloop | redan inbyggd (`idleSkip`) |
+| Lemmings | `cmp byte [X],FFh` | väntloop | redan med (`lemmings.opt`) |
+| Arkanoid | BIOS-tick | väntloop | redan med (`arkanoid.opt`) |
+| Pac-Man | `in al,dx ; test al,8 ; jz back` (CGA-retrace, port 3DAh) | väntloop | ej gjort |
+| Bash 1, 2 | läser port 201h (spelspak) i tät loop | port | ej gjort |
+| Galaxian | sprite-ritning, 90 % | beräkning | kandidat |
+| Defender, Frogger | väntar i HLT/BIOS-stub | idle | redan tomgång |
+| Clyde, CC1, Tim, Jill | spridd, ingen enskild hetloop | - | - |
+
+Slutsats: väntloopar hjälper Tim (virtuell tid) men inte pc386 (verklig tid). För pc386 är de intressanta posterna
+beräkningsloopar och grafikskrivningar; samma `.opt`-format kan bära dem (mönster på bytes, alltid overksamt vid fel).

@@ -20,6 +20,10 @@ int main() {
     CHECK(parseOpt(tick, strlen(tick), o) && o.tickLoops.size() == 1 && o.tickLoops[0].lastAt == 2 && o.tickLoops[0].limitAt == 6 && o.ignored == 0);
     const char *tickBad = "{\"format\":1,\"patterns\":[{\"type\":\"tick-wait-loop\",\"match\":\"2B 06\",\"lastAt\":2,\"limitAt\":0,\"ipAt\":[0]}]}";
     CHECK(parseOpt(tickBad, strlen(tickBad), o) && o.tickLoops.empty() && o.ignored == 1);
+    const char *cnt = "{\"format\":1,\"patterns\":[{\"type\":\"counter-wait-loop\",\"match\":\"A1 ???? 2B 06 ???? 83 3E ???? 02 72 E2\",\"counterAt\":1,\"lastAt\":5,\"limitAt\":11,\"ipAt\":[0,3]}]}";
+    CHECK(parseOpt(cnt, strlen(cnt), o) && o.counterLoops.size() == 1 && o.counterLoops[0].limitAt == 11 && o.ignored == 0);
+    const char *cntBad = "{\"format\":1,\"patterns\":[{\"type\":\"counter-wait-loop\",\"match\":\"A1 ????\",\"counterAt\":1,\"lastAt\":1,\"limitAt\":3,\"ipAt\":[0]}]}";
+    CHECK(parseOpt(cntBad, strlen(cntBad), o) && o.counterLoops.empty() && o.ignored == 1);
     const WaitFlagLoop l = lemmingsWaitLoop();
     CHECK(l.bytes.size() == 15 && l.mask.size() == 15);
     printf(fails ? "%d failed\n" : "opt tests passed\n", fails);

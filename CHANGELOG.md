@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.69
+
+- Tim: ny `.opt`-mönstertyp `counter-wait-loop` hoppar över id Softwares `WaitTicks` (Keen 4 och 5: 44 % respektive 35 % av instruktionerna under titelfasen i värdmätning). Exempel `docs/opt/keen-id.opt`; sätt `optimize=keen-id.opt` i `game.ini`. Nytt värdverktyg `tools/dosprof.cpp` hittar heta loopar; sammanställning i `docs/EMULATOR_OPTIMIZATION.md`. pc386 påverkas inte (går efter verklig tid). Ej verifierat på hårdvara.
+
 ## 0.32.68
 
 - PC-spåret: ny speltyp `pc386` i spelbiblioteket (startknapp, ingen `pc386.test` behövs). `game.ini` pekar ut avbilder med `img-a`, `img-b`, `img-c` (filnamn, `.img` valfritt; söks i spelmappen och sedan `/sdcard/img`). Avbilder upp till 2,88 MB blir disketter (A:, sedan B:, högst två), större blir hårddisk (C:). `args` skrivs som kommando efter start. Tillbaka avslutar gästen och startar om till normalt läge. Nytt verktyg `tools/make_hdd_img.py` bygger en FAT16-hårddiskavbild (standard 80 MB) från en mapp; bara 8.3-namn tas med. Ej verifierat på hårdvara.
