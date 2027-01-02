@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.74
+
+- PC-spåret: grafikuppdateringen (58 % av tiden i Keen, cirka 36 ms per ritning) använder nu tiny386:s egna snabba vägar som tidigare låg avstängda: `VGA_PLANAR_FAST` (16-färgslägen ritas åtta pixlar åt gången och oförändrade ord hoppas över) via `VGA_STORE_CHANGED`, och `VGA_LINE_TRACK` (bara rader med ändrat videominne ritas). Bilden ska vara oförändrad. Ej verifierat på hårdvara.
+
 ## 0.32.73
 
 - Internt RAM i rent ESP32-läge: pc386 (0.32.57) la fast cirka 50 KB internt RAM i binären även när spelet inte kördes (32 KB TLB-cache `ftlb_both`, 4 KB profiltabell och cirka 16 KB `IRAM_ATTR`-kod). TLB-cachen allokeras nu först när pc386 kör (internt RAM, PSRAM som reserv), profiltabellen ligger i PSRAM och pc386-koden körs från flash via cache i stället för IRAM. Förväntat: `meminv` total cirka +50 KB och fritt minne efter boot cirka +50 KB jämfört med 0.32.72. Ej verifierat på hårdvara; hastigheten i pc386 kan påverkas av att koden inte längre ligger i IRAM.
