@@ -2067,10 +2067,15 @@ int vga_step(VGAState *s)
     return ret;
 }
 
+/* diagnostic: every picture is drawn whole, no word or line is passed over */
+int vga_force_full;
+
 void vga_refresh(VGAState *s,
                  SimpleFBDrawFunc *redraw_func, void *opaque, int full_update)
 {
     int graphic_mode;
+    if (vga_force_full)
+        full_update = 1;
     if (!(s->ar_index & 0x20)) {
         /* blank */
         graphic_mode = 0;

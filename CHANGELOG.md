@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.86
+
+- PC-spåret (diagnostik): finns filen `/sdcard/pc386_fullredraw` ritas varje bild helt, utan att ord, rader eller textceller hoppas över. Försvinner störningarna med filen ligger felet i den ändringsbaserade ritningen; annars ligger det i själva emuleringen. Utan filen är beteendet som i 0.32.85. Ej verifierat på hårdvara.
+
 ## 0.32.85
 
 - PC-spåret: rättar ett fel i 0.32.84 där PPA-vägen fick höjden 0 och därför aldrig visade någon bild (utan filen `/sdcard/pc386_cpublit` syntes inget). Med CPU-vägen (0.32.84) fanns bildstörningarna kvar, så de kommer inte från PPA. Ej verifierat på hårdvara.

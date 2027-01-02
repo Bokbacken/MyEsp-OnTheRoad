@@ -525,6 +525,12 @@ static void runTest(void *arg)
 	int64_t tVga = t0;
 	g_inHead = g_inTail = 0;
 	g_inOn = true;
+	{
+		extern int vga_force_full;
+		struct stat st;
+		vga_force_full = stat("/sdcard/pc386_fullredraw", &st) == 0;
+		ESP_LOGI(TAG, "vga: %s", vga_force_full ? "every picture drawn whole (pc386_fullredraw)" : "changed parts only");
+	}
 	if (!g_audRing) g_audRing = heap_caps_calloc(AUD_RING, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 	g_audW = g_audR = 0;
 	int64_t audBase = esp_timer_get_time();
