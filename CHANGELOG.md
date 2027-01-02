@@ -8,6 +8,11 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.78
+
+- PC-spåret: ljud. AdLib, Sound Blaster och PC-högtalare fanns i emulatorn men ingenting skickade deras utdata till appens mixer. Gästens mixer körs nu i takt med klockan och nedmixas till mixerns 22,05 kHz mono (ringbuffert 16 KB i PSRAM). Ej verifierat på hårdvara.
+- PC-spåret: pekknappar. Back-knappen skapades aldrig (skärmen har ingen rubrik, så `Theme::screenBack` gav ingenting). I marginalerna bredvid bilden finns nu Back, Esc, Enter, Space, Y, N, piltangenter, Ctrl, Alt och Shift; knapparna hålls av pekkontakterna så två kan tryckas samtidigt. Ej verifierat på hårdvara.
+
 ## 0.32.77
 
 - PC-spåret: pil som fastnade. Loggen visade orsaken: spelet läser varje scancode-byte två gånger (sin egen rutin och BIOS). När en släppning och ett nytt tryck kom nästan samtidigt låg två byte i kön, så den andra läsningen tog nästa byte och spelets rutin missade släppningen (`E0 CB` följt av `E0 4D`). Tangenthändelser skickas nu först när föregående tangent är läst och minst 4 ms gått. Diagnosloggen från 0.32.76 finns kvar. Ej verifierat på hårdvara.

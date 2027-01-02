@@ -102,6 +102,48 @@ static volatile unsigned g_inHead, g_inTail;
 static portMUX_TYPE g_inMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool g_inOn;
 
+// Sound: the guest's mixer (AdLib, Sound Blaster, PC speaker) is run here at 44.1 kHz in small blocks, in step with
+// the wall clock, and downmixed to the app mixer's 22.05 kHz mono. The app's mixer task reads the ring through
+// otr_pc386_audio_render(); one producer, one consumer.
+#define AUD_RING 8192   // mono samples (16 KB, PSRAM), a power of two
+#define AUD_BLOCK 256   // bytes per mixer_callback call: 64 stereo frames, the most the guest mixer takes
+static int16_t *g_audRing;
+static volatile unsigned g_audW, g_audR;
+static volatile bool g_audOn;
+
+static void audioProduce(PC *pc, int64_t now, int64_t *base, unsigned long *made)
+{
+	if (!g_audRing) return;
+	// Samples due at 22.05 kHz since the start.
+	unsigned long due = (unsigned long) ((now - *base) * 22050 / 1000000);
+	for (int n = 0; n < 4 && due - *made >= AUD_BLOCK / 8; ++n) {
+		if (g_audW - g_audR > AUD_RING / 2) {   // the consumer is behind: drop instead of building latency
+			*made = due;
+			return;
+		}
+		int16_t blk[AUD_BLOCK / 2];
+		memset(blk, 0, sizeof(blk));
+		mixer_callback(pc, (uint8_t *) blk, AUD_BLOCK);
+		unsigned w = g_audW;
+		for (int i = 0; i < AUD_BLOCK / 8; ++i) {
+			const int s = (blk[4 * i] + blk[4 * i + 1] + blk[4 * i + 2] + blk[4 * i + 3]) / 4;
+			g_audRing[w++ & (AUD_RING - 1)] = (int16_t) s;
+		}
+		g_audW = w;
+		*made += AUD_BLOCK / 8;
+	}
+}
+
+void otr_pc386_audio_render(int32_t *acc, int n, int gainQ8)
+{
+	if (!g_audOn || !g_audRing) return;
+	unsigned r = g_audR;
+	const unsigned w = g_audW;
+	for (int i = 0; i < n && r != w; ++i, ++r)
+		acc[i] += (g_audRing[r & (AUD_RING - 1)] * gainQ8) >> 9;
+	g_audR = r;
+}
+
 static void inPush(InEv e)
 {
 	if (!g_inOn) return;
@@ -474,12 +516,18 @@ static void runTest(void *arg)
 	int64_t tVga = t0;
 	g_inHead = g_inTail = 0;
 	g_inOn = true;
+	if (!g_audRing) g_audRing = heap_caps_calloc(AUD_RING, sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	g_audW = g_audR = 0;
+	int64_t audBase = esp_timer_get_time();
+	unsigned long audMade = 0;
+	g_audOn = g_audRing != NULL;
 	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
 		PROF(profSample(pc));
 		inDrain(pc);
 		const int64_t now = esp_timer_get_time();
+		if (g_audOn) audioProduce(pc, now, &audBase, &audMade);
 		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
 			pc_vga_step(pc);
 			PROF(prof_vga_us += esp_timer_get_time() - now);
@@ -535,6 +583,7 @@ static void runTest(void *arg)
 	}
 	dumpText(pc);
 	ESP_LOGI(TAG, "done after %d s", seconds);
+	g_audOn = false;
 	if (g_view && g_view->done) g_view->done();
 	vTaskDelete(NULL);
 }

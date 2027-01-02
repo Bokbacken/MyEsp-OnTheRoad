@@ -2,7 +2,9 @@
 #include <stdint.h>
 #include "app_config.h"
 #include "ble_scan.h"
+#include "board_audio.h"
 #include "board_display.h"
+#include "board_touch.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "game_mode.h"
@@ -60,10 +62,15 @@ void onMouse(int dx, int dy, int wheel, uint8_t buttons)
     otr_pc386_mouse(dx, dy, -wheel, buttons & 7);
 }
 
+void releaseButtons();
+
 // LVGL lock held (the Back button's handler).
 void leave()
 {
     if (!s_active.exchange(false)) return;
+    Audio::setExternal(nullptr, nullptr);   // returns once the mixer task no longer runs the callback
+    releaseButtons();
+    Touch::setMultiTouch(false);
     BleHid::stop();
     BleHid::stop(BleHid::Kind::Mouse);
     Display::setLandscape(false);
@@ -78,6 +85,77 @@ void leaveLocked()
     leave();
 }
 
+// Touch keys in the margins beside the 600x450 picture. They are held by the controller's contacts (two fingers at
+// once, for example an arrow and Ctrl); Back is an ordinary LVGL click.
+struct Btn {
+    int key;   // Linux input keycode
+    int x, y, w, h;
+    lv_obj_t *obj;
+    bool down;
+};
+constexpr int kMaxBtns = 16;
+Btn s_btns[kMaxBtns];
+int s_nBtns = 0;
+
+void addKey(lv_obj_t *screen, const char *text, int key, int x, int y, int w, int h, uint32_t color)
+{
+    if (s_nBtns >= kMaxBtns) return;
+    Btn &b = s_btns[s_nBtns++];
+    b = Btn{key, x, y, w, h, Theme::button(screen, text, w, h, color), false};
+    lv_obj_set_pos(b.obj, x, y);
+}
+
+void releaseButtons()
+{
+    for (int i = 0; i < s_nBtns; ++i) {
+        if (s_btns[i].down) otr_pc386_key(s_btns[i].key, false);
+        s_btns[i].down = false;
+    }
+}
+
+void pollButtons(lv_timer_t *)
+{
+    if (!s_active) return;
+    const Touch::Contacts c = Touch::contacts();
+    const bool fresh = c.count > 0 && uint32_t(esp_timer_get_time() / 1000) - c.sampledAt < 250;
+    for (int i = 0; i < s_nBtns; ++i) {
+        Btn &b = s_btns[i];
+        bool hit = false;
+        for (int p = 0; fresh && p < c.count && p < 2; ++p) {
+            lv_point_t pt = {c.points[p].x, c.points[p].y};
+            lv_display_rotate_point(lv_display_get_default(), &pt);
+            if (pt.x >= b.x && pt.x < b.x + b.w && pt.y >= b.y && pt.y < b.y + b.h) hit = true;
+        }
+        if (hit == b.down) continue;
+        b.down = hit;
+        otr_pc386_key(b.key, hit);
+        lv_obj_set_style_bg_opa(b.obj, hit ? LV_OPA_50 : LV_OPA_COVER, 0);
+    }
+}
+
+void buildButtons(lv_obj_t *screen, int sw, int sh)
+{
+    s_nBtns = 0;
+    const int side = (sw - 600) / 2;   // free margin left and right of the picture
+    const int gap = 6, w = side - 2 * gap;
+    const int h = (sh - 7 * gap) / 6;
+    auto *back = Theme::button(screen, LV_SYMBOL_LEFT, w, h, Theme::MUTED);
+    lv_obj_set_pos(back, gap, gap);
+    lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+    struct L { const char *t; int key; } left[] = {{"Esc", 1}, {"Enter", 28}, {"Space", 57}, {"Y", 21}, {"N", 49}};
+    for (int i = 0; i < 5; ++i)
+        addKey(screen, left[i].t, left[i].key, gap, gap + (i + 1) * (h + gap), w, h, Theme::BLUE);
+    // Arrow cross on the right, then Ctrl / Alt / Shift.
+    const int rx = sw - side + gap, cw = (w - 2 * 4) / 3;
+    addKey(screen, LV_SYMBOL_UP, 103, rx + cw + 4, gap, cw, h, Theme::GREEN);
+    addKey(screen, LV_SYMBOL_LEFT, 105, rx, gap + h + gap, cw, h, Theme::GREEN);
+    addKey(screen, LV_SYMBOL_DOWN, 108, rx + cw + 4, gap + h + gap, cw, h, Theme::GREEN);
+    addKey(screen, LV_SYMBOL_RIGHT, 106, rx + 2 * (cw + 4), gap + h + gap, cw, h, Theme::GREEN);
+    addKey(screen, "Ctrl", 29, rx, gap + 3 * (h + gap), w, h, Theme::ACCENT);
+    addKey(screen, "Alt", 56, rx, gap + 4 * (h + gap), w, h, Theme::ACCENT);
+    addKey(screen, "Shift", 42, rx, gap + 5 * (h + gap), w, h, Theme::ACCENT);
+}
+
 void show()
 {
     DisplayLock lock;
@@ -87,20 +165,27 @@ void show()
     }
     Theme::setStatusShareAvailable(false);
     auto *screen = Theme::screen();
-    auto *back = Theme::screenBack(screen);
-    lv_obj_add_event_cb(back, [](lv_event_t *) { leave(); }, LV_EVENT_CLICKED, nullptr);
+    buildButtons(screen, UiMetrics::screenW(), UiMetrics::screenH());
+    Touch::setMultiTouch(true);
+    auto *timer = lv_timer_create(pollButtons, 20, nullptr);
     // Another screen replacing this one (for example the Wi-Fi flow) stops the blitting.
     lv_obj_add_event_cb(screen, [](lv_event_t *e) {
         if (lv_event_get_code(e) == LV_EVENT_DELETE) {
             s_active = false;
+            lv_timer_delete(static_cast<lv_timer_t *>(lv_event_get_user_data(e)));
+            Audio::setExternal(nullptr, nullptr);
+            releaseButtons();
+            s_nBtns = 0;
+            Touch::setMultiTouch(false);
             BleHid::stop();
             BleHid::stop(BleHid::Kind::Mouse);
         }
-    }, LV_EVENT_DELETE, nullptr);
+    }, LV_EVENT_DELETE, timer);
     Theme::loadScreen(screen);
     s_warned = false;
     s_active = true;
     s_mods = 0;
+    Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { otr_pc386_audio_render(acc, n, gainQ8); }, nullptr);
     if (BleHid::hasSaved()) BleHid::autoConnect(onKey);
     if (BleHid::hasSaved(BleHid::Kind::Mouse)) BleHid::autoConnectMouse(onMouse);
 }
