@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.81
+
+- PC-spåret: bildtaket sänkt till 15 bilder/s och radspårningen för EGA 320x200 är på igen. Med 0.32.80 gick ca 45 % av tiden till ritning och bildskickning vid scrollning i Keen 4. Ej verifierat på hårdvara.
+
 ## 0.32.80
 
 - PC-spåret: loggningen stal tid under spel. Textdumpen (25 rader över serieporten var 2:a sekund, och i grafikläge ändras minnet hela tiden så den gick varje gång) körs nu bara utan spel, och profilrapporten går var 30:e sekund i stället för var 5:e när ett spel körs. Ej verifierat på hårdvara.
