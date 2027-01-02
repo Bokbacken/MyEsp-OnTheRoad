@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.77
+
+- PC-spåret: pil som fastnade. Loggen visade orsaken: spelet läser varje scancode-byte två gånger (sin egen rutin och BIOS). När en släppning och ett nytt tryck kom nästan samtidigt låg två byte i kön, så den andra läsningen tog nästa byte och spelets rutin missade släppningen (`E0 CB` följt av `E0 4D`). Tangenthändelser skickas nu först när föregående tangent är läst och minst 4 ms gått. Diagnosloggen från 0.32.76 finns kvar. Ej verifierat på hårdvara.
+
 ## 0.32.76
 
 - PC-spåret, diagnosbygge: loggar varje tangenthändelse som skickas in (`kbd put`) och varje byte spelet läser från tangentbordsporten (`kbd read`), för att hitta varför en pil ibland fastnar. Ingen funktionsändring. Ej verifierat på hårdvara.

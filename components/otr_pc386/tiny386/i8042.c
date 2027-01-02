@@ -625,6 +625,11 @@ static const uint8_t linux_input_to_keycode_set1[INPUT_MAKE_KEY_MAX - INPUT_MAKE
     0x00, 0x00, 0x00, 0x00, 0x00, 0x5b, 0x5c, 0x5d, 
 };
 
+int ps2_kbd_idle(PS2KbdState *s)
+{
+    return !s->delay && s->common.queue.count == 0;
+}
+
 /* keycode is a Linux input layer keycode. We only support the PS/2
    keycode set 1 */
 void ps2_put_keycode(PS2KbdState *s, int is_down, int keycode)

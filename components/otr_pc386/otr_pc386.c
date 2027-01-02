@@ -145,11 +145,21 @@ void otr_pc386_mouse(int dx, int dy, int wheel, int buttons)
 static void inDrain(PC *pc)
 {
 	static int buttons;
+	static int64_t lastKey;
 	for (;;) {
 		InEv e;
 		portENTER_CRITICAL(&g_inMux);
 		bool have = g_inHead != g_inTail;
-		if (have) e = g_in[g_inTail++ & 63];
+		if (have) e = g_in[g_inTail & 63];
+		// The guest reads every scancode byte twice (its own handler and the BIOS one). A key sent while the
+		// previous one is still unread makes the second read take the next byte, and a release goes missing.
+		// So a key waits until the previous one has been read and a few ms have passed.
+		if (have && !e.kind) {
+			const int64_t now = esp_timer_get_time();
+			if (!ps2_kbd_idle(pc->kbd) || now - lastKey < 4000) have = false;
+			else lastKey = now;
+		}
+		if (have) ++g_inTail;
 		portEXIT_CRITICAL(&g_inMux);
 		if (!have) return;
 		if (e.kind == 0) ps2_put_keycode(pc->kbd, e.b, e.a);
