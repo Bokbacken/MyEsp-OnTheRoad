@@ -261,6 +261,91 @@ static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
 	k->next = now + 80000;
 }
 
+// --- Profile build (-DPC386_PROF): where the time and the instructions go, reported every 5 s ---------------------
+
+#ifdef PC386_PROF
+int64_t prof_dev_us, prof_cpu_us;   // pc.c: devices before the CPU core, and the core itself
+static int64_t prof_vga_us, prof_present_us, prof_yield_us;
+extern unsigned long prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr;   // vga.c
+#ifdef FAST_JIT
+extern unsigned long jit_n_compiled, jit_n_refused, jit_n_failed, jit_n_dropped, jit_n_full, jit_code_bytes;
+extern unsigned long jit_m_calls, jit_m_steps, jit_m_us;
+#endif
+
+#define HOT_N 256
+static struct { uint32_t sel, blk, n; uint8_t pm; } g_hot[HOT_N];   // CS:IP in 64-byte blocks
+static unsigned g_hotTotal, g_hotLost;
+
+// Samples where the guest is between two steps; the step length is fixed, so it is a fair picture of where the time goes.
+static void profSample(PC *pc)
+{
+	CPUI386_State st;
+	cpui386_get_state(pc->cpu, &st);
+	const uint32_t sel = st.seg[1], blk = st.ip >> 6;
+	const uint8_t pm = st.cr0 & 1;
+	unsigned h = (sel * 31u + blk) & (HOT_N - 1);
+	for (int i = 0; i < 8; ++i, h = (h + 1) & (HOT_N - 1)) {
+		if (g_hot[h].n == 0) { g_hot[h].sel = sel; g_hot[h].blk = blk; g_hot[h].pm = pm; }
+		if (g_hot[h].sel == sel && g_hot[h].blk == blk && g_hot[h].pm == pm) { ++g_hot[h].n; ++g_hotTotal; return; }
+	}
+	++g_hotLost;
+}
+
+static void profReport(const PC *pc, int64_t windowUs, long instr)
+{
+	static int64_t last[4];
+	static unsigned long lv[6], lj[4];
+	const int64_t cur[4] = {prof_dev_us, prof_cpu_us, prof_vga_us, prof_present_us};
+	const double w = (double) windowUs;
+	const int64_t yieldUs = prof_yield_us;
+	static int64_t lastYield;
+	const double cpu = (cur[1] - last[1]) / w * 100, dev = (cur[0] - last[0]) / w * 100, vga = (cur[2] - last[2]) / w * 100;
+	const double pres = (cur[3] - last[3]) / w * 100, yld = (yieldUs - lastYield) / w * 100;
+	ESP_LOGI(TAG, "prof time: cpu core %.0f%%, devices %.0f%%, vga refresh %.0f%%, present %.0f%%, yield %.0f%%, rest %.0f%%",
+		 cpu, dev, vga, pres, yld, 100 - cpu - dev - vga - pres - yld);
+	for (int i = 0; i < 4; ++i) last[i] = cur[i];
+	lastYield = yieldUs;
+
+	const double sec = w / 1e6;
+	const unsigned long v[6] = {prof_vw8, prof_vw16, prof_vw32, prof_vws, prof_vwsb, prof_vr};
+	ESP_LOGI(TAG, "prof vga/s: write8 %.0f, write16 %.0f, write32 %.0f, string %.0f (%.0f B), read8 %.0f",
+		 (v[0] - lv[0]) / sec, (v[1] - lv[1]) / sec, (v[2] - lv[2]) / sec, (v[3] - lv[3]) / sec, (v[4] - lv[4]) / sec, (v[5] - lv[5]) / sec);
+	for (int i = 0; i < 6; ++i) lv[i] = v[i];
+#ifdef FAST_JIT
+	const unsigned long j[4] = {jit_m_calls, jit_m_steps, jit_m_us, jit_n_compiled};
+	ESP_LOGI(TAG, "prof jit: %.0f%% of instructions in native code (%.1f per run), compiled +%lu (%lu in all, %lu refused, %lu failed, %lu dropped, %lu full), compile time %lu ms, code %lu KB",
+		 instr > 0 ? 100.0 * (j[1] - lj[1]) / instr : 0.0, (j[0] - lj[0]) ? (double) (j[1] - lj[1]) / (j[0] - lj[0]) : 0.0,
+		 j[3] - lj[3], jit_n_compiled, jit_n_refused, jit_n_failed, jit_n_dropped, jit_n_full, (j[2] - lj[2]) / 1000, jit_code_bytes / 1024);
+	for (int i = 0; i < 4; ++i) lj[i] = j[i];
+#endif
+
+	for (int k = 0; k < 4 && g_hotTotal; ++k) {
+		int best = 0;
+		for (int i = 1; i < HOT_N; ++i)
+			if (g_hot[i].n > g_hot[best].n) best = i;
+		if (!g_hot[best].n) break;
+		char hex[3 * 16 + 1] = "";
+		if (!g_hot[best].pm) {
+			const uint32_t lin = (g_hot[best].sel << 4) + (g_hot[best].blk << 6);
+			if (lin + 16 <= (uint32_t) pc->phys_mem_size) {
+				int o = 0;
+				for (int b = 0; b < 16; ++b) o += snprintf(hex + o, 4, "%02X ", (unsigned char) pc->phys_mem[lin + b]);
+			}
+		}
+		ESP_LOGI(TAG, "prof hot %d: %04X:%04X %s %.1f%% %s", k + 1, (unsigned) g_hot[best].sel, (unsigned) (g_hot[best].blk << 6),
+			 g_hot[best].pm ? "PM" : "RM", 100.0 * g_hot[best].n / g_hotTotal, hex);
+		g_hot[best].n = 0;   // out of the ranking; the table is cleared below
+		g_hot[best].sel = 0xFFFFFFFF;
+	}
+	if (g_hotLost) ESP_LOGI(TAG, "prof hot: %u samples did not fit the table", g_hotLost);
+	memset(g_hot, 0, sizeof(g_hot));
+	g_hotTotal = g_hotLost = 0;
+}
+#define PROF(x) x
+#else
+#define PROF(x)
+#endif
+
 static void runTest(void *arg)
 {
 	const int seconds = g_game ? 0 : (int) (intptr_t) arg;
@@ -367,10 +452,12 @@ static void runTest(void *arg)
 	if (g_view && g_view->show) g_view->show();
 	while (pc->shutdown_state != 8) {
 		pc_step(pc);
+		PROF(profSample(pc));
 		inDrain(pc);
 		const int64_t now = esp_timer_get_time();
 		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
 			pc_vga_step(pc);
+			PROF(prof_vga_us += esp_timer_get_time() - now);
 			tVga = now;
 		}
 		if (scriptNext < SCRIPT_N && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
@@ -379,8 +466,10 @@ static void runTest(void *arg)
 		}
 		feedStep(&feed, pc, now);
 		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
+			PROF(const int64_t tyield0 = esp_timer_get_time());
 			vTaskDelay(1);
 			tYield = esp_timer_get_time();
+			PROF(prof_yield_us += tYield - tyield0);
 		}
 		if (g_view && g_view->present && now - tPresent >= 50000) {
 			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
@@ -389,6 +478,7 @@ static void runTest(void *arg)
 				++g_presents;
 				g_dirty = false;
 				tPresent = esp_timer_get_time();
+				PROF(prof_present_us += tPresent - now);
 			} else if (now - tPresent >= 1000000) {
 				tPresent = now;
 			}
@@ -397,6 +487,7 @@ static void runTest(void *arg)
 			const long cyc = cpui386_get_cycle(pc->cpu);
 			ESP_LOGI(TAG, "%d s: %.2f M instr/s (counted by the core)", (int) ((now - t0) / 1000000),
 				 (double) (cyc - cycLast) / (double) (now - tLast));
+			PROF(profReport(pc, now - tLast, cyc - cycLast));
 			tLast = now;
 			cycLast = cyc;
 			logDma("memory");

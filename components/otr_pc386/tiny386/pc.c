@@ -603,6 +603,12 @@ void pc_vga_step(void *o)
 
 void pc_step(PC *pc)
 {
+#ifdef PC386_PROF   /* profile build: wall time in the devices and in the CPU core, read by otr_pc386.c */
+	extern int64_t esp_timer_get_time(void);
+	int64_t prof_t;
+	extern int64_t prof_dev_us, prof_cpu_us;
+	const int64_t t0 = esp_timer_get_time();
+#endif
 	if (pc->reset_request) {
 		pc->reset_request = 0;
 		load_bios_and_reset(pc);
@@ -616,7 +622,14 @@ void pc_step(PC *pc)
 	ne2000_step(pc->ne2000);
 	i8257_dma_run(pc->isa_dma);
 	i8257_dma_run(pc->isa_hdma);
+#ifdef PC386_PROF
+	prof_t = esp_timer_get_time();
+	prof_dev_us += prof_t - t0;
 	cpu_step(pc->cpu, PC_STEP_COUNT);
+	prof_cpu_us += esp_timer_get_time() - prof_t;
+#else
+	cpu_step(pc->cpu, PC_STEP_COUNT);
+#endif
 }
 
 static int read_irq(void *o)

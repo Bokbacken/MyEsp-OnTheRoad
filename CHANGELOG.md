@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.70
+
+- PC-spåret: profilbygge. Var 5:e sekund loggas tidsfördelning (CPU-kärna, enheter, VGA-uppdatering, panelvisning, yield), CPU:ns VGA-skrivningar per sekund, JIT-statistik (andel instruktioner i inbyggd kod, kompileringstid, kodstorlek) och de fyra hetaste 64-byteblocken med bytes. Se `docs/PC386.md`. Inga funktionsändringar. Ej verifierat på hårdvara.
+
 ## 0.32.69
 
 - Tim: ny `.opt`-mönstertyp `counter-wait-loop` hoppar över id Softwares `WaitTicks` (Keen 4 och 5: 44 % respektive 35 % av instruktionerna under titelfasen i värdmätning). Exempel `docs/opt/keen-id.opt`; sätt `optimize=keen-id.opt` i `game.ini`. Nytt värdverktyg `tools/dosprof.cpp` hittar heta loopar; sammanställning i `docs/EMULATOR_OPTIMIZATION.md`. pc386 påverkas inte (går efter verklig tid). Ej verifierat på hårdvara.
