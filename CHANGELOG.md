@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.85
+
+- PC-spåret: rättar ett fel i 0.32.84 där PPA-vägen fick höjden 0 och därför aldrig visade någon bild (utan filen `/sdcard/pc386_cpublit` syntes inget). Med CPU-vägen (0.32.84) fanns bildstörningarna kvar, så de kommer inte från PPA. Ej verifierat på hårdvara.
+
 ## 0.32.84
 
 - PC-spåret (diagnostik): finns filen `/sdcard/pc386_cpublit` när spelet startas skalas och roteras bilden med processorn i stället för PPA, för att se om störningarna i bilden kommer från PPA/skärmminnet. Utan filen är allt som i 0.32.83. Cache-synken av bilden räknas nu ut på riktiga adresser. Ej verifierat på hårdvara.

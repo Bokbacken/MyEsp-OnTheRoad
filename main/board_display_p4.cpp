@@ -333,6 +333,7 @@ bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16
     op.in.pic_w = picW;
     op.in.pic_h = picH;
     op.in.block_w = srcW;
+    op.in.block_h = srcH;
     op.in.block_offset_x = srcX;
     op.in.block_offset_y = srcY;
     op.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
