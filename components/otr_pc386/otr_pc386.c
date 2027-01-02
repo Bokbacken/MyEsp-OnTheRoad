@@ -556,7 +556,7 @@ static void runTest(void *arg)
 				tPresent = now;
 			}
 		}
-		if (now - tLast >= 5000000) {
+		if (now - tLast >= (g_game ? 30000000 : 5000000)) {   // every line goes out over the serial port and stalls the guest
 			const long cyc = cpui386_get_cycle(pc->cpu);
 			ESP_LOGI(TAG, "%d s: %.2f M instr/s (counted by the core)", (int) ((now - t0) / 1000000),
 				 (double) (cyc - cycLast) / (double) (now - tLast));
@@ -568,7 +568,7 @@ static void runTest(void *arg)
 			for (int i = 0; i < FB_W * FB_H / 2; ++i) nz += ((const uint32_t *) fb)[i] != 0;
 			ESP_LOGI(TAG, "picture: %u redraws, %u presented, %u of %d words non-black", g_redraws, g_presents, nz, FB_W * FB_H / 2);
 		}
-		if (now - tDump >= 2000000) {
+		if (!g_game && now - tDump >= 2000000) {   // not when playing: a graphics picture changes it all the time, 25 lines of serial output each
 			tDump = now;
 			uint32_t h = 2166136261u;   // dump only when the screen changed
 			for (int i = 0; i < 80 * 25; ++i) h = (h ^ (unsigned char) pc->vga_mem[i * 4]) * 16777619u;
