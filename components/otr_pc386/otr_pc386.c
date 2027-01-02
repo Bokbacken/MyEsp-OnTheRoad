@@ -562,10 +562,11 @@ static void runTest(void *arg)
 					ph = FB_H;
 				}
 				// only the rows of the picture, in whole cache lines (the PPA reads memory, not the CPU cache)
-				size_t from = ((size_t) py * FB_W * 2) & ~(size_t) 127;
-				size_t to = (((size_t) (py + ph) * FB_W * 2) + 127) & ~(size_t) 127;
-				if (to > (size_t) FB_W * FB_H * 2) to = (size_t) FB_W * FB_H * 2;
-				esp_cache_msync(fb + from, to - from, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+				uintptr_t from = ((uintptr_t) fb + (size_t) py * FB_W * 2) & ~(uintptr_t) 127;
+				uintptr_t to = ((uintptr_t) fb + (size_t) (py + ph) * FB_W * 2 + 127) & ~(uintptr_t) 127;
+				if (from < (uintptr_t) fb) from = (uintptr_t) fb;
+				if (to > (uintptr_t) fb + (size_t) FB_W * FB_H * 2) to = (uintptr_t) fb + (size_t) FB_W * FB_H * 2;
+				esp_cache_msync((void *) from, to - from, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
 				g_view->present((const uint16_t *) fb, FB_W, FB_H, px, py, pw, ph);
 				++g_presents;
 				g_dirty = false;

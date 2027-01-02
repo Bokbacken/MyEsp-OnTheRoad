@@ -24,6 +24,14 @@
 namespace {
 
 const char *TAG = "lcd";
+bool g_cpuBlit = false;
+}  // namespace
+
+namespace Display {
+void setVideoCpuBlit(bool on) { g_cpuBlit = on; }
+}  // namespace Display
+
+namespace {
 constexpr int DRAW_BUF_LINES = 80;
 
 struct InitCmd {
@@ -300,12 +308,31 @@ bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16
     void *fb = nullptr;
     if (esp_lcd_dpi_panel_get_frame_buffer(g_panel, 1, &fb) != ESP_OK || !fb) return false;
     const bool r270 = g_landFlip != g_rot180;
+    if (g_cpuBlit) {
+        // Diagnostic: the same picture, scaled (nearest) and rotated by the CPU instead of the PPA.
+        const uint16_t *s16 = static_cast<const uint16_t *>(src);
+        uint16_t *dst = static_cast<uint16_t *>(fb);
+        for (int lx = 0; lx < w; ++lx) {
+            const uint16_t *col = s16 + (size_t)(srcY) * picW + srcX + lx * 16 / kx16;
+            const int py = r270 ? x + lx : LCD_V_RES - 1 - (x + lx);
+            uint16_t *row = dst + (size_t)py * LCD_H_RES;
+            for (int ly = 0; ly < h; ++ly) {
+                const int px = r270 ? LCD_H_RES - 1 - (y + ly) : y + ly;
+                row[px] = col[(size_t)(ly * 16 / ky16) * picW];
+            }
+        }
+        const int y0 = r270 ? x : LCD_V_RES - x - w;
+        uintptr_t a = ((uintptr_t)dst + (size_t)y0 * LCD_H_RES * 2) & ~(uintptr_t)127;
+        uintptr_t b = ((uintptr_t)dst + (size_t)(y0 + w) * LCD_H_RES * 2 + 127) & ~(uintptr_t)127;
+        if (a < (uintptr_t)dst) a = (uintptr_t)dst;
+        esp_cache_msync((void *)a, b - a, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+        return true;
+    }
     ppa_srm_oper_config_t op = {};
     op.in.buffer = src;
     op.in.pic_w = picW;
     op.in.pic_h = picH;
     op.in.block_w = srcW;
-    op.in.block_h = srcH;
     op.in.block_offset_x = srcX;
     op.in.block_offset_y = srcY;
     op.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;

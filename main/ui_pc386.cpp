@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <atomic>
 #include <stdint.h>
+#include <sys/stat.h>
 #include "app_config.h"
 #include "ble_scan.h"
 #include "board_audio.h"
@@ -184,6 +185,10 @@ void show()
     }, LV_EVENT_DELETE, timer);
     Theme::loadScreen(screen);
     s_warned = false;
+    // Diagnostic: a file /sdcard/pc386_cpublit makes the picture go to the screen without the PPA.
+    struct stat st;
+    Display::setVideoCpuBlit(stat("/sdcard/pc386_cpublit", &st) == 0);
+    ESP_LOGI(TAG, "picture to screen: %s", stat("/sdcard/pc386_cpublit", &st) == 0 ? "CPU" : "PPA");
     s_active = true;
     s_mods = 0;
     Audio::setExternal([](int32_t *acc, int n, int gainQ8, void *) { otr_pc386_audio_render(acc, n, gainQ8); }, nullptr);

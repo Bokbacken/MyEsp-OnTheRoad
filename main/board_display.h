@@ -62,6 +62,8 @@ bool videoBlit(const void *src, int picW, int picH, int x, int y, int w, int h);
 // Returns false if the PPA refuses the operation.
 bool videoBlitScaled(const void *src, int picW, int picH, int x, int y, int kx16, int ky16,
                      int srcX = 0, int srcY = 0, int srcW = 0, int srcH = 0);
+// Diagnostic: videoBlitScaled does the scaling and rotation with the CPU (nearest) instead of the PPA.
+void setVideoCpuBlit(bool on);
 
 }  // namespace Display
 

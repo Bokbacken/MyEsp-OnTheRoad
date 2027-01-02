@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.84
+
+- PC-spåret (diagnostik): finns filen `/sdcard/pc386_cpublit` när spelet startas skalas och roteras bilden med processorn i stället för PPA, för att se om störningarna i bilden kommer från PPA/skärmminnet. Utan filen är allt som i 0.32.83. Cache-synken av bilden räknas nu ut på riktiga adresser. Ej verifierat på hårdvara.
+
 ## 0.32.83
 
 - PC-spåret: där spelet ritar varje punkt och rad dubbelt (320x200 i EGA och läge 13h) ritas nu en riktig 320x200-bild i stället för 640x400, en fjärdedel av pixlarna. Visningen skalar bara själva bilden (upp till 600 px bred) i stället för hela 800x600-bufferten. Ej verifierat på hårdvara.
