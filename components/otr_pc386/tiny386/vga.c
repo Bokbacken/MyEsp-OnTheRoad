@@ -1531,6 +1531,12 @@ static void vga_graphic_refresh(VGAState *s,
      * decides a pixel changes: all of that is in the key compared here.
      */
     bool lines = h > 0 && line_bytes > 0;
+#ifdef VGA_NO_LINES_EGA
+    /* test: the 320x200 16-colour modes (half the dot clock) are drawn
+       whole (by the words of s->seen when not panned) */
+    if (shift_control == 0 && xdiv == 2)
+        lines = false;
+#endif
     bool lines_trust = false;
     int top = h < fb_dev->height ? (fb_dev->height - h) / 2 : 0;
     int run_y0 = -1;    /* first of the changed lines not yet passed on */
@@ -2007,6 +2013,22 @@ int vga_step(VGAState *s)
 {
     uint32_t now = get_uticks();
     int ret = 0;
+#ifdef VGA_RETRACE_HZ
+    {
+        /* The picture is taken when the blanking begins, just before a
+           program can see the retrace (vga_ioport_read follows the same
+           clock): it has finished drawing the last picture by then, and
+           has not yet begun on the next. */
+        static uint32_t last_period = 0xffffffffu;
+        uint32_t period = 1000000 / VGA_RETRACE_HZ;
+        uint32_t n = now / period;
+        if (n != last_period && now % period >= period - period / 10) {
+            last_period = n;
+            ret = 1;
+        }
+        return ret;
+    }
+#endif
     if (after_eq(now, s->retrace_time)) {
         if (s->retrace_phase == 0) {
             s->st01 |= ST01_DISP_ENABLE;

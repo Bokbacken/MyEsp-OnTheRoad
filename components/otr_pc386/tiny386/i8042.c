@@ -268,9 +268,6 @@ uint32_t kbd_read_data(void *opaque, uint32_t addr)
         val = ps2_read_data(s->mouse);
     else {
         val = ps2_read_data(s->kbd);
-#ifdef PC386_PROF
-        printf("kbd read %02x t=%u\n", (unsigned) val, (unsigned) get_uticks());
-#endif
     }
 #ifdef DEBUG_KBD
     printf("kbd: read data=0x%02x\n", val);
@@ -634,9 +631,6 @@ int ps2_kbd_idle(PS2KbdState *s)
    keycode set 1 */
 void ps2_put_keycode(PS2KbdState *s, int is_down, int keycode)
 {
-#ifdef PC386_PROF
-    printf("kbd put %s %d t=%u q=%d\n", is_down ? "down" : "up", keycode, (unsigned) get_uticks(), s->common.queue.count);
-#endif
 #ifdef THREAD_SAFE
     while (atomic_flag_test_and_set_explicit(&(s->delay_flag),
                                              memory_order_acquire)) {}

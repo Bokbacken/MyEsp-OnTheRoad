@@ -528,7 +528,7 @@ static void runTest(void *arg)
 		inDrain(pc);
 		const int64_t now = esp_timer_get_time();
 		if (g_audOn) audioProduce(pc, now, &audBase, &audMade);
-		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
+		if (now - tVga >= 500) {   // nothing else drives the VGA refresh; the picture is taken at the start of each retrace
 			pc_vga_step(pc);
 			PROF(prof_vga_us += esp_timer_get_time() - now);
 			tVga = now;

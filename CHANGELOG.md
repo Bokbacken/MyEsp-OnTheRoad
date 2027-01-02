@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.79
+
+- PC-spåret: bildtakt och retrace (Keen 4 var segt och hade flimrande streck). Retrace-bitarna följer nu klockan (60 Hz) och bilden tas i början av varje retrace, strax innan ett program kan se den; tidigare avancerade retrace bara var 10:e ms (ca 33 Hz). Grafiktaket höjt från 20 till 30 bilder/s (tidigare ritades ca 14 av ca 27 begärda). Testläge: radspårningen är avstängd för 320x200 16-färgsläge (EGA), för att utesluta den som orsak till flimret. Tangentdiagnosens printf borttagna. Ej verifierat på hårdvara.
+
 ## 0.32.78
 
 - PC-spåret: ljud. AdLib, Sound Blaster och PC-högtalare fanns i emulatorn men ingenting skickade deras utdata till appens mixer. Gästens mixer körs nu i takt med klockan och nedmixas till mixerns 22,05 kHz mono (ringbuffert 16 KB i PSRAM). Ej verifierat på hårdvara.
