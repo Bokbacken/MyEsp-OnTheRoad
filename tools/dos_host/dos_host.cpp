@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
     dos->egaFull64 = ega64;
     dos->blasterEnv = !noBlaster;
     if (dos_idle) dos->waitLoops.push_back(otr_dos::lemmingsWaitLoop());
-    if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); for (auto& w : of.tickLoops) dos->tickLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
+    if (!optFile.empty()) { FILE* f = fopen(optFile.c_str(), "rb"); std::string s; if (f) { char b[512]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) s.append(b, n); fclose(f); } otr_dos::OptFile of; if (otr_dos::parseOpt(s.data(), s.size(), of)) { for (auto& w : of.loops) dos->waitLoops.push_back(w); for (auto& w : of.tickLoops) dos->tickLoops.push_back(w); for (auto& w : of.counterLoops) dos->counterLoops.push_back(w); printf("opt: %d loops, %d ignored\n", (int)of.loops.size(), of.ignored); } else printf("opt: %s\n", of.error.c_str()); }
     dos->init(mem, dir.c_str());
     dos->ips = ips;
     if (!dos->load(exe.c_str(), args.c_str())) { fprintf(stderr, "cannot load %s\n", exe.c_str()); return 1; }

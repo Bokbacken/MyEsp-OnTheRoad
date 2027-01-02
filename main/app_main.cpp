@@ -6,6 +6,8 @@
 //   core 1  "lvgl"   LVGL timer handler + all UI code (Display::startTask)
 //   core 0  "rgb"    LED effects; httpd (web server); Wi-Fi driver
 //   main    app_main: boot sequence, then Wi-Fi state machine + clock (MyWifi::loop, MyTime::loop)
+#include "otr_pc386.h"
+#include "ui_pc386.h"
 #include "esp_system.h"
 #include "app_backup.h"
 #include "ble_textkeys.h"
@@ -233,6 +235,28 @@ extern "C" void app_main(void)
     if (fsOk) MyLog::setEventFile("/ffat/events.log", 256 * 1024);
     const bool sdOk = BoardSd::begin();   // microSD at /sdcard (4-bit, 1-bit fallback); optional
     memMark("after BoardSd");
+    if (sdOk) {   // Measurement run of the x86 PC track: a file /sdcard/otr/pc386.test (optionally holding the seconds) starts it once
+        static const char *const marker = "/sdcard/otr/pc386.test";
+        FILE *mf = fopen(marker, "rb");
+        // The guest runs in game mode (no network, more free memory, a clean ESP part afterwards); the marker survives the reboot.
+        if (mf && !gameMode) {
+            fclose(mf);
+            mf = nullptr;
+            GameMode::enterFor("pc386");
+        }
+        if (mf) {
+            int secs = 0;
+            if (fscanf(mf, "%d", &secs) != 1 || secs < 10 || secs > 600) secs = 60;
+            // Optional lines 2 and 3: floppy file name (B:) and the command to run from it
+            char img[48] = "", cmd[32] = "";
+            if (fscanf(mf, " %47[A-Za-z0-9_.-] %31[A-Za-z0-9_.-]", img, cmd) < 1) img[0] = 0;
+            fclose(mf);
+            otr_pc386_set_job(img, cmd);
+            remove(marker);
+            otr_pc386_set_view(UiPc386::view());
+            otr_pc386_start_test(secs);
+        }
+    }
     // A moved FFat partition can leave unrelated old bytes there: with an SD backup at hand, format it so the restore can run.
     if (!fsOk && sdOk && AppBackup::hasBackup()) fsOk = MyFat::format();
     AppBackup::restoreIfNeeded(sdOk);   // New partition or erased NVS: refill from the SD backup first
@@ -506,6 +530,7 @@ extern "C" void app_main(void)
     else if (!strcmp(gameId, "sq5")) UiLoom::showSq5();
     else if (!strcmp(gameId, "sq4")) UiLoom::showSq4();
     else if (!strcmp(gameId, "sq1vga")) UiLoom::showSq1Vga();
+            else if (!strcmp(gameId, "pc386")) { /* the guest task started above opens its own screen and leaves game mode itself */ }
             else UiYatzy::showMenu();   // Unknown id: showMenu returns to normal mode
         } else {
             if (wifiOk && MyWifi::hasSavedCredentials()) UiWifi::showConnecting(MyWifi::savedSsid(), nullptr, true);

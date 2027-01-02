@@ -1,0 +1,429 @@
+// Platform layer and headless test runner for tiny386 (see docs/PC386.md).
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "esp_cache.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "esp_private/system_internal.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "otr_pc386.h"
+#include "pc.h"
+#include "i386.h"
+
+static const char *TAG = "pc386";
+
+#define BIOS_PATH "/sdcard/bios/bios.bin"
+#define VGABIOS_PATH "/sdcard/bios/vgabios.bin"
+#define DISK_PATH "/sdcard/img/freedos.img"
+
+#define FB_W 800
+#define FB_H 600
+
+// --- tiny386 platform HAL ---------------------------------------------------------------------------------------
+
+// Not attached: tiny386 can also use the raw SD card as a disk (/dev/mmcblk0), which this port does not offer.
+void *rawsd = NULL;
+
+/* Inget nätverk: ne2000 läser pekaren men ingen sändare registreras. */
+void (*_Atomic esp32_send_packet)(uint8_t *buf, int size) = NULL;
+
+uint32_t get_uticks()
+{
+	return (uint32_t) esp_system_get_time();
+}
+
+void *bigmalloc(size_t size)
+{
+	return heap_caps_calloc(1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
+// pc_new() makes the small device state from a pool inside the guest's memory hole below the VGA BIOS.
+static char *pcram;
+static long pcram_off;
+static long pcram_len;
+
+void *pcmalloc(long size)
+{
+	size = (size + 31) / 32 * 32;
+	if (pcram_off + size > pcram_len) {
+		ESP_LOGE(TAG, "pcram exhausted (%ld, %ld of %ld)", size, pcram_off, pcram_len);
+		abort();
+	}
+	void *ret = pcram + pcram_off;
+	pcram_off += size;
+	return ret;
+}
+
+void pcmalloc_init(void *ptr, long len)
+{
+	pcram = ptr;
+	pcram_len = len;
+	pcram_off = 0;
+}
+
+int load_rom(void *phys_mem, const char *file, uword addr, int backward)
+{
+	FILE *fp = fopen(file, "rb");
+	if (!fp) {
+		ESP_LOGE(TAG, "cannot open %s", file);
+		return 0;
+	}
+	fseek(fp, 0, SEEK_END);
+	int len = (int) ftell(fp);
+	rewind(fp);
+	ESP_LOGI(TAG, "%s: %d bytes", file, len);
+	char *dst = (char *) phys_mem + addr - (backward ? len : 0);
+	if (fread(dst, 1, len, fp) != (size_t) len)
+		ESP_LOGW(TAG, "short read of %s", file);
+	fclose(fp);
+	return len;
+}
+
+// --- Headless runner ---------------------------------------------------------------------------------------------
+
+static bool g_dirty;
+static unsigned g_redraws, g_presents;
+static const Pc386View *g_view;
+
+void otr_pc386_set_view(const Pc386View *view)
+{
+	g_view = view;
+}
+
+// Input from other tasks (BLE, touch): a small locked ring drained by the runner, which owns the guest.
+typedef struct { int16_t a, b; int8_t c; uint8_t kind; } InEv;   // kind 0 key (a = linux code, b = down), 1 mouse (a = dx, b = dy, c = wheel, buttons in the next slot)
+static InEv g_in[64];
+static volatile unsigned g_inHead, g_inTail;
+static portMUX_TYPE g_inMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool g_inOn;
+
+static void inPush(InEv e)
+{
+	if (!g_inOn) return;
+	portENTER_CRITICAL(&g_inMux);
+	if (g_inHead - g_inTail < 64) g_in[g_inHead++ & 63] = e;
+	portEXIT_CRITICAL(&g_inMux);
+}
+
+void otr_pc386_key(int linuxCode, bool down)
+{
+	InEv e = { (int16_t) linuxCode, down, 0, 0 };
+	inPush(e);
+}
+
+void otr_pc386_mouse(int dx, int dy, int wheel, int buttons)
+{
+	InEv e = { (int16_t) dx, (int16_t) dy, (int8_t) wheel, (uint8_t) (1 | (buttons & 7) << 1) };
+	inPush(e);
+}
+
+static void inDrain(PC *pc)
+{
+	static int buttons;
+	for (;;) {
+		InEv e;
+		portENTER_CRITICAL(&g_inMux);
+		bool have = g_inHead != g_inTail;
+		if (have) e = g_in[g_inTail++ & 63];
+		portEXIT_CRITICAL(&g_inMux);
+		if (!have) return;
+		if (e.kind == 0) ps2_put_keycode(pc->kbd, e.b, e.a);
+		else {
+			buttons = (e.kind >> 1) & 7;
+			ps2_mouse_event(pc->mouse, e.a, e.b, e.c, buttons);
+		}
+	}
+}
+
+static void redraw(void *opaque, int x, int y, int w, int h)
+{
+	(void) opaque; (void) x; (void) y; (void) w; (void) h;
+	g_dirty = true;
+	++g_redraws;
+}
+
+static void logDma(const char *what)
+{
+	ESP_LOGI(TAG, "%s: internal free %u (min %u), DMA free %u largest %u (min %u)", what,
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
+		 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+	// The P4 has no separate IRAM (no MALLOC_CAP_EXEC): code can run from any internal block, so its largest free block is the room for hot code.
+	ESP_LOGI(TAG, "%s: internal largest free block %u", what,
+		 (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
+static bool fileExists(const char *p)
+{
+	struct stat st;
+	return stat(p, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// The VGA RAM keeps the four planes interleaved; in text mode plane 0 holds the character, plane 1 the attribute.
+static void dumpText(const PC *pc)
+{
+	char line[81];
+	bool any = false;
+	for (int r = 0; r < 25; ++r) {
+		int n = 0;
+		for (int c = 0; c < 80; ++c) {
+			const unsigned char ch = (unsigned char) pc->vga_mem[(r * 80 + c) * 4];
+			line[n++] = (ch >= 32 && ch < 127) ? (char) ch : ' ';
+		}
+		while (n > 0 && line[n - 1] == ' ') --n;
+		line[n] = 0;
+		if (n) { any = true; ESP_LOGI(TAG, "|%s", line); }
+	}
+	if (!any) ESP_LOGI(TAG, "text screen is blank");
+}
+
+// Scripted keyboard input for the headless test (Linux input key codes; shift for ':').
+struct ScriptStep { int atSec; const char *text; };
+static const struct ScriptStep DEFAULT_SCRIPT[] = {
+	{25, "B:\n"}, {28, "LM600\n"}, {40, " "}, {50, " "}, {60, " "},
+};
+static char g_floppyB[48];   // file name in /sdcard/img, empty: b.img
+static char g_cmd[32];       // command typed on B: after boot, empty: the Landmark script
+static char g_cmdLine[34];
+static struct ScriptStep g_jobScript[] = {
+	{25, "B:\n"}, {28, g_cmdLine}, {45, " "}, {55, " "}, {65, " "}, {75, " "},
+};
+static const struct ScriptStep *SCRIPT = DEFAULT_SCRIPT;
+static size_t SCRIPT_N = sizeof(DEFAULT_SCRIPT) / sizeof(DEFAULT_SCRIPT[0]);
+
+// Game library mode: explicit image paths (A:, B:, and a third one that must be a hard disk), no time limit.
+static bool g_game;
+static char g_gameImg[3][340];
+static struct ScriptStep g_gameScript[] = {{25, g_cmdLine}};
+
+void otr_pc386_set_images(const char *a, const char *b, const char *c, const char *cmd)
+{
+	const char *src[3] = {a, b, c};
+	for (int i = 0; i < 3; ++i) snprintf(g_gameImg[i], sizeof(g_gameImg[i]), "%s", src[i] ? src[i] : "");
+	snprintf(g_cmd, sizeof(g_cmd), "%s", cmd ? cmd : "");
+	g_game = true;
+}
+
+void otr_pc386_set_job(const char *floppyB, const char *cmd)
+{
+	snprintf(g_floppyB, sizeof(g_floppyB), "%s", floppyB ? floppyB : "");
+	snprintf(g_cmd, sizeof(g_cmd), "%s", cmd ? cmd : "");
+}
+
+static bool charKey(char c, int *code, bool *shift)
+{
+	static const unsigned char letters[26] = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
+						  49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
+	*shift = false;
+	if (c >= 'a' && c <= 'z') c -= 32;
+	if (c == '.') { *code = 52; return true; }
+	if (c >= 'A' && c <= 'Z') { *code = letters[c - 'A']; return true; }
+	if (c >= '1' && c <= '9') { *code = 2 + (c - '1'); return true; }
+	if (c == '0') { *code = 11; return true; }
+	if (c == '\n') { *code = 28; return true; }
+	if (c == ' ') { *code = 57; return true; }
+	if (c == ':') { *code = 39; *shift = true; return true; }
+	return false;
+}
+
+// Sends one queued character every 80 ms: press, hold, release.
+struct KeyFeed { char q[64]; int head, tail, code; bool shift, down; int64_t next; };
+
+static void feedText(struct KeyFeed *k, const char *s)
+{
+	while (*s && k->tail < (int) sizeof(k->q)) k->q[k->tail++] = *s++;
+}
+
+static void feedStep(struct KeyFeed *k, PC *pc, int64_t now)
+{
+	if (now < k->next) return;
+	if (k->down) {
+		ps2_put_keycode(pc->kbd, 0, k->code);
+		if (k->shift) ps2_put_keycode(pc->kbd, 0, 42);
+		k->down = false;
+	} else if (k->head < k->tail) {
+		if (charKey(k->q[k->head++], &k->code, &k->shift)) {
+			if (k->shift) ps2_put_keycode(pc->kbd, 1, 42);
+			ps2_put_keycode(pc->kbd, 1, k->code);
+			k->down = true;
+		}
+	} else {
+		k->head = k->tail = 0;
+		return;
+	}
+	k->next = now + 80000;
+}
+
+static void runTest(void *arg)
+{
+	const int seconds = g_game ? 0 : (int) (intptr_t) arg;
+	if (!g_game) vTaskDelay(pdMS_TO_TICKS(20000));   // let the normal boot settle first
+	static const char *const files[] = {BIOS_PATH, VGABIOS_PATH, DISK_PATH};
+	for (size_t i = 0; i < (g_game ? 2 : sizeof(files) / sizeof(files[0])); ++i) {
+		if (!fileExists(files[i])) {
+			ESP_LOGE(TAG, "missing %s, test not run", files[i]);
+			vTaskDelete(NULL);
+			return;
+		}
+	}
+#ifdef FAST_JIT
+	ESP_LOGI(TAG, "start: %d s, CPU core: pre-decoding + native code (JIT)", seconds);
+#else
+	ESP_LOGI(TAG, "start: %d s, CPU core: pre-decoding", seconds);
+#endif
+	ESP_LOGI(TAG, "PSRAM free before: %u, internal free: %u", (unsigned) heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+		 (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+
+	PCConfig conf;
+	memset(&conf, 0, sizeof(conf));
+	conf.bios = BIOS_PATH;
+	conf.vga_bios = VGABIOS_PATH;
+	conf.mem_size = 16 * 1024 * 1024;
+	conf.vga_mem_size = 1024 * 1024;
+	struct stat st;
+	static char bPath[80];
+	if (g_game) {
+		int fl = 0, hd = 0;
+		for (int i = 0; i < 3; ++i) {
+			const char *p = g_gameImg[i];
+			if (!p[0]) continue;
+			if (stat(p, &st) != 0) {
+				ESP_LOGW(TAG, "img-%c: %s not found", 'a' + i, p);
+				continue;
+			}
+			if (st.st_size <= 2949120 && fl < 2) {
+				conf.fdd[fl] = p;
+				ESP_LOGI(TAG, "%s: floppy %c:", p, 'A' + fl++);
+			} else if (st.st_size > 2949120 && hd < 4) {
+				conf.disks[hd] = p;
+				ESP_LOGI(TAG, "%s: hard disk %d", p, hd++);
+			} else {
+				ESP_LOGW(TAG, "%s ignored: at most two floppies", p);
+			}
+		}
+		if (g_cmd[0]) {
+			snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
+			SCRIPT = g_gameScript;
+			SCRIPT_N = sizeof(g_gameScript) / sizeof(g_gameScript[0]);
+		}
+	} else {
+	// En diskett-avbild (högst 2,88 MB) kopplas som A:, annars som hårddisk.
+	if (stat(DISK_PATH, &st) == 0 && st.st_size <= 2949120) {
+		conf.fdd[0] = DISK_PATH;
+		ESP_LOGI(TAG, "%s: %ld bytes, used as floppy A:", DISK_PATH, (long) st.st_size);
+	} else {
+		conf.disks[0] = DISK_PATH;
+	}
+	// Valfri andra diskett (B:), t.ex. gjord med tools/make_floppy_img.py.
+	snprintf(bPath, sizeof(bPath), "/sdcard/img/%s", g_floppyB[0] ? g_floppyB : "b.img");
+	if (fileExists(bPath)) {
+		conf.fdd[1] = bPath;
+		ESP_LOGI(TAG, "%s used as floppy B:", bPath);
+	} else {
+		ESP_LOGW(TAG, "%s not found", bPath);
+	}
+	if (g_cmd[0]) {
+		snprintf(g_cmdLine, sizeof(g_cmdLine), "%s\n", g_cmd);
+		SCRIPT = g_jobScript;
+		SCRIPT_N = sizeof(g_jobScript) / sizeof(g_jobScript[0]);
+	}
+	}
+	conf.fill_cmos = 1;
+	conf.width = FB_W;
+	conf.height = FB_H;
+	conf.cpu_gen = 4;
+	conf.fpu = 0;
+
+	// 64-byte aligned: the PPA reads it for the panel.
+	u8 *fb = heap_caps_aligned_calloc(64, 1, FB_W * FB_H * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	PC *pc = fb ? pc_new(redraw, NULL, fb, &conf) : NULL;
+	if (!pc) {
+		ESP_LOGE(TAG, "out of memory");
+		vTaskDelete(NULL);
+		return;
+	}
+	logDma("before guest start");
+	load_bios_and_reset(pc);
+	pc->boot_start_time = get_uticks();
+
+	const int64_t t0 = esp_timer_get_time();
+	int64_t tLast = t0, tDump = t0, tYield = t0;
+	long cycLast = 0;
+	struct KeyFeed feed;
+	memset(&feed, 0, sizeof(feed));
+	size_t scriptNext = 0;
+	uint32_t shownHash = 0;
+	int64_t tPresent = t0;
+	int64_t tVga = t0;
+	g_inHead = g_inTail = 0;
+	g_inOn = true;
+	if (g_view && g_view->show) g_view->show();
+	while (pc->shutdown_state != 8) {
+		pc_step(pc);
+		inDrain(pc);
+		const int64_t now = esp_timer_get_time();
+		if (now - tVga >= 10000) {   // nothing else drives the VGA refresh
+			pc_vga_step(pc);
+			tVga = now;
+		}
+		if (scriptNext < SCRIPT_N && now - t0 >= (int64_t) SCRIPT[scriptNext].atSec * 1000000) {
+			ESP_LOGI(TAG, "keys: %s", SCRIPT[scriptNext].text[0] == ' ' ? "<space>" : SCRIPT[scriptNext].text);
+			feedText(&feed, SCRIPT[scriptNext++].text);
+		}
+		feedStep(&feed, pc, now);
+		if (now - tYield >= 100000) {   // lets the idle task run, otherwise the task watchdog fires
+			vTaskDelay(1);
+			tYield = esp_timer_get_time();
+		}
+		if (g_view && g_view->present && now - tPresent >= 50000) {
+			if ((g_dirty || now - tPresent >= 1000000) && g_view->active && g_view->active()) {
+				esp_cache_msync(fb, FB_W * FB_H * 2, ESP_CACHE_MSYNC_FLAG_DIR_C2M);   // the PPA reads memory, not the CPU cache
+				g_view->present((const uint16_t *) fb, FB_W, FB_H);
+				++g_presents;
+				g_dirty = false;
+				tPresent = esp_timer_get_time();
+			} else if (now - tPresent >= 1000000) {
+				tPresent = now;
+			}
+		}
+		if (now - tLast >= 5000000) {
+			const long cyc = cpui386_get_cycle(pc->cpu);
+			ESP_LOGI(TAG, "%d s: %.2f M instr/s (counted by the core)", (int) ((now - t0) / 1000000),
+				 (double) (cyc - cycLast) / (double) (now - tLast));
+			tLast = now;
+			cycLast = cyc;
+			logDma("memory");
+			unsigned nz = 0;
+			for (int i = 0; i < FB_W * FB_H / 2; ++i) nz += ((const uint32_t *) fb)[i] != 0;
+			ESP_LOGI(TAG, "picture: %u redraws, %u presented, %u of %d words non-black", g_redraws, g_presents, nz, FB_W * FB_H / 2);
+		}
+		if (now - tDump >= 2000000) {
+			tDump = now;
+			uint32_t h = 2166136261u;   // dump only when the screen changed
+			for (int i = 0; i < 80 * 25; ++i) h = (h ^ (unsigned char) pc->vga_mem[i * 4]) * 16777619u;
+			if (h != shownHash) {
+				shownHash = h;
+				dumpText(pc);
+			}
+		}
+		if (g_game) {
+			if (g_view && g_view->active && !g_view->active() && now - t0 >= 3000000) break;   // Back pressed
+		} else if (now - t0 >= (int64_t) seconds * 1000000) break;
+	}
+	dumpText(pc);
+	ESP_LOGI(TAG, "done after %d s", seconds);
+	if (g_view && g_view->done) g_view->done();
+	vTaskDelete(NULL);
+}
+
+bool otr_pc386_start_test(int seconds)
+{
+	return xTaskCreatePinnedToCore(runTest, "pc386", 16384, (void *) (intptr_t) seconds, 1, NULL, 1) == pdPASS;
+}

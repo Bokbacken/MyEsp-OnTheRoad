@@ -88,3 +88,5 @@ CONFIG_BT_NIMBLE_SM_SC=y
 CONFIG_BT_NIMBLE_MAX_BONDS=10
 # Flash FS is LittleFS (power-loss safe); object names up to 255 bytes like the old FAT LFN setting.
 CONFIG_LITTLEFS_OBJ_NAME_LEN=255
+# Kod i PSRAM (JIT i otr_pc386): chipversion v3 ger annars PSRAM endast RW i PMP.
+# CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION is not set

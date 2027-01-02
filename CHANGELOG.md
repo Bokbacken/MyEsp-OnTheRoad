@@ -8,9 +8,63 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.69
+
+- Tim: ny `.opt`-mönstertyp `counter-wait-loop` hoppar över id Softwares `WaitTicks` (Keen 4 och 5: 44 % respektive 35 % av instruktionerna under titelfasen i värdmätning). Exempel `docs/opt/keen-id.opt`; sätt `optimize=keen-id.opt` i `game.ini`. Nytt värdverktyg `tools/dosprof.cpp` hittar heta loopar; sammanställning i `docs/EMULATOR_OPTIMIZATION.md`. pc386 påverkas inte (går efter verklig tid). Ej verifierat på hårdvara.
+
+## 0.32.68
+
+- PC-spåret: ny speltyp `pc386` i spelbiblioteket (startknapp, ingen `pc386.test` behövs). `game.ini` pekar ut avbilder med `img-a`, `img-b`, `img-c` (filnamn, `.img` valfritt; söks i spelmappen och sedan `/sdcard/img`). Avbilder upp till 2,88 MB blir disketter (A:, sedan B:, högst två), större blir hårddisk (C:). `args` skrivs som kommando efter start. Tillbaka avslutar gästen och startar om till normalt läge. Nytt verktyg `tools/make_hdd_img.py` bygger en FAT16-hårddiskavbild (standard 80 MB) från en mapp; bara 8.3-namn tas med. Ej verifierat på hårdvara.
+
+## 0.32.67
+
+- Rättar 0.32.66: spelläget `pc386` saknade en gren i uppstarten, så enheten startade direkt om till normalt läge innan gästen hann visas. Ej verifierat på hårdvara.
+
+## 0.32.66
+
+- PC-spåret: `pc386.test` startar nu gästen i spelläge (ingen Wi-Fi/webb, mer ledigt minne); när testet slutar eller Tillbaka trycks startar enheten om till normalt läge. Loggen visar även största lediga interna block (P4 har inget separat IRAM; kod kan köras från internminne). Ej verifierat på hårdvara.
+
+## 0.32.65
+
+- PC-spåret: BLE-tangentbord och BLE-mus styr gästen (sparade enheter ansluter automatiskt). Tangenter översätts till Linux-koder via en låst kö som körs i emulatorns egen task. Ej verifierat på hårdvara.
+
+## 0.32.64
+
+- x86-PC-sp?ret (m?tversion): `pc386.test` kan ha rad 2 och 3 med diskettfil i `/sdcard/img` (B:) och kommando som skrivs efter start, t.ex. `120`, `keen2.img`, `KEEN2`. Utan dem g?ller `b.img` och Landmark-skriptet. Ej verifierat p? h?rdvara.
+
+## 0.32.63
+
+- x86-PC-spåret (mätversion): VGA-uppdateringen (`pc_vga_step`) anropades aldrig, så bildminnet förblev svart i VGA-testet. Anropas nu var 10:e ms. Ej verifierat på hårdvara.
+
+## 0.32.62
+
+- x86-PC-spåret (mätversion): cache töms mot PSRAM innan PPA läser bilden, och loggen visar antal omritningar, visade bilder och icke-svarta ord i bildminnet för att hitta varför VGA-testet gav svart bild. Ej verifierat på hårdvara.
+
+## 0.32.61
+
+- **x86-PC-spåret, VGA-test:** med `/sdcard/otr/pc386.test` visas gästens bild (800×600 RGB565) nu på panelen i liggande läge, skalad 12/16 med PPA (ny skärm `main/ui_pc386.cpp`); bilden uppdateras högst var 50 ms när VGA-minnet ändrats. Testet loggar också internt och DMA-kapabelt minne före start och var 5:e sekund (ägarens logg visade DMA "min free 8" vid 0.32.60; orsaken är ännu inte utredd). Ej verifierat på hårdvara.
+
+## 0.32.60
+
+- **x86-PC-spåret:** FreeDOS 1.4 startar från diskettavbilden och når prompten `A:\>` (ägarens logg från 0.32.59; körning från PSRAM med JIT fungerar). Mätvärdet i testet räknar nu instruktioner direkt från kärnan (`cpui386_get_cycle`) i stället för en övre gräns; testloopen ger vilotid åt tomgångsuppgiften så att `task_wdt` inte längre varnar; textskärmen loggas bara när den ändrats. Bygget är provat endast i CI; ej verifierat på hårdvara.
+- **x86-PC-spåret:** `/sdcard/img/b.img` kopplas som diskett B: om den finns. `tools/make_floppy_img.py <katalog> <b.img>` gör en FAT12-avbild (1,44 MB) av en katalogs filer, till exempel för Landmark.
+- **CI:** ccache för P4-bygget (`build.yaml`); effekten på byggtiden är ännu inte mätt.
+
+## 0.32.59
+
+- **x86-PC-spåret:** JIT-koden körs nu från PSRAM utan krasch (0.32.58, ägarens logg). `freedos.img` är en diskettavbild (1,44 MB) som BIOS:en startade som hårddisk och därför inte kunde starta från. Avbilder på högst 2,88 MB kopplas nu som diskett A:, större som hårddisk. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
+## 0.32.58
+
+- **x86-PC-spåret:** 0.32.57 kraschade i JIT-steget ("Instruction access fault" vid körning från PSRAM) eftersom chipversion v3 får PMP-skydd som gör PSRAM endast läs/skriv. `CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION` är nu avstängt för P4 så att JIT-kod kan köras från PSRAM. BIOS:en hann starta och läsa RAM-storleken i 0.32.57. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
+## 0.32.57
+
+- **x86-PC-spår (förhandsversion, enbart mätning):** ny komponent `components/otr_pc386` med tiny386/ESPC386:s x86-kärna (föravkodade block + SLJIT-JIT för heta block), full VGA, SB16/AdLib och IDE. Tim (`otr_dos`) är oförändrad. Komponenten har ingen meny eller bildvisning än; den startar bara ett huvudlöst test. Lägg filen `/sdcard/otr/pc386.test` på SD-kortet (valfritt med antal sekunder, 10-600, standard 60); filen raderas vid start så en krasch inte ger omstartsloop. 20 s efter start bootar testet `/sdcard/bios/bios.bin`, `/sdcard/bios/vgabios.bin` och `/sdcard/img/freedos.img` och loggar på serieporten ungefärligt antal instruktioner per sekund samt gästens textskärm. BIOS- och diskavbildningsfilerna medföljer inte; ägaren lägger dit dem. Syftet är att visa om JIT (kod som körs från PSRAM) fungerar på kortets chipversion och hur snabb kärnan är. Källkoden är tiny386 (BSD-3-Clause) i commit 27d1ec2 av ESPC386:s gren, SLJIT (BSD-2-Clause); licenserna ligger i `components/otr_pc386/tiny386/`. Bygget är provat endast i CI; ej verifierat på hårdvara.
+
 ## 0.32.56
 
-- **Bygget använder ESP-IDF v6.2-beta1 (tidigare v6.1):** P4-bygget i `build.yaml` och `release.yaml` samt README:s bygginstruktioner. Inga källkodsändringar krävdes; `main/idf_component.yml` kräver fortfarande `>=6.1`. ESP32-C6-värdfirmware ligger kvar på v6.1. Ägaren har rapporterat att bygget startar på enheten och att Lemmings fungerar (bygget 0.32.55 med IDF 6.2, 2027-01-01 12:00). Övrigt ej verifierat på hårdvara. v6.2 är en betaversion; gå tillbaka till v6.1 vid problem.
+- **Bygget använder ESP-IDF v6.2-beta1 (tidigare v6.1):** P4-bygget i `build.yaml` och `release.yaml` samt README:s bygginstruktioner. Inga källkodsändringar krävdes; `main/idf_component.yml` kräver fortfarande `>=6.1`. ESP32-C6-värdfirmware ligger kvar på v6.1. Ägaren har rapporterat att bygget startar på enheten och att Lemmings fungerar (bygget 0.32.55 med IDF 6.2, 2027-01-01 12:00). Ägaren har även provkört Lemmings och Landmark på 0.32.56. Övrigt ej verifierat på hårdvara. v6.2 är en betaversion; gå tillbaka till v6.1 vid problem.
 
 ## 0.32.55
 

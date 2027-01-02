@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "game": "Commander Keen 4 / 5 / 6 (id Software timer wait, WaitTicks)",
+  "patterns": [
+    {
+      "type": "counter-wait-loop",
+      "match": "A1 ???? 8B 16 ???? 89 46 FE 89 56 FC 8B 46 FC 2B 06 ???? A3 ???? 83 3E ???? 02 72 E2",
+      "counterAt": 5,
+      "lastAt": 18,
+      "limitAt": 27,
+      "ipAt": [0, 3, 7, 10, 13, 16, 20, 23, 28]
+    }
+  ]
+}

@@ -84,6 +84,7 @@ struct Game : Entry {
     bool hidePointer = false;  // pointer=off: hide our touchpad pointer overlay (dos)
     char args[64] = "";        // command-line parameters for the start file (DOS command tail, e.g. "/e")
     char optimize[64] = "";    // .opt file, relative to the game folder
+    char img[3][32] = {"", "", ""};   // pc386: img-a, img-b, img-c, file names (".img" optional) in the game folder or /sdcard/img
     char controls[12] = "";    // "mouse" (default) or "buttons" (dos)
     char engine[16] = "";      // scumm sub engine
     // Data-driven SCUMM game (type=scumm with gameid=): replaces the compiled-in entry of engine=<game>. See GAME_LIBRARY.md.

@@ -27,7 +27,16 @@ struct TickWaitLoop {
     std::vector<int> ipAt;
 };
 
+// A game-timer delay (id Software's WaitTicks): the loop waits while `(word [counter] - word [last]) < limit`, where the
+// timer ISR advances [counter]. While that holds with nothing pending, emulated time jumps to the next timer tick.
+struct CounterWaitLoop {
+    std::vector<uint8_t> bytes, mask;
+    int counterAt = 0, lastAt = 0, limitAt = 0;   // indices of the two 16-bit offsets and of the 8-bit limit
+    std::vector<int> ipAt;
+};
+
 struct OptFile {
+    std::vector<CounterWaitLoop> counterLoops;
     std::vector<TickWaitLoop> tickLoops;
     int format = 0;
     std::vector<WaitFlagLoop> loops;

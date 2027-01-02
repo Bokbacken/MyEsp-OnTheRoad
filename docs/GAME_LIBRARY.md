@@ -203,6 +203,26 @@ direkt i den mappen (en undermapp per set med valfri `pack.txt` och `level.dat`,
 | `keen` | CloneKeen (Commander Keen 1-3), `version`=avsnitt | se [KEEN.md](KEEN.md) |
 | `chips` | Chip's Challenge (inbyggd) | Spelmappen innehåller nivåseten (en undermapp per set eller lösa `.dat`); se nedan |
 | `esp` | Övriga inbyggda spel | `game.ini` ger bara namn och bild; startfunktionen ligger i firmware |
+| `pc386` | x86-PC-spåret (`otr_pc386`, ESPC386/tiny386) | Startar gästen direkt i spelläge; se nedan |
+
+### `type=pc386`
+
+Nycklar: `img-a`, `img-b`, `img-c` (filnamn utan sökväg, `.img` valfritt) och `args` (kommando som skrivs efter start,
+högst 31 tecken, bokstäver/siffror/punkt/mellanslag). Avbilden söks först i spelmappen, sedan i `/sdcard/img`. Avbilder upp till 2,88 MB
+blir disketter (A:, sedan B:; en tredje ignoreras med varning), större blir hårddisk (C:). BIOS-filerna ligger som
+tidigare i `/sdcard/bios`. Exempel för `/games/utility/freedos/game.ini`:
+
+```
+type=pc386
+name=FreeDOS
+img-a=freedos
+img-b=b
+img-c=platform
+```
+
+Hårddiskavbild av en mapp: `python tools/make_hdd_img.py <mapp> platform.img --size-mb 80` (FAT16, bara 8.3-namn).
+Styrning: BLE-tangentbord och BLE-mus. Tillbaka avslutar gästen och startar om till normalt läge.
+Status och mätningar: [PC386.md](PC386.md).
 
 Ett spel på en motor som saknas i firmware kräver ny firmware.
 
@@ -256,6 +276,8 @@ fram till nästa timertick i stället för att köra varje varv.
 `optimize=lemmings.opt`. `fix=idle` är samma mönster inbyggt. Värdena ovan följer testet av `tests/test_otr_opt.cpp`.
 
 Mönstertypen `tick-wait-loop` (0.32.52) hoppar över BIOS-tickväntan (`mov ax,es:[6Ch]` … `sub ax,[last]`, `cmp al,[limit]`, `jb`) till nästa tick: `lastAt` och `limitAt` är byteoffseter till de två 16-bitarsadresserna, `ipAt` som ovan. Exempel: `docs/dos-ini/arkanoid/arkanoid.opt` (Arkanoid 1). INT 21h/4Bh (starta program) stöds: föräldern ligger kvar och återupptas när barnet avslutar; exempelmappar för Arkanoid och Arkanoid II finns i `docs/dos-ini/`. Ej verifierat på hårdvara.
+
+Mönstertypen `counter-wait-loop` (0.32.69) hoppar över id Softwares `WaitTicks` (Keen 4, 5, 6 m.fl.): loopen väntar så länge `(ord [counterAt] - ord [lastAt]) < limit` (`limitAt` är en 8-bitars konstant i koden) och timeravbrottet räknar upp `[counter]`. Emulatorn hoppar då till nästa timertick. Exempel: `docs/opt/keen-id.opt` (kopiera till spelmappen och sätt `optimize=keen-id.opt`). Mätt på värden: Keen 4 hoppar över 44 % och Keen 5 35 % av instruktionerna under titelfasen; Keen 6 och Keen Dreams har ännu inget mönster. Ej verifierat på hårdvara.
 
 - **Matchning på bytes** (`match`): emulatorn använder ett mönster endast om bytesen på aktuell plats stämmer.
   Ett fel mönster kan då bara bli overksamt, inte felaktigt.
