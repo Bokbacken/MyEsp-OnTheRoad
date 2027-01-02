@@ -38,6 +38,9 @@ typedef u32 __attribute__((may_alias)) u32a;
 #endif
 
 /* ---- TLB: linear page -> host address of RAM */
+#ifdef BUILD_ESP32
+#include "esp_heap_caps.h"
+#endif
 #define FTLB_N 1024
 struct ftlb_entry {
 	uword rtag, wtag;   /* the page mapped for reads / for writes, or -1 */
