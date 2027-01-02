@@ -8,6 +8,10 @@ changes and migration requirements; distinguish automated checks from
 owner-reported hardware verification. A merged change is not automatically
 a published GitHub Release.
 
+## 0.32.71
+
+- PC-spåret: profilen (0.32.70, Keen 2) visade att VGA-uppdateringen tog ca 58 % av tiden och emulerad CPU bara ca 22 % i spelet; uppdateringen kördes 100 gånger/s medan panelen visar 20. Grafikuppdateringen är nu begränsad till 20/s (VGA_GRAPHIC_FPS_CAP=20). Ej verifierat på hårdvara.
+
 ## 0.32.70
 
 - PC-spÃ¥ret: profilbygge. Var 5:e sekund loggas tidsfÃ¶rdelning (CPU-kÃ¤rna, enheter, VGA-uppdatering, panelvisning, yield), CPU:ns VGA-skrivningar per sekund, JIT-statistik (andel instruktioner i inbyggd kod, kompileringstid, kodstorlek) och de fyra hetaste 64-byteblocken med bytes. Se `docs/PC386.md`. Inga funktionsÃ¤ndringar. Ej verifierat pÃ¥ hÃ¥rdvara.
